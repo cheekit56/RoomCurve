@@ -425,6 +425,8 @@ function compute(only){
  // «Delicata» = ritocco per un impianto già tarato: livelli, ritardi e sub restano come sono; le differenze grandi
  // (oltre 1 dB, 0,2 ms) si mostrano e si correggono solo se l'utente lo chiede (c.softFixBig)
  const soft=c.intensity==='soft',softBig=[];
+ // centro L/R: differenze sotto 0,1 ms sono rumore della misura (3 cm), non un errore delle casse: L e R restano uguali
+ if(c.linkLR!==false&&!c.lrSame&&arr[0]!=null&&arr[1]!=null&&Math.abs(delay[0]-delay[1])<0.1){const m=(delay[0]+delay[1])/2;delay[0]=delay[1]=m}
  if(soft)for(const k of chs){if(k===3)continue;if(delay[k]>0.2){softBig.push({k,kind:'delay',v:Math.round(delay[k]*100)/100});if(!c.softFixBig)delay[k]=0}else delay[k]=0}
  // più subwoofer e bassi attivi (come Dirac ART): l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
@@ -456,10 +458,14 @@ function compute(only){
   // con «Delicata» e l'incrocio fatto da un altro apparecchio, anche il sub resta com'è (salvo differenze grandi)
   if(soft&&!c.bm.on&&!(+c.subNudge||c.subFlip)){const bigS=Math.abs(sub.delayMs)>0.5||sub.invert;if(bigS)softBig.push({k:3,kind:'sub',v:sub.delayMs,inv:sub.invert});if(!bigS||!c.softFixBig)sub={...sub,delayMs:0,invert:false}}
   delay[3]=(delay[0]||0)+sub.delayMs;const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
+ // livelli L/R: sotto 0,5 dB di differenza la misura non basta a dire quale è più forte: stesso livello per tutte e due
+ const lvlAdj={};if(c.linkLR!==false&&chs.includes(0)&&chs.includes(1)){const a=lvl(0),b=lvl(1);if(Math.abs(a-b)<0.5)lvlAdj[0]=lvlAdj[1]=(a+b)/2}
+ // fase mista: la parte che raddrizza la fase si calcola su L e R insieme, così le due casse hanno la stessa fase (centro stabile)
+ const irsOf=k=>M.positions.map(p=>p&&p.ch[k]&&p.ch[k].ir?CAL.irDec(p.ch[k].ir):null),lrLink=c.linkLR!==false&&chs.includes(0)&&chs.includes(1);
  for(const k of chs){
   if(only&&!only.includes(k)&&out.ch[k])continue;
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
-  let trim=clamp((isSub?ref+(+c.subOffset||0):ref)-lvl(k),-15,15);
+  let trim=clamp((isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k)),-15,15);
   if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
   const it=INTENS[c.intensity]||INTENS.normal;
   const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:(+c.maxBoost||0)+it.boost,maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
@@ -469,8 +475,8 @@ function compute(only){
   if(c.mode==='peq')res=CAL.autoPEQ(avg[k],opts);
   else if(c.mode==='fir')res=CAL.designFIR(avg[k],opts);
   else if(isSub&&art&&art.sup.length){const f=CAL.designFIR(avg[k],opts);res={...f,fir:CAL.delayFir(f.fir,c.pre,16384)}}
-  else{const irs=M.positions.map(p=>p&&p.ch[k]&&p.ch[k].ir?CAL.irDec(p.ch[k].ir):null);
-   res=irs.some(Boolean)?CAL.designMixed(avg[k],irs,weightsFor(k),{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(avg[k],opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
+  else{const two=lrLink&&(k===0||k===1),irs=two?irsOf(0).concat(irsOf(1)):irsOf(k),wts=two?weightsFor(0).concat(weightsFor(1)):weightsFor(k);
+   res=irs.some(Boolean)?CAL.designMixed(avg[k],irs,wts,{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(avg[k],opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
   // «dopo» = la stessa misura del «prima» (lisciata a 1/12 d'ottava) più la correzione: prima il dopo usava una lisciatura più
   // larga (1/6 d'ottava) e una parte del miglioramento mostrato veniva solo da quella, non dalla correzione
@@ -796,9 +802,9 @@ function softNote(){const c=C();if(c.intensity!=='soft'||!R||!R.softBig)return''
  if(!B.length)return'<p class="wzline">Livelli e ritardi restano come sono: le differenze misurate sono piccole (sotto 1 dB e 0,2 ms).</p>';
  return`<p class="wzline${c.softFixBig?'':' bad'}">${c.softFixBig?'Corrette anche le differenze grandi':'Livelli e ritardi restano come sono, ma ci sono differenze grandi'}: ${B.map(tx).join(' · ')}</p><button class="sm" data-c="softbig">${c.softFixBig?'Lasciale come sono':'Correggi anche queste'}</button>`}
 // controllo del centro: differenza di ritardo L/R (se il punto 1 non era al centro, i ritardi spostano l'immagine)
-function lrCheck(){const c=C();if(!R||!R.ch[0]||!R.ch[1])return'';const d=Math.abs((R.ch[0].delay||0)-(R.ch[1].delay||0)),cm=Math.round(d*34.3);
+function lrCheck(){const c=C();if(!R||!R.ch[0]||!R.ch[1])return'';const d=Math.abs((R.ch[0].delay||0)-(R.ch[1].delay||0)),cm=Math.round(d*34.3),dl=Math.round(((R.ch[0].trim||0)-(R.ch[1].trim||0))*10)/10;
  const bad=d>0.15&&!c.lrSame;
- return`<p class="wzline${bad?' bad':''}">Centro L/R: ${c.lrSame?'ritardi uguali':`${d.toFixed(2)} ms di differenza (${cm} cm)`}${bad?' · se il microfono non era al centro, usa «Centra il microfono» e rimisura il punto 1':''}</p>${d>0.15||c.lrSame?`<button class="sm" data-c="lrsame">${c.lrSame?'Usa i ritardi misurati':'Ritardi L/R uguali'}</button>`:''}`}
+ return`<p class="wzline${bad?' bad':''}">Centro L/R: ${c.lrSame||d<0.005?'ritardi uguali':`${d.toFixed(2)} ms di differenza (${cm} cm)`} · ${dl?`livelli ${dl>0?'+':''}${String(dl).replace('.',',')} dB (L rispetto a R)`:'livelli uguali'}${bad?' · se il microfono non era al centro, usa «Centra il microfono» e rimisura il punto 1':''}</p>${d>0.15||c.lrSame?`<button class="sm" data-c="lrsame">${c.lrSame?'Usa i ritardi misurati':'Ritardi L/R uguali'}</button>`:''}`}
 
 function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty">Prima misura almeno un punto.</div>';
  if(!R)R=compute();const S=CAL.summary(R);

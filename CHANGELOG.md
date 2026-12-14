@@ -17,6 +17,11 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   own trend with the room peaks removed, so a real 5 dB peak is cut by ~4 dB instead of 2, while a flat
   system is left almost untouched) and leaves levels, delays and the sub as they are. Large differences
   (over 1 dB or 0.2 ms) are listed and corrected only with "Correct these too".
+- **Stereo center**: in mixed-phase mode the phase correction is calculated on L and R together, so both
+  speakers get the same phase; L/R level differences under 0.5 dB and delay differences under 0.1 ms
+  (measurement noise) are no longer applied; the Curve step shows both L/R delay and level.
+- **Windows engine: one limiter for all channels.** Each speaker had its own limiter, so a peak on one side
+  turned only that side down for a moment and the stereo image jumped; now all channels are turned down together.
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 

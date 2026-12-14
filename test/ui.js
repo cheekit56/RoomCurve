@@ -213,6 +213,13 @@ function serve(meas) {
       c.intensity = old; c.softFixBig = false; window.__calR(true); return { allKept, fixed, n: big.size, list: !!R1.softBig, dbg: JSON.stringify(Object.entries(R1.ch).map(([k, r]) => [k, r.trim, r.delay])) + ' big ' + JSON.stringify(R1.softBig) }; });
     ok(sf.list && sf.allKept, '«Delicata»: livelli e ritardi restano come sono (stesso ritardo per tutte le casse)' + (sf.allKept ? '' : ' ' + sf.dbg));
     ok(sf.fixed, `«Delicata»: con «Correggi anche queste» le differenze grandi (${sf.n}) si correggono`);
+    const lr = await pg.evaluate(() => { const c = window.__app.D.calib, om = c.mode; const ph = (h, f) => { let re = 0, im = 0; for (let n = 0; n < h.length; n++) { re += h[n] * Math.cos(2 * Math.PI * f * n / 48000); im -= h[n] * Math.sin(2 * Math.PI * f * n / 48000); } return Math.atan2(im, re); };
+      const dph = R => [300, 400, 500].map(f => { let d = ph(R.ch[0].fir, f) - ph(R.ch[1].fir, f); d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); return Math.abs(d) * 180 / Math.PI; });
+      c.mode = 'mix'; c.linkLR = true; const A1 = window.__calR(true), a = dph(A1); c.linkLR = false; const B1 = window.__calR(true), b = dph(B1); c.linkLR = true; c.mode = om; const R0 = window.__calR(true);
+      const dT = Math.abs(R0.ch[0].trim - R0.ch[1].trim), dD = Math.abs(R0.ch[0].delay - R0.ch[1].delay);
+      return { a: a.map(v => v.toFixed(1)), b: b.map(v => v.toFixed(1)), ok: Math.max(...a) <= Math.max(...b) + 0.5, lvl: dT === 0 || dT >= 0.5, del: dD === 0 || dD >= 0.1 }; });
+    ok(lr.ok, `fase mista: L e R con la stessa correzione di fase (differenza a 300/400/500 Hz: ${lr.a.join('/')}° collegati, ${lr.b.join('/')}° separati)`);
+    ok(lr.lvl && lr.del, 'centro L/R: livelli e ritardi uguali quando la differenza è solo rumore della misura');
     const hon = await pg.evaluate(() => { const R = window.__calR(); return Object.values(R.ch).every(r => !r.corr || r.pred.every((v, i) => Math.abs(v - (r.meas[i] + r.corr[i])) < 1e-9)); });
     ok(hon, 'voto onesto: il «dopo» è la stessa misura del «prima» più la correzione (stessa lisciatura)');
     await pg.evaluate(() => { window.__app.D.calib.classic = false; window.__calGo('esp'); window.__calRefresh && window.__calRefresh(); }); await pg.waitForTimeout(1500);

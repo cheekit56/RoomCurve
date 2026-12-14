@@ -426,7 +426,8 @@ public sealed class Graph
     readonly Chain[] bmHp = new Chain[CH], bmLp = new Chain[CH]; readonly bool[] large = new bool[CH]; readonly Chain bmLfe; readonly double[] bass;
     readonly Chain[] peq = new Chain[CH]; readonly DelayLine[] delay = new DelayLine[CH];
     readonly PartConvolver[] fir = new PartConvolver[CH];
-    readonly Dynamics[] night = new Dynamics[CH], lim = new Dynamics[CH];
+    readonly Dynamics[] night = new Dynamics[CH];
+    readonly LinkedLimiter limAll;   // limitatore unico per tutti i canali: un picco su una cassa abbassa tutte insieme (il centro non si sposta)
     readonly double[] gain = new double[CH];
     readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly PartConvolver[] supFir = new PartConvolver[CH]; readonly double[] subOut; bool anySup; DelayLine subOwn;
     static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 };   // prima il sub: le casse di supporto ne usano l'uscita
@@ -466,9 +467,9 @@ public sealed class Graph
                 catch { fir[k] = null; }
             }
             if (c.Night) night[k] = new Dynamics(-32, 12, 4, 0.01, 0.35, fs);
-            if (c.LimOn) lim[k] = new Dynamics(c.LimCeilDb, 0, 20, 0.001, 0.1, fs);
         }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
+        if (c.LimOn) limAll = new LinkedLimiter(c.LimCeilDb, 20, 0.001, 0.1, fs);
         if (c.Sup != null) foreach (var sp in c.Sup)
             if (sp != null && sp.Ch >= 0 && sp.Ch < CH && sp.Ch != 3 && sp.Gain != 0)
             { supG[sp.Ch] = sp.Gain; supD[sp.Ch] = new DelayLine(); supD[sp.Ch].SetDelay((int)Math.Round(sp.DelayMs * fs / 1000)); supHp[sp.Ch] = Chain.From(sp.Hp); anySup = true;
@@ -568,9 +569,9 @@ public sealed class Graph
                 else for (int i = 0; i < n; i++) w[i] += a[i] * (m0 + (m1 - m0) * (i + 1) / n);
             }
             night[k]?.Process(w, n);
-            lim[k]?.Process(w, n);
             Array.Copy(w, o, n);
         }
+        limAll?.Process(output, n, CH);
         curMaster = m1;
     }
 }
@@ -635,5 +636,43 @@ public sealed class SincResampler
             say($"{(good ? "ok  " : "NO  ")}ricampionatore {fi / 1000:0.#} -> {fo / 1000:0.#} kHz: {string.Join("  ", parts)} dB"); ok &= good;
         }
         return ok;
+    }
+}
+
+// Limitatore collegato: stessa curva del limitatore di prima (soglia, rapporto 20, attacco 1 ms, rilascio 100 ms), ma l'inviluppo
+// è il più alto tra tutti i canali e la riduzione si applica a tutti insieme. Prima ogni cassa aveva il suo: un picco solo sulla
+// sinistra abbassava solo la sinistra per un istante e il centro stereo si spostava a destra.
+public sealed class LinkedLimiter
+{
+    readonly double thr, ratio, att, rel; double env = 0;
+    public LinkedLimiter(double thresholdDb, double ratio, double attackS, double releaseS, double fs)
+    {
+        thr = thresholdDb; this.ratio = ratio;
+        att = Math.Exp(-1.0 / (Math.Max(1e-4, attackS) * fs)); rel = Math.Exp(-1.0 / (Math.Max(1e-3, releaseS) * fs));
+    }
+    public void Process(double[][] x, int n, int chans)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            double a = 0; for (int k = 0; k < chans; k++) { double v = Math.Abs(x[k][i]); if (v > a) a = v; }
+            env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
+            if (env < 1e-9) continue;
+            double over = 20 * Math.Log10(env) - thr; if (over <= 0) continue;
+            double g = Math.Pow(10, -(1 - 1 / ratio) * over / 20);
+            for (int k = 0; k < chans; k++) x[k][i] *= g;
+        }
+    }
+    // autoverifica: un colpo forte solo a sinistra non cambia il rapporto sinistra/destra e il picco scende sotto la soglia
+    public static bool SelfTest(Action<string> say)
+    {
+        int fs = 48000, N = fs / 2; var L = new double[N]; var R = new double[N];
+        for (int i = 0; i < N; i++) { double s = Math.Sin(2 * Math.PI * 1000 * i / fs); L[i] = (i > fs / 8 && i < fs / 4 ? 2.0 : 0.5) * s; R[i] = 0.25 * s; }
+        var x = new[] { (double[])L.Clone(), (double[])R.Clone() }; var lim = new LinkedLimiter(-1, 20, 0.001, 0.1, fs);
+        for (int o = 0; o < N; o += 256) { var bl = new[] { new double[256], new double[256] }; int m = Math.Min(256, N - o); Array.Copy(x[0], o, bl[0], 0, m); Array.Copy(x[1], o, bl[1], 0, m); lim.Process(bl, m, 2); Array.Copy(bl[0], 0, x[0], o, m); Array.Copy(bl[1], 0, x[1], o, m); }
+        double maxDev = 0, pk = 0;
+        for (int i = fs / 8 + 960; i < fs / 4; i++) { if (Math.Abs(R[i]) > 0.1) maxDev = Math.Max(maxDev, Math.Abs(20 * Math.Log10(Math.Abs(x[0][i] / x[1][i])) - 20 * Math.Log10(Math.Abs(L[i] / R[i])))); pk = Math.Max(pk, Math.Abs(x[0][i])); }
+        double pkDb = 20 * Math.Log10(pk); bool good = maxDev < 0.01 && pkDb < 0;
+        say($"{(good ? "ok  " : "NO  ")}limitatore collegato: rapporto sinistra/destra invariato (scarto {maxDev:0.000} dB), picco {pkDb:0.0} dBFS");
+        return good;
     }
 }
