@@ -170,4 +170,4 @@ RoomCurve is not affiliated with Dirac or Dolby.
 
 ## Code signing
 
-Windows releases are being prepared for free code signing by SignPath Foundation. See the [code signing policy](CODE_SIGNING_POLICY.md).
+Windows releases are currently unsigned. RoomCurve applied to the SignPath Foundation open-source program; the application was not approved yet, and the project will reapply once it is better known. See the [code signing policy](CODE_SIGNING_POLICY.md).
