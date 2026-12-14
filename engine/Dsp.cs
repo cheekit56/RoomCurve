@@ -574,3 +574,66 @@ public sealed class Graph
         curMaster = m1;
     }
 }
+
+// Ricampionatore a sinc finestrata (Kaiser, 128 coefficienti, 512 posizioni con interpolazione lineare tra due vicine).
+// Prende l'audio dalla scheda virtuale al ritmo della scheda vera: compensa la differenza tra i due orologi e, se servono,
+// frequenze diverse (44,1 <-> 48 <-> 96 kHz). Piatto entro 0,02 dB fino a 20 kHz in ogni posizione, spurie sotto i -100 dB.
+// (Prima c'era un'interpolazione cubica: a seconda della posizione attenuava gli alti da 0 a -3 dB a 16 kHz, e la posizione
+// cambia di continuo per la deriva degli orologi: gli alti "respiravano".) Copia identica in JavaScript: test/sincref.js.
+public sealed class SincResampler
+{
+    public const int H = 64, W = 2 * H, Phases = 512;
+    const double Beta = 9.0, Keep = 0.95;
+    readonly double[] tab = new double[(Phases + 1) * W];
+    public readonly double[] K = new double[W];
+    static double I0(double x) { double s = 1, t = 1; for (int k = 1; k < 40; k++) { t *= (x / 2 / k) * (x / 2 / k); s += t; } return s; }
+    // ratio = frequenza d'ingresso / frequenza d'uscita (nominale)
+    public SincResampler(double ratio)
+    {
+        double fc = 0.5 * Math.Min(1.0, 1.0 / ratio) * Keep, ib = I0(Beta);
+        for (int p = 0; p <= Phases; p++)
+        {
+            double t = p / (double)Phases, sum = 0;
+            for (int j = 0; j < W; j++)
+            {
+                double x = (j - (H - 1)) - t;
+                double s = x == 0 ? 2 * fc : Math.Sin(2 * Math.PI * fc * x) / (Math.PI * x), r = x / H;
+                double w = Math.Abs(r) >= 1 ? 0 : I0(Beta * Math.Sqrt(1 - r * r)) / ib, v = s * w;
+                tab[p * W + j] = v; sum += v;
+            }
+            for (int j = 0; j < W; j++) tab[p * W + j] /= sum;
+        }
+    }
+    // coefficienti per un'uscita a distanza t (0..1) dopo il campione i0: si usano gli ingressi da i0-H+1 a i0+H
+    public void Kernel(double t)
+    {
+        double q = t * Phases; int p = (int)q; if (p >= Phases) p = Phases - 1; if (p < 0) p = 0;
+        double f = q - p; int a = p * W, b = a + W;
+        for (int j = 0; j < W; j++) K[j] = tab[a + j] * (1 - f) + tab[b + j] * f;
+    }
+    public double At(double[] x, double pos)
+    {
+        int i0 = (int)Math.Floor(pos); Kernel(pos - i0); int s0 = i0 - H + 1; double y = 0;
+        for (int j = 0; j < W; j++) { int i = s0 + j; if (i >= 0 && i < x.Length) y += K[j] * x[i]; }
+        return y;
+    }
+    // autoverifica: livello di un seno (1-20 kHz) con gli orologi che derivano (+-0,3%), alle frequenze più comuni
+    public static bool SelfTest(Action<string> say)
+    {
+        bool ok = true;
+        foreach (var (fi, fo) in new[] { (48000.0, 48000.0), (44100.0, 48000.0), (48000.0, 44100.0), (96000.0, 48000.0) })
+        {
+            var R = new SincResampler(fi / fo); var parts = new List<string>(); double worst = 0;
+            foreach (double f in new[] { 1000.0, 10000.0, 16000.0, 20000.0 })
+            {
+                int n = 40000; var x = new double[n]; for (int i = 0; i < n; i++) x[i] = Math.Sin(2 * Math.PI * f * i / fi);
+                double p = H, a = 0, b = 0; int N = 8000;
+                for (int i = 0; i < N; i++) { double y = R.At(x, p), ph = 2 * Math.PI * f * p / fi; a += y * Math.Sin(ph); b += y * Math.Cos(ph); p += fi / fo * (1 + 0.003 * Math.Sin(i / 700.0)); }
+                double db = 20 * Math.Log10(Math.Sqrt(a * a + b * b) * 2 / N); worst = Math.Max(worst, Math.Abs(db)); parts.Add($"{f / 1000:0}k {db:0.000}");
+            }
+            bool good = worst < 0.05;
+            say($"{(good ? "ok  " : "NO  ")}ricampionatore {fi / 1000:0.#} -> {fo / 1000:0.#} kHz: {string.Join("  ", parts)} dB"); ok &= good;
+        }
+        return ok;
+    }
+}

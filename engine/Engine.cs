@@ -36,6 +36,7 @@ public sealed class Engine : IDisposable
     // misure
     readonly double[] inPeak = new double[8], outPeak = new double[8];
     double ratioAdj = 0, integ = 0; bool primed;
+    SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
     double stereoMs = 0;
     long underruns;
@@ -110,7 +111,7 @@ public sealed class Engine : IDisposable
         inCh = inFmt.Channels; inRate = inFmt.SampleRate; inMap = MapByMask(inFmt);
         lock (lk)
         {
-            fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0;
+            fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0; rs = new SincResampler(inRate / outRate);
             target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
             graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
         }
@@ -259,7 +260,7 @@ public sealed class Engine : IDisposable
         }
     }
 
-    // Prende Block campioni (al ritmo dell'uscita) dalla FIFO con interpolazione cubica e rapporto adattivo
+    // Prende Block campioni (al ritmo dell'uscita) dalla FIFO con il ricampionatore a sinc e rapporto adattivo
     readonly double[][] blkIn = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
     readonly double[][] blkOut = Enumerable.Range(0, Graph.CH).Select(_ => new double[Block]).ToArray();
     void ZeroIn() { for (int k = 0; k < 8; k++) Array.Clear(blkIn[k], 0, Block); }
@@ -273,30 +274,29 @@ public sealed class Engine : IDisposable
         if (!primed)
         {
             if (avail < target) { ZeroIn(); return; }
-            primed = true; integ = 0; fadeIn = Fade;
+            primed = true; integ = 0; fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
         // regolatore PI sul riempimento della FIFO
         double err = (avail - target) / (double)target;
         integ = Math.Clamp(integ + err * 1e-4, -0.002, 0.002);
         ratioAdj = Math.Clamp(err * 2e-4 + integ, -0.003, 0.003);
         double r = baseRatio * (1 + ratioAdj);
-        int need = (int)Math.Ceiling(readPos + r * Block) + 3;
+        const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
+        int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;
         bool starving = need >= fifoLen;
         double p = readPos; int real = 0;
         for (int i = 0; i < Block; i++, p += r)
         {
             int i0 = (int)p;
-            if (starving && i0 + 2 >= fifoLen) { for (int k = 0; k < 8; k++) blkIn[k][i] = 0; continue; }
+            if (starving && i0 + SH >= fifoLen) { for (int k = 0; k < 8; k++) blkIn[k][i] = 0; continue; }
             real = i + 1;
-            double t = p - i0;
-            int im1 = Math.Max(0, i0 - 1), i1 = i0 + 1, i2 = i0 + 2;
+            rs.Kernel(p - i0);
+            int s0 = Math.Max(0, i0 - SH + 1);
             for (int k = 0; k < 8; k++)
             {
-                var x = fifo[k];
-                double y0 = x[im1], y1 = x[i0], y2 = x[i1], y3 = x[i2];
-                // Hermite (Catmull-Rom)
-                double c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
-                blkIn[k][i] = ((c3 * t + c2) * t + c1) * t + y1;
+                var x = fifo[k]; double y = 0;
+                for (int j = 0; j < SW; j++) y += K[j] * x[s0 + j];
+                blkIn[k][i] = y;
             }
         }
         if (fadeIn > 0)
@@ -315,8 +315,8 @@ public sealed class Engine : IDisposable
             return;
         }
         readPos = p;
-        // compatta la FIFO tenendo un campione prima per l'interpolazione
-        int drop = (int)readPos - 1;
+        // compatta la FIFO tenendo i campioni prima che servono al ricampionatore
+        int drop = (int)readPos - SH;
         if (drop > 4096)
         {
             for (int k = 0; k < 8; k++) Array.Copy(fifo[k], drop, fifo[k], 0, fifoLen - drop);

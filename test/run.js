@@ -456,6 +456,23 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(bad === 3, 'file non validi o di altro tipo rifiutati');
 }
 
+{
+  console.log('Ricampionatore del motore di Windows (copia JS di SincResampler)');
+  const S = require('./sincref.js');
+  const lvl = (fi, fo, f) => { const n = 30000, x = new Float64Array(n); for (let i = 0; i < n; i++) x[i] = Math.sin(2 * Math.PI * f * i / fi); const R = S.make(fi / fo); let p = S.H, a = 0, b = 0; const N = 5000;
+    for (let i = 0; i < N; i++) { const y = R.at(x, p), ph = 2 * Math.PI * f * p / fi; a += y * Math.sin(ph); b += y * Math.cos(ph); p += fi / fo * (1 + 0.003 * Math.sin(i / 700)); } return 20 * Math.log10(Math.hypot(a, b) * 2 / N); };
+  for (const [fi, fo] of [[48000, 48000], [44100, 48000], [48000, 44100], [96000, 48000]]) {
+    const L = [1000, 10000, 16000, 20000].map(f => lvl(fi, fo, f));
+    ok(L.every(v => Math.abs(v) < 0.05), `${fi / 1000} → ${fo / 1000} kHz con orologi che derivano: piatto fino a 20 kHz (${L.map(v => v.toFixed(3)).join(' / ')} dB)`);
+  }
+  const R = S.make(1); let worst = 0;
+  for (let t = 0; t < 1; t += 0.0625) { const K = Float64Array.from(R.kernel(t)), w = 2 * Math.PI * 16000 / 48000; let re = 0, im = 0; for (let j = 0; j < K.length; j++) { re += K[j] * Math.cos(w * (j - S.H + 1)); im -= K[j] * Math.sin(w * (j - S.H + 1)); } worst = Math.max(worst, Math.abs(20 * Math.log10(Math.hypot(re, im)))); }
+  ok(worst < 0.01, `a 16 kHz il livello non dipende dalla posizione frazionaria (scarto massimo ${worst.toFixed(4)} dB; il vecchio cubico arrivava a 3,3 dB)`);
+  const fsrc = require('fs').readFileSync(require('path').join(__dirname, '../engine/Dsp.cs'), 'utf8');
+  ok(/const int H = 64, W = 2 \* H, Phases = 512/.test(fsrc) && /Beta = 9\.0, Keep = 0\.95/.test(fsrc) && S.H === 64 && S.PH === 512, 'motore C# e copia JS usano gli stessi parametri');
+  ok(!/Catmull-Rom/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8')), 'il motore non usa più l\'interpolazione cubica');
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];

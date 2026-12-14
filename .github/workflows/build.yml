@@ -49,6 +49,9 @@ jobs:
           dotnet-version: 8.0.x
       - if: runner.os == 'Windows'
         run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
+      - name: Autoverifica del motore (upmix, bassi per canale, ricampionatore)
+        if: runner.os == 'Windows'
+        run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
       - run: npm install --no-audit --no-fund
       - name: Costruisci
         env:
