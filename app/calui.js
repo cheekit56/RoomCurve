@@ -1128,7 +1128,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
  ${histPanel()}${bkPanel()}
  <div class="panel adv"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
   <p class="note">${T(c.mode==='peq'?'Esporta i coefficienti biquad 5.23 per SigmaStudio / ADAU170x alla frequenza di campionamento della calibrazione.':'Modo FIR/misto: SigmaStudio esporta solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.')}</p>
-  <div class="row"><button data-c="expfilt">Esporta filtri…</button><button data-c="expsigma">${T('Esporta SigmaStudio…')}</button></div></div></div>`}
+  <div class="row"><button data-c="expfilt">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="expsigma">${T('Esporta SigmaStudio…')}</button></div></div></div>`}
 
 /* ---------- storico dei voti e versioni precedenti ---------- */
 function histPanel(){const H=(A.D.history||[]).slice(-20);if(!H.length)return'';const W=520,Hh=150,x=i=>30+i*(W-50)/Math.max(1,H.length-1),y=v=>Hh-22-(v/100)*(Hh-40);
@@ -1244,6 +1244,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'clear':if(!confirmed(t))return;M=null;R=null;await saveM();c.cur=0;msg='Misure cancellate';break;
   case'export':{const r=await A.X.saveText('misure-roomcurve.json',JSON.stringify(M));if(r)A.toast('Misure esportate');return}
   case'rew':{R=R||compute();const k=+Object.keys(R.ch)[0],sel=cgFind(selG).ch.find(x=>R.ch[x])??k,r=R.ch[sel];const txt='* RoomCurve - '+NAMES[sel]+' (media di '+measured().length+' punti)\n'+GRID.map((f,i)=>f.toFixed(2)+' '+r.meas[i].toFixed(2)).join('\n');const x=await A.X.saveText('roomcurve-'+A.LBL[sel]+'.txt',txt);if(x)A.toast('Esportato per REW');return}
+  case'expady':{const m=document.getElementById('modal');document.getElementById('mbox').innerHTML=`<h3>Curva per Audyssey (in prova)</h3><p class="note">RoomCurve apre un file <b>.ady</b> esportato dall'app MultEQ Editor e ne salva una <b>copia nuova</b> (<i>nome-RoomCurve.ady</i>) in cui cambia <b>solo la curva obiettivo personalizzata</b> di ogni canale. Livelli, distanze e crossover restano quelli di Audyssey.</p><p class="note"><b>Prima fai una copia di sicurezza del tuo .ady</b> e tienila da parte: se qualcosa non va, ricarichi quella sull'amplificatore. Funzione nuova: provala e facci sapere com'è andata.</p><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-a="ady-go">Ho la copia, scegli il file .ady…</button></div>`;m.hidden=false;return}
   case'expfilt':{R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}if(!A.X.saveBundle){A.toast('Disponibile solo nel programma installato');return}
    const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
    const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
@@ -1357,6 +1358,10 @@ window.__calState=()=>{if(!A.D)return{};const c=ensure(),tot=ARR[c.arr].pts.leng
 window.__calAutoCheck=()=>{const r=autoCheck();A.save();render();return r};
 window.__calGo=st=>{if(busy){A.toast('Aspetta la fine della misura');return}const c=ensure();if(c.step!==st){stopLevel();msg='';selPt=null;c.seen[c.step]=true;c.step=st;A.save()}
  if(location.hash!=='#calibrazione')location.hash='calibrazione';else render()};
+window.__calAdy=async()=>{document.getElementById('modal').hidden=true;const r=R||(window.__calR&&window.__calR());if(!r){A.toast('Prima fai la calibrazione');return}const f=await A.X.openText(['ady']);if(!f)return;
+   let o;try{o=window.RCRew.adyApply(f.text,r)}catch(err){A.toast(err.message==='none'?'Nel file non ci sono canali che corrispondono ai tuoi':'Non è un file .ady valido');return}
+   const ok=await A.X.saveText(f.name.replace(/\.ady$/i,'')+'-RoomCurve.ady',o.text);if(ok)A.toast('Curva scritta per '+o.channels.join(', '));};
+window.__calM=()=>M;window.__calSetM=async m=>{M=m;R=null;await saveM();render()};
 window.__calR=()=>{if(!R&&M&&A.D){ensure();R=compute()}return R};
 window.__calData=k=>{if(!M||!measured().length||!A.D)return null;ensure();if(!R)R=compute();return R&&R.ch[k]?{meas:R.ch[k].meas,target:R.ch[k].target}:null};
 const prevRouted=window.__routed;window.__routed=v=>{if(v==='calibrazione')render();else{stopLevel();if(!busy)closeMics();clearInterval(meterT)}prevRouted&&prevRouted(v)};

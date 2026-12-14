@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('cabina', {
   loadCfg: () => inv('cfg-load'),
   restoreCfg: () => inv('cfg-restore'),
   saveCfg: s => inv('cfg-save', s),
+  backupCfg: tag => inv('cfg-backup', tag),
   saveBlob: (n, t) => inv('blob-save', n, t),
   loadBlob: n => inv('blob-load', n),
   saveText: (n, t) => inv('text-save', n, t),

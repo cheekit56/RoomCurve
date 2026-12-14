@@ -433,12 +433,65 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(rejected, 'non si modificano canali fuori dall’impianto attivo');
 }
 
+{
+  console.log('Preset .roomcurve tra PC');
+  const PR = require('../app/preset.js');
+  const A = { profile: 'film', loud: true, eng: { kind: 'wasapi', out: 'scheda-A', outName: 'Scheda A' }, cam: { path: 'x', rate: 48000 },
+    dsp: { layout: '5.1', cur: 'p2', presets: [{ id: 'p1', name: 'Uno', ch: [1] }, { id: 'p2', name: 'Due', ch: [2] }] },
+    calib: { target: 'xs', custom: [{ f: 20, db: 3 }], maxBoost: 2, limit: 500, slots: [{ id: 'p1' }, { id: 'p2' }], mics: [{ deviceId: 'mic-A' }], mic: 'cal-A.txt', step: 'fil', seen: { imp: true } } };
+  const B = { profile: 'musica', loud: false, eng: { kind: 'asio', out: 'scheda-B', outName: 'Scheda B' }, cam: { path: 'y', rate: 96000 },
+    dsp: { layout: '2.0', cur: 'q', presets: [{ id: 'p1', name: 'Vecchio', ch: [9] }, { id: 'q', name: 'Mio', ch: [3] }] },
+    calib: { target: 'flat', maxBoost: 3, slots: [], mics: [{ deviceId: 'mic-B' }], mic: 'cal-B.txt', step: 'imp', seen: {} } };
+  const file = JSON.stringify(PR.build(A, { punti: [1, 2, 3] }, { withMeasures: true, version: '3.9.2' }));
+  ok(!/scheda-A|mic-A|cal-A/.test(file), 'il file non contiene scheda audio né microfono del PC che lo crea');
+  const P = PR.parse(file), s = PR.summary(B, P);
+  ok(s.presets === 2 && s.added === 1 && s.replaced === 1 && s.layoutDiffers && s.measures, 'anteprima: 1 nuovo, 1 sostituito, impianto diverso, misure presenti');
+  const r = PR.apply(B, P, { withMeasures: false });
+  ok(r.D.eng.out === 'scheda-B' && r.D.cam.rate === 96000 && r.D.calib.mics[0].deviceId === 'mic-B' && r.D.calib.mic === 'cal-B.txt' && r.D.calib.step === 'imp', 'importando restano scheda audio, motore, microfono e passo di chi importa');
+  ok(r.D.dsp.presets.length === 3 && r.D.dsp.presets.find(p => p.id === 'p1').name === 'Uno' && r.D.dsp.presets.some(p => p.id === 'q'), 'preset: stesso id sostituito, i propri mantenuti');
+  ok(r.D.calib.target === 'xs' && r.D.calib.limit === 500 && r.D.calib.slots.length === 2 && r.D.dsp.layout === '5.1' && r.D.dsp.cur === 'p2' && r.D.profile === 'film', 'curva obiettivo, impostazioni, slot e profilo arrivano uguali');
+  ok(r.M === undefined && PR.apply(B, P, { withMeasures: true }).M.punti.length === 3, 'le misure si importano solo se richiesto');
+  ok(B.dsp.presets.length === 2 && B.eng.out === 'scheda-B', 'la configurazione originale non viene toccata finché non si conferma');
+  let bad = 0; for (const t of ['{', '{"type":"roomcurve-project"}', '{"type":"roomcurve-preset"}']) try { PR.parse(t); } catch (e) { bad++; }
+  ok(bad === 3, 'file non validi o di altro tipo rifiutati');
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];
   global.window = { CinemaDSP: DSP, CinemaCal: {}, cabina: { saveBundle: async bundle => { saved.push(bundle); return 'SigmaStudio test'; } } };
   require('../app/rew.js');
   const REW = global.window.RCRew;
+  {
+    console.log('Esportazioni: PEQ generico, curva obiettivo, pacchetto Roon');
+    const CALr = require('../app/calmath.js'); global.window.CinemaCal = CALr;
+    const peq = [{ type: 'peaking', f: 63.2, g: -4.5, q: 3.2 }, { type: 'lowshelf', f: 120, g: 2, q: 0.7 }];
+    const Rr = { fs: 48000, ch: { 0: { trim: -2.3, delay: 0.42, peq, target: CALr.GRID.map(f => f < 200 ? 4 : 0) }, 1: { trim: 1.9, delay: 0, peq: [peq[0]], target: CALr.GRID.map(() => 0) } } };
+    const g = REW.peqGeneric(Rr, [0, 1], k => Rr.ch[k].peq, 'test');
+    const csv = g.find(x => /PEQ\.csv$/.test(x.name)).text.trim().split('\n'), csvIt = g.find(x => /Excel IT/.test(x.name)).text.trim().split('\n');
+    ok(csv.length === 4 && csv[1] === 'L,1,PK,63.2,-4.50,3.200,-2.3,0.42', 'CSV: un filtro per riga con frequenza, guadagno e Q (' + csv[1] + ')');
+    ok(csvIt[1] === 'L;1;PK;63,2;-4,50;3,200;-2,3;0,42', 'CSV per Excel italiano: punto e virgola e virgola decimale');
+    const tc = REW.targetCurveText(Rr, { target: 'Test' }).trim().split('\n');
+    const bp = tc.slice(tc.indexOf('BREAKPOINTS') + 1).map(l => l.split(' ').map(Number));
+    ok(tc[0] === 'NAME' && tc.includes('BREAKPOINTS') && Math.abs(bp[0][0] - 20) < 0.01 && Math.abs(bp[bp.length - 1][0] - 20000) < 0.01, 'curva obiettivo: intestazione e punti da 20 Hz a 20 kHz');
+    ok(Math.abs(bp[0][1] - 4) < 0.01 && bp.filter(x => x[0] > 300).every(x => Math.abs(x[1]) < 0.01), 'curva obiettivo: 0 dB a 1 kHz, forma conservata');
+    const ady = { title: 'x', detectedChannels: [{ commandId: 'FL', customTargetCurvePoints: [], customLevel: -1.5, responseData: { '0': [0.1, 0.2] } }, { commandId: 'FR', customTargetCurvePoints: ['{100.0, 1.000}'], customDistance: 3.1 }, { commandId: 'SW1', customTargetCurvePoints: [] }], extra: { keep: true } };
+    const ar = REW.adyApply(JSON.stringify(ady), Rr), ao = JSON.parse(ar.text), fl = ao.detectedChannels[0].customTargetCurvePoints;
+    ok(ar.channels.join() === 'FL,FR' && /^\{\d+\.\d, -?\d+\.\d{3}\}$/.test(fl[0]) && fl.length > 25 && JSON.stringify(ao.detectedChannels[2].customTargetCurvePoints) === '[]', '.ady: curva obiettivo scritta come {freq, guadagno} solo sui canali calibrati (' + fl[0] + ')');
+    ok(ao.detectedChannels[0].customLevel === -1.5 && ao.detectedChannels[1].customDistance === 3.1 && ao.extra.keep && ao.detectedChannels[0].responseData['0'][1] === 0.2 && JSON.stringify(Object.keys(ao)) === JSON.stringify(Object.keys(ady)), '.ady: livelli, distanze, misure e tutto il resto invariati');
+    let adyBad = 0; for (const t of ['nope', '{"a":1}', JSON.stringify({ detectedChannels: [{ commandId: 'SBL' }] })]) try { REW.adyApply(t, Rr); } catch (e) { adyBad++; }
+    ok(adyBad === 3, '.ady: file non validi o senza canali corrispondenti rifiutati');
+    const fir = new Float32Array(4096); fir[100] = 1; fir[101] = -0.5;
+    const rs = REW.resampleFir(fir, 48000, 44100);
+    const mag = (h, fs, f) => { let re = 0, im = 0; for (let i = 0; i < h.length; i++) { re += h[i] * Math.cos(2 * Math.PI * f * i / fs); im -= h[i] * Math.sin(2 * Math.PI * f * i / fs); } return 20 * Math.log10(Math.hypot(re, im)); };
+    ok([100, 1000, 10000].every(f => Math.abs(mag(fir, 48000, f) - mag(rs, 44100, f)) < 0.1), 'FIR ricampionato a 44,1 kHz: stessa risposta (entro 0,1 dB)');
+    const Rz = { fs: 48000, ch: { 0: { fir, trim: 0, delay: 0 }, 1: { fir, trim: -1, delay: 0.5 } } };
+    const z = REW.roonZip(Rz, [0, 1], { mode: 'fir' }), dv = new DataView(z.buffer);
+    let p = 0, names = [], okCrc = true; while (dv.getUint32(p, true) === 0x04034b50) { const sz = dv.getUint32(p + 18, true), nl = dv.getUint16(p + 26, true), nm = new TextDecoder().decode(z.subarray(p + 30, p + 30 + nl)), data = z.subarray(p + 30 + nl, p + 30 + nl + sz); if (REW.crc32(data) !== dv.getUint32(p + 14, true)) okCrc = false; names.push(nm); if (/48000\.cfg$/.test(nm)) global.__cfg = new TextDecoder().decode(data); p += 30 + nl + sz; }
+    ok(okCrc && names.includes('L_44100.wav') && names.includes('R_48000.wav') && names.includes('RoomCurve_44100.cfg') && names.includes('RoomCurve_48000.cfg'), 'zip per Roon: WAV per canale e .cfg per 44,1 e 48 kHz, CRC giusti');
+    const cl = global.__cfg.split('\r\n');
+    ok(cl[0] === '48000 2 2 0' && cl[3] === 'L_48000.wav' && cl[5] === '0.0' && cl[7] === 'R_48000.wav' && cl[9] === '1.0', 'cfg di Roon: frequenza, canali e percorsi nel formato del convolver');
+  }
   const expected = ['0x00400000', '0x00200000', '0xFFE00000', '0x00400000', '0xFFF00000'];
   ok(JSON.stringify(REW.sigmaBiquad([0.5, 0.25, -0.25, 1, -0.5, 0.125])) === JSON.stringify(expected),
     'biquad noto convertito in 5.23 (ordine b0, b1, b2, a1, a2 e segno feedback SigmaStudio)');

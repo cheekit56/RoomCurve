@@ -187,13 +187,18 @@ ipcMain.handle('cfg-save', (e, s) => {
     fs.writeFileSync(f + '.tmp', s); fs.renameSync(f + '.tmp', f); return true;
   } catch (err) { log('cfg-save ' + err.message); return false; }
 });
+// copia di sicurezza esplicita (es. prima di importare un preset)
+ipcMain.handle('cfg-backup', (e, tag) => {
+  try { const f = cfgFile(); if (!fs.existsSync(f)) return false; const bdir = path.join(userDir(), 'backup'); fs.mkdirSync(bdir, { recursive: true });
+    const b = path.join(bdir, 'config-' + today() + '-' + String(tag || 'copia').replace(/[^a-z0-9-]/gi, '') + '-' + Date.now() + '.json'); fs.copyFileSync(f, b); return b; } catch (err) { log('cfg-backup ' + err.message); return false; }
+});
 // Opzioni › «Ripristina una copia»: le copie di sicurezza (una al giorno) da scegliere; quella attuale viene salvata prima
 ipcMain.handle('cfg-restore', async () => {
   try {
     const bdir = path.join(userDir(), 'backup'); let list = [];
-    try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse().slice(0, 6); } catch (e) {}
+    try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d(-prima-del-preset-\d+)?\.json$/.test(f)).sort((a, b) => fs.statSync(path.join(bdir, b)).mtimeMs - fs.statSync(path.join(bdir, a)).mtimeMs).slice(0, 6); } catch (e) {}
     if (!list.length) { await dialog.showMessageBox(win, { type: 'info', message: T('Non ci sono ancora copie di sicurezza.', 'There are no backups yet.', 'Es gibt noch keine Sicherungen.') }); return false; }
-    const lab = f => { const d = f.slice(7, 17), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
+    const lab = f => { const d = f.slice(7, 17) + (/prima-del-preset/.test(f) ? ' ' + T('prima del preset', 'before preset', 'vor Preset') : ''), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
     const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel', 'Abbrechen')], cancelId: list.length, title: 'RoomCurve',
       message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?', 'Welche Sicherung der Einstellungen möchtest du wiederherstellen?'),
       detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, slot e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, slots and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.', 'RoomCurve speichert jeden Tag eine Kopie von Einstellungen, Slots und Kalibrierungen. Die aktuellen werden vorher beiseitegelegt (backup/config-prima-del-ripristino.json), dann startet das Programm neu.') });

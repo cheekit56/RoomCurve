@@ -135,6 +135,95 @@
 
   /* ---------- esportazione dei filtri ---------- */
   // R: risultato del calcolo della calibrazione (calui compute()), info: {mode, target, peqAlt(k), xover}
+
+  /* ---------- esportazioni aggiuntive: PEQ generico, curva obiettivo, pacchetto Roon ---------- */
+  // PEQ generico: .txt leggibile e .csv (internazionale: virgola + punto; Excel italiano: punto e virgola + virgola)
+  function peqGeneric(R, ks, peqOf, date) {
+    const TY = { peaking: 'PK', lowshelf: 'LS', highshelf: 'HS', lowpass: 'LP', highpass: 'HP', notch: 'NO' };
+    let txt = `RoomCurve - PEQ (${date})\nFormato / format: canale, filtro, tipo, frequenza Hz, guadagno dB, Q\nLivello e ritardo vanno impostati a parte / set level and delay separately.\n`;
+    const rows = [];
+    for (const k of ks) {
+      const r = R.ch[k], p = peqOf(k).filter(f => f.on !== false);
+      txt += `\n[${LBL[k]}] ${NAMES_EN[k]} · level ${fx(r.trim || 0, 1)} dB · delay ${fx(r.delay || 0, 2)} ms${r.inv ? ' · polarity inverted' : ''}\n`;
+      p.forEach((f, i) => { txt += `  ${String(i + 1).padStart(2)}  ${(TY[f.type] || 'PK').padEnd(3)} ${fx(f.f, 1).padStart(8)} Hz  ${fx(f.g || 0, 2).padStart(7)} dB  Q ${fx(f.q || 0.707, 3)}\n`; rows.push([LBL[k], i + 1, TY[f.type] || 'PK', f.f, f.g || 0, f.q || 0.707, r.trim || 0, r.delay || 0]); });
+    }
+    const head = ['channel', 'filter', 'type', 'freq_hz', 'gain_db', 'q', 'channel_level_db', 'channel_delay_ms'];
+    const num = (v, n) => fx(v, n);
+    const csv = [head.join(',')].concat(rows.map(r => [r[0], r[1], r[2], num(r[3], 1), num(r[4], 2), num(r[5], 3), num(r[6], 1), num(r[7], 2)].join(','))).join('\n') + '\n';
+    const csvIt = [head.join(';')].concat(rows.map(r => [r[0], r[1], r[2], num(r[3], 1), num(r[4], 2), num(r[5], 3), num(r[6], 1), num(r[7], 2)].map(v => String(v).replace('.', ',')).join(';'))).join('\n') + '\n';
+    return [{ name: 'PEQ generico - generic/RoomCurve-PEQ.txt', text: txt }, { name: 'PEQ generico - generic/RoomCurve-PEQ.csv', text: csv }, { name: 'PEQ generico - generic/RoomCurve-PEQ (Excel IT).csv', text: csvIt }];
+  }
+  // curva obiettivo: frequenza e livello, normalizzata a 0 dB a 1 kHz, a 1/6 d'ottava (formato a punti accettato da altri programmi)
+  function targetCurveText(R, info) {
+    const k = R.ch[0] ? 0 : Number(Object.keys(R.ch)[0]), r = R.ch[k], G = (window.CinemaCal || {}).GRID;
+    if (!r || !r.target || !G) return null;
+    const at = f => { let i = G.findIndex(x => x >= f); if (i < 0) i = G.length - 1; if (i < 1) i = 1; const a = G[i - 1], b = G[i], t = (Math.log(f) - Math.log(a)) / (Math.log(b) - Math.log(a)); return r.target[i - 1] + (r.target[i] - r.target[i - 1]) * Math.max(0, Math.min(1, t)); };
+    const ref = at(1000), pts = [];
+    for (let f = 20; f <= 20000.5; f *= Math.pow(2, 1 / 6)) pts.push([f, at(f) - ref]);
+    pts.push([20000, at(20000) - ref]);
+    return `NAME\nRoomCurve ${info.target || ''}\nDEVICENAME\nUnnamed\nBREAKPOINTS\n` + pts.map(([f, g]) => `${f.toFixed(5)} ${g.toFixed(5)}`).join('\n') + '\n';
+  }
+  // ricampiona un FIR (es. 48 kHz -> 44,1 kHz) nel dominio della frequenza: si tiene tutto fino alla Nyquist più bassa
+  function resampleFir(h, fs1, fs2) {
+    const n2 = Math.round(h.length * fs2 / fs1), N1 = pow2(h.length * 2), N2 = pow2(n2 * 2);
+    const re = new Float64Array(N1), im = new Float64Array(N1); re.set(h); DSP_FFT(re, im, false);
+    const r2 = new Float64Array(N2), i2 = new Float64Array(N2), df1 = fs1 / N1, df2 = fs2 / N2, ny = Math.min(fs1, fs2) / 2;
+    for (let k = 0; k <= N2 / 2; k++) { const f = k * df2; if (f >= ny) break; const x = f / df1, j = Math.floor(x), t = x - j; const a = j, b = Math.min(N1 / 2, j + 1);
+      r2[k] = re[a] * (1 - t) + re[b] * t; i2[k] = im[a] * (1 - t) + im[b] * t; if (k > 0 && k < N2 / 2) { r2[N2 - k] = r2[k]; i2[N2 - k] = -i2[k]; } }
+    DSP_FFT(r2, i2, true); const sc = N2 / N1, o = new Float32Array(n2); for (let i = 0; i < n2; i++) o[i] = r2[i] * sc; return o;
+  }
+  function pow2(n) { let p = 1; while (p < n) p *= 2; return p; }
+  function DSP_FFT(re, im, inv) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]];[im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) { const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let j = 0; j < len / 2; j++) { const ur = re[i + j], ui = im[i + j], k = i + j + len / 2, vr = re[k] * cr - im[k] * ci, vi = re[k] * ci + im[k] * cr; re[i + j] = ur + vr; im[i + j] = ui + vi; re[k] = ur - vr; im[k] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
+  // zip senza compressione (i WAV sono già "pieni"): bastano intestazioni e CRC32
+  const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRCT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function makeZip(entries) {
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    for (const e of entries) {
+      const name = enc.encode(e.name), data = e.data instanceof Uint8Array ? e.data : new Uint8Array(e.data), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      cen.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length;
+    }
+    const csz = cen.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, csz, true); end.setUint32(16, off, true);
+    const all = parts.concat(cen, [new Uint8Array(end.buffer)]), out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0; for (const a of all) { out.set(a, p); p += a.length; } return out;
+  }
+  // pacchetto per la convoluzione di Roon: un WAV mono per canale e un .cfg per frequenza (44,1 e 48 kHz)
+  function roonZip(R, ks, info) {
+    const order = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => ks.includes(k)), enc = new TextEncoder(), entries = [], n = order.length;
+    for (const rate of [44100, 48000]) {
+      let cfg = `${rate} ${n} ${n} 0\n${order.map(() => 0).join(' ')}\n${order.map(() => 0).join(' ')}\n`;
+      order.forEach((k, i) => {
+        let h = fullFir(R.ch[k], R.fs, info.mode); if (rate !== R.fs) h = resampleFir(h, R.fs, rate);
+        const nm = `${LBL[k]}_${rate}.wav`; entries.push({ name: nm, data: new Uint8Array(wavEncode([h], rate)) });
+        cfg += `${nm}\n0\n${i}.0\n${i}.0\n`;
+      });
+      entries.push({ name: `RoomCurve_${rate}.cfg`, data: enc.encode(cfg.replace(/\n/g, '\r\n')) });
+    }
+    return makeZip(entries);
+  }
+
+  // Audyssey (.ady del MultEQ Editor): si modifica SOLO la curva obiettivo personalizzata dei canali, il resto del file resta com'è
+  const ADY_ID = { 0: ['FL'], 1: ['FR'], 2: ['C'], 3: ['SW1', 'SW'], 4: ['SLA', 'SL'], 5: ['SRA', 'SR'], 6: ['SBL'], 7: ['SBR'] };
+  function adyApply(text, R) {
+    const o = JSON.parse(text), list = o && o.detectedChannels;
+    if (!Array.isArray(list)) throw new Error('ady');
+    const G = (window.CinemaCal || {}).GRID, done = [];
+    for (const k of Object.keys(R.ch).map(Number)) {
+      const r = R.ch[k], ids = ADY_ID[k]; if (!ids || !r || !r.target || !G) continue;
+      const ch = list.find(c => ids.includes(String(c.commandId).toUpperCase())); if (!ch) continue;
+      const at = f => { let i = G.findIndex(x => x >= f); if (i < 0) i = G.length - 1; if (i < 1) i = 1; const a = G[i - 1], b = G[i], t = Math.max(0, Math.min(1, (Math.log(f) - Math.log(a)) / (Math.log(b) - Math.log(a)))); return r.target[i - 1] + (r.target[i] - r.target[i - 1]) * t; };
+      const ref = at(1000), pts = [], top = k === 3 ? 250 : 20000;
+      for (let f = k === 3 ? 10 : 20; f <= top * 1.001; f *= Math.pow(2, 1 / 3)) pts.push(f);
+      ch.customTargetCurvePoints = pts.map(f => { const g = at(f) - ref, gs = g.toFixed(3); return `{${f.toFixed(1)}, ${gs === '-0.000' ? '0.000' : gs}}`; });
+      done.push(ch.commandId);
+    }
+    if (!done.length) throw new Error('none');
+    return { text: /\n/.test(text.trim()) ? JSON.stringify(o, null, 2) : JSON.stringify(o), channels: done };
+  }
   async function exportFilters(R, info) {
     const fs = R.fs, ks = Object.keys(R.ch).map(Number).sort((a, b) => a - b), files = [], date = new Date().toLocaleString();
     const peqOf = k => info.mode === 'peq' ? R.ch[k].peq : info.peqAlt(k);
@@ -157,6 +246,9 @@
       files.push({ name: `miniDSP/96kHz/${LBL[k]}.txt`, text: miniDsp(p, 96000) });
     }
     files.push(...sigmaStudioFiles(R, info, ks, 'SigmaStudio'));
+    files.push(...peqGeneric(R, ks, peqOf, date));
+    const tc = targetCurveText(R, info); if (tc) files.push({ name: 'Curva obiettivo - Target curve.txt', text: tc });
+    files.push({ name: 'Roon/RoomCurve-Roon.zip', b64: abToB64(roonZip(R, ks, info).buffer) });
     // CamillaDSP
     let cdsp = `# RoomCurve - CamillaDSP (v4), ${date}\n# Completa la sezione devices con le tue schede / fill in devices for your sound cards.\n# I numeri dei canali seguono l'ordine dell'uscita / channel numbers follow the output order: ${order.map((k, i) => i + '=' + LBL[k]).join(', ')}\ndevices:\n  samplerate: ${fs}\n  chunksize: 4096\n  capture: {type: Stdin, channels: ${order.length}, format: F32_LE}\n  playback: {type: Stdout, channels: ${order.length}, format: F32_LE}\nfilters:\n`;
     for (const k of order) cdsp += `  rc_${LBL[k]}:\n    type: Conv\n    parameters:\n      type: Wav\n      filename: FIR/${LBL[k]}.wav\n`;
@@ -186,6 +278,9 @@ PEQ\\*.txt             Filtri parametrici nel formato di REW (in REW: EQ > Impor
 miniDSP\\48kHz, 96kHz  Coefficienti biquad per miniDSP (Advanced biquad programming), scegli la frequenza del tuo modello.
 SigmaStudio\\*.txt     Coefficienti biquad 5.23 per ADAU, un file per canale, alla frequenza di calibrazione. Inseriscili nei blocchi General (2nd order); non è un file progetto/XML.
 CamillaDSP.yml        Configurazione di esempio (convoluzione); completa la sezione devices.
+PEQ generico - generic\\  Filtri PEQ in .txt e .csv (canale, filtro, tipo, frequenza, guadagno, Q, livello, ritardo); il file "Excel IT" usa ; e la virgola.
+Roon\\RoomCurve-Roon.zip  Pacchetto pronto per Roon: Impostazioni DSP > Convoluzione > carica lo zip. Un WAV per canale e un .cfg per 44,1 e 48 kHz (per le altre frequenze lascia che Roon ricampioni).
+Curva obiettivo - Target curve.txt  La curva obiettivo usata (0 dB a 1 kHz), nel formato a punti che altri programmi di correzione accettano come curva personalizzata.
 Livelli e ritardi     Tabella da copiare a mano su processori o amplificatori.
 Nota: ${info.mode === 'peq' ? 'la calibrazione è in modo PEQ: i FIR sono la risposta degli stessi filtri.' : 'la calibrazione è in modo FIR: i file PEQ sono una versione approssimata con filtri parametrici.'}
 La gestione dei bassi (incrocio verso il sub) NON è dentro i FIR: impostala nel tuo processore o programma.
@@ -202,6 +297,9 @@ PEQ\\*.txt             Parametric filters in REW format (in REW: EQ > Import fil
 miniDSP\\48kHz, 96kHz  Biquad coefficients for miniDSP (Advanced biquad programming): pick your model's sample rate.
 SigmaStudio\\*.txt     ADAU 5.23 biquad coefficients, one file per channel, at the calibration sample rate. Enter them in General (2nd order) blocks; this is not a project/XML file.
 CamillaDSP.yml        Example configuration (convolution); fill in the devices section.
+PEQ generico - generic\\  PEQ filters as .txt and .csv (channel, filter, type, frequency, gain, Q, level, delay); the "Excel IT" file uses ; and decimal commas.
+Roon\\RoomCurve-Roon.zip  Ready-made Roon package: DSP settings > Convolution > load the zip. One WAV per channel and a .cfg for 44.1 and 48 kHz (let Roon resample other rates).
+Curva obiettivo - Target curve.txt  The target curve used (0 dB at 1 kHz), in the breakpoint format other room-correction programs accept as a custom curve.
 Levels and delays     Table to copy by hand into processors or AVRs.
 Note: ${info.mode === 'peq' ? 'the calibration is in PEQ mode: the FIRs are the response of the same filters.' : 'the calibration is in FIR mode: the PEQ files are an approximate parametric version.'}
 Bass management (crossover to the sub) is NOT inside the FIRs: set it in your processor or program.
@@ -300,5 +398,5 @@ The FIRs are at ${fs} Hz: if your program runs at another rate, let it resample 
     return items;
   }
 
-  window.RCRew = { wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
+  window.RCRew = { adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
 })();

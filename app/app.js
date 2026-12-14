@@ -543,7 +543,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
    await X.saveBlob('misure.json','');clearTimeout(svT);await X.saveCfg(JSON.stringify({lang:D.lang,seenVer:D.seenVer,seenUi:true}));toast('Fatto: il programma riparte da capo');setTimeout(()=>location.reload(),900);break}
   case'cfg-bk':if(X.restoreCfg)X.restoreCfg();else toast('Disponibile solo nel programma installato');break;
   case'cfg-exp':{const ok=await X.saveText('roomcurve-configurazione.json',JSON.stringify(D,null,1));if(ok)toast('Configurazione esportata');break}
-  case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
+  case'ady-go':if(window.__calAdy)await window.__calAdy();break;
+case'pr-exp':{const m=$('#modal');$('#mbox').innerHTML=`<h3>Esporta preset RoomCurve</h3><p class="note">Un file <b>.roomcurve</b> con filtri salvati, curve obiettivo e impostazioni: lo apri su un altro PC con «Importa preset». Scheda audio e microfono non vengono copiati.</p><label class="row"><input type="checkbox" id="prM" checked> Includi le misure (file più grande, permette di ricalcolare sull'altro PC)</label><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-a="pr-exp-go">Esporta…</button></div>`;m.hidden=false;break}
+case'pr-exp-go':{const wm=$('#prM')&&$('#prM').checked;$('#modal').hidden=true;let ver='';try{ver=(await X.appInfo()).version}catch(e){}
+ const M=wm&&window.__calM?window.__calM():null,o=RCPreset.build(D,M,{withMeasures:!!M,version:ver});
+ const ok=await X.saveText('preset.roomcurve',JSON.stringify(o));if(ok)toast('Preset esportato');break}
+case'pr-imp':{const f=await X.openText(['roomcurve','json']);if(!f)break;let P;try{P=RCPreset.parse(f.text)}catch(e){toast('Non è un preset di RoomCurve');break}
+ window.__prP=P;const s=RCPreset.summary(D,P),m=$('#modal');
+ $('#mbox').innerHTML=`<h3>Importa preset</h3><p class="note">${esc(f.name)}${s.app?' · RoomCurve '+esc(s.app):''}${s.date?' · '+esc(s.date.slice(0,10)):''}</p><ul class="newsl"><li>${s.presets} filtri salvati: ${s.added} nuovi, ${s.replaced} sostituiti (${s.names.map(esc).join(', ')})</li><li>Impianto ${esc(s.layout||'')}${s.layoutDiffers?' <b>(diverso dal tuo: verrà cambiato)</b>':''}</li><li>Curva obiettivo e impostazioni di calibrazione</li>${s.measures?'<li><label><input type="checkbox" id="prIM"> Sostituisci anche le misure con quelle del file</label></li>':''}<li>Scheda audio, motore e microfono di questo PC <b>non cambiano</b></li></ul><p class="note">Prima di importare viene salvata una copia di sicurezza della configurazione attuale.</p><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-a="pr-imp-go">Importa</button></div>`;m.hidden=false;break}
+case'pr-imp-go':{const P=window.__prP;if(!P)break;const wm=$('#prIM')&&$('#prIM').checked;$('#modal').hidden=true;
+ try{X.backupCfg&&await X.backupCfg('prima-del-preset')}catch(e){}
+ const r=RCPreset.apply(D,P,{withMeasures:wm});D=merge(r.D);save();if(r.M&&window.__calSetM)await window.__calSetM(r.M);await applyDSP();window.__renderDsp&&window.__renderDsp();window.__prP=null;window.__calRefresh&&window.__calRefresh();renderShell&&renderShell();toast('Preset importato');break}
+case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
   case'upd':{if(UPD)X.openUrl(UPD.url);break}
   case'upd-get':updDownload(false);break;
   case'upd-inst':updInstall();break;
