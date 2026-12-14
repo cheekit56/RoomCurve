@@ -276,7 +276,8 @@ function renderStatus(){if(!D)return;remotePush();queueMicrotask(()=>document.qu
  const pb=PROFILES.map(([k,l])=>`<button data-a="prof" data-v="${k}" class="${(D.profile||'film')===k?'act':''}">${l}</button>`).join('');
  if($('#prof').innerHTML!==pb)$('#prof').innerHTML=pb;if($('#profRow').innerHTML!==pb)$('#profRow').innerHTML=pb;
  const ab=$('#bAB'),ao=abOff();ab.classList.toggle('before',!D.dsp.on);
- ab.innerHTML=D.dsp.on?'Dopo<small>con la correzione</small>':'Prima<small>senza correzione'+(ao?' · '+ao.toFixed(1)+' dB':'')+'</small>';
+ // il testo si riscrive solo se cambia: riscriverlo a ogni aggiornamento dello stato faceva perdere i clic (premuto su un testo, rilasciato su quello nuovo)
+ {const h=D.dsp.on?'Dopo<small>con la correzione</small>':'Prima<small>senza correzione'+(ao?' · '+ao.toFixed(1)+' dB':'')+'</small>';if(ab.__h!==h){ab.__h=h;ab.innerHTML=h}}
  document.body.classList.toggle('simple',D.ui!=='expert');{const a=$('#swS'),b=$('#swE');if(a){a.classList.toggle('act',D.ui!=='expert');b.classList.toggle('act',D.ui==='expert')}}
  renderSum();renderGuide();renderTones();renderVlc();window.__refBox&&window.__refBox();
  $('#onair').className='led'+(r?(D.dsp.on?' ok':''):'');

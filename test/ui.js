@@ -383,6 +383,27 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5h) Prima/Dopo: il clic sul testo funziona anche mentre lo stato si aggiorna');
+  {
+    const { pg, errs } = await open('it');
+    const r = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)), D = window.__app.D, on0 = D.dsp.on;
+      const b = document.getElementById('bAB'), small = b.querySelector('small');
+      const t = setInterval(() => window.__on && window.__on.engine && window.__on.engine({ ev: 'meters', inp: [0, 0], outp: [0, 0] }), 20);
+      const rc = small.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y })); await w(80);
+      const hit2 = document.elementFromPoint(x, y);
+      hit2.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y }));
+      hit2.click(); await w(200); clearInterval(t);
+      return { same: hit === hit2, isBtn: hit === b, changed: D.dsp.on !== on0 };
+    });
+    ok(r.isBtn && r.same, 'Prima/Dopo: il clic sulla scritta piccola arriva al pulsante (' + JSON.stringify(r) + ')');
+    ok(r.changed, 'Prima/Dopo: il clic cambia davvero');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
