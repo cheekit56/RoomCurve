@@ -13,6 +13,12 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - **Microphone verification measures before and after at the same point**: first with the correction off,
   then on, with the same calculation, and shows both scores.
 - Fix: "Verify with the microphone" stopped immediately with an internal error since 3.6.0.
+- **Gentle is now a touch-up for already tuned systems**: it only cuts peaks (the reference is the speakers'
+  own trend with the room peaks removed, so a real 5 dB peak is cut by ~4 dB instead of 2, while a flat
+  system is left almost untouched) and leaves levels, delays and the sub as they are. Large differences
+  (over 1 dB or 0.2 ms) are listed and corrected only with "Correct these too".
+- **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
+  mode Gentle was the same as Normal and could boost).
 
 ## 3.9.3 TEST — 2026-12-14 (pre-release)
 First fixes from the full audio audit.

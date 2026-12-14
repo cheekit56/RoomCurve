@@ -422,6 +422,10 @@ function compute(only){
  if(c.linkLR!==false&&avg[0]&&avg[1]){const a0=avg[0],a1=avg[1];avg[0]=a0.map((v,i)=>{const w=Math.min(1,Math.max(0,Math.log2(GRID[i]/200)*2+0.5));return v*(1-w)+(a0[i]+a1[i])/2*w});avg[1]=a1.map((v,i)=>{const w=Math.min(1,Math.max(0,Math.log2(GRID[i]/200)*2+0.5));return v*(1-w)+(a0[i]+a1[i])/2*w})}
  const delay={};for(const k of chs)delay[k]=arr[k]!=null?Math.max(0,(amax-arr[k])*1000):0;
  if(c.lrSame&&arr[0]!=null&&arr[1]!=null){const m=(delay[0]+delay[1])/2;delay[0]=delay[1]=m}
+ // «Delicata» = ritocco per un impianto già tarato: livelli, ritardi e sub restano come sono; le differenze grandi
+ // (oltre 1 dB, 0,2 ms) si mostrano e si correggono solo se l'utente lo chiede (c.softFixBig)
+ const soft=c.intensity==='soft',softBig=[];
+ if(soft)for(const k of chs){if(k===3)continue;if(delay[k]>0.2){softBig.push({k,kind:'delay',v:Math.round(delay[k]*100)/100});if(!c.softFixBig)delay[k]=0}else delay[k]=0}
  // più subwoofer e bassi attivi (come Dirac ART): l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
  let art=null;const subPos=p=>p&&p.ch[3];
@@ -449,11 +453,14 @@ function compute(only){
   sub=CAL.alignSubMulti(L,{fs,xover:typeof x0==='number'?x0:90,bm:typeof x0==='number'});
   // ritocco a mano attorno all'incrocio (come Bass Control di Dirac): ritardo in più o in meno e polarità
   if(+c.subNudge||c.subFlip){sub={...sub,auto:{delayMs:sub.delayMs,invert:sub.invert},delayMs:sub.delayMs+(+c.subNudge||0),invert:c.subFlip?!sub.invert:sub.invert}}
+  // con «Delicata» e l'incrocio fatto da un altro apparecchio, anche il sub resta com'è (salvo differenze grandi)
+  if(soft&&!c.bm.on&&!(+c.subNudge||c.subFlip)){const bigS=Math.abs(sub.delayMs)>0.5||sub.invert;if(bigS)softBig.push({k:3,kind:'sub',v:sub.delayMs,inv:sub.invert});if(!bigS||!c.softFixBig)sub={...sub,delayMs:0,invert:false}}
   delay[3]=(delay[0]||0)+sub.delayMs;const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
  for(const k of chs){
   if(only&&!only.includes(k)&&out.ch[k])continue;
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
-  const trim=clamp((isSub?ref+(+c.subOffset||0):ref)-lvl(k),-15,15);
+  let trim=clamp((isSub?ref+(+c.subOffset||0):ref)-lvl(k),-15,15);
+  if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
   const it=INTENS[c.intensity]||INTENS.normal;
   const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:(+c.maxBoost||0)+it.boost,maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
   if(c.mode==='peq'&&!isSub&&!rg.fixed&&!it.full)opts.fmax=Math.min(opts.fmax,(+c.limit||500)*1.2);
@@ -494,7 +501,7 @@ function compute(only){
   for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(-x)} dB più bassa delle altre casse. Controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(x)} dB più alta delle altre casse. Controlla le impostazioni del processore o dell'amplificatore.`)}}
  for(const q of out.pol||[])out.warn.push(`${A.LBL[q.k]}: sembra collegata al contrario (+ e − invertiti) in ${q.opp} punti su ${q.n}. Controlla i cavi della cassa o dell'amplificatore; se è voluto, puoi invertirla in DSP.`);
- out.sub=sub;out.art=art;out.mode=c.mode;return out}
+ out.sub=sub;out.art=art;out.mode=c.mode;out.softBig=soft?softBig:null;return out}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
 
 /* ---------- misure importate da REW ---------- */
@@ -779,10 +786,15 @@ function wFil(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <h3>Curva</h3><div class="wzseg wrap">${Q.map(([k,l])=>`<button data-c="wbase" data-v="${k}" class="${grp.base===k?'act':''}">${l}</button>`).join('')}</div>
   <select class="xp" data-v="base" id="wzBase" aria-label="Altre curve">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
   <h3>Canali</h3><div class="wzgrp">${gl.map(g=>`<button class="${g.id===selG?'act':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>
-  <h3>Quanto correggere</h3><div class="wzseg">${[['soft','Delicata'],['normal','Normale'],['strong','Decisa']].map(([k,l])=>`<button data-c="wint" data-v="${k}" class="${(c.intensity||'normal')===k?'act':''}" title="${{soft:'Segue il suono naturale delle casse e taglia solo i picchi',normal:'Segue la curva fino al limite, aumenti al massimo di 2 dB',strong:'Corregge tutta la banda, come le versioni di prima'}[k]}">${l}</button>`).join('')}</div>
+  <h3>Quanto correggere</h3><div class="wzseg">${[['soft','Delicata'],['normal','Normale'],['strong','Decisa']].map(([k,l])=>`<button data-c="wint" data-v="${k}" class="${(c.intensity||'normal')===k?'act':''}" title="${{soft:'Ritocco per un impianto già tarato: taglia solo i picchi e lascia livelli e ritardi come sono',normal:'Segue la curva fino al limite, aumenti al massimo di 2 dB',strong:'Corregge tutta la banda, come le versioni di prima'}[k]}">${l}</button>`).join('')}</div>
   ${(c.intensity||'normal')!=='strong'?`<label class="wzlim">Correggi fino a <select data-v="wlim">${[[300,'300 Hz'],[500,'500 Hz'],[1000,'1000 Hz'],[20000,'tutta la banda']].map(([v,l])=>`<option value="${v}"${(+c.limit||500)===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
-  ${lrCheck()}
+  ${softNote()}${lrCheck()}
   ${!(c.mics[0]&&c.mics[0].pts)?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}</div></div>`}
+// «Delicata»: livelli e ritardi lasciati come sono; elenco delle differenze grandi con la scelta di correggerle
+function softNote(){const c=C();if(c.intensity!=='soft'||!R||!R.softBig)return'';const B=R.softBig;
+ const tx=x=>x.kind==='level'?`${A.LBL[x.k]} ${x.v>0?'+':''}${String(x.v).replace('.',',')} dB`:x.kind==='delay'?`${A.LBL[x.k]} ${String(x.v).replace('.',',')} ms`:`Sub ${x.inv?'polarità invertita, ':''}${String(Math.round(x.v*10)/10).replace('.',',')} ms`;
+ if(!B.length)return'<p class="wzline">Livelli e ritardi restano come sono: le differenze misurate sono piccole (sotto 1 dB e 0,2 ms).</p>';
+ return`<p class="wzline${c.softFixBig?'':' bad'}">${c.softFixBig?'Corrette anche le differenze grandi':'Livelli e ritardi restano come sono, ma ci sono differenze grandi'}: ${B.map(tx).join(' · ')}</p><button class="sm" data-c="softbig">${c.softFixBig?'Lasciale come sono':'Correggi anche queste'}</button>`}
 // controllo del centro: differenza di ritardo L/R (se il punto 1 non era al centro, i ritardi spostano l'immagine)
 function lrCheck(){const c=C();if(!R||!R.ch[0]||!R.ch[1])return'';const d=Math.abs((R.ch[0].delay||0)-(R.ch[1].delay||0)),cm=Math.round(d*34.3);
  const bad=d>0.15&&!c.lrSame;
@@ -1239,6 +1251,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'delpt':if(selPt==null||!M)return;if(!confirmed(t))return;M.positions[selPt]=null;await saveM();R=null;c.cur=selPt;msg=`Punto ${selPt+1} cancellato: misuralo di nuovo.`;selPt=null;break;
   case'mccen':mcOpen();return;
   case'wint':c.intensity=t.dataset.v;A.save();R=null;msg='Ricalcolo…';render();return;
+  case'softbig':c.softFixBig=!c.softFixBig;A.save();R=null;render();return;
   case'lrsame':c.lrSame=!c.lrSame;A.save();R=null;msg='Ricalcolo…';render();return;
   case'meas':{const T=+c.timer||0;if(T&&!busy){busy=true;for(let s=T;s>0;s--){const m=$('#cMsg');if(m)m.textContent=`La misura parte tra ${s} s…`;await sleep(1000)}busy=false}measure(selPt!=null&&M&&M.positions[selPt]&&wz()?selPt:c.cur);return}
   case'wout':{const d=((A.E&&A.E.devs)||[]).find(x=>x.id===t.dataset.id);A.D.eng.out=t.dataset.id;A.D.eng.outName=d?d.name:'';A.save();if(A.renderDevs)A.renderDevs();if(A.E&&A.E.running&&A.startEngine)A.startEngine();break}
@@ -1376,7 +1389,7 @@ window.__calAdy=async()=>{document.getElementById('modal').hidden=true;const r=R
    let o;try{o=window.RCRew.adyApply(f.text,r)}catch(err){A.toast(err.message==='none'?'Nel file non ci sono canali che corrispondono ai tuoi':'Non è un file .ady valido');return}
    const ok=await A.X.saveText(f.name.replace(/\.ady$/i,'')+'-RoomCurve.ady',o.text);if(ok)A.toast('Curva scritta per '+o.channels.join(', '));};
 window.__calM=()=>M;window.__calSetM=async m=>{M=m;R=null;await saveM();render()};
-window.__calR=()=>{if(!R&&M&&A.D){ensure();R=compute()}return R};
+window.__calR=fresh=>{if(fresh)R=null;if(!R&&M&&A.D){ensure();R=compute()}return R};
 window.__calData=k=>{if(!M||!measured().length||!A.D)return null;ensure();if(!R)R=compute();return R&&R.ch[k]?{meas:R.ch[k].meas,target:R.ch[k].target}:null};
 const prevRouted=window.__routed;window.__routed=v=>{if(v==='calibrazione')render();else{stopLevel();if(!busy)closeMics();clearInterval(meterT)}prevRouted&&prevRouted(v)};
 window.addEventListener('resize',()=>{if(location.hash==='#calibrazione'&&C().step==='mis')drawMeas();if(location.hash==='#calibrazione'&&C().step==='fil'){drawFil();drawAll();drawBass();if(view.time)drawTime()}});

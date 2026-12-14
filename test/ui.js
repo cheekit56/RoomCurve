@@ -207,6 +207,12 @@ function serve(meas) {
     ok(peq.filter(f => f.g > 0).every(f => f.q <= 3), 'gli aumenti sono larghi (Q ≤ 3)');
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    const sf = await pg.evaluate(() => { const c = window.__app.D.calib, old = c.intensity; c.intensity = 'soft'; c.softFixBig = false; const R1 = window.__calR(true);
+      const big = new Set((R1.softBig || []).filter(x => x.kind === 'level').map(x => x.k)), md = Object.entries(R1.ch).filter(([k]) => k !== '3').map(([, r]) => r.delay), allKept = Object.values(R1.ch).every(r => r.trim === 0) && Math.max(...md) - Math.min(...md) < 1e-9;
+      c.softFixBig = true; const R2 = window.__calR(true); const fixed = [...big].every(k => R2.ch[k].trim !== 0);
+      c.intensity = old; c.softFixBig = false; window.__calR(true); return { allKept, fixed, n: big.size, list: !!R1.softBig, dbg: JSON.stringify(Object.entries(R1.ch).map(([k, r]) => [k, r.trim, r.delay])) + ' big ' + JSON.stringify(R1.softBig) }; });
+    ok(sf.list && sf.allKept, '«Delicata»: livelli e ritardi restano come sono (stesso ritardo per tutte le casse)' + (sf.allKept ? '' : ' ' + sf.dbg));
+    ok(sf.fixed, `«Delicata»: con «Correggi anche queste» le differenze grandi (${sf.n}) si correggono`);
     const hon = await pg.evaluate(() => { const R = window.__calR(); return Object.values(R.ch).every(r => !r.corr || r.pred.every((v, i) => Math.abs(v - (r.meas[i] + r.corr[i])) < 1e-9)); });
     ok(hon, 'voto onesto: il «dopo» è la stessa misura del «prima» più la correzione (stessa lisciatura)');
     await pg.evaluate(() => { window.__app.D.calib.classic = false; window.__calGo('esp'); window.__calRefresh && window.__calRefresh(); }); await pg.waitForTimeout(1500);

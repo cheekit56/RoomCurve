@@ -491,6 +491,26 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(!/Catmull-Rom/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8')), 'il motore non usa più l\'interpolazione cubica');
 }
 
+{
+  console.log('«Delicata» = ritocco: picchi tagliati, niente aumenti, anche con la PEQ');
+  const CALd = require('../app/calmath.js'), G = CALd.GRID, at = (a, f) => a[G.findIndex(x => x >= f)];
+  const peak = G.map(f => (f < 150 ? 2 : 0) + 5 * Math.exp(-0.5 * (Math.log2(f / 55) / 0.08) ** 2));
+  const nb = CALd.naturalCurve(peak);
+  ok(at(peak, 55) - at(nb, 55) > 4.5 && Math.abs(at(nb, 40) - 2) < 0.3, `curva naturale senza picchi: il picco di 5 dB a 55 Hz resta sopra (${(at(peak, 55) - at(nb, 55)).toFixed(1)} dB), la base segue le casse`);
+  let sd = 3; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; }, rip = CALd.smooth(G.map(() => rnd() * 4), 12), nr = CALd.naturalCurve(rip);
+  ok(Math.max(...rip.map((v, i) => G[i] < 500 ? v - nr[i] - 1 : 0)) < 0.8, 'impianto già piatto (±1,4 dB): con la zona morta quasi nessun taglio');
+  const tgt = [{ f: 20, db: 3 }, { f: 120, db: 1.8 }, { f: 500, db: 0 }, { f: 20000, db: -2 }], base = { custom: tgt, fs: 48000, maxBoost: 2, maxCut: 12, maxFilters: 12, limit: 500, deadband: 1 };
+  const dip = peak.map((v, i) => v - 4 * Math.exp(-0.5 * (Math.log2(G[i] / 90) / 0.5) ** 2));
+  const pn = CALd.autoPEQ(dip, { ...base, natural: true }), pr = CALd.autoPEQ(dip, base);
+  ok(pn.filters.length > 0 && pn.filters.every(f => f.g < 0), `PEQ «Delicata»: solo tagli (${pn.filters.map(f => f.f + ' Hz ' + f.g + ' dB').join(', ')})`);
+  ok(pr.filters.some(f => f.g > 0), 'PEQ «Normale»: può anche alzare un avvallamento largo (diversa dalla Delicata)');
+  ok(pn.filters.concat(pr.filters).every(f => f.f <= 600), 'PEQ: nessun filtro oltre il limite della correzione (500 Hz)');
+  const flat = G.map(f => 0.8 * Math.sin(Math.log2(f) * 7));
+  ok(CALd.autoPEQ(flat, { ...base, custom: [{ f: 20, db: 0 }, { f: 20000, db: 0 }] }).filters.length === 0, 'PEQ: scarti sotto la zona morta (±0,8 dB) non si toccano');
+  const fn = CALd.designFIR(peak, { ...base, taps: 8192, natural: true }), cut = -Math.min(...fn.correction);
+  ok(cut > 3 && Math.max(...fn.correction) <= 1e-9, `FIR «Delicata»: picco di 5 dB tagliato di ${cut.toFixed(1)} dB (prima 2,1), nessun aumento`);
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];

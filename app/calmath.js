@@ -232,14 +232,24 @@
     return interpLog(pts.slice().sort((a, b) => a[0] - b[0]), f);
   }
 
+  /* ---------- curva naturale delle casse (per «Delicata») ----------
+     Media in dB su un'ottava, poi si tolgono i pezzi che sporgono sopra e si rifà la media (4 volte): resta l'andamento
+     delle casse senza i picchi della stanza. Così un picco vero si taglia quasi tutto (5 dB -> ~4 dB di taglio) mentre
+     un impianto già piatto resta com'è (ondulazione di ±1,4 dB -> al massimo 0,6 dB di taglio). */
+  function smoothDb(m, frac) { const w = Math.max(1, Math.round(48 / frac / 2)); return m.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(m.length - 1, i + w); j++) { s += m[j]; n++; } return s / n; }); }
+  function naturalCurve(m) { let b = smoothDb(m, 1); for (let it = 0; it < 4; it++) b = smoothDb(m.map((v, i) => Math.min(v, b[i])), 1); return b; }
+
   /* ---------- EQ parametrica automatica ---------- */
   function autoPEQ(meas, opts) {
-    const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 12;
+    const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxCut = opts.maxCut ?? 12;
     const sm = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6);
+    // «Delicata» (natural): come con i FIR, si segue l'andamento delle casse e si tagliano solo i picchi (niente aumenti)
+    const nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null, maxBoost = nat ? 0 : (opts.maxBoost ?? 3);
+    const tol = Math.max(opts.tol || 1, opts.deadband || 0);
     const tgt = GRID.map(f => target(opts.target, opts.custom, f));
     const ref = opts.isSub ? [40, 100] : [300, 2000];
     const off = bandMean(sm, ref[0], ref[1]) - bandMean(tgt, ref[0], ref[1]);
-    const T = tgt.map(v => v + off);
+    const T0 = tgt.map(v => v + off), T = nat || T0;
     // limiti naturali del diffusore: niente correzione dove il diffusore non arriva
     let lo = opts.fmin || 20, hi = opts.fmax || 20000;
     if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
@@ -248,6 +258,7 @@
       // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
       for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
     } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
+    if (!opts.isSub && opts.limit && opts.limit < 20000) hi = Math.min(hi, opts.limit * 1.2);   // limite della correzione
     const inR = GRID.map(f => f >= lo && f <= hi);
     const filters = [];
     const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return sm.map((v, i) => v + h[i] - T[i]); };
@@ -255,8 +266,8 @@
     for (let it = 0; it < maxF; it++) {
       const e = err();
       let bi = -1, bv = 0;
-      e.forEach((v, i) => { if (!inR[i]) return; const w = v > 0 ? v : v * 0.6; if (Math.abs(w) > Math.abs(bv)) { bv = w; bi = i; } });
-      if (bi < 0 || Math.abs(e[bi]) < (opts.tol || 1)) break;
+      e.forEach((v, i) => { if (!inR[i] || (maxBoost <= 0 && v < 0)) return; const w = v > 0 ? v : v * 0.6; if (Math.abs(w) > Math.abs(bv)) { bv = w; bi = i; } });
+      if (bi < 0 || Math.abs(e[bi]) < tol) break;
       const sgn = Math.sign(e[bi]), half = Math.abs(e[bi]) / 2;
       let a = bi, b = bi; while (a > 0 && sgn * e[a] > half) a--; while (b < GRID.length - 1 && sgn * e[b] > half) b++;
       const bw = Math.max(1 / 24, (b - a) / 48);
@@ -280,13 +291,13 @@
     }
     filters.forEach(x => { x.f = Math.round(x.f * 10) / 10; x.g = Math.round(x.g * 10) / 10; x.q = Math.round(x.q * 100) / 100; });
     const pred = DSP.peqResponse(filters, GRID, fs).map((v, i) => sm[i] + v);
-    return { filters, target: T, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
+    return { filters, target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
   }
 
   /* ---------- FIR a fase minima per la correzione ---------- */
   function designFIR(meas, opts) {
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
-    const peq = autoPEQ(meas, { ...opts, maxFilters: 0 });
+    const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e tende
     const lo = peq.range[0], hi = peq.range[1];
     const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
     // per gli aumenti conta la risposta lisciata a 1/2 ottava (media di potenza): un buco stretto (cancellazione, riflessione
@@ -296,7 +307,7 @@
     // limite della correzione (di serie 500 Hz): sopra, il suono è soprattutto quello della cassa e del punto del microfono,
     // non della stanza, quindi non si tocca (sfumatura di mezza ottava). Zona morta: gli scarti piccoli restano come sono.
     // «natural»: invece della curva obiettivo segue l'andamento della cassa stessa (misura lisciata a 1 ottava) e taglia solo i picchi.
-    const lim = opts.isSub ? 20000 : (opts.limit || 20000), dz = opts.deadband ?? 1, nat = opts.natural && !opts.isSub ? smooth(meas, 1) : null;
+    const lim = opts.isSub ? 20000 : (opts.limit || 20000), dz = opts.deadband ?? 1, nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null;
     const C = GRID.map((f, i) => {
       let want = (nat ? nat[i] : peq.target[i]) - sm[i];
       if (nat) want = Math.min(0, want);
@@ -1035,7 +1046,7 @@
     return out;
   }
 
-  const api = { makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
