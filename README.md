@@ -1,10 +1,11 @@
 # RoomCurve
 
 **Free, open-source room correction for home theaters, hi-fi and recording studios (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
+Created by Alessandro Orlandini and Mauro Ottonello.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
-<p align="center"><img src="docs/img/en-curve.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-semplice.jpg" width="49%" alt="Main screen: correction running, listening profiles and room score from 78 to 99"></p>
-<p align="center"><sub>Left: measurement (thin) and after correction (thick) against the target curve. Right: main screen, room score 78 → 99.</sub></p>
+<p align="center"><img src="docs/img/en-nuovo-curva.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-nuovo-microfono.jpg" width="49%" alt="New guided interface: microphone step"></p>
+<p align="center"><sub>New guided interface (test 3.9.0). Left: curve step, before (thin) and after (thick) against the target, room score 64 → 93. Right: microphone step.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -14,6 +15,12 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 💬 **Questions and ideas / Domande e idee: [GitHub Discussions](../../discussions)**  
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
+
+> 🧪 **Test version 3.9.0 — new guided interface** (full-screen 7-step calibration, light theme,
+> microphone centering). It is **not a complete version**: we publish it so you can try it and tell us
+> what you think. [Download the test](https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.9.0) ·
+> the links below install the latest complete version (3.8.4).
+> *Versione di prova 3.9.0 con la nuova interfaccia guidata: non è completa, provala e dicci cosa ne pensi.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
