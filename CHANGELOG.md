@@ -3,6 +3,17 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## Next (in progress)
+- **Honest room score — the numbers go down, on purpose.** Until now the "after" score was computed on a
+  more heavily smoothed curve (1/6 octave) than the "before" (1/12 octave): smoothing alone made the
+  score rise. On a rough test room it went from 73 to 82 with **no correction at all**, and to 87 with
+  the real correction: about two thirds of the improvement shown came from smoothing. Now "before" and
+  "after" are the same measurement with the same smoothing, plus the correction, so the improvement shown
+  is only what the correction really does. Expect lower "after" numbers than before.
+- **Microphone verification measures before and after at the same point**: first with the correction off,
+  then on, with the same calculation, and shows both scores.
+- Fix: "Verify with the microphone" stopped immediately with an internal error since 3.6.0.
+
 ## 3.9.3 TEST — 2026-12-14 (pre-release)
 First fixes from the full audio audit.
 - **Windows engine, treble**: the adaptive resampler between the virtual cable and the real sound card

@@ -152,32 +152,42 @@ async function verify(){
  if(!A.D.dsp.on){A.toast('La correzione è spenta: riaccendila per verificarla');return}
  stopLevel();busy=true;cancel=false;const c=C();let TC=null;
  try{
-  await openMics();const AC=A.AC,fs=AC.sampleRate,chs=only!=null?[only]:chans();
+  await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();
   TC=new AudioContext({latencyHint:'playback',sampleRate:fs});const ok=await A.sinkCtx(TC,A.D.eng.inName);
   if(!ok)throw new Error('non trovo la scheda virtuale ('+(A.D.eng.inName||'CABLE Input')+')');
   const n=TC.destination.channelCount;if(chs.some(k=>A.wch(TC,k)>=n))throw new Error('la scheda virtuale ha solo '+n+' canali: impostala in 5.1 o 7.1');
   try{TC.destination.channelInterpretation='discrete'}catch(e){}
   const mer=TC.createChannelMerger(n);mer.connect(TC.destination);await TC.resume();
   const sweep=(C().sig==='pink'?CAL.makePink:CAL.makeSweep)(fs,SWEEP_T),sb=TC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
-  const recs=recordAll();await sleep(400);
-  const off=AC.currentTime-TC.currentTime,t0=TC.currentTime+0.4,starts=[],g0=Math.pow(10,c.level/20);
-  chs.forEach((k,i)=>{const s=TC.createBufferSource();s.buffer=sb;const g=TC.createGain();g.gain.value=g0;s.connect(g);g.connect(mer,0,A.wch(TC,k));const t=t0+i*(SWEEP_T+GAP);s.start(t);starts.push(t+off)});
-  const end=starts[starts.length-1]+SWEEP_T+GAP+0.3;
-  while(AC.currentTime<end){if(cancel)break;const i=clamp(Math.floor((AC.currentTime-starts[0])/(SWEEP_T+GAP)),0,chs.length-1);msg=`Verifica: misuro ${NAMES[chs[i]]} con la correzione attiva…`;paintFil();await sleep(150)}
-  const outs=recs.map(r=>r.stop());if(cancel){msg='Verifica annullata';return}
-  const {data,first}=outs[0],cal=c.mics[0].pts,v={date:new Date().toISOString(),pt:0,vol:A.D.vol||0,ch:{}};
-  for(const [i,k] of chs.entries()){const sf=Math.round(starts[i]*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
-   const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);
-   let nn=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){nn+=ir[j]*ir[j];cnt++}
-   const snr=20*Math.log10(o.amp/Math.sqrt(nn/Math.max(1,cnt)+1e-30));
-   const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002)));
-   v.ch[k]={mag:r3(res.mag.map((x,j)=>x-c.level-(A.D.vol||0)-(cal?CAL.interpLog(cal,GRID[j]):0))),snr:Math.round(snr)}}
-  // voto misurato: la risposta vera al punto 1, con la correzione attiva, confrontata con la curva obiettivo
-  R=R||compute();if(R){const Rm={ch:{}};for(const k of Object.keys(v.ch)){const r=R.ch[k];if(r&&r.target)Rm.ch[k]={meas:r.meas,target:r.target,pred:CAL.smooth(v.ch[k].mag,12),range:r.range,trim:r.trim,delay:r.delay}}
-   const sm=CAL.summary(Rm);if(sm){v.score=sm.scoreAfter;const D=A.D,p=A.curPreset();if(p.calib)p.calib.measured={score:v.score,date:v.date};D.history.push({date:v.date,kind:'ver',score:v.score,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60);A.save()}}
+  const cal=c.mics[0].pts;
+  // una passata: ogni cassa una volta, risposta al punto del microfono
+  const pass=async what=>{const recs=recordAll();await sleep(400);
+   const off=AC.currentTime-TC.currentTime,t0=TC.currentTime+0.4,starts=[],g0=Math.pow(10,c.level/20);
+   chs.forEach((k,i)=>{const s=TC.createBufferSource();s.buffer=sb;const g=TC.createGain();g.gain.value=g0;s.connect(g);g.connect(mer,0,A.wch(TC,k));const t=t0+i*(SWEEP_T+GAP);s.start(t);starts.push(t+off)});
+   const end=starts[starts.length-1]+SWEEP_T+GAP+0.3;
+   while(AC.currentTime<end){if(cancel)break;const i=clamp(Math.floor((AC.currentTime-starts[0])/(SWEEP_T+GAP)),0,chs.length-1);msg=`Verifica (${what}): misuro ${NAMES[chs[i]]}…`;paintFil();await sleep(150)}
+   const outs=recs.map(r=>r.stop());if(cancel)return null;
+   const {data,first}=outs[0],ch={};
+   for(const [i,k] of chs.entries()){const sf=Math.round(starts[i]*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+    const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);
+    let nn=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){nn+=ir[j]*ir[j];cnt++}
+    const snr=20*Math.log10(o.amp/Math.sqrt(nn/Math.max(1,cnt)+1e-30));
+    const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002)));
+    ch[k]={mag:r3(res.mag.map((x,j)=>x-c.level-(A.D.vol||0)-(cal?CAL.interpLog(cal,GRID[j]):0))),snr:Math.round(snr)}}
+   return ch};
+  // prima senza correzione e poi con la correzione, nello stesso punto e con lo stesso calcolo: il confronto è alla pari
+  // (prima il voto misurato «dopo» si confrontava con un «prima» calcolato sulla media dei punti)
+  A.D.dsp.on=false;await A.applyDSP();await sleep(700);
+  let chB;try{chB=await pass('senza correzione')}finally{A.D.dsp.on=true;await A.applyDSP()}
+  if(!chB){msg='Verifica annullata';return}
+  await sleep(700);
+  const chA=await pass('con la correzione');if(!chA){msg='Verifica annullata';return}
+  const v={date:new Date().toISOString(),pt:0,vol:A.D.vol||0,ch:chA,before:chB};
+  R=R||compute();if(R){const Rm={ch:{}};for(const k of Object.keys(chA)){const r=R.ch[k];if(r&&r.target&&chB[k])Rm.ch[k]={meas:CAL.smooth(chB[k].mag,12),target:r.target,pred:CAL.smooth(chA[k].mag,12),range:r.range,trim:r.trim,delay:r.delay}}
+   const sm=CAL.summary(Rm);if(sm){v.score=sm.scoreAfter;v.scoreBefore=sm.scoreBefore;const D=A.D,p=A.curPreset();if(p.calib)p.calib.measured={score:v.score,before:v.scoreBefore,date:v.date};D.history.push({date:v.date,kind:'ver',score:v.score,before:v.scoreBefore,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60);A.save()}}
   M.verify=v;await saveM();av.what='ver';av.pt='0';
-  const weak=chs.filter(k=>v.ch[k].snr<25).map(k=>A.LBL[k]);
-  msg=(v.score!=null?'Voto misurato: '+v.score+' su 100. ':'')+(weak.length?'Verifica fatta, ma segnale debole su '+weak.join(', ')+': controlla volume e microfono.':'Verifica fatta: nel grafico "Tutte le casse" la linea spessa è la risposta misurata con la correzione.');
+  const weak=chs.filter(k=>chA[k].snr<25||chB[k].snr<25).map(k=>A.LBL[k]);
+  msg=(v.score!=null?`Voto misurato al punto 1: senza correzione ${v.scoreBefore}, con la correzione ${v.score}. `:'')+(weak.length?'Verifica fatta, ma segnale debole su '+weak.join(', ')+': controlla volume e microfono.':'Verifica fatta: nel grafico "Tutte le casse" la linea spessa è la risposta misurata con la correzione.');
   A.ev('info','Calibrazione: '+msg);A.toast('Verifica completata');
  }catch(e){msg='Errore nella verifica: '+e.message;A.ev('err',msg)}
  finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
@@ -455,10 +465,13 @@ function compute(only){
   else{const irs=M.positions.map(p=>p&&p.ch[k]&&p.ch[k].ir?CAL.irDec(p.ch[k].ir):null);
    res=irs.some(Boolean)?CAL.designMixed(avg[k],irs,weightsFor(k),{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(avg[k],opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
+  // «dopo» = la stessa misura del «prima» (lisciata a 1/12 d'ottava) più la correzione: prima il dopo usava una lisciatura più
+  // larga (1/6 d'ottava) e una parte del miglioramento mostrato veniva solo da quella, non dalla correzione
+  const meas12=CAL.smooth(avg[k],12),corr=res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null;
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
-   peq:res.filters||[],fir:res.fir||null,meas:CAL.smooth(avg[k],12),spread:L.length>1?CAL.spread(L):null,target:res.target,pred:res.predicted,range:res.range,
+   peq:res.filters||[],fir:res.fir||null,meas:meas12,spread:L.length>1?CAL.spread(L):null,target:res.target,pred:corr?meas12.map((v,i)=>v+corr[i]):res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts},
-   corr:res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null}}
+   corr}}
  // incrocio consigliato: dove la cassa (media dei punti) scende di 6 dB sotto i medi, con un margine di un terzo d'ottava
  out.xoRec={};for(const k of chs){if(k===3)continue;const v=sm[k],ref=CAL.bandMean(v,300,2000);let f6=null;
   for(let i=GRID.findIndex(f=>f>=250);i>0;i--){const f=GRID[i];if(f<25)break;if(CAL.bandMean(v,f/1.26,f)<ref-6&&CAL.bandMean(v,f/2,f/1.26)<ref-6){f6=f;break}}
@@ -1033,7 +1046,7 @@ function sumHtml(s,meta,live){if(!s)return'';const f=v=>(Math.round(v*10)/10).to
  L.push(`<b>${s.n} canali allineati</b>: livelli pareggiati e ritardi compensati (fino a ${f(s.maxDelay)} ms)`);
  const col=s.scoreAfter>=80?'var(--ok)':s.scoreAfter>=60?'var(--cue)':'var(--red)';
  return`<div class="sumbox"><div class="score" style="border-color:${col}">${s.scoreAfter}<small>su 100</small></div><h4>Voto della stanza: da ${s.scoreBefore} a ${s.scoreAfter} su 100${meta&&meta.date?` <small class="note">· ${esc(new Date(meta.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}</small>`:''}</h4><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>
-  <div class="sumver">${meta&&meta.measured?`<span>Voto misurato con il microfono: <b>${meta.measured.score}</b> su 100 <small class="note">· ${esc(new Date(meta.measured.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}</small></span>`:'<span class="note">Il voto qui sopra è calcolato. Dopo il salvataggio verificalo con il microfono.</span>'}<button class="sm" data-${live?'c':'a'}="${live?'verify':'quick-verify'}">Verifica con il microfono</button></div></div>`}
+  <div class="sumver">${meta&&meta.measured?`<span>Voto misurato con il microfono: ${meta.measured.before!=null?`senza correzione <b>${meta.measured.before}</b>, con la correzione `:''}<b>${meta.measured.score}</b> su 100 <small class="note">· ${esc(new Date(meta.measured.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}</small></span>`:'<span class="note">Il voto qui sopra è calcolato. Dopo il salvataggio verificalo con il microfono.</span>'}<button class="sm" data-${live?'c':'a'}="${live?'verify':'quick-verify'}">Verifica con il microfono</button></div></div>`}
 window.__sumHtml=sumHtml;
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;
 /* ---------- tutte le casse insieme (come "All SPL" di REW) ---------- */

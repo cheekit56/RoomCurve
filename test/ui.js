@@ -58,7 +58,8 @@ function serve(meas) {
 
 (async () => {
   const srv = serve(fakeMeasurements()), port = srv.address().port, base = `http://127.0.0.1:${port}/index.html`;
-  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const FAKE_MIC = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: FAKE_MIC } : { args: FAKE_MIC });
   const open = async (lang, wzOn) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
     if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
@@ -206,6 +207,8 @@ function serve(meas) {
     ok(peq.filter(f => f.g > 0).every(f => f.q <= 3), 'gli aumenti sono larghi (Q ≤ 3)');
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    const hon = await pg.evaluate(() => { const R = window.__calR(); return Object.values(R.ch).every(r => !r.corr || r.pred.every((v, i) => Math.abs(v - (r.meas[i] + r.corr[i])) < 1e-9)); });
+    ok(hon, 'voto onesto: il «dopo» è la stessa misura del «prima» più la correzione (stessa lisciatura)');
     await pg.evaluate(() => { window.__app.D.calib.classic = false; window.__calGo('esp'); window.__calRefresh && window.__calRefresh(); }); await pg.waitForTimeout(1500);
     const ex = await pg.evaluate(() => ['[data-c="expfilt"]', '[data-a="pr-exp"]', '[data-c="expady"]'].map(q => !!document.querySelector('.wzexp ' + q)));
     ok(ex.every(Boolean), 'in «Salva e attiva» ci sono le esportazioni (filtri, preset, Audyssey): ' + ex.join());
@@ -215,6 +218,24 @@ function serve(meas) {
     if (ex[1]) { await pg.locator('.wzexp [data-a="pr-exp"]').click(); await pg.waitForTimeout(400); }
     ok(await pg.evaluate(() => !!document.querySelector('#mbox [data-a="pr-exp-go"]') && !!document.getElementById('prM')), 'preset: finestra con la scelta delle misure');
     ok(errs.length === 0, 'nessun errore nella calibrazione: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5i) Verifica con il microfono: parte davvero (dalla 3.6.0 si fermava subito per un errore nel programma)');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; });
+    await pg.waitForTimeout(600);
+    await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'fir'; c.classic = true; window.__calGo('fil'); });
+    await pg.waitForTimeout(5000);
+    await pg.evaluate(() => { const A = window.__app; A.E.running = true; A.D.dsp.on = true; window.__calR && window.__calR(); window.__calRefresh && window.__calRefresh(); });
+    await pg.waitForTimeout(800);
+    const btn = pg.locator('[data-c="verify"]').first();
+    ok(await btn.count() === 1, 'c\'è il pulsante «Misura di verifica»');
+    if (await btn.count()) { await pg.evaluate(() => document.querySelector('[data-c="verify"]').click()); await pg.waitForTimeout(5000); }
+    const txt = await pg.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('.toast,#toast')].map(e => e.textContent).join(' '));
+    ok(!/is not defined/i.test(txt), 'la verifica non si ferma più per l\'errore del programma');
+    ok(/scheda virtuale/i.test(txt), 'la verifica arriva fino alla scheda virtuale (qui non c\'è, quindi lo dice)');
     await pg.close();
   }
 

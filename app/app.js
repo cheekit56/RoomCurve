@@ -413,7 +413,7 @@ const GART=[
  `<svg viewBox="0 0 120 60"><path d="M6 40 Q18 10 30 34 T54 26 T78 40 T102 22 T116 32" class="dash"/><path d="M6 30H116" class="hl2"/><text x="60" y="56">prima → dopo</text></svg>`];
 // in Correzione solo un distintivo con il voto: i dettagli sono in Calibra › Risultato
 function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),s=p.calib&&p.calib.summary,m=p.calib&&p.calib.measured;
- const h=s?`<a class="scorebadge" href="#calibrazione" data-a="sum-open"><b>${m?m.score:s.scoreAfter}</b><span>Voto della stanza${m?' (misurato)':''}<small>da ${s.scoreBefore} a ${m?m.score:s.scoreAfter} su 100 · dettagli</small></span></a>`:'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
+ const h=s?`<a class="scorebadge" href="#calibrazione" data-a="sum-open"><b>${m?m.score:s.scoreAfter}</b><span>Voto della stanza${m?' (misurato)':''}<small>da ${m&&m.before!=null?m.before:s.scoreBefore} a ${m?m.score:s.scoreAfter} su 100 · dettagli</small></span></a>`:'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
 /* ---------- guida passo passo: dalla scheda audio al risultato ---------- */
 const GUIDE=[['eng','Scheda audio','Scegli la scheda audio collegata all\'impianto e premi <b>Avvia la correzione</b>. RoomCurve sceglie da solo il collegamento migliore.'],
  ['imp','Impianto','Scegli il tuo impianto (da 2.0 a 7.1) e quanti subwoofer hai.'],
