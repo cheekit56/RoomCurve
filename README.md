@@ -4,8 +4,8 @@
 Created by Alessandro Orlandini and Mauro Ottonello.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
-<p align="center"><img src="docs/img/en-curve.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-semplice.jpg" width="49%" alt="Main screen: correction running, listening profiles and room score from 78 to 99"></p>
-<p align="center"><sub>Left: measurement (thin) and after correction (thick) against the target curve. Right: main screen, room score 78 → 99.</sub></p>
+<p align="center"><img src="docs/img/en-nuovo-curva.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-nuovo-microfono.jpg" width="49%" alt="New guided interface: microphone step"></p>
+<p align="center"><sub>New guided interface (test 3.9.0). Left: curve step, before (thin) and after (thick) against the target, room score 64 → 93. Right: microphone step.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
