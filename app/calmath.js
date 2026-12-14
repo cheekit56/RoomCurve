@@ -723,17 +723,23 @@
      irs: risposte all'impulso dello stesso canale nelle varie posizioni, w: pesi.
      Restituisce un FIR = (FIR a fase minima della magnitudine) * (passa-tutto che raddrizza la fase in eccesso sotto fMix),
      con un ritardo fisso 'pre' uguale per tutti i canali. */
+  /* Due protezioni (dal controllo audio): la correzione di fase pesa solo dove i punti misurati vanno d'accordo (coerenza:
+     sopra i 150-200 Hz le fasi dei punti sono troppo diverse e la loro media non rappresenta nessun posto) e alla fine si
+     misura il pre-ringing (energia prima del suono principale): se supera i -40 dB la correzione di fase si dimezza, e se
+     non basta si torna alla fase minima, che non ne ha. */
+  const PRE_MAX_DB = -40;
+  function preRingDb(h, fs) { let pk = 0; for (let i = 0; i < h.length; i++) if (Math.abs(h[i]) > Math.abs(h[pk])) pk = i; let e = 0, t = 0; const lim = pk - Math.round(fs * 0.001); for (let i = 0; i < h.length; i++) { const v = h[i] * h[i]; t += v; if (i < lim) e += v; } return 10 * Math.log10(e / (t || 1) + 1e-30); }
   function designMixed(meas, irs, w, opts) {
-    const fs = opts.fs || 48000, taps = opts.taps || 16384, pre = opts.pre || 1024, fMix = opts.fMix || 350, maxGd = (opts.maxGdMs || 15) / 1000;
+    const fs = opts.fs || 48000, taps = opts.taps || 16384, pre = opts.pre || 1024, fMix = opts.fMix || 200, maxGd = (opts.maxGdMs || 15) / 1000;
     const mp = designFIR(meas, { ...opts, taps: Math.min(8192, taps / 2) });
     const N = 4 * pow2(taps);
     // media complessa delle posizioni, ciascuna allineata al proprio arrivo
-    const avR = new Float64Array(N), avI = new Float64Array(N); let wt = 0;
+    const avR = new Float64Array(N), avI = new Float64Array(N), amS = new Float64Array(N); let wt = 0;
     irs.forEach((ir, j) => {
       if (!ir) return; const { onset: o } = onset(ir, fs); const a = Math.max(0, o - Math.round(fs * 0.001));
       const L = Math.min(ir.length - a, Math.round(fs * 0.5)), re = new Float64Array(N), im = new Float64Array(N);
       for (let i = 0; i < L; i++) { const fo = i > L * 0.7 ? 0.5 + 0.5 * Math.cos(Math.PI * (i - L * 0.7) / (L * 0.3)) : 1; re[i] = ir[a + i] * fo; }
-      fft(re, im); const q = w[j] || 1; for (let k = 0; k < N; k++) { avR[k] += q * re[k]; avI[k] += q * im[k]; } wt += q;
+      fft(re, im); const q = w[j] || 1; for (let k = 0; k < N; k++) { avR[k] += q * re[k]; avI[k] += q * im[k]; amS[k] += q * Math.hypot(re[k], im[k]); } wt += q;
     });
     if (!wt) return { ...mp, mixed: false, pre: 0 };
     // fase minima della media (cepstro)
@@ -747,10 +753,14 @@
     const gs = new Float64Array(K + 1);
     for (let k = 1; k <= K; k++) { const f = k * fs / N; const h = Math.max(1, Math.round(k * (Math.pow(2, 1 / 6) - 1))); let s = 0, c = 0; for (let j = Math.max(1, k - h); j <= Math.min(K, k + h); j++) { s += gd[j]; c++; } gs[k] = s / c; }
     const ref = (() => { let s = 0, c = 0; for (let k = 1; k <= K; k++) { const f = k * fs / N; if (f >= fMix && f < fMix * 1.5) { s += gs[k]; c++; } } return c ? s / c : 0; })();
+    // coerenza tra i punti (1 = tutti uguali, 0 = fasi a caso), lisciata a 1/6 d'ottava: sotto 0,4 niente correzione, sopra 0,8 piena
+    const coh = new Float64Array(K + 1);
+    for (let k = 1; k <= K; k++) { const h = Math.max(1, Math.round(k * (Math.pow(2, 1 / 6) - 1))); let s = 0, c = 0; for (let j = Math.max(1, k - h); j <= Math.min(K, k + h); j++) { s += Math.hypot(avR[j], avI[j]) / (amS[j] || 1e-30); c++; } coh[k] = Math.min(1, Math.max(0, (s / c - 0.4) / 0.4)); }
+    const build = strength => {
     const ph = new Float64Array(K + 1); let phi = 0;
     for (let k = 1; k <= K; k++) {
       const f = k * fs / N; let fade = f < 15 ? 0 : f < 20 ? (f - 15) / 5 : f <= fMix ? 1 : f < fMix * 1.5 ? 0.5 + 0.5 * Math.cos(Math.PI * (f - fMix) / (fMix * 0.5)) : 0;
-      const g = Math.max(-maxGd, Math.min(maxGd, gs[k] - ref)) * fade; phi += g * dw; ph[k] = phi; // correzione = opposto del ritardo in eccesso
+      const g = Math.max(-maxGd, Math.min(maxGd, gs[k] - ref)) * fade * coh[k] * strength; phi += g * dw; ph[k] = phi; // correzione = opposto del ritardo in eccesso
     }
     // passa-tutto con ritardo 'pre'
     const ar = new Float64Array(N), ai = new Float64Array(N);
@@ -760,7 +770,10 @@
     for (let n = 0; n < apL; n++) { let wv = 1; if (n > apL - fo) wv = 0.5 + 0.5 * Math.cos(Math.PI * (n - (apL - fo)) / fo); ap[n] = ar[n] * wv; }
     const fir = convolve(mp.fir, ap, taps);
     const fo2 = Math.round(taps * 0.05); for (let n = taps - fo2; n < taps; n++) fir[n] *= 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo2)) / fo2);
-    return { ...mp, fir, mixed: true, pre };
+    return fir; };
+    for (const st of [1, 0.5]) { const fir = build(st), pr = preRingDb(fir, fs); if (pr <= PRE_MAX_DB) return { ...mp, fir, mixed: true, pre, preDb: Math.round(pr * 10) / 10, phaseStrength: st }; }
+    // troppo pre-ringing anche a metà: fase minima con lo stesso ritardo (allineata agli altri canali)
+    return { ...mp, fir: delayFir(mp.fir, pre, taps), mixed: false, pre, preDb: null, phaseStrength: 0 };
   }
   // FIR a fase minima con un ritardo fisso (per allineare i canali senza correzione di fase al ritardo della fase mista)
   function delayFir(h, pre, taps) { const o = new Float32Array(taps); for (let i = 0; i < h.length && i + pre < taps; i++) o[i + pre] = h[i]; return o; }
@@ -1070,7 +1083,7 @@
     return out;
   }
 
-  const api = { loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

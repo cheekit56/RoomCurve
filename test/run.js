@@ -539,6 +539,19 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(CALl.kWeightDb(20) < -6 && Math.abs(CALl.kWeightDb(1000) - 0.7) < 0.3 && CALl.kWeightDb(8000) > 3, 'pesatura K: bassissimi pesano poco, alti +4 dB');
 }
 
+{
+  console.log('Fase mista: coerenza tra i punti e controllo del pre-ringing');
+  const CALm = require('../app/calmath.js'), fs = 48000; let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const room = (p, amp) => { const n = fs * 0.5, h = new Float32Array(n), d = 200; h[d] = 1; for (let r = 0; r < 12; r++) { const t = d + Math.round((1 + rnd() * 25) * fs / 1000); h[t] += (rnd() - 0.5) * 0.8; }
+    for (const [f, a, tau] of [[42, 0.5, 0.35], [68, 0.4, 0.25], [115, 0.3, 0.18], [170, 0.25, 0.12], [260, 0.2, 0.08]]) { const ph = rnd() * 2 * Math.PI; for (let i = d; i < n; i++) { const t = (i - d) / fs; h[i] += amp * a * Math.exp(-t / tau) * Math.sin(2 * Math.PI * f * t + ph); } } return h; };
+  for (const amp of [1, 3]) {
+    const irs = [0, 1, 2, 3].map(() => room(0, amp)), meas = CALm.averageW(irs.map(ir => CALm.response(ir, fs, 190).mag), [2, 1, 1, 1], 0);
+    const r = CALm.designMixed(meas, irs, [2, 1, 1, 1], { custom: [{ f: 20, db: 0 }, { f: 20000, db: 0 }], fs, taps: 16384, pre: 1024, fMix: 350, maxBoost: 2, maxCut: 12, limit: 500, deadband: 1 });
+    const pr = CALm.preRingDb(r.fir, fs);
+    ok(pr <= -40 + 1e-9, `stanza con modi ${amp === 1 ? 'normali' : 'molto forti'}: pre-ringing ${pr.toFixed(1)} dB (massimo −40), ${r.mixed ? 'fase mista con forza ' + r.phaseStrength : 'fase minima'}`);
+  }
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];

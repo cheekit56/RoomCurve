@@ -31,6 +31,11 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   pink noise and loudness (K) weighting, levels included. Before it was the average correction between 200 Hz and
   4 kHz: with the 500 Hz limit it was almost always 0, while the real cuts are in the bass, so "After" sounded
   quieter and thinner. Save the slot again to use the new calculation.
+- **Mixed phase without pre-ringing**: the phase correction now stops at 200 Hz by default (was 350), it is
+  weighted by how much the measured points agree (above 150-200 Hz their phases are too different to correct),
+  and every filter is checked: if the energy before the main sound is above −40 dB the phase correction is halved,
+  and if that is not enough that speaker uses minimum phase. In a simulated room with strong modes the
+  pre-ringing went from −34 dB to −59 dB.
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 
