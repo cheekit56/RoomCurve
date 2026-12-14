@@ -6,7 +6,7 @@
   const pts2 = (a, S) => a.map(p => P(p[0], p[1], p[2], S).map(v => v.toFixed(1)).join(',')).join(' ');
   // parallelepipedo visto dal davanti-sinistra: facce superiore, frontale, laterale sinistra
   function box(x0, x1, y0, y1, z0, z1, S, tone = 0, r = '') {
-    const c = ['#3a424d', '#2d343d', '#252b33'].map(h => shade(h, tone));
+    const c = ((typeof document !== 'undefined' && document.documentElement.classList.contains('light')) ? ['#dbe1e8', '#c9d1da', '#b9c3ce'] : ['#3a424d', '#2d343d', '#252b33']).map(h => shade(h, tone));
     const top = [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
     const front = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]];
     const left = [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]];
@@ -151,8 +151,12 @@
     else { for (const y of [-0.9, 0, 0.9]) { b(-1.25, 1.25, y - 0.3, y + 0.25, -1.12, -0.7, 'f'); b(-1.25, 1.25, y + 0.22, y + 0.34, -0.7, -0.16, 'g'); } person(0); }
     return B;
   }
-  const SH = { f: [74, 83, 95], g: [59, 67, 78], h: [67, 76, 88], p: [109, 119, 131], s: [196, 204, 214] };
+  const LT = () => typeof document !== 'undefined' && document.documentElement.classList.contains('light');
+  const SHD = { f: [74, 83, 95], g: [59, 67, 78], h: [67, 76, 88], p: [109, 119, 131], s: [196, 204, 214] };
+  const SHL = { f: [206, 214, 224], g: [188, 198, 210], h: [196, 205, 216], p: [150, 162, 176], s: [120, 132, 148] };
+  let SH = SHD;
   function seat3d(kind, pts, o = {}) {
+    SH = LT() ? SHL : SHD; const STK = LT() ? '#8794a3' : '#1d2228', HSTK = LT() ? '#7d8a99' : '#2b323b';
     const g = kind === 'cinema' ? o.geo : null, S = g ? Math.min(150, 1100 / Math.max(g.q.len, g.q.wid)) : 150, FZ = g ? -1.15 - g.m * g.q.rise - 0.05 : -1.15;
     const yaw = (o.yaw ?? -35) * Math.PI / 180, pit = (o.pitch ?? 24) * Math.PI / 180, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
     // x dello schermo invertita: il mondo è destrorso (x a destra di chi guarda lo schermo), quindi da dietro la destra resta a destra
@@ -160,7 +164,7 @@
     const items = [];
     const ground = [];
     for (const bx of boxesFor(kind, g)) {
-      if (bx.head) { const [X, Y, d] = pr(bx.x, bx.y, bx.z); items.push({ d, svg: `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${(bx.r * S).toFixed(1)}" fill="rgb(${SH.p})" stroke="#2b323b" stroke-width="1.5" opacity=".9"/>` }); continue; }
+      if (bx.head) { const [X, Y, d] = pr(bx.x, bx.y, bx.z); items.push({ d, svg: `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${(bx.r * S).toFixed(1)}" fill="rgb(${SH.p})" stroke="${HSTK}" stroke-width="1.5" opacity=".9"/>` }); continue; }
       const { x0, x1, y0, y1, z0, z1, c } = bx, V = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
       const F = [[[0, 1, 5, 4], [0, -1, 0]], [[1, 2, 6, 5], [1, 0, 0]], [[2, 3, 7, 6], [0, 1, 0]], [[3, 0, 4, 7], [-1, 0, 0]], [[4, 5, 6, 7], [0, 0, 1]], [[3, 2, 1, 0], [0, 0, -1]]];
       for (const [idx, n] of F) {
@@ -168,7 +172,7 @@
         const nyr = n[0] * sy + n[1] * cy, nd = nyr * cp - n[2] * sp; if (nd >= 0) continue;
         const P2 = idx.map(i => pr(...V[i])), d = P2.reduce((a, p) => a + p[2], 0) / 4;
         const lit = 0.62 + 0.38 * Math.max(0, n[2] * cp + (-nyr) * sp * 0.5 + n[0] * 0.15), col = SH[c].map(v => Math.round(v * lit));
-        (bx.base ? ground : items).push({ d: d + 0.001, svg: `<polygon points="${P2.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="rgb(${col})" stroke="#1d2228" stroke-width="1"/>` });
+        (bx.base ? ground : items).push({ d: d + 0.001, svg: `<polygon points="${P2.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="rgb(${col})" stroke="${STK}" stroke-width="1"/>` });
       }
     }
     // pavimento intorno alla seduta e freccia verso lo schermo

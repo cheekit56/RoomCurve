@@ -582,7 +582,7 @@ const V3={mode:'3d',yaw:145,pitch:24};let dragMoved=false;
 function seatInner(sel){const c=C(),o={cur:c.step==='mis'?c.cur:null,nm:c.mics.length,done:M&&M.arr===arrKey()?measured():[],sel,yaw:V3.yaw,pitch:V3.pitch};
  return V3.mode==='3d'?window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,o):window.RCArt.seat(ARR[c.arr].seat,ARR[c.arr].pts,o)}
 function seatSvg(sel){const b=(k,l,y,p)=>`<button class="sm${(k==='art'?V3.mode==='art':V3.mode==='3d'&&V3.yaw===y&&V3.pitch===p)?' act':''}" data-c="v3" data-m="${k}"${y!=null?` data-y="${y}" data-p="${p}"`:''}>${l}</button>`;
- return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}${b('art','Disegno')}<span class="note" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div>`}
+ return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}<span class="xp">${b('art','Disegno')}</span><span class="note xp" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div>`}
 function bindSeat(){const box=$('#seatBox');if(!box)return;let st=null,raf=0;
  box.onpointerdown=e=>{if(V3.mode!=='3d')return;st={x:e.clientX,y:e.clientY,yaw:V3.yaw,pitch:V3.pitch,m:false};dragMoved=false};
  box.onpointermove=e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.m&&Math.hypot(dx,dy)<5)return;if(!st.m){st.m=true;try{box.setPointerCapture(e.pointerId)}catch(_){}}
@@ -619,7 +619,7 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
   line(GRID.map(f=>CAL.target(null,grp.pts,f)+off),'#ffcf5c',2.4,[8,5]);
   grp.pts.forEach((p,i)=>{const x=gx(p.f,w),y=gy(p.db+off);g.fillStyle=drag&&drag.t==='pt'&&drag.i===i?'#fff':'#ffcf5c';g.beginPath();g.arc(x,y,6,0,7);g.fill();g.strokeStyle='#121418';g.lineWidth=2;g.stroke()})}
  // tende: le zone escluse dalla correzione
- if(view.curtain&&ks.length){const rg=R.ch[ks[0]].range,x1=gx(rg[0],w),x2=gx(rg[1],w);g.fillStyle='rgba(255,77,77,.13)';g.fillRect(46,12,x1-46,h-40);g.fillRect(x2,12,w-14-x2,h-40);
+ if(view.curtain&&ks.length){const rg=R.ch[ks[0]].range,x1=gx(rg[0],w),x2=gx(rg[1],w);const SIM=document.body.classList.contains('simple');g.fillStyle=SIM?'rgba(120,130,145,.10)':'rgba(255,77,77,.13)';g.fillRect(46,12,x1-46,h-40);g.fillRect(x2,12,w-14-x2,h-40);if(SIM)return;
   g.strokeStyle='#ff6b6b';g.lineWidth=2;for(const x of [x1,x2]){g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillStyle='#ff6b6b';g.fillRect(x-5,h/2-16,10,32)}
   g.fillStyle='#ffb3b3';g.textAlign='left';g.fillText(Math.round(rg[0])+' Hz',x1+8,26);g.textAlign='right';g.fillText((rg[1]>=1000?(rg[1]/1000).toFixed(1)+' kHz':Math.round(rg[1])+' Hz'),x2-8,26)}}
 function drawTime(){const cv=$('#cfTime');if(!cv||!R)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
@@ -666,9 +666,9 @@ function navBtns(g){const c=C(),i=STEPS.findIndex(s=>s[0]===c.step);
    Tutto il resto (incroci, bassi attivi, FIR/PEQ, REW, esportazioni…) sta in «Avanzate», cioè la vista completa di prima. */
 const WZ=[['imp','Impianto'],['mic','Microfono'],['vol','Livelli'],['dis','Posizione'],['mis','Misura'],['fil','Curva'],['esp','Salva e attiva']];
 const wz=()=>!C().classic;
-const WZT={imp:'Scegli la scheda audio collegata alle casse e com\'è fatto il tuo impianto.',mic:'Scegli il microfono di misura e carica il suo file di calibrazione.',
- vol:'Premi ▶ su ogni cassa: la barra del microfono deve restare nella zona verde.',dis:'Dove ti siedi? Da qui dipendono i punti in cui mettere il microfono.',
- mis:'Metti il microfono sul punto evidenziato, all\'altezza delle orecchie, e misura.',fil:'Ecco il risultato: scegli la curva che ti piace e ascolta prima e dopo.',
+const WZT={imp:'Scegli la scheda audio e il tipo di impianto.',mic:'Scegli il microfono e il suo file di calibrazione.',
+ vol:'Premi «Regola automaticamente»: RoomCurve imposta il volume di ogni cassa.',dis:'Dove ti siedi? Il punto 1 è il tuo posto.',
+ mis:'Metti il microfono sul punto blu, all\'altezza delle orecchie, e premi Misura.',fil:'Scegli la curva e confronta prima e dopo.',
  esp:'Salva la correzione in uno slot: parte subito.'};
 function wzDone(k){const c=C(),n=measured().length;switch(k){
  case'imp':return!!A.D.dsp.layout&&!!(A.D.eng.out||A.camMode());case'mic':return!!(c.mics[0]&&c.mics[0].deviceId);
@@ -677,7 +677,7 @@ function wzDone(k){const c=C(),n=measured().length;switch(k){
  case'esp':return c.slots.some(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id))}return false}
 function wzBar(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step);
  return`<nav class="wzbar" aria-label="Passi della calibrazione">${WZ.map(([k,l],j)=>`<button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${wzDone(k)?' done':''}${j<i?' past':''}" aria-current="${k===c.step?'step':'false'}"><i>${wzDone(k)&&k!==c.step?'✓':j+1}</i><span>${l}</span></button>`).join('')}</nav>
- <div class="wzhead"><p>${esc(WZT[c.step]||'')}</p><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
+ <div class="wzhead"><div><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
 function wzNav(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step),pv=WZ[i-1],nx=WZ[i+1],n=measured().length;
  const block=c.step==='mis'&&n<Math.min(3,ARR[c.arr].pts.length)?'Misura almeno 3 punti':c.step==='mic'&&!wzDone('mic')?'Scegli un microfono':'';
  return`<div class="wznav">${pv?`<button class="wzback" data-c="step" data-s="${pv[0]}">← ${pv[1]}</button>`:'<span></span>'}
@@ -703,21 +703,31 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
   ${cam?`<p class="wzline">Su Mac e Linux la scheda si sceglie nella pagina Correzione. <button class="sm" data-c="wgo" data-v="motore">Apri Correzione</button></p>`
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Nessuna scheda trovata: avvia la correzione e riprova. <button class="sm" data-c="wgo" data-v="motore">Apri Correzione</button></p>`}
   ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-c="wgo" data-v="guida">Come installarlo</button></p>':''}
-  <h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div>
-  ${hasSub?`<h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div>${sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}`:''}</div>`}
+  <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div></div>
+  ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}</div>`}
 
 async function wMic(){const c=C(),devs=await micDevices(),m=c.mics[0]||{};
  const card=d=>`<button class="wzcard${d.deviceId===m.deviceId?' sel':''}" data-c="wmic" data-id="${esc(d.deviceId)}" data-l="${esc(d.label||'Microfono')}"><span class="wzmic">${window.RCArt.mic(m.orient)}</span><b>${esc(d.label||'Microfono')}</b><small>${d.deviceId===m.deviceId?(m.pts?'calibrazione: '+esc(m.file||'caricata'):'nessuna calibrazione'):'tocca per sceglierlo'}</small></button>`;
  const umik=/umik/i.test(m.label||'');
  return`<div class="wzwrap"><div class="wzcards">${devs.length?devs.map(card).join(''):'<p class="wzline">Nessun microfono trovato: collegalo e premi Aggiorna. <button class="sm" data-c="wref">Aggiorna</button></p>'}</div>
-  ${m.deviceId?`<div class="wzrow"><button class="${m.pts?'':'pri'}" data-c="calfile" data-i="0">${m.pts?'✓ '+esc(m.file||'File di calibrazione')+' · cambia':'Carica il file di calibrazione'}</button>
+  ${m.deviceId?`<div class="wzbox"><div class="wzrow"><button class="${m.pts?'':'pri'}" data-c="calfile" data-i="0">${m.pts?'✓ '+esc(m.file||'File di calibrazione')+' · cambia':'Carica il file di calibrazione'}</button>
    <div class="wzseg sm2"><button data-c="worient" data-v="90" class="${m.orient!=='0'?'act':''}">90° verso il soffitto</button><button data-c="worient" data-v="0" class="${m.orient==='0'?'act':''}">0° verso le casse</button></div></div>
    ${umik&&!m.pts?'<p class="wzline">Per l\'UMIK-1 usa il file che finisce con <b>_90deg</b>.</p>':''}
-   <div class="wzmeter"><span>Microfono</span><div class="mbar big"><i data-mm="0"></i><s></s></div><b class="tc" data-ml="0">—</b></div><p class="wzline">Parla o batti le mani: la barra si deve muovere.</p>`:''}</div>`}
+   <div class="wzmeter" title="Parla o batti le mani: la barra si deve muovere."><span>Livello</span><div class="mbar big"><i data-mm="0"></i><s></s></div><b class="tc" data-ml="0">—</b></div></div>`:''}</div>`}
+
+function wVol(){const c=C();
+ const strip=k=>`<div class="wzch"><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
+  <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
+  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
+ return`<div class="wzvol"><div class="wzbox wzvtop"><div class="wzrow"><button class="big" data-c="autovol"${busy?' disabled':''}>Regola automaticamente</button>${busy?'<button class="warn" data-c="cancel">Annulla</button>':''}<button data-c="stop">Ferma</button></div>
+  <div class="wzmeter" title="Il livello deve restare tra le due linee: verde va bene, rosso è troppo alto, giallo è basso."><span>Microfono</span><div class="mbar big"><i data-mm="0"></i><s></s></div><b class="tc" data-ml="0">—</b></div>
+  <p class="wzline" id="cMsg">${esc(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p></div>
+  <div class="wzchs">${chans().map(strip).join('')}</div>
+  <div class="wzrow xp wzlvl"><span>Segnale di prova</span><input type="range" min="-40" max="0" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"><output class="tc" id="cvL">${c.level} dBFS</output></div></div>`}
 
 function wDis(){const c=C();
- return`<div class="wzdis"><div class="wzcards dis">${Object.keys(ARR).map(k=>`<button class="wzcard${c.arr===k?' sel':''}" data-c="arr" data-v="${k}">${wzSeatArt(k)}<b>${esc((WZDIS[k]||[ARR[k].name])[0])}</b><small>${esc((WZDIS[k]||['',''])[1])} · ${ARR[k].pts.length} punti</small></button>`).join('')}</div>
-  <div class="wzprev">${seatSvg()}<p class="wzline">Il punto 1 è il tuo posto. Il microfono va su un'asta, mai in mano.</p>
+ return`<div class="wzdis"><div class="wzcards dis">${Object.keys(ARR).map(k=>`<button class="wzcard${c.arr===k?' sel':''}" data-c="arr" data-v="${k}">${wzSeatArt(k)}<b>${esc((WZDIS[k]||[ARR[k].name])[0])}</b><small>${ARR[k].pts.length} punti</small></button>`).join('')}</div>
+  <div class="wzprev">${seatSvg()}<p class="wzline">🎤 Microfono su un'asta, mai in mano.</p>
   ${M&&M.arr&&M.arr!==arrKey()&&measured().length?'<p class="wzline bad">Le misure fatte sono di un\'altra posizione e verranno cancellate alla prossima misura.</p>':''}</div></div>`}
 
 function wMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),sel=selPt!=null&&M&&M.positions[selPt]?selPt:null,last=sel??[...done].pop(),T=+c.timer||0;
@@ -735,12 +745,12 @@ function wFil(){const c=C();if(!M||!measured().length)return'<div class="wzempty
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]),S=CAL.summary(R);
  const Q=[['music','Musica'],['home','Cinema'],['harman','Calda'],['flat','Piatta']];
  return`<div class="wzfil"><div class="wzgraph"><canvas id="cfGraph" class="fgraph" aria-label="Misura, obiettivo e risultato"></canvas>${view.time?'<canvas id="cfTime" class="tgraph" aria-label="Risposta nel tempo"></canvas>':''}
-  <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}<span><i class="sw" style="background:#ffcf5c"></i> obiettivo</span><span>sottile: prima · spessa: dopo</span><span class="tc" id="cfTip"></span></div>
-  <div class="wzrow" style="margin:6px 0 0"><p class="wzline" style="margin:0;flex:1">Trascina i punti gialli · doppio clic aggiunge o toglie un punto · le maniglie rosse limitano la correzione.</p><div class="wzseg sm2"><button data-c="wtime" class="${view.time?'act':''}">Nel tempo</button><button data-c="treset">Ripristina</button></div></div></div>
+  <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}<span><i class="sw" style="background:var(--tgt,#ffcf5c)"></i> obiettivo</span><span>sottile: prima · spessa: dopo</span><span class="tc" id="cfTip"></span></div>
+  <div class="wzrow" style="margin:6px 0 0"><p class="wzline xp" style="margin:0;flex:1">Trascina i punti gialli · doppio clic aggiunge o toglie un punto · le maniglie rosse limitano la correzione.</p><div class="wzseg sm2"><button class="xp${view.time?' act':''}" data-c="wtime">Nel tempo</button><button data-c="treset" title="Torna alla curva calcolata">Ripristina</button></div></div></div>
  <div class="wzside"><div class="wzscore"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza</span></div>
   <button class="wzab${A.D.dsp.on?'':' off'}" data-c="ab">${A.D.dsp.on?'Dopo · ascolta prima':'Prima · ascolta dopo'}</button>
   <h3>Curva</h3><div class="wzseg wrap">${Q.map(([k,l])=>`<button data-c="wbase" data-v="${k}" class="${grp.base===k?'act':''}">${l}</button>`).join('')}</div>
-  <select data-v="base" id="wzBase" aria-label="Altre curve">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
+  <select class="xp" data-v="base" id="wzBase" aria-label="Altre curve">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
   <h3>Canali</h3><div class="wzgrp">${gl.map(g=>`<button class="${g.id===selG?'act':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>
   ${!(c.mics[0]&&c.mics[0].pts)?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}</div></div>`}
 
@@ -750,10 +760,10 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   return`<div class="wzslot${cur?' sel':''}"><b>Slot ${i+1}</b>${ok?`<input class="slotnm" data-i="${i}" value="${esc(slotName(i))}" maxlength="60" aria-label="Nome dello slot ${i+1}">`:'<small>vuoto</small>'}
    <button class="${ok?'':'pri'}" data-c="toslot" data-i="${i}">${ok?'Sovrascrivi e attiva':'Salva qui e attiva'}</button>${ok&&!cur?`<button class="sm" data-c="useslot" data-i="${i}">Usa questo</button>`:''}${cur?'<small class="ok">● attivo</small>':''}</div>`};
  return`<div class="wzesp"><div class="wzscore big"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza (calcolato)</span></div>
-  <div class="wzslots">${[0,1,2,3].map(card).join('')}</div>
+  <div class="wzslots" title="Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.">${[0,1,2,3].map(card).join('')}</div>
   <table class="wztab"><thead><tr><th>Cassa</th>${Object.keys(R.ch).map(k=>`<th>${A.LBL[k]}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Livello</td>${Object.values(R.ch).map(r=>`<td class="tc">${r.trim>0?'+':''}${r.trim} dB</td>`).join('')}</tr><tr><td>Ritardo</td>${Object.values(R.ch).map(r=>`<td class="tc">${r.delay} ms</td>`).join('')}</tr></tbody></table>
-  <p class="wzline">Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.</p></div>`}
+</div>`}
 
 /* ---------- centratura del microfono: impulsi S-D-D-S, quale cassa arriva prima ---------- */
 const MC={on:false,run:null,pair:0,lvl:0,off:0,ref:false,last:null,recent:[],msg:'',why:''};
@@ -764,13 +774,13 @@ function mcOpen(){MC.on=true;let b=$('#mcBox');if(!b){b=document.createElement('
 function mcClose(){mcStop();MC.on=false;const b=$('#mcBox');if(b)b.hidden=true}
 function mcPaint(full){const b=$('#mcBox');if(!b||b.hidden)return;const ps=mcPairs(),[l,r]=MCPAIRS[MC.pair];
  if(full)b.innerHTML=`<div class="mbox mcb" role="dialog" aria-label="Centra il microfono"><h3>Centra il microfono</h3>
-  <p class="note" style="margin:0 0 10px">Metti il microfono sull'asta, al posto d'ascolto e all'altezza delle orecchie. RoomCurve manda brevi impulsi a una cassa e all'altra e misura quale arriva prima: sposta il microfono finché il pallino resta al centro.</p>
+  <p class="note" style="margin:0 0 10px">Sposta il microfono finché il pallino resta al centro.</p>
   <div class="row mcrow"><label>Casse <select data-mc="pair">${ps.map(x=>`<option value="${x.i}"${x.i===MC.pair?' selected':''}>${NAMES[x.p[0]]} · ${NAMES[x.p[1]]}</option>`).join('')||'<option>—</option>'}</select></label>
    <label>Volume impulsi <select data-mc="lvl">${[-12,-6,0,6,12].map(v=>`<option value="${v}"${MC.lvl===v?' selected':''}>${v>0?'+':''}${v} dB</option>`).join('')}</select></label></div>
   <canvas id="mcMeter" class="mcmeter" width="600" height="90" aria-label="Posizione del microfono tra le due casse"></canvas>
   <div class="mcres" id="mcRes"></div><p class="note mcdet" id="mcDet"></p>
   <div class="row mcbtn"><button class="big" data-mc="go" id="mcGo"></button><button data-mc="zero" id="mcZero" title="Prende la posizione attuale come centro (per casse con ritardi diversi)">Azzera qui</button><button data-mc="clr" id="mcClr">Togli azzeramento</button><button data-mc="close">Chiudi</button></div>
-  <p class="note" style="margin:8px 0 0;font-size:12px">Il valore in mm è la differenza dei percorsi del suono, non quanto spostare il microfono. Con ritardi elettronici diversi tra le casse il centro acustico può non essere il centro geometrico. Riflessioni forti possono ingannare la misura.</p></div>`;
+  <details class="mcdet2"><summary>ⓘ Dettagli</summary><p class="note">RoomCurve manda brevi impulsi a una cassa e all'altra e misura quale arriva prima. Microfono sull'asta, all'altezza delle orecchie.</p><p class="note" style="margin:8px 0 0;font-size:12px">Il valore in mm è la differenza dei percorsi del suono, non quanto spostare il microfono. Con ritardi elettronici diversi tra le casse il centro acustico può non essere il centro geometrico. Riflessioni forti possono ingannare la misura.</p></details></div>`;
  const go=$('#mcGo');if(go){go.textContent=MC.run?'■ Ferma':'▶ Avvia';go.className='big'+(MC.run?' warn':'')}
  const z=$('#mcZero');if(z)z.disabled=!(MC.run&&MC.recent.length>=3&&MC.last!=null);const cl=$('#mcClr');if(cl)cl.hidden=!MC.ref;
  const fs=MC.run?MC.run.P.fs:48000,v=MC.last,res=$('#mcRes');
@@ -824,7 +834,7 @@ async function render(){
  if(location.hash!=='#calibrazione'||!A.D){document.body.classList.remove('wzon');return}await loadM();const c=ensure();
  let body='';const W=wz()&&c.step!=='geo';
  document.body.classList.toggle('wzon',W);
- if(W){const st=c.step;body=st==='imp'?await wImp():st==='mic'?await wMic():st==='vol'?vVol():st==='dis'?wDis():st==='mis'?wMis():st==='fil'?wFil():wEsp();
+ if(W){const st=c.step;body=st==='imp'?await wImp():st==='mic'?await wMic():st==='vol'?wVol():st==='dis'?wDis():st==='mis'?wMis():st==='fil'?wFil():wEsp();
   $('#calView').innerHTML=`<div class="wz">${wzBar()}<div class="wzbody wz-${st}">${body}</div>${wzNav()}</div>`}
  else if(c.step==='geo')body=window.RCGeo?window.RCGeo.html():'';else if(c.step==='imp')body=await vImp();else if(c.step==='mic')body=await vMic();else if(c.step==='vol')body=vVol();else if(c.step==='chk')body=vChk();else if(c.step==='dis')body=vDis();else if(c.step==='mis')body=vMis();else if(c.step==='fil')body=vFil();else body=vEsp();
  const g=A.guideOn();if(!W)$('#calView').innerHTML=c.step==='geo'?body:'<button class="sm wzback2" data-c="wizard">← Procedura guidata</button>'+(g?'':stepper())+body+navBtns(g);

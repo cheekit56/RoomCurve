@@ -1,0 +1,92 @@
+/* RoomCurve - tema chiaro (di serie). Si applica con <html class="light">, vedi theme.js */
+html.light{color-scheme:light;--bg:#f2f4f7;--side:#ffffff;--p:#ffffff;--p2:#eef1f5;--ln:#dde3ea;--ink:#1d2733;--mu:#667386;--blue:#1f6fd1;--tr:#6c5ccf;--ad:#16897d;--cue:#c27c0e;--red:#d63a3a;--ok:#159f63;--panel:#fff;--line:#dde3ea;--tgt:#d18f00}
+:where(html.light) body{background:var(--bg);color:var(--ink)}
+:where(html.light) button{background:#fff;color:var(--ink);border-color:#d3dae2}
+:where(html.light) button:hover{border-color:#a9b4c1;background:#f7f9fb}
+:where(html.light) button.big,:where(html.light) button.pri,:where(html.light) .inp button.cur,:where(html.light) .chips button.cur{background:var(--blue);border-color:var(--blue);color:#fff}
+:where(html.light) button.big:hover,:where(html.light) .wznext:hover{background:#1a61b9}
+:where(html.light) button.act,:where(html.light) .prof button.act,:where(html.light) .uisw button.act{background:var(--blue);border-color:var(--blue);color:#fff}
+:where(html.light) button.warn{background:#fff;border-color:#e3a0a0;color:#b3261e}
+:where(html.light) button.pink{background:#fde8e8;border-color:#f0b4b4;color:#9b1c1c}
+:where(html.light) button:disabled{opacity:.45}
+:where(html.light) input,:where(html.light) select,:where(html.light) textarea{background:#fff;color:var(--ink);border-color:#cfd7e0}
+:where(html.light) .top{background:#fff;border-bottom:1px solid var(--ln);box-shadow:0 1px 3px rgba(16,24,40,.05)}
+:where(html.light) .top .pill,:where(html.light) .top .prof,:where(html.light) .top .ab,:where(html.light) .top .slotq,:where(html.light) .top .fader,:where(html.light) .swapb{border-color:var(--ln);background:#f7f9fb}
+:where(html.light) .led{background:#c9d1da}
+:where(html.light) .side{background:#fff;border-right:1px solid var(--ln)}
+:where(html.light) .side a{color:#5b6778}
+:where(html.light) .side a.cur{background:#e8f0fb;color:var(--blue)}
+:where(html.light) .panel{background:#fff;border-color:var(--ln);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+:where(html.light) .panel h3{color:var(--ink);border-color:var(--ln)}
+:where(html.light) h4.sub,:where(html.light) .note code{color:#3d4754}
+:where(html.light) .note{color:#667386}
+:where(html.light) .note.clamp::before{border-color:#a9b4c1;color:#667386}
+:where(html.light) .lbl,:where(html.light) .keys dd,:where(html.light) .selpt{color:#3d4754}
+:where(html.light) kbd{background:#f2f4f7;border-color:#c3ccd6;color:var(--ink)}
+:where(html.light) .ab.before{background:#fff4e0;border-color:var(--cue);color:#8a5300}:where(html.light) .ab.before small{color:#a8680a}
+:where(html.light) .modal,:where(html.light) .rewdlg{background:rgba(30,40,55,.35)}
+:where(html.light) .mbox,:where(html.light) .rewbox{background:#fff;border-color:var(--ln);box-shadow:0 20px 50px rgba(16,24,40,.18)}
+:where(html.light) p.good,:where(html.light) .note.good,:where(html.light) .sumbox li b,:where(html.light) .cb.ok,:where(html.light) .noisel.ok,:where(html.light) .gtab td.ok{color:#0e7a4b}
+:where(html.light) .cb.warn,:where(html.light) .noisel.warn,:where(html.light) .gtab td.warn,:where(html.light) .warnline{color:#8a5300}
+:where(html.light) .cb.bad,:where(html.light) .noisel.bad{color:#b3261e}
+:where(html.light) .errbox,:where(html.light) .chkl li.bad{background:#fdecec;border-color:#f2b8b8;color:#7a1c1c}
+:where(html.light) .errbox b{color:#b3261e}
+:where(html.light) .chkl li.warn{background:#fff6e5;color:#6b4300}
+:where(html.light) .sumbox{background:linear-gradient(180deg,#eefaf4,#fff);border-color:#bfe6d2}
+:where(html.light) .updtop{background:#fff8ea}
+:where(html.light) .ghint p b,:where(html.light) ol.howto li.cur,:where(html.light) .sumver b{color:var(--blue)}
+:where(html.light) .gsteps button span,:where(html.light) .checklist li i{background:#e3e8ee}
+:where(html.light) .gsteps button.cur span,:where(html.light) .checklist li.nx i,:where(html.light) .steps button.cur span,:where(html.light) .steps button.done span{color:#fff}
+:where(html.light) .checklist a.btn{color:#fff}
+:where(html.light) .steps button.done{color:#3d4754}
+:where(html.light) .welcome .opts button.big small{color:#e8f0fb}
+:where(html.light) .mbar,:where(html.light) .vmeter{background:#e9edf1}
+:where(html.light) .mbar i{background:#9aa7b6}
+:where(html.light) .mbar.big s,:where(html.light) .vmeter.big s{border-color:rgba(0,0,0,.25)}
+:where(html.light) .clip{background:#d6dde5}
+:where(html.light) .dot{background:#b9c2cc}
+:where(html.light) .cine{border-color:var(--ln)}
+:where(html.light) .cine details.why summary{color:var(--blue)}
+/* disegni */
+:where(html.light) .spk .cab{fill:#e6eaef;stroke:#9aa7b6}:where(html.light) .spk .dr{fill:#fff;stroke:#7d8a99}:where(html.light) .spk .dc{fill:#9aa7b6}:where(html.light) .spk .tw{fill:#7d8a99}
+:where(html.light) .micart .mb{fill:#7d8a99}:where(html.light) .micart .mh{fill:#4f5b6a}:where(html.light) .micart .ms{fill:#9aa7b6}:where(html.light) .micart .ma{stroke:#d18f00}:where(html.light) .micart .ml{fill:#b07400}
+:where(html.light) .chkart .cab{fill:#e6eaef;stroke:#9aa7b6}:where(html.light) .chkart text{fill:#3d4754}:where(html.light) .chkart .seat{fill:#d6dde5;stroke:#9aa7b6}:where(html.light) .chkart .lab.b,:where(html.light) .chkart .arr{fill:var(--blue);stroke:var(--blue)}:where(html.light) .chkart .arr{fill:none}
+:where(html.light) .gart svg{stroke:#7d8a99}:where(html.light) .gart svg text{fill:#667386}:where(html.light) .gart svg .hl,:where(html.light) .gart svg .up{stroke:var(--blue)}
+:where(html.light) .seat circle{fill:#eef1f5}:where(html.light) .seat text{fill:var(--ink)}:where(html.light) .seat.ok circle{fill:#dff5ea}
+:where(html.light) .seatmap .furn{fill:#e3e8ee;stroke:#c3ccd6}:where(html.light) .seatmap .furn2{fill:#d6dde5;stroke:#b9c2cc}:where(html.light) .seatmap .seam{stroke:#b9c2cc}
+:where(html.light) .seatmap .pt circle{stroke:#fff}:where(html.light) .seatmap .pt text{fill:#fff}:where(html.light) .seatmap .pt.dn circle,:where(html.light) .seatmap .pt.ok.dn circle{fill:#fff}
+:where(html.light) .seatmap .pt.cur circle,:where(html.light) .ptlist .cur{stroke:#d18f00;border-color:#d18f00}
+:where(html.light) .graphp h3 .tc{color:#b07400}
+:where(html.light) .ptchips button.done{border-color:#8fd3b2;color:#0e7a4b;background:#f0faf5}:where(html.light) .ptchips button.cur{border-color:var(--cue);color:#8a5300}:where(html.light) .ptchips button.act{color:#fff}
+:where(html.light) .seat3d{background:linear-gradient(#f7f9fb,#eaeef2)}
+:where(html.light) .seat3d .fl3{fill:#e4e9ee}:where(html.light) .seat3d .gr3 line{stroke:#d0d7df}
+:where(html.light) .seat3d .cage line{stroke:#5f6b7a;stroke-opacity:.35}
+:where(html.light) .seat3d .pt circle{fill:#fff;stroke:#5f6b7a}:where(html.light) .seat3d .pt text{fill:#1d2733}
+:where(html.light) .seat3d .pt.ok circle{fill:#dff5ea;stroke:#159f63}:where(html.light) .seat3d .pt.ok text{fill:#0e5a37}
+:where(html.light) .seat3d .pt.cur circle{fill:var(--blue);stroke:#fff}:where(html.light) .seat3d .pt.cur text{fill:#fff}
+:where(html.light) .seat3d .pt.sel circle,:where(html.light) .seat3d .pt:hover circle{stroke:#d18f00}
+:where(html.light) .seat3d .pt.ref circle{fill:#ffd36b;stroke:#7a5200}:where(html.light) .seat3d .pt.ref text{fill:#3d2a00}
+:where(html.light) .seat3d .pt .nx{fill:var(--blue)}
+:where(html.light) .seat3d .stand{stroke:#d18f00}
+:where(html.light) .seat3d .toscr text{fill:var(--blue)}
+:where(html.light) .seat3d .scrl{fill:#c3ccd6}
+:where(html.light) .seat3d .psn{fill:#a9b4c1;stroke:#7d8a99}
+:where(html.light) .seat3d .fb{fill:#d6dde5}:where(html.light) .seat3d .fs{fill:#c9d1da}:where(html.light) .seat3d .fa{fill:#cfd7df}:where(html.light) .seat3d .seam{stroke:#b9c2cc}:where(html.light) .seat3d .flr{stroke:#c9d1da}
+:where(html.light) .cplan .room{fill:#f4f6f9;stroke:#b9c2cc}:where(html.light) .cplan .cs{fill:#c9d1da}:where(html.light) .cplan .scr{fill:#7d8a99}
+:where(html.light) .groom{fill:#f4f6f9;stroke:#9aa7b6}:where(html.light) .gscreen{fill:#7d8a99}:where(html.light) .gray{stroke:#c3ccd6}
+:where(html.light) .gseat circle{fill:#fff;stroke:#1d2733}:where(html.light) .gspk circle{stroke:#fff}:where(html.light) .gspk text{fill:#fff}
+:where(html.light) .hist line{stroke:#e3e8ee}
+:where(html.light) .idle{background:radial-gradient(ellipse at 50% 40%,#ffffff,#e9edf2 70%);color:var(--ink)}
+/* procedura guidata */
+:where(html.light) .wzbar button i{background:#fff;border-color:#cfd7e0}
+:where(html.light) .wzbar button.cur i{color:#fff;box-shadow:0 0 0 5px rgba(31,111,209,.15)}
+:where(html.light) .wzcard{background:#fff;border-color:var(--ln)}
+:where(html.light) .wzcard:hover{border-color:#a9b4c1}
+:where(html.light) .wzcard.sel,:where(html.light) .wzgrp button.act{background:#eef5fe;border-color:var(--blue);box-shadow:0 0 0 4px rgba(31,111,209,.12)}
+:where(html.light) .wzseg button.act{color:#fff}
+:where(html.light) .wznext{color:#fff}
+:where(html.light) .wzab{color:#fff}:where(html.light) .wzab.off{color:#fff}
+:where(html.light) .wzline.bad,:where(html.light) .wzline .bad{color:#b3261e}
+:where(html.light) .mcmeter{background:#f7f9fb}
+:where(html.light) .mcres b.good{color:#0e7a4b}
+:where(html.light) #provaTag{background:#ffd36b;color:#3d2a00}

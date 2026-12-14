@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="dspapp.css">
 <link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="light.css">
+<script src="theme.js"></script>
 </head><body>
 <header class="top">
   <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Impianto</dt><dd id="iDsp">—</dd></dl>
@@ -96,40 +98,42 @@
 <section class="view" id="v-impostazioni"><div class="ovg2">
   <div class="panel"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
-    <p class="note">La lingua si può cambiare in qualsiasi momento: il programma si ricarica.</p>
+    
   </div>
   <div class="panel"><h3>Interfaccia</h3>
+    <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
-    <p class="note">Semplice: solo quello che serve per calibrare e ascoltare. Esperto: anche la pagina DSP, l'analizzatore RTA e tutte le regolazioni a mano.</p>
-    <label class="chk"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
+    <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP, RTA e regolazioni a mano.</p>
+    <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
   </div>
   <div class="panel"><h3>Avvio</h3>
     <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>
-    <p class="note">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
+    <p class="note xp">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
     <div class="row"><button data-a="quit">Esci da RoomCurve</button></div>
   </div>
   <div class="panel"><h3>Chiedere aiuto</h3>
-    <p class="note" style="margin-top:0">Se qualcosa non va, prepara un unico file con impostazioni, misure e registro e allegalo alla segnalazione su GitHub. Non contiene dati personali: solo i nomi delle schede audio e del microfono.</p>
+    <p class="note xp" style="margin-top:0">Se qualcosa non va, prepara un unico file con impostazioni, misure e registro e allegalo alla segnalazione su GitHub. Non contiene dati personali: solo i nomi delle schede audio e del microfono.</p>
     <div class="row"><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
   </div>
   <div class="panel"><h3>Configurazione</h3>
-    <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="logs">Apri registro</button><button data-a="cfg-bk">Ripristina una copia di sicurezza</button><button class="warn" data-a="cfg-reset" title="Azzera impostazioni, calibrazioni e misure; prima ne salva una copia">Ricomincia da capo</button></div>
-    <p class="note" id="appInfo"></p>
+    <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button class="xp" data-a="logs">Apri registro</button><button class="xp" data-a="cfg-bk">Ripristina una copia di sicurezza</button><button class="warn" data-a="cfg-reset" title="Azzera impostazioni, calibrazioni e misure; prima ne salva una copia">Ricomincia da capo</button></div>
+    <p class="note xp" id="appInfo"></p>
     <div class="note" id="updBox" hidden></div>
     <label class="chk"><input type="checkbox" id="sAutoUpd"> Scarica gli aggiornamenti da solo e installali al prossimo avvio</label>
   </div>
   <div class="panel"><h3>Ascolto</h3>
     <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
-    <p class="note">0 dB è il volume a cui è stata fatta la calibrazione. Il volume non supera mai questo valore, neanche dal telefono o con i tasti rapidi. Di serie +6 dB: più in alto molti film distorcono e le casse lavorano al limite.</p>
+    <p class="note">0 dB = volume della calibrazione. Di serie +6 dB.</p>
     <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra gli slot</label>
-    <p class="note">Con la spunta «Prima» suona allo stesso volume medio di «Dopo» (voci e strumenti), così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
+    <p class="note xp">Così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
   </div>
   <div class="panel"><h3>Tasti rapidi</h3><dl class="keys" id="keyList"></dl>
-    <p class="note">Valgono quando non stai scrivendo in un campo. Il volume resta sempre sotto il «Volume massimo».</p></div>
+    </div>
   <div class="panel"><h3>Telecomando dal telefono</h3>
     <label class="chk"><input type="checkbox" id="sRemote"> Comanda RoomCurve dal telefono (volume, Prima/Dopo, profili, slot)</label>
     <div id="remBox" class="note"></div>
-    <p class="note">Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser del telefono e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».</p>
+    <p class="note">Telefono e PC sulla stessa rete Wi-Fi.</p>
+    <p class="note xp">Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser del telefono e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».</p>
   </div>
   <div class="panel about"><h3>Informazioni</h3>
     <p class="aboutby">RoomCurve è stato creato da <b>Alessandro Orlandini</b> e <b>Mauro Ottonello</b>.</p>

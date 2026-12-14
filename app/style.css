@@ -543,3 +543,30 @@ body.wzon #gbar{display:none!important}
 
 .mcb .note{display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible;max-height:none}
 .mcb .note::before{display:none}
+
+/* ---------- interfaccia essenziale (Semplice) e procedura guidata più pulita ---------- */
+body.simple .xp{display:none!important}
+body.simple .top .info,body.simple .swapb{display:none}
+.wzhead{align-items:flex-start}
+.wzhead h1{font-size:24px;font-weight:700;margin:0 0 2px;letter-spacing:-.2px;color:var(--ink)}
+.wzhead p{margin:0;color:var(--mu);font-size:14.5px}
+.wzcard{width:176px;min-height:126px;padding:12px 10px}
+.wzcards.dis .wzcard{min-height:128px}
+.wzcfg{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:6px}
+.wzcfg h2{margin-top:10px}
+.wzbox{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;margin:14px 0 0;max-width:760px}
+.wzbox .wzrow{margin:0 0 12px}
+.wzbox .wzmeter{margin:0}
+.wzvol{display:flex;flex-direction:column;gap:14px}
+.wzvtop{margin:0;max-width:none;display:grid;grid-template-columns:auto minmax(220px,1fr);gap:10px 24px;align-items:center}
+.wzvtop .wzrow{margin:0}.wzvtop .wzline,.wzvtop .noisel{grid-column:1/-1;margin:0}
+.wzvtop .noisel:empty,.wzvtop .wzline:empty{display:none}
+.wzchs{display:flex;gap:10px;flex-wrap:wrap}
+.wzch{flex:1 1 96px;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px 8px}
+.wzch b{font-size:18px}.wzch small{color:var(--mu);font-size:11.5px;text-align:center;line-height:1.2;min-height:2.4em}
+.wzch .vs{height:150px}.wzch output{font-size:14px;font-weight:600}
+.wzch button.sm{width:44px}
+.wzch .rd{font-size:11px;color:var(--mu)}
+.wzlvl{gap:12px;align-items:center;color:var(--mu);font-size:13px}.wzlvl input{width:220px;min-height:0}
+.mcdet2{margin-top:10px}.mcdet2 summary{cursor:pointer;color:var(--mu);font-size:13px;list-style:none}
+.mcdet2 summary::-webkit-details-marker{display:none}
