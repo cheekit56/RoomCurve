@@ -47,12 +47,12 @@ function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.b
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
- $('#dspView').innerHTML=`<div class="panel"><h3>Preset e stato</h3>
+ $('#dspView').innerHTML=`<div class="panel"><h3>Regolazioni a mano · ${esc(p.name)}</h3>
  <div class="row" style="margin-top:0"><select id="dsPreset" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(q.name)}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
  <input id="dsName" value="${esc(p.name)}" aria-label="Nome del preset" style="flex:1 1 180px">
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
- <div class="row"><button class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
- <label class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
+ <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
+ <label hidden class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select hidden id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
  ${fir?'<span class="badge ok">correzione FIR della calibrazione attiva</span><button class="sm" data-d="fir-off">Usa solo l\'EQ parametrica</button>':''}</div></div>
 
  <div class="panel" style="margin-top:14px"><h3>Canali</h3>

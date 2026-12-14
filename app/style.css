@@ -638,3 +638,40 @@ html:not(.light) .wzpanel{background:#2a3038}
 .wznext{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);padding-right:40px}
 .wzback:hover,.wznext:hover{background:#26333f!important}
 .wznext:disabled{background:#8d959e!important}
+
+/* ---------- una sola schermata: pannello fisso a sinistra per tutte le pagine ---------- */
+.wrap{grid-template-columns:232px minmax(0,1fr)}
+body.wzon>.wrap{grid-template-columns:232px minmax(0,1fr)}
+body.wzon .side{display:flex!important}
+#gbar{display:none!important}
+.wzshell{grid-template-columns:minmax(0,1fr)}
+.side.shell{background:#a3aab1;border-right:0;color:#fff;align-items:center;gap:10px;padding:22px 16px 16px;position:sticky;top:0;height:100vh;min-height:0;box-sizing:border-box;overflow-y:auto}
+html:not(.light) .side.shell{background:#2a3038}
+.side.shell .wzlogo{background:#e9ecef;border:0;box-shadow:none}
+.side.shell .wzname{font-weight:400;font-size:24px}
+.shstate{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
+.side.shell .wzstate,.side.shell .wzph{color:#f4f6f8}
+.side.shell .wzpsep{border-color:rgba(255,255,255,.6);width:92%}
+.side.shell .wzpbtn,.side.shell .wzpslot{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.35)!important;color:#fff!important}
+.side.shell .wzpslot i{background:rgba(255,255,255,.3);color:#fff}
+.side.shell .wzpslot.act{background:rgba(255,255,255,.34)!important;border-color:#fff!important}
+.side.shell .wzpslot em{color:#fff}
+.shnav{width:100%;display:flex;flex-direction:column;gap:2px}
+.side.shell .shnav a{display:block;flex-direction:row;padding:9px 14px;border-radius:6px;color:#fff;font-size:16px;text-align:left;text-decoration:none;background:none;box-shadow:none}
+.side.shell .shnav a:hover{background:rgba(255,255,255,.15)}
+.side.shell .shnav a.cur{background:rgba(255,255,255,.28);color:#fff;font-weight:600}
+.shslots{width:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.side.shell .uisw{width:100%;display:flex;gap:4px;background:rgba(255,255,255,.18);border-radius:8px;padding:3px}
+.side.shell .uisw button{flex:1;min-height:32px;background:none!important;border:0!important;color:#fff!important;font-size:13px}
+.side.shell .uisw button.act{background:#fff!important;color:#1d2733!important;font-weight:600}
+body:not(.wzon) main{padding:22px 26px}
+body:not(.wzon) main,body.wzon main{max-width:none}
+body{background:#e3e6e9}
+html:not(.light) body{background:var(--bg)}
+/* la barra di ascolto dentro la pagina Ascolto */
+.top.listen{border:1px solid var(--ln);border-radius:8px;margin:0 0 16px;box-shadow:none;grid-template-columns:repeat(auto-fit,minmax(max-content,1fr));padding:12px 14px;position:static}
+.top.listen .info{display:none}
+@media(max-width:900px){.wrap,body.wzon>.wrap{grid-template-columns:minmax(0,1fr)}.side.shell{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.side.shell .wzlogo{width:48px;height:48px}}
+.top.listen{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.top.listen .pill,.top.listen .prof{display:none}
+.top.listen .slotq{flex:1 1 280px}.top.listen .fader{margin-left:auto}

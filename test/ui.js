@@ -394,7 +394,7 @@ function serve(meas) {
       location.hash = '#calibrazione'; await w(900);
       out.bar = [...document.querySelectorAll('.wzbar button span')].map(e => e.textContent);
       out.wzon = document.body.classList.contains('wzon');
-      out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.wzpanel') && location.hash === '#calibrazione';
+      out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.side.shell #shNav') && location.hash === '#calibrazione';
       const seen = [];
       for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.wzbar .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
         if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
@@ -406,7 +406,7 @@ function serve(meas) {
       mb.querySelector('[data-mc="close"]').click(); await w(150); out.mcClosed = mb.hidden;
       document.querySelector('[data-c="classic"]').click(); await w(400); out.classic = !!document.querySelector('[data-c="wizard"]') && !document.querySelector('.wzbar');
       document.querySelector('[data-c="wizard"]').click(); await w(400); out.back = !!document.querySelector('.wzbar');
-      location.hash = '#motore'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
+      location.hash = '#impostazioni'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
       out.noAI = !document.querySelector('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText);
       location.hash = '#impostazioni'; await w(300); out.reset = !!document.querySelector('[data-a="cfg-reset"]');
       out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText);
