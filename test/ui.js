@@ -206,6 +206,14 @@ function serve(meas) {
     ok(peq.filter(f => f.g > 0).every(f => f.q <= 3), 'gli aumenti sono larghi (Q ≤ 3)');
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    await pg.evaluate(() => { window.__app.D.calib.classic = false; window.__calGo('esp'); window.__calRefresh && window.__calRefresh(); }); await pg.waitForTimeout(1500);
+    const ex = await pg.evaluate(() => ['[data-c="expfilt"]', '[data-a="pr-exp"]', '[data-c="expady"]'].map(q => !!document.querySelector('.wzexp ' + q)));
+    ok(ex.every(Boolean), 'in «Salva e attiva» ci sono le esportazioni (filtri, preset, Audyssey): ' + ex.join());
+    if (ex[2]) { await pg.locator('.wzexp [data-c="expady"]').click(); await pg.waitForTimeout(400); }
+    ok(await pg.evaluate(() => !document.getElementById('modal').hidden && !!document.querySelector('#mbox [data-a="ady-go"]')), 'Audyssey: prima compare l\'avviso della copia di sicurezza');
+    await pg.evaluate(() => { document.querySelector('#mbox [data-a="news-ok"]').click(); });
+    if (ex[1]) { await pg.locator('.wzexp [data-a="pr-exp"]').click(); await pg.waitForTimeout(400); }
+    ok(await pg.evaluate(() => !!document.querySelector('#mbox [data-a="pr-exp-go"]') && !!document.getElementById('prM')), 'preset: finestra con la scelta delle misure');
     ok(errs.length === 0, 'nessun errore nella calibrazione: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

@@ -15,6 +15,14 @@ too, and different minimum-phase filters on L and R above 500 Hz shifted the ste
 - **L/R delay check** in the Curve step, with an "Equal L/R delays" option.
 - **Sweep or pink noise** measurement signal (periodic pink multisine, deconvolved like the sweep).
 - The sound card list appears right away in the first step.
+- **New exports** (Save and activate › Export for other programs):
+  generic **PEQ** as .txt and .csv (frequency, gain, Q per filter, plus level and delay);
+  a ready-made **Roon convolution package** (.zip: one WAV per channel and a .cfg for 44.1 and 48 kHz);
+  the **target curve** as a .txt breakpoint file for other room-correction programs;
+  a **RoomCurve preset** (.roomcurve) to move filters, curves and settings to another PC
+  (sound card and microphone are not copied; a backup is saved before importing);
+  **Audyssey .ady** (testing): writes only the custom target curves into a new copy of your
+  MultEQ Editor file. Make a backup of your .ady first.
 
 ## 3.9.1 — 2026-12-14 (tester version)
 The new interface is now published for everyone as a **tester version**: it is not complete

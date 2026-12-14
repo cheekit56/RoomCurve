@@ -784,6 +784,7 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <div class="wzslots" title="Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.">${[0,1,2,3].map(card).join('')}</div>
   <table class="wztab"><thead><tr><th>Cassa</th>${Object.keys(R.ch).map(k=>`<th>${A.LBL[k]}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Livello</td>${Object.values(R.ch).map(r=>`<td class="tc">${r.trim>0?'+':''}${r.trim} dB</td>`).join('')}</tr><tr><td>Ritardo</td>${Object.values(R.ch).map(r=>`<td class="tc">${r.delay} ms</td>`).join('')}</tr></tbody></table>
+  <h4 class="sub">Esporta per altri programmi</h4><div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button></div>
 </div>`}
 
 /* ---------- centratura del microfono: impulsi S-D-D-S, quale cassa arriva prima ---------- */
