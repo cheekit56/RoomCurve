@@ -562,7 +562,8 @@ async function exportSlot(n){
   c.artMsg=a.err||null;c.artStats=a.art?a.art.stats:a.stats||null}
  p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
- {const L=[];for(const k of [0,1,2]){const r=R.ch[k];if(r&&r.corr)GRID.forEach((f,i)=>{if(f>=200&&f<=4000)L.push(r.corr[i])})}p.calib.eqLevel=L.length?Math.round(L.reduce((a,b)=>a+b,0)/L.length*10)/10:0}
+ // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda
+ p.calib.eqLevel=Math.round(CAL.loudDiff(R,[0,1,2,4,5,6,7].filter(k=>R.ch[k]))*10)/10;p.calib.eqLevelV=2;
  p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,noSub:!!p.noSub,useFir:!!p.useFir}));
  if(!old)D.dsp.presets.push(p);else Object.assign(old,p);
  c.slots[n]={id:p.id,name:p.name,date:p.calib.date};D.dsp.cur=p.id;

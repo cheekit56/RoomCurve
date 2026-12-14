@@ -205,6 +205,7 @@ function serve(meas) {
     ok(peq.length > 0, `filtri PEQ salvati per la cassa sinistra (${peq.length})`);
     ok(peq.filter(f => f.f >= 5000).every(f => f.q <= 2 && f.g <= 3 && f.g >= -6), 'sopra i 5 kHz solo campane larghe, tra −6 e +3 dB');
     ok(peq.filter(f => f.g > 0).every(f => f.q <= 3), 'gli aumenti sono larghi (Q ≤ 3)');
+    ok(P.calib && P.calib.eqLevelV === 2 && Number.isFinite(P.calib.eqLevel), `Prima/Dopo alla pari: differenza di volume calcolata su tutta la banda (${P.calib && P.calib.eqLevel} dB)`);
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
     const sf = await pg.evaluate(() => { const c = window.__app.D.calib, old = c.intensity; c.intensity = 'soft'; c.softFixBig = false; const R1 = window.__calR(true);

@@ -27,6 +27,10 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   is no longer "inverted with half a period of delay" for a 0.1 dB gain.
 - **Speaker polarity check by pairs** (L with R, surround left with right, center with L and R): no more false
   "inverted?" warnings when the center is a different speaker; the message now says "to be checked".
+- **Before/After at the same loudness, for real**: the level difference is now calculated on the whole band with
+  pink noise and loudness (K) weighting, levels included. Before it was the average correction between 200 Hz and
+  4 kHz: with the 500 Hz limit it was almost always 0, while the real cuts are in the bass, so "After" sounded
+  quieter and thinner. Save the slot again to use the new calculation.
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 

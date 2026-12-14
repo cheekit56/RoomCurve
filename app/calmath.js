@@ -843,6 +843,20 @@
     };
   }
 
+  /* ---------- quanto cambia il volume percepito con la correzione (per il confronto Prima/Dopo alla pari) ----------
+     Rumore rosa (stessa energia per ottava: sulla griglia logaritmica ogni punto pesa uguale) con la pesatura K della misura
+     di loudness (ITU-R BS.1770: passa-alto a 38 Hz, +0,7 dB a 1 kHz, quasi +4 dB in alto), su tutta la banda, somma in potenza delle casse
+     principali. Prima si faceva la media della correzione solo tra 200 Hz e 4 kHz: con il limite a 500 Hz era quasi sempre 0,
+     mentre i tagli veri sono nei bassi, e il «Dopo» sembrava più piano e più povero.
+     R.ch[k]: meas (dB), corr (dB, la correzione), trim (dB). Risultato: dB (negativo = con la correzione si sente più piano). */
+  function kWeightDb(f) { const hp = (f / 38) ** 4 / (1 + (f / 38) ** 4), g = Math.pow(10, 4 / 20), x = (f / 2700) ** 2; return 10 * Math.log10(hp * (1 + g * g * x) / (1 + x) + 1e-30); }
+  function loudDiff(R, ks) {
+    let pb = 0, pa = 0;
+    for (const k of ks) { const r = R.ch[k]; if (!r || !r.meas) continue;
+      GRID.forEach((f, i) => { const w = kWeightDb(f), m = r.meas[i]; pb += Math.pow(10, (m + w) / 10); pa += Math.pow(10, (m + w + (r.corr ? r.corr[i] : 0) + (r.trim || 0)) / 10); }); }
+    return pb > 0 ? 10 * Math.log10(pa / pb) : 0;
+  }
+
   /* ---------- posizione delle casse dal controllo dei collegamenti ----------
      microfono al posto (p0) e spostato di "shift" metri verso sinistra (p1): per ogni cassa
      la differenza dei tempi d'arrivo, presa rispetto al centrale (o alla media di L e R), dà il seno dell'angolo.
@@ -1056,7 +1070,7 @@
     return out;
   }
 
-  const api = { naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -527,6 +527,18 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(cut > 3 && Math.max(...fn.correction) <= 1e-9, `FIR «Delicata»: picco di 5 dB tagliato di ${cut.toFixed(1)} dB (prima 2,1), nessun aumento`);
 }
 
+{
+  console.log('Prima/Dopo alla pari: volume percepito su tutta la banda');
+  const CALl = require('../app/calmath.js'), G = CALl.GRID, flat = G.map(() => 0);
+  const mk = (corr, trim) => ({ ch: { 0: { meas: flat, corr: G.map(corr), trim }, 1: { meas: flat, corr: G.map(corr), trim } } });
+  ok(Math.abs(CALl.loudDiff(mk(() => 0, 0), [0, 1])) < 1e-9, 'nessuna correzione: nessuna differenza di volume');
+  ok(Math.abs(CALl.loudDiff(mk(() => -3, 0), [0, 1]) + 3) < 1e-6 && Math.abs(CALl.loudDiff(mk(() => 0, -2), [0, 1]) + 2) < 1e-6, 'correzione di −3 dB su tutto, o livello −2 dB: esattamente −3 e −2 dB');
+  const bass = CALl.loudDiff(mk(f => f < 200 ? -6 : 0, 0), [0, 1]);
+  const oc = G.map(f => f < 200 ? -6 : 0).filter((_, i) => G[i] >= 200 && G[i] <= 4000), old = oc.reduce((t, v) => t + v, 0) / oc.length;
+  ok(bass < -0.5 && bass > -3, `taglio di 6 dB solo sotto i 200 Hz: ora conta (${bass.toFixed(2)} dB; il calcolo di prima dava ${old.toFixed(1)} dB)`);
+  ok(CALl.kWeightDb(20) < -6 && Math.abs(CALl.kWeightDb(1000) - 0.7) < 0.3 && CALl.kWeightDb(8000) > 3, 'pesatura K: bassissimi pesano poco, alti +4 dB');
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];
