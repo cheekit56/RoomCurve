@@ -677,7 +677,7 @@ function wzDone(k){const c=C(),n=measured().length;switch(k){
  case'mis':return!!M&&n===ARR[c.arr].pts.length;case'fil':return!!c.seen.fil;
  case'esp':return c.slots.some(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id))}return false}
 function wzBar(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step);
- return`<div class="wztop"><div class="wztools"><button class="wzic" data-c="classic" title="Avanzate: tutte le regolazioni" aria-label="Avanzate">☰</button><button class="wzic" data-c="wgo" data-v="guida" title="Guida" aria-label="Guida">?</button></div><nav class="wzbar" aria-label="Passi della calibrazione">${WZ.map(([k,l],j)=>`<button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${wzDone(k)?' done':''}${j<i?' past':''}" aria-current="${k===c.step?'step':'false'}"><i>${wzDone(k)&&k!==c.step?'✓':j+1}</i><span>${l}</span></button>`).join('')}</nav></div>
+ return`<div class="wztop"><div class="wztools"><button class="wzic" data-c="classic" title="Avanzate: tutte le regolazioni" aria-label="Avanzate">☰</button></div><nav class="wzbar" aria-label="Passi della calibrazione">${WZ.map(([k,l],j)=>`<button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${wzDone(k)?' done':''}${j<i?' past':''}" aria-current="${k===c.step?'step':'false'}"><i>${wzDone(k)&&k!==c.step?'✓':j+1}</i><span>${l}</span></button>`).join('')}</nav></div>
  <div class="wzhead"><div><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
 // pannello a sinistra (come una finestra a sé): nome, stato, calibrazioni salvate, pochi collegamenti
 function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on;
@@ -712,7 +712,7 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
  return`<div class="wzwrap"><h2>Uscita audio</h2>
   ${cam?`<p class="wzline">Su Mac e Linux la scheda si sceglie nella pagina Correzione. <button class="sm" data-c="wgo" data-v="motore">Apri Correzione</button></p>`
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Nessuna scheda trovata: avvia la correzione e riprova. <button class="sm" data-c="wgo" data-v="motore">Apri Correzione</button></p>`}
-  ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-c="wgo" data-v="guida">Come installarlo</button></p>':''}
+  ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-a="vbcable">Installa VB-CABLE</button></p>':''}
   <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div></div>
   ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}</div>`}
 

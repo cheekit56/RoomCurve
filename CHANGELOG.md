@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.1 — 2026-12-14 (tester version)
+The new interface is now published for everyone as a **tester version**: it is not complete
+yet, please report problems on Discord or GitHub.
+- Added a **☕ Support RoomCurve** button (Ko-fi) in the left panel and in Options › About.
+- Removed the Guide page: the guided calibration explains each step.
+
 ## 3.9.0 TEST — 2026-12-14 (pre-release, not a complete version)
 This is a **test build** published so people can try the new interface. It is not a
 finished version: report problems on Discord or GitHub. Stable users stay on 3.8.4
