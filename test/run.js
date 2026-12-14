@@ -366,7 +366,7 @@ console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli largh
   ok(at(a, 100) < 1, `FIR: buco stretto a 100 Hz quasi non riempito (+${at(a, 100).toFixed(1)} dB)`);
   ok(at(b, 100) > 2, `FIR: avvallamento largo a 100 Hz alzato (+${at(b, 100).toFixed(1)} dB)`);
   const peak = G.map(f => 8 * Math.exp(-Math.pow(Math.log2(f / 78) / 0.08, 2)));
-  ok(at(CAL.designFIR(peak, o), 78) < -5, 'FIR: il picco stretto a 78 Hz si taglia ancora');
+  { const v = at(CAL.designFIR(peak, o), 78); ok(v < -4.5, 'FIR: il picco stretto a 78 Hz si taglia ancora (' + v.toFixed(1) + ' dB)'); }
   // cassa con l'incrocio a 80 Hz: cade sotto i 70 Hz, ma tra 80 e 110 Hz la stanza fa un picco di +7 dB: va tagliato
   const rp = G.map(f => (f < 70 ? -24 * Math.log2(70 / f) : 0) + 7 * Math.exp(-Math.pow(Math.log2(f / 95) / 0.25, 2)));
   const rr = CAL.designFIR(rp, { ...o, fmin: 56 });
@@ -496,6 +496,23 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
     const files = fsx.readdirSync(px.join(root, 'app')).filter(f => f.endsWith('.js')).map(f => px.join(root, 'app', f)).concat(['main.js', 'preload.js'].map(f => px.join(root, f)));
     for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
+  }
+
+  console.log('Correzione prudente: una cassa già buona non peggiora');
+  {
+    const CAL = require('../app/calmath.js'), G = CAL.GRID, flat = G.map(() => 0), wig = G.map(f => 0.8 * Math.sin(Math.log2(f) * 7));
+    const hf = G.map(f => f > 2000 ? 5 * Math.sin(Math.log2(f) * 9) : 0);
+    const o = { target: 'flat', fmin: 20, fmax: 20000, fs: 48000, taps: 4096, maxBoost: 3, maxCut: 12 };
+    const mx = r => Math.max(...r.correction.map(Math.abs));
+    const L5 = { ...o, limit: 500 };
+    ok(mx(CAL.designFIR(flat, L5)) < 0.05, 'risposta già piatta: nessuna correzione');
+    ok(mx(CAL.designFIR(wig, L5)) < 0.3, 'scarti piccoli (±0,8 dB): quasi nessuna correzione (' + mx(CAL.designFIR(wig, L5)).toFixed(2) + ' dB)');
+    const r = CAL.designFIR(hf, L5);
+    ok(Math.max(...G.map((f, i) => f > 800 ? Math.abs(r.correction[i]) : 0)) < 0.01, 'limite 500 Hz: sopra gli 800 Hz nessuna correzione');
+    ok(mx(CAL.designFIR(hf, { ...o, deadband: 0 })) > 3, 'tutta la banda: corregge anche gli acuti come prima');
+    const pk = G.map(f => 6 * Math.exp(-Math.pow(Math.log2(f / 60) / 0.15, 2)) - 6 * Math.exp(-Math.pow(Math.log2(f / 150) / 0.4, 2)) - (f > 300 ? 4 : 0));
+    const nr = CAL.designFIR(pk, { ...L5, natural: true }), at = f => nr.correction[G.findIndex(x => x >= f)];
+    ok(at(60) < -2 && Math.max(...nr.correction) <= 0.001, 'Delicata: taglia il picco a 60 Hz e non alza mai (' + at(60).toFixed(1) + ' dB)');
   }
 
   console.log('Centratura del microfono (impulsi S-D-D-S)');

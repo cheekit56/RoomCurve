@@ -677,3 +677,4 @@ html:not(.light) body{background:var(--bg)}
 .top.listen .slotq{flex:1 1 280px}.top.listen .fader{margin-left:auto}
 .side.shell .kofi{background:rgba(255,255,255,.95)!important;color:#1d2733!important;border-radius:8px!important;justify-content:center;text-align:center;font-weight:600;margin-bottom:8px}
 .side.shell .kofi:hover{background:#fff!important;color:#000!important}
+.wzlim{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mu);margin:8px 0 0}.wzlim select{min-height:34px}

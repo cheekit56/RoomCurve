@@ -38,6 +38,32 @@
     return x;
   }
 
+  /* ---------- rumore rosa periodico (alternativa allo sweep) ----------
+     spettro rosa esatto (-3 dB/ottava, 18 Hz - 21 kHz) con fasi casuali: niente buchi casuali nello spettro, quindi la
+     divisione per il segnale (deconvolve) resta stabile. Il fattore di cresta si riduce tagliando i picchi e rimettendo
+     lo spettro giusto (qualche giro), così il volume medio non è troppo più basso di quello dello sweep. */
+  function makePink(fs, T, f1 = 18, f2 = 21000) {
+    const P = 65536, re = new Float64Array(P), im = new Float64Array(P), mag = new Float64Array(P);
+    let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let k = 1; k < P / 2; k++) { const f = k * fs / P; mag[k] = f < f1 || f > f2 ? 0 : 1 / Math.sqrt(f); }
+    const ph = new Float64Array(P / 2); for (let k = 1; k < P / 2; k++) ph[k] = 2 * Math.PI * rnd();
+    let x = new Float64Array(P);
+    for (let it = 0; it < 10; it++) {
+      re.fill(0); im.fill(0);
+      for (let k = 1; k < P / 2; k++) { re[k] = mag[k] * Math.cos(ph[k]); im[k] = mag[k] * Math.sin(ph[k]); re[P - k] = re[k]; im[P - k] = -im[k]; }
+      fft(re, im, true); x = Float64Array.from(re);
+      let rms = 0; for (const v of x) rms += v * v; rms = Math.sqrt(rms / P);
+      const lim = rms * 2.6; for (let i = 0; i < P; i++) x[i] = Math.max(-lim, Math.min(lim, x[i]));
+      const xr = Float64Array.from(x), xi = new Float64Array(P); fft(xr, xi);
+      for (let k = 1; k < P / 2; k++) ph[k] = Math.atan2(xi[k], xr[k]);
+    }
+    let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v));
+    const n = Math.round(fs * T), y = new Float32Array(n);
+    for (let i = 0; i < n; i++) y[i] = x[i % P] / pk * 0.95;
+    const fi = Math.round(fs * 0.05); for (let i = 0; i < fi; i++) { const w = 0.5 - 0.5 * Math.cos(Math.PI * i / fi); y[i] *= w; y[n - 1 - i] *= w; }
+    return y;
+  }
+
   /* ---------- deconvoluzione: registrazione / sweep -> risposta all'impulso ---------- */
   function deconvolve(rec, sweep, fs, f1 = 18, f2 = 21000) {
     const N = pow2(rec.length + sweep.length);
@@ -267,9 +293,16 @@
     // sulla parete dietro o sul pavimento) lì quasi sparisce, quindi non si riempie; i tagli seguono invece i picchi veri
     const wide = smooth(meas, 2), wideB = smooth(meas, 1);   // nei bassi (sotto i 500 Hz) un'ottava intera: lì le cancellazioni sono più larghe
     // correzione desiderata sulla griglia, sfumata ai bordi dell'intervallo (in alto: al massimo +3 / -6 dB)
+    // limite della correzione (di serie 500 Hz): sopra, il suono è soprattutto quello della cassa e del punto del microfono,
+    // non della stanza, quindi non si tocca (sfumatura di mezza ottava). Zona morta: gli scarti piccoli restano come sono.
+    // «natural»: invece della curva obiettivo segue l'andamento della cassa stessa (misura lisciata a 1 ottava) e taglia solo i picchi.
+    const lim = opts.isSub ? 20000 : (opts.limit || 20000), dz = opts.deadband ?? 1, nat = opts.natural && !opts.isSub ? smooth(meas, 1) : null;
     const C = GRID.map((f, i) => {
-      let want = peq.target[i] - sm[i];
-      if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
+      let want = (nat ? nat[i] : peq.target[i]) - sm[i];
+      if (nat) want = Math.min(0, want);
+      else if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
+      if (lim < 20000) want *= 1 - Math.min(1, Math.max(0, LOG2(f / lim) * 2 + 0.5));
+      want = Math.sign(want) * Math.max(0, Math.abs(want) - dz);
       let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
@@ -1002,7 +1035,7 @@
     return out;
   }
 
-  const api = { artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

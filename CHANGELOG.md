@@ -3,6 +3,19 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.2 — 2026-12-14 (tester version)
+Why an already tuned system could get worse: the correction reached 20 kHz (above ~500 Hz the
+measurement is the speaker plus local reflections, not the room), small deviations were corrected
+too, and different minimum-phase filters on L and R above 500 Hz shifted the stereo center.
+- **Correction limit** (default **500 Hz**; 300 / 1000 Hz / full range), with a half-octave fade.
+- **Dead band**: deviations under 1 dB are left alone. **Max boost 2 dB** (was 3).
+- **Gentle** follows the speakers' natural response (1-octave smoothed) and only cuts peaks.
+  **Strong** keeps the previous full-range correction.
+- **L/R linked above 200 Hz**: both channels get the same correction, so their phase stays matched.
+- **L/R delay check** in the Curve step, with an "Equal L/R delays" option.
+- **Sweep or pink noise** measurement signal (periodic pink multisine, deconvolved like the sweep).
+- The sound card list appears right away in the first step.
+
 ## 3.9.1 — 2026-12-14 (tester version)
 The new interface is now published for everyone as a **tester version**: it is not complete
 yet, please report problems on Discord or GitHub.
