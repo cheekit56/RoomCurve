@@ -501,7 +501,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Dopo: con la correzione':'Prima: segnale passante (DSP spento)'));break;
   case'theme':if(window.RC_setTheme)window.RC_setTheme(b.dataset.v);break;
-  case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
+  case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='calibrazione'}
    if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();renderStatus();break;
   case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;
   case'g-go':guideGo(+b.dataset.v);break;
@@ -604,7 +604,7 @@ window.__app={get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTri
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
  renderTest();renderStatus();route();requestAnimationFrame(frame);
- if(!location.hash)location.hash='motore';
+ if(!location.hash||!window.__keepHash)location.hash=window.__startView||'calibrazione';
  let ver='';try{ver=(await X.appInfo()).version}catch(e){}
  if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});

@@ -43,7 +43,8 @@ function arrKey(){return C().arr}
 const arrBase=k=>String(k||'').split(':')[0];
 
 /* ---------- configurazione (con i valori mancanti) ---------- */
-function ensure(){const c=C();
+let wzBoot=true;
+function ensure(){const c=C();if(wzBoot){wzBoot=false;if(!window.__noWzBoot)c.classic=false}
  if(!c.mics){c.mics=c.mic?[{...c.mic,orient:'90'}]:[{deviceId:'',label:'',orient:'90'}]}
  if(!c.mics.length)c.mics=[{deviceId:'',label:'',orient:'90'}];
  if(c.step==='chk')c.step='dis';c.step=STEPS.some(s=>s[0]===c.step)||c.step==='geo'?c.step:'imp';c.arr=ARR[c.arr]?c.arr:'chair';if(!(c.cur<ARR[c.arr].pts.length))c.cur=0;
@@ -676,12 +677,21 @@ function wzDone(k){const c=C(),n=measured().length;switch(k){
  case'mis':return!!M&&n===ARR[c.arr].pts.length;case'fil':return!!c.seen.fil;
  case'esp':return c.slots.some(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id))}return false}
 function wzBar(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step);
- return`<nav class="wzbar" aria-label="Passi della calibrazione">${WZ.map(([k,l],j)=>`<button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${wzDone(k)?' done':''}${j<i?' past':''}" aria-current="${k===c.step?'step':'false'}"><i>${wzDone(k)&&k!==c.step?'✓':j+1}</i><span>${l}</span></button>`).join('')}</nav>
+ return`<div class="wztop"><div class="wztools"><button class="wzic" data-c="classic" title="Avanzate: tutte le regolazioni" aria-label="Avanzate">☰</button><button class="wzic" data-c="wgo" data-v="guida" title="Guida" aria-label="Guida">?</button></div><nav class="wzbar" aria-label="Passi della calibrazione">${WZ.map(([k,l],j)=>`<button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${wzDone(k)?' done':''}${j<i?' past':''}" aria-current="${k===c.step?'step':'false'}"><i>${wzDone(k)&&k!==c.step?'✓':j+1}</i><span>${l}</span></button>`).join('')}</nav></div>
  <div class="wzhead"><div><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
+// pannello a sinistra (come una finestra a sé): nome, stato, calibrazioni salvate, pochi collegamenti
+function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on;
+ const sl=c.slots.map((s,i)=>{const ok=s&&D.dsp.presets.some(p=>p.id===s.id);if(!ok)return'';const cur=D.dsp.cur===s.id;
+  return`<button class="wzpslot${cur?' act':''}" data-c="useslot" data-i="${i}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(slotName(i)||'Slot '+(i+1))}</span>${cur?'<em>●</em>':''}</button>`}).join('');
+ return`<aside class="wzpanel"><div class="wzlogo"><img src="icon.png" alt=""></div><b class="wzname">RoomCurve</b>
+  <div class="wzstate ${on?(dsp?'on':'off'):'stop'}"><i></i><span>${on?(dsp?'Correzione attiva':'Correzione spenta'):'Correzione non avviata'}</span></div>
+  ${on?`<button class="wzpbtn" data-c="ab">${dsp?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`:`<button class="wzpbtn" data-c="wgo" data-v="motore">Avvia la correzione</button>`}
+  <div class="wzpsep"></div><small class="wzph">Calibrazioni salvate</small>${sl||'<p class="wzpnone">Nessuna ancora: finisci i passi e salvala.</p>'}
+  <div class="wzpfoot"><button class="wzplink" data-c="wgo" data-v="motore">🔊 Ascolto e volume</button><button class="wzplink" data-c="wgo" data-v="impostazioni">⚙ Opzioni</button><button class="wzplink" data-c="wgo" data-v="guida">? Guida</button></div></aside>`}
 function wzNav(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step),pv=WZ[i-1],nx=WZ[i+1],n=measured().length;
  const block=c.step==='mis'&&n<Math.min(3,ARR[c.arr].pts.length)?'Misura almeno 3 punti':c.step==='mic'&&!wzDone('mic')?'Scegli un microfono':'';
- return`<div class="wznav">${pv?`<button class="wzback" data-c="step" data-s="${pv[0]}">← ${pv[1]}</button>`:'<span></span>'}
-  ${nx?`<button class="wznext" data-c="step" data-s="${nx[0]}"${block?` disabled title="${esc(block)}"`:''}>Avanti: ${nx[1]} →</button>`:`<button class="wznext" data-c="ab">${A.D.dsp.on?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`}</div>`}
+ return`<div class="wznav">${pv?`<button class="wzback" data-c="step" data-s="${pv[0]}">Torna a ${pv[1]}</button>`:'<span></span>'}
+  ${nx?`<button class="wznext" data-c="step" data-s="${nx[0]}"${block?` disabled title="${esc(block)}"`:''}>Vai a ${nx[1]}</button>`:`<button class="wznext" data-c="ab">${A.D.dsp.on?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`}</div>`}
 
 // disegni semplici delle sedute (fatti apposta per RoomCurve)
 function wzSeatArt(k){const s='class="wza"',P='fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"',H=(x,y)=>`<circle cx="${x}" cy="${y}" r="9" fill="currentColor"/>`;
@@ -835,7 +845,7 @@ async function render(){
  let body='';const W=wz()&&c.step!=='geo';
  document.body.classList.toggle('wzon',W);
  if(W){const st=c.step;body=st==='imp'?await wImp():st==='mic'?await wMic():st==='vol'?wVol():st==='dis'?wDis():st==='mis'?wMis():st==='fil'?wFil():wEsp();
-  $('#calView').innerHTML=`<div class="wz">${wzBar()}<div class="wzbody wz-${st}">${body}</div>${wzNav()}</div>`}
+  $('#calView').innerHTML=`<div class="wzshell">${wzPanel()}<div class="wz">${wzBar()}<div class="wzbody wz-${st}">${body}</div>${wzNav()}</div></div>`}
  else if(c.step==='geo')body=window.RCGeo?window.RCGeo.html():'';else if(c.step==='imp')body=await vImp();else if(c.step==='mic')body=await vMic();else if(c.step==='vol')body=vVol();else if(c.step==='chk')body=vChk();else if(c.step==='dis')body=vDis();else if(c.step==='mis')body=vMis();else if(c.step==='fil')body=vFil();else body=vEsp();
  const g=A.guideOn();if(!W)$('#calView').innerHTML=c.step==='geo'?body:'<button class="sm wzback2" data-c="wizard">← Procedura guidata</button>'+(g?'':stepper())+body+navBtns(g);
  if(c.step==='geo'&&window.RCGeo)window.RCGeo.bind(geoRe);

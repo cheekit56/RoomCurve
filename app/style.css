@@ -570,3 +570,71 @@ body.simple .top .info,body.simple .swapb{display:none}
 .wzlvl{gap:12px;align-items:center;color:var(--mu);font-size:13px}.wzlvl input{width:220px;min-height:0}
 .mcdet2{margin-top:10px}.mcdet2 summary{cursor:pointer;color:var(--mu);font-size:13px;list-style:none}
 .mcdet2 summary::-webkit-details-marker{display:none}
+
+/* ---------- procedura guidata a tutto schermo, con pannello a sinistra (niente barre in alto e a lato) ---------- */
+body.wzon .top,body.wzon .side,body.wzon #gbar{display:none!important}
+body.wzon>.wrap{grid-template-columns:minmax(0,1fr)}
+body.wzon main{padding:0!important}
+.wzshell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.wzshell .wz{padding:18px 26px 18px;min-height:100vh;box-sizing:border-box}
+.wzpanel{background:var(--p2);border-right:1px solid var(--ln);display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 16px 16px;position:sticky;top:0;height:100vh;box-sizing:border-box;overflow-y:auto}
+.wzlogo{width:132px;height:132px;border-radius:28px;background:var(--p);border:1px solid var(--ln);display:grid;place-items:center;box-shadow:0 2px 8px rgba(16,24,40,.06)}
+.wzlogo img{width:96px;height:96px}
+.wzname{font-size:22px;font-weight:600;margin-top:4px}
+.wzstate{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mu)}
+.wzstate i{width:10px;height:10px;border-radius:50%;background:var(--mu)}.wzstate.on i{background:var(--ok)}.wzstate.off i{background:var(--cue)}
+.wzpbtn{width:100%;min-height:38px;font-size:13.5px}
+.wzpsep{width:100%;border-top:1px solid var(--ln);margin:6px 0 2px}
+.wzph{align-self:flex-start;color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.wzpnone{font-size:12.5px;color:var(--mu);margin:0;align-self:flex-start}
+.wzpslot{width:100%;min-height:38px;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px;font-size:13.5px}
+.wzpslot i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:12px;font-weight:700;flex:none}
+.wzpslot span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wzpslot em{font-style:normal;color:var(--ok)}
+.wzpslot.act{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--p));font-weight:600}
+.wzpfoot{margin-top:auto;width:100%;display:flex;flex-direction:column;gap:2px}
+.wzplink{background:none!important;border:0!important;min-height:34px;justify-content:flex-start;text-align:left;color:var(--mu);font-size:13.5px;padding:0 8px}
+.wzplink:hover{color:var(--ink);background:var(--p)!important}
+body.wzon #provaTag{left:auto;right:12px;transform:none}
+@media(max-width:900px){.wzshell{grid-template-columns:minmax(0,1fr)}.wzpanel{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.wzlogo{width:48px;height:48px;border-radius:12px}.wzlogo img{width:36px;height:36px}.wzpfoot{flex-direction:row;margin:0}}
+
+/* aspetto della procedura guidata: barra dei passi sottile, schede piene, pulsanti in basso a freccia */
+body.wzon{background:#e3e6e9}
+html:not(.light) body.wzon{background:var(--bg)}
+body.wzon main{max-width:none}
+.wzpanel{background:#a3aab1;border-right:0;color:#fff}
+html:not(.light) .wzpanel{background:#2a3038}
+.wzpanel .wzlogo{background:#e9ecef;border:0;box-shadow:none}
+.wzpanel .wzname{font-weight:400;font-size:24px}
+.wzpanel .wzstate,.wzpanel .wzph,.wzpanel .wzpnone{color:#f4f6f8}
+.wzpanel .wzpsep{border-color:rgba(255,255,255,.6);width:92%}
+.wzpanel .wzpbtn,.wzpanel .wzpslot{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:#fff}
+.wzpanel .wzpslot i{background:rgba(255,255,255,.3);color:#fff}
+.wzpanel .wzpslot.act{background:rgba(255,255,255,.34);border-color:#fff}
+.wzpanel .wzpslot em{color:#fff}
+.wzpanel .wzplink{color:#f4f6f8}.wzpanel .wzplink:hover{color:#fff;background:rgba(255,255,255,.15)!important}
+.wztop{display:flex;align-items:flex-start;gap:18px}
+.wztools{display:flex;gap:12px;flex:none}
+.wzic{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:17px;background:transparent!important;border:1.5px solid #3b4450!important;color:#3b4450!important}
+.wzic:nth-child(2){border-radius:8px}
+.wztop .wzbar{flex:1;margin:12px 0 0}
+.wzbar::before{top:5px;height:1.5px;background:#7d8792;left:6%;right:6%}
+.wzbar button{gap:12px;font-size:13.5px;color:#4a5461}
+.wzbar button i{width:12px;height:12px;border:1.5px solid #4a5461;background:#e3e6e9;font-size:0;color:transparent}
+.wzbar button.done i,.wzbar button.past i{background:#1f2a36;border-color:#1f2a36}
+.wzbar button.cur i{width:20px;height:20px;margin-top:-4px;background:#e3e6e9;border:2px solid var(--blue);box-shadow:inset 0 0 0 3px #e3e6e9,inset 0 0 0 10px var(--blue)}
+.wzbar button.cur span{background:var(--blue);color:#fff;padding:3px 7px;border-radius:2px;font-weight:400}
+.wzhead h1{display:none}
+.wzhead{margin:22px 6px 4px}.wzhead p{font-size:15px;color:#4a5461}
+.wzhead .wzadv{display:none}
+.wzcard{background:#f6f7f8;border:2px solid transparent;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.wzcard:hover{border-color:#1f2a36}
+.wzcard.sel{background:var(--blue)!important;border-color:var(--blue)!important;color:#fff!important;box-shadow:none!important}
+.wzcard.sel small,.wzcard.sel b,.wzcard.sel .wzi,.wzcard.sel .wza,.wzcard.sel .wzmic svg{color:#fff!important}
+.wzbox,.wzch,.wzvtop,.panel{border-radius:6px}
+.wznav{background:none;padding:14px 0 4px}
+.wzback,.wznext{min-height:50px;border-radius:0;background:#16202b!important;border:0!important;color:#fff!important;font-weight:400;font-size:17px;padding:0 34px}
+.wzback{clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%);padding-left:38px}
+.wznext{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);padding-right:40px}
+.wzback:hover,.wznext:hover{background:#26333f!important}
+.wznext:disabled{background:#8d959e!important}

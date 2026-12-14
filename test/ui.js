@@ -62,6 +62,7 @@ function serve(meas) {
   const open = async (lang, wzOn) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
     if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
+    else await pg.addInitScript(() => { window.__startView = 'motore'; window.__noWzBoot = true; });
     pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
@@ -393,6 +394,7 @@ function serve(meas) {
       location.hash = '#calibrazione'; await w(900);
       out.bar = [...document.querySelectorAll('.wzbar button span')].map(e => e.textContent);
       out.wzon = document.body.classList.contains('wzon');
+      out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.wzpanel') && location.hash === '#calibrazione';
       const seen = [];
       for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.wzbar .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
         if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
@@ -412,6 +414,7 @@ function serve(meas) {
     });
     ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: barra dei 7 passi (' + r.bar.join(', ') + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
+    ok(r.shell, 'all\'avvio si apre la procedura guidata a tutto schermo con il pannello a sinistra');
     ok(r.mc && r.mcClosed, 'Misura: «Centra il microfono» apre e chiude il pannello');
     ok(r.about, 'Opzioni > Informazioni: creato da Alessandro Orlandini e Mauro Ottonello');
     ok(r.classic && r.back, 'Avanzate apre la vista completa e si torna alla procedura guidata');
