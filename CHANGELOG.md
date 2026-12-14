@@ -3,6 +3,20 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.0 TEST — 2026-12-14 (pre-release, not a complete version)
+This is a **test build** published so people can try the new interface. It is not a
+finished version: report problems on Discord or GitHub. Stable users stay on 3.8.4
+(automatic updates do not install pre-releases).
+- New full-screen guided calibration in 7 steps (System, Microphone, Levels, Position,
+  Measure, Curve, Save and activate) with a fixed left panel; light theme by default
+  (dark theme in Options).
+- New microphone centering tool (left/right pulses) in the Measure step, based on the
+  method of Mic Centering 1.1 (MIT license).
+- Simple / Expert switch for the whole program: Listening, DSP and Analyzer pages appear
+  after a calibration is saved; duplicate controls removed.
+- Removed the AI assistant. New About panel (created by Alessandro Orlandini and
+  Mauro Ottonello) and a "Start from scratch" button in Options.
+
 ## 3.8.4 — 2026-12-11
 - Added an RPM package for Fedora and other RPM-based Linux distributions.
   Fedora users can install RoomCurve without FUSE 2 or the `--appimage-extract-and-run`
