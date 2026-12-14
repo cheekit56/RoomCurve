@@ -531,7 +531,7 @@ async function exportSlot(n){
   let a;try{a=artPerCh(p,fir)}catch(e){a={err:'Calcolo dei bassi per canale non riuscito: '+e.message}}
   if(a.art){p.artch=a.art;p.bassSup=[];p.subOwn=0;p.bassMimo=false;for(const x of [16,17,18,19,20,21,22,23,24,25,26,27,28])fir[x]=null;p.useFir=c.mode!=='peq'}
   c.artMsg=a.err||null;c.artStats=a.art?a.art.stats:a.stats||null}
- p.calib={date:new Date().toISOString(),target:c.groups.fr.base,mode:c.mode,positions:measured().length,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):0,summary:CAL.summary(R)};
+ p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  {const L=[];for(const k of [0,1,2]){const r=R.ch[k];if(r&&r.corr)GRID.forEach((f,i)=>{if(f>=200&&f<=4000)L.push(r.corr[i])})}p.calib.eqLevel=L.length?Math.round(L.reduce((a,b)=>a+b,0)/L.length*10)/10:0}
  p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,noSub:!!p.noSub,useFir:!!p.useFir}));

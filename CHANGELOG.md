@@ -3,6 +3,18 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.3 TEST — 2026-12-14 (pre-release)
+First fixes from the full audio audit.
+- **Windows engine, treble**: the adaptive resampler between the virtual cable and the real sound card
+  used cubic interpolation, which cut the treble by a varying amount (0 to −3 dB at 16 kHz, up to −8 dB
+  at 20 kHz) as the two clocks drifted, so the highs kept "breathing". It is now a windowed-sinc
+  resampler: flat within 0.02 dB up to 20 kHz, spurious tones below −100 dB. This also applies with
+  the correction off ("Before") and during measurements.
+- **FIR filters at the right sample rate**: each slot now remembers the rate its filters were
+  calculated at; if the sound card (or CamillaDSP) runs at another rate, the filters are converted
+  automatically (before, a 48 kHz calibration played at 96 kHz moved the whole correction an octave up).
+- Fix: the **RoomCurve preset** (.roomcurve) now also contains the FIR filters.
+
 ## 3.9.2 — 2026-12-14 (tester version)
 Why an already tuned system could get worse: the correction reached 20 kHz (above ~500 Hz the
 measurement is the speaker plus local reflections, not the room), small deviations were corrected

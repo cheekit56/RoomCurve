@@ -458,7 +458,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
 
 {
   console.log('Ricampionatore del motore di Windows (copia JS di SincResampler)');
-  const S = require('./sincref.js');
+  const S = require('./sincref.js'), DSPr = require('../app/dsp.js');
   const lvl = (fi, fo, f) => { const n = 30000, x = new Float64Array(n); for (let i = 0; i < n; i++) x[i] = Math.sin(2 * Math.PI * f * i / fi); const R = S.make(fi / fo); let p = S.H, a = 0, b = 0; const N = 5000;
     for (let i = 0; i < N; i++) { const y = R.at(x, p), ph = 2 * Math.PI * f * p / fi; a += y * Math.sin(ph); b += y * Math.cos(ph); p += fi / fo * (1 + 0.003 * Math.sin(i / 700)); } return 20 * Math.log10(Math.hypot(a, b) * 2 / N); };
   for (const [fi, fo] of [[48000, 48000], [44100, 48000], [48000, 44100], [96000, 48000]]) {
@@ -470,6 +470,24 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(worst < 0.01, `a 16 kHz il livello non dipende dalla posizione frazionaria (scarto massimo ${worst.toFixed(4)} dB; il vecchio cubico arrivava a 3,3 dB)`);
   const fsrc = require('fs').readFileSync(require('path').join(__dirname, '../engine/Dsp.cs'), 'utf8');
   ok(/const int H = 64, W = 2 \* H, Phases = 512/.test(fsrc) && /Beta = 9\.0, Keep = 0\.95/.test(fsrc) && S.H === 64 && S.PH === 512, 'motore C# e copia JS usano gli stessi parametri');
+  {
+    // FIR calcolato a 48 kHz (taglio di 6 dB a 50 Hz, aumento di 3 dB a 2 kHz) portato a 96 e 44,1 kHz: stessa correzione alle stesse frequenze
+    const CALm = require('../app/calmath.js'), G = CALm.GRID;
+    const meas = G.map(f => 6 * Math.exp(-0.5 * (Math.log2(f / 50) / 0.1) ** 2) - 3 * Math.exp(-0.5 * (Math.log2(f / 2000) / 0.4) ** 2));
+    const d = CALm.designFIR(meas, { custom: [{ f: 20, db: 0 }, { f: 20000, db: 0 }], fs: 48000, maxBoost: 3, maxCut: 12, taps: 8192, limit: 20000, deadband: 0, fixedRange: true, fmin: 20, fmax: 20000 });
+    const H = (h, fs, f) => { const w = 2 * Math.PI * f / fs; let re = 0, im = 0; for (let n = 0; n < h.length; n++) { re += h[n] * Math.cos(w * n); im -= h[n] * Math.sin(w * n); } return 20 * Math.log10(Math.hypot(re, im)); };
+    for (const fs2 of [96000, 44100]) {
+      const h2 = DSPr.resampleFir(d.fir, 48000, fs2), dev = [30, 50, 70, 200, 2000, 10000].map(f => Math.abs(H(h2, fs2, f) - H(d.fir, 48000, f)));
+      ok(Math.max(...dev) < 0.15 && Math.abs(h2.length - Math.ceil(d.fir.length * fs2 / 48000)) <= 1, `FIR da 48 a ${fs2 / 1000} kHz: stessa correzione a 30-10000 Hz (scarto massimo ${Math.max(...dev).toFixed(3)} dB)`);
+    }
+    // fase mista (il FIR parte dopo 1024 campioni): ricampionamento a sinc, stessa risposta e stesso ritardo in millisecondi
+    const mx = CALm.delayFir(d.fir, 1024, 16384), m2 = DSPr.resampleFir(mx, 48000, 96000);
+    const pk = a => { let k = 0; for (let i = 1; i < a.length; i++) if (Math.abs(a[i]) > Math.abs(a[k])) k = i; return k; };
+    const devM = [30, 50, 200, 2000, 10000].map(f => Math.abs(H(m2, 96000, f) - H(mx, 48000, f)));
+    ok(Math.max(...devM) < 0.15 && Math.abs(pk(m2) / 96 - pk(mx) / 48) < 0.03, `fase mista da 48 a 96 kHz: stessa correzione (${Math.max(...devM).toFixed(3)} dB) e stesso ritardo (${(pk(mx) / 48).toFixed(2)} → ${(pk(m2) / 96).toFixed(2)} ms)`);
+    const wrong = H(d.fir, 96000, 50) - H(d.fir, 48000, 50);
+    ok(Math.abs(wrong) > 2, `senza adattarlo, lo stesso FIR a 96 kHz sbaglierebbe di ${wrong.toFixed(1)} dB a 50 Hz`);
+  }
   ok(!/Catmull-Rom/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8')), 'il motore non usa più l\'interpolazione cubica');
 }
 

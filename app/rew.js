@@ -164,14 +164,8 @@
     return `NAME\nRoomCurve ${info.target || ''}\nDEVICENAME\nUnnamed\nBREAKPOINTS\n` + pts.map(([f, g]) => `${f.toFixed(5)} ${g.toFixed(5)}`).join('\n') + '\n';
   }
   // ricampiona un FIR (es. 48 kHz -> 44,1 kHz) nel dominio della frequenza: si tiene tutto fino alla Nyquist più bassa
-  function resampleFir(h, fs1, fs2) {
-    const n2 = Math.round(h.length * fs2 / fs1), N1 = pow2(h.length * 2), N2 = pow2(n2 * 2);
-    const re = new Float64Array(N1), im = new Float64Array(N1); re.set(h); DSP_FFT(re, im, false);
-    const r2 = new Float64Array(N2), i2 = new Float64Array(N2), df1 = fs1 / N1, df2 = fs2 / N2, ny = Math.min(fs1, fs2) / 2;
-    for (let k = 0; k <= N2 / 2; k++) { const f = k * df2; if (f >= ny) break; const x = f / df1, j = Math.floor(x), t = x - j; const a = j, b = Math.min(N1 / 2, j + 1);
-      r2[k] = re[a] * (1 - t) + re[b] * t; i2[k] = im[a] * (1 - t) + im[b] * t; if (k > 0 && k < N2 / 2) { r2[N2 - k] = r2[k]; i2[N2 - k] = -i2[k]; } }
-    DSP_FFT(r2, i2, true); const sc = N2 / N1, o = new Float32Array(n2); for (let i = 0; i < n2; i++) o[i] = r2[i] * sc; return o;
-  }
+  // FIR portato a un'altra frequenza: lo stesso ricampionatore a sinc del motore (app/dsp.js)
+  function resampleFir(h, fs1, fs2) { return window.CinemaDSP.resampleFir(h, fs1, fs2); }
   function pow2(n) { let p = 1; while (p < n) p *= 2; return p; }
   function DSP_FFT(re, im, inv) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]];[im[i], im[j]] = [im[j], im[i]]; } }
     for (let len = 2; len <= n; len <<= 1) { const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let j = 0; j < len / 2; j++) { const ur = re[i + j], ui = im[i + j], k = i + j + len / 2, vr = re[k] * cr - im[k] * ci, vi = re[k] * ci + im[k] * cr; re[i + j] = ur + vr; im[i + j] = ui + vi; re[k] = ur - vr; im[k] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }

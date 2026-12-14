@@ -218,6 +218,23 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5c) Scheda a 96 kHz, calibrazione a 48 kHz: i FIR vengono adattati');
+  {
+    const { pg, errs } = await open('it');
+    const r = await pg.evaluate(async () => {
+      const A = window.__app, p = A.curPreset(); p.useFir = true; p.firFs = 48000;
+      const h = new Float32Array(4096); h[0] = 1; h[200] = 0.5; await A.saveFir(p.id, [h, null, null, null, null, null, null, null]);
+      A.E.st = { running: true, input: { name: 'x', ch: 8, rate: 96000 }, output: { name: 'y', ch: 8, rate: 96000 } };
+      await A.applyDSP(); await new Promise(r => setTimeout(r, 300));
+      const c = window.__cmds.filter(x => x.cmd === 'config').pop().cfg, b = atob(c.Ch[0].Fir);
+      return { n: b.length / 4, toast: [...document.querySelectorAll('.toast,#toast')].map(e => e.textContent).join(' ') };
+    });
+    ok(Math.abs(r.n - 8192) <= 1, `al motore arriva il FIR a 96 kHz (${r.n} campioni invece di 4096)`);
+    ok(/96 kHz/.test(r.toast), 'un avviso spiega che i filtri sono stati adattati: ' + r.toast.slice(0, 90));
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('5b) CamillaDSP: «Canali ingresso» si salva (bug 3.6.12)');
   {
     const { pg, errs } = await open('it');

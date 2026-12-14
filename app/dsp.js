@@ -233,7 +233,65 @@
   }
   const HR_MAX = 6;   // oltre, i picchi rari li prende il limitatore: abbassare di più fa sembrare tutto spento
 
-  const api = { ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  /* --- ricampionatore a sinc finestrata (Kaiser): lo stesso del motore di Windows (engine/Dsp.cs, SincResampler) ---
+     2H coefficienti, tabella di PH posizioni con interpolazione lineare tra due vicine; piatto entro 0,02 dB fino a 20 kHz. */
+  const SR_H = 64, SR_PH = 512, SR_BETA = 9.0, SR_KEEP = 0.95, srCache = {};
+  function sincResampler(ratio) {   // ratio = frequenza d'ingresso / frequenza d'uscita
+    const key = ratio.toFixed(9); if (srCache[key]) return srCache[key];
+    const I0 = x => { let s = 1, t = 1; for (let k = 1; k < 40; k++) { t *= (x / 2 / k) * (x / 2 / k); s += t; } return s; };
+    const H = SR_H, PH = SR_PH, W = 2 * H, fc = 0.5 * Math.min(1, 1 / ratio) * SR_KEEP, tab = new Float64Array((PH + 1) * W), ib = I0(SR_BETA);
+    for (let p = 0; p <= PH; p++) {
+      const t = p / PH; let sum = 0;
+      for (let j = 0; j < W; j++) {
+        const x = (j - (H - 1)) - t, s = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x), r = x / H;
+        const v = s * (Math.abs(r) >= 1 ? 0 : I0(SR_BETA * Math.sqrt(1 - r * r)) / ib); tab[p * W + j] = v; sum += v;
+      }
+      for (let j = 0; j < W; j++) tab[p * W + j] /= sum;
+    }
+    const K = new Float64Array(W);
+    const R = { H, PH, K,
+      kernel(t) { const q = t * PH; let p = Math.floor(q); if (p >= PH) p = PH - 1; if (p < 0) p = 0; const f = q - p, a = p * W, b = a + W; for (let j = 0; j < W; j++) K[j] = tab[a + j] * (1 - f) + tab[b + j] * f; return K; },
+      at(x, pos) { const i0 = Math.floor(pos); R.kernel(pos - i0); const s0 = i0 - H + 1; let y = 0; for (let j = 0; j < W; j++) { const i = s0 + j; if (i >= 0 && i < x.length) y += K[j] * x[i]; } return y; } };
+    return (srCache[key] = R);
+  }
+  function fftIP(re, im, inv) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let len = 2; len <= n; len <<= 1) { const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), h = len >> 1;
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < h; k++) { const p = i + k, q = p + h, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+  const p2 = n => { let p = 1; while (p < n) p <<= 1; return p; };
+  /* FIR calcolato a fs1 portato a fs2 (es. calibrazione a 48 kHz, scheda a 96 kHz): stessa risposta in frequenza.
+     Senza questo un FIR usato alla frequenza sbagliata sposta tutta la correzione (a 96 kHz un taglio a 50 Hz finirebbe a 100 Hz).
+     - FIR a fase minima (parte subito, come quelli della calibrazione «FIR»): si rifà a fase minima dalla stessa risposta in
+       ampiezza alla nuova frequenza, così resta senza ritardo e senza pre-ringing (con un semplice ricampionamento il suo inizio
+       verrebbe tagliato e perderebbe fino a 2,5 dB).
+     - FIR che partono più tardi (fase mista, bassi MIMO): ricampionamento a sinc, che conserva anche la fase e il ritardo. */
+  const firRsCache = new WeakMap();
+  function resampleFir(h, fs1, fs2) {
+    if (!h || !fs1 || !fs2 || fs1 === fs2) return h;
+    let c = firRsCache.get(h); const key = fs1 + '>' + fs2; if (c && c[key]) return c[key];
+    const r = fs1 / fs2, n = Math.ceil(h.length / r); let o;
+    let pk = 0, pm = 0; for (let i = 0; i < h.length; i++) { const a = Math.abs(h[i]); if (a > pm) { pm = a; pk = i; } }
+    if (pk > SR_H * 2) {
+      const R = sincResampler(r); o = new Float32Array(n);
+      for (let i = 0; i < n; i++) o[i] = R.at(h, i * r) * r;
+    } else {
+      const N1 = 4 * p2(h.length), re = new Float64Array(N1), im = new Float64Array(N1); re.set(h); fftIP(re, im);
+      const lm = new Float64Array(N1 / 2 + 1); for (let k = 0; k <= N1 / 2; k++) lm[k] = Math.log(Math.hypot(re[k], im[k]) + 1e-12);
+      const N2 = 4 * p2(n), cr = new Float64Array(N2), ci = new Float64Array(N2), top = Math.min(fs1, fs2) / 2 * 0.98;
+      for (let k = 0; k <= N2 / 2; k++) { const f = Math.min(k * fs2 / N2, top), x = f / fs1 * N1, a = Math.floor(x), t = x - a; cr[k] = lm[a] * (1 - t) + lm[Math.min(N1 / 2, a + 1)] * t; if (k > 0 && k < N2 / 2) cr[N2 - k] = cr[k]; }
+      fftIP(cr, ci, true); for (let q = 1; q < N2 / 2; q++) { cr[q] *= 2; ci[q] *= 2; } for (let q = N2 / 2 + 1; q < N2; q++) { cr[q] = 0; ci[q] = 0; } fftIP(cr, ci);
+      for (let k = 0; k < N2; k++) { const m = Math.exp(cr[k]), a = ci[k]; cr[k] = m * Math.cos(a); ci[k] = m * Math.sin(a); }
+      fftIP(cr, ci, true);
+      o = new Float32Array(n); const fo = Math.round(n * 0.1);
+      for (let i = 0; i < n; i++) o[i] = cr[i] * (i > n - fo ? 0.5 + 0.5 * Math.cos(Math.PI * (i - (n - fo)) / fo) : 1);
+    }
+    if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
+  }
+
+  const api = { sincResampler, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);
