@@ -36,6 +36,10 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   and every filter is checked: if the energy before the main sound is above −40 dB the phase correction is halved,
   and if that is not enough that speaker uses minimum phase. In a simulated room with strong modes the
   pre-ringing went from −34 dB to −59 dB.
+- **Pink noise is now marked "experimental"**. In a simulated measurement it was less accurate than the sweep
+  (0.96 against 0.53 dB average deviation; 1.2 against 0.29 dB when the speakers distort, because the sweep
+  separates distortion and pink noise cannot). A periodic version was tested and gave no improvement, so it was
+  not added. Use the sweep for the real calibration.
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 
