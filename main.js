@@ -7,7 +7,10 @@ const AICore = require('./app/ai-core.js');
 const AIOllama = require('./app/ai-ollama.js');
 const AIPrompt = require('./app/ai-prompt.js');
 
-app.setName('RoomCurve');
+// versione di prova (cartella con prova.flag): dati separati da quelli del programma installato e niente aggiornamenti
+const PROVA = fs.existsSync(path.join(__dirname, 'prova.flag'));
+app.setName(PROVA ? 'RoomCurve Prova' : 'RoomCurve');
+if (PROVA) app.setPath('userData', path.join(app.getPath('appData'), 'RoomCurve Prova'));
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 const IS_WIN = process.platform === 'win32';
@@ -108,7 +111,7 @@ function createTray() {
 
 app.whenReady().then(() => {
   log('[avvio] RoomCurve ' + app.getVersion() + ' su ' + process.platform + ' ' + process.arch);
-  const failed = lastUpdateFailed(), up = pendingUpdate(); if (up && !failed && installUpdate(up.file).ok) return;
+  const failed = PROVA ? null : lastUpdateFailed(), up = PROVA ? null : pendingUpdate(); if (up && !failed && installUpdate(up.file).ok) return;
   LANG = readLang();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
@@ -230,7 +233,7 @@ ipcMain.handle('app-info', () => {
     : process.platform === 'linux' && (fs.existsSync('/var/lib/rpm') || fs.existsSync('/usr/lib/sysimage/rpm'))
       ? 'rpm'
       : 'deb';
-  return { version: app.getVersion(), data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
+  return { version: app.getVersion(), prova: PROVA, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
 });
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });

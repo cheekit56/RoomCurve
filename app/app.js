@@ -7,7 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LBL=['L','R','C','LFE','Ls','Rs','Lr','Rr'];
-const VIEWS=[['motore','Correzione','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['assistente','Assistente IA','<path d="M12 3v3M5.6 6.6l2.1 2.1M3 13h3M18 13h3M16.2 8.7l2.1-2.1"/><path d="M7 14a5 5 0 1 1 10 0c0 2-1.5 3-2.5 4h-5C8.5 17 7 16 7 14zM10 21h4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
+const VIEWS=[['motore','Correzione','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
 const KEYS=VIEWS.map(v=>v[0]);
 $('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}${k==='impostazioni'?' style="margin-top:auto"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('')+
  // Semplice / Esperto sempre a portata di mano, in fondo alla barra laterale
@@ -456,7 +456,7 @@ const newer=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){if((x[i]||0)!
 function updAsset(j,info){const n=PLAT==='win32'?'RoomCurve-Windows.exe':PLAT==='darwin'?(info.arch==='arm64'?'RoomCurve-Mac-AppleSilicon.dmg':'RoomCurve-Mac-Intel.dmg'):(info.packageType==='rpm'?'RoomCurve-Linux.rpm':info.appimage?'RoomCurve-Linux.AppImage':'RoomCurve-Linux.deb');
  const a=(j.assets||[]).find(x=>x.name===n);return a?{name:n,url:a.browser_download_url}:null}
 const UPS={state:'',p:0,file:null,msg:''};   // '' | 'down' | 'ready' | 'err'
-async function checkUpdate(){try{const i=await X.appInfo();
+async function checkUpdate(){try{const i=await X.appInfo();if(i&&i.prova){document.title='RoomCurve · versione di prova';if(!$('#provaTag')){const t=document.createElement('div');t.id='provaTag';t.textContent='VERSIONE DI PROVA · dati separati, niente aggiornamenti';document.body.appendChild(t)}return}
  const rd=X.updateReady&&await X.updateReady();if(rd){UPD=UPD||{v:rd.version,url:'https://github.com/'+REPO+'/releases/latest'};UPS.state='ready';UPS.file=rd.file;updBox();return}
  const c=new AbortController();setTimeout(()=>c.abort(),8000);
  const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=await r.json();
@@ -524,6 +524,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'cpl':X.openSoundCpl();break;
   case'quit':X.quit();break;
   case'logs':X.openLogs();break;
+  // ricomincia da capo: copia di sicurezza di impostazioni e misure, poi programma come appena installato (resta solo la lingua)
+  case'cfg-reset':{if(b.dataset.ok!=='1'){b.dataset.ok='1';const o=b.textContent;b.textContent='Sicuro? Tocca di nuovo';setTimeout(()=>{b.dataset.ok='';b.textContent=o},4000);break}
+   const d=new Date().toISOString().slice(0,10);await X.saveBlob('config-prima-del-reset-'+d+'.json',JSON.stringify(D));const m=await X.loadBlob('misure.json').catch(()=>null);if(m)await X.saveBlob('misure-prima-del-reset-'+d+'.json',m);
+   await X.saveBlob('misure.json','');clearTimeout(svT);await X.saveCfg(JSON.stringify({lang:D.lang,seenVer:D.seenVer,seenUi:true}));toast('Fatto: il programma riparte da capo');setTimeout(()=>location.reload(),900);break}
   case'cfg-bk':if(X.restoreCfg)X.restoreCfg();else toast('Disponibile solo nel programma installato');break;
   case'cfg-exp':{const ok=await X.saveText('roomcurve-configurazione.json',JSON.stringify(D,null,1));if(ok)toast('Configurazione esportata');break}
   case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
@@ -594,7 +598,7 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if(k==='m'||k==='M')cl('[data-a="mute"]');else if(k==='b'||k==='B')cl('#bAB');else if(k==='+'||k==='=')cl('[data-a="v-up"]');else if(k==='-'||k==='_')cl('[data-a="v-dn"]');
  else if(k==='s'||k==='S')cl('.swapb');else if(k==='1'||k==='2'||k==='3')cl(`.top [data-a="prof"][data-v="${['film','music','night'][+k-1]}"]`)});
 
-window.__app={get HR(){return HR},news,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);

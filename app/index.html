@@ -77,7 +77,6 @@
 <section class="view" id="v-dsp"><div id="dspView"></div></section>
 <section class="view" id="v-calibrazione"><div id="calView"></div></section>
 <section class="view" id="v-rta"><div id="rtaView"></div></section>
-<section class="view" id="v-assistente"><div id="aiView"></div></section>
 
 <section class="view" id="v-guida"><div class="ovg2">
   <div class="panel"><h3>Cosa è già pronto</h3><ul class="checklist" id="gCheck"></ul>
@@ -99,10 +98,6 @@
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
     <p class="note">La lingua si può cambiare in qualsiasi momento: il programma si ricarica.</p>
   </div>
-  <div class="panel"><h3>Assistente IA locale</h3>
-    <p class="note">Ollama è un programma separato: scaricalo e avvialo prima di usare l'assistente. Dopo l'installazione, apri Assistente IA per scegliere un modello e seguire la guida.</p>
-    <div class="row"><button data-a="url" data-u="https://ollama.com/download">Scarica Ollama</button></div>
-  </div>
   <div class="panel"><h3>Interfaccia</h3>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
     <p class="note">Semplice: solo quello che serve per calibrare e ascoltare. Esperto: anche la pagina DSP, l'analizzatore RTA e tutte le regolazioni a mano.</p>
@@ -118,7 +113,7 @@
     <div class="row"><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
   </div>
   <div class="panel"><h3>Configurazione</h3>
-    <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="logs">Apri registro</button><button data-a="cfg-bk">Ripristina una copia di sicurezza</button></div>
+    <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="logs">Apri registro</button><button data-a="cfg-bk">Ripristina una copia di sicurezza</button><button class="warn" data-a="cfg-reset" title="Azzera impostazioni, calibrazioni e misure; prima ne salva una copia">Ricomincia da capo</button></div>
     <p class="note" id="appInfo"></p>
     <div class="note" id="updBox" hidden></div>
     <label class="chk"><input type="checkbox" id="sAutoUpd"> Scarica gli aggiornamenti da solo e installali al prossimo avvio</label>
@@ -136,6 +131,11 @@
     <div id="remBox" class="note"></div>
     <p class="note">Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser del telefono e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».</p>
   </div>
+  <div class="panel about"><h3>Informazioni</h3>
+    <p class="aboutby">RoomCurve è stato creato da <b>Alessandro Orlandini</b> e <b>Mauro Ottonello</b>.</p>
+    <p class="note">Programma gratuito e open source. La centratura del microfono si basa sul metodo dello strumento Mic Centering 1.1 (licenza MIT); le altre licenze sono nel file THIRD-PARTY.txt.</p>
+    <div class="row"><button data-a="url" data-u="https://roomcurve.app/">Sito</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve">GitHub</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Discord</button></div>
+  </div>
 </div></section>
 
 </main>
@@ -147,6 +147,7 @@
 <script src="camilla.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
+<script src="miccenter.js"></script>
 <script src="qr.js"></script>
 <script src="app.js"></script>
 <script src="dspui.js"></script>
@@ -156,6 +157,5 @@
 <script src="calui.js"></script>
 <script src="rta.js"></script>
 <script src="ai-core.js"></script>
-<script src="ai.js"></script>
 <script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
 </body></html>

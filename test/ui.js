@@ -13,7 +13,7 @@ const STUB = `<script>
 window.__cmds=[];window.__blobs={};window.__aiCalls=[];
 window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
- loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
+ loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
  clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
@@ -59,8 +59,9 @@ function serve(meas) {
 (async () => {
   const srv = serve(fakeMeasurements()), port = srv.address().port, base = `http://127.0.0.1:${port}/index.html`;
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-  const open = async lang => {
+  const open = async (lang, wzOn) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
+    if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
     pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
@@ -348,27 +349,6 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('5j) Novità della 3.8.3 e istruzioni Ollama nelle Opzioni, in italiano, inglese e tedesco');
-  for (const [lang, newsText, optionsText] of [
-    ['it', 'Ollama va scaricato e avviato separatamente', 'Scarica Ollama'],
-    ['en', 'Ollama must be downloaded and started separately', 'Download Ollama'],
-    ['de', 'Ollama muss separat heruntergeladen und gestartet werden', 'Ollama herunterladen']
-  ]) {
-    const { pg, errs } = await open(lang);
-    const content = await pg.evaluate(async () => {
-      const w = ms => new Promise(r => setTimeout(r, ms));
-      window.__app.news('3.8.3', '3.8.2'); await w(300);
-      return {
-        news: document.getElementById('mbox').innerText,
-        options: document.getElementById('v-impostazioni').innerText
-      };
-    });
-    ok(content.news.includes(newsText), 'novità 3.8.3 tradotte in ' + lang);
-    ok(content.options.includes(optionsText), 'download Ollama nelle Opzioni tradotto in ' + lang);
-    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
-    await pg.close();
-  }
-
   console.log('5k) DSP spento = bypass reale');
   {
     const { pg, errs } = await open('it');
@@ -404,6 +384,44 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5w) Procedura guidata: 7 passi, Avanti, Avanzate, nessun IA, Ricomincia da capo');
+  {
+    const { pg, errs } = await open('it', true);
+    await pg.setViewportSize({ width: 1280, height: 800 });
+    const r = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      location.hash = '#calibrazione'; await w(900);
+      out.bar = [...document.querySelectorAll('.wzbar button span')].map(e => e.textContent);
+      out.wzon = document.body.classList.contains('wzon');
+      const seen = [];
+      for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.wzbar .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
+        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
+      out.seen = seen;
+      window.__calGo('mis'); await w(400); out.misBlocked = document.querySelector('.wznext').disabled;
+      out.timer = !!document.querySelector('[data-v="wtimer"]');
+      document.querySelector('[data-c="mccen"]').click(); await w(300); const mb = document.querySelector('#mcBox');
+      out.mc = !!mb && !mb.hidden && !!mb.querySelector('#mcMeter') && !!mb.querySelector('[data-mc="go"]');
+      mb.querySelector('[data-mc="close"]').click(); await w(150); out.mcClosed = mb.hidden;
+      document.querySelector('[data-c="classic"]').click(); await w(400); out.classic = !!document.querySelector('[data-c="wizard"]') && !document.querySelector('.wzbar');
+      document.querySelector('[data-c="wizard"]').click(); await w(400); out.back = !!document.querySelector('.wzbar');
+      location.hash = '#motore'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
+      out.noAI = !document.querySelector('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText);
+      location.hash = '#impostazioni'; await w(300); out.reset = !!document.querySelector('[data-a="cfg-reset"]');
+      out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText);
+      return out;
+    });
+    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: barra dei 7 passi (' + r.bar.join(', ') + ')');
+    ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
+    ok(r.mc && r.mcClosed, 'Misura: «Centra il microfono» apre e chiude il pannello');
+    ok(r.about, 'Opzioni > Informazioni: creato da Alessandro Orlandini e Mauro Ottonello');
+    ok(r.classic && r.back, 'Avanzate apre la vista completa e si torna alla procedura guidata');
+    ok(r.wzoff, 'fuori da Calibra la pagina torna normale');
+    ok(r.noAI, 'assistente IA tolto dall\'interfaccia');
+    ok(r.reset, 'Opzioni: c\'è «Ricomincia da capo»');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
@@ -413,55 +431,6 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('7) Assistente IA locale: modelli, misure e modifiche confermate');
-  {
-    const { pg, errs } = await open('it');
-    await pg.evaluate(() => { location.hash = '#assistente'; }); await pg.waitForTimeout(500);
-    ok(await pg.locator('#aiModel option').count() === 2, 'tutti i modelli installati restano disponibili');
-    ok((await pg.locator('#aiStatus').innerText()).includes('Connesso'), 'stato della connessione Ollama mostrato');
-    ok((await pg.locator('#aiView').innerText()).includes('Ollama'), 'l’assistente indica chiaramente il motore locale richiesto');
-    ok(await pg.locator('#aiModel').inputValue() === 'qwen3:4b', 'qwen3:4b viene preselezionato quando è installato');
-    await pg.locator('#aiModel').selectOption('roomcurve-test');
-    await pg.evaluate(() => window.__ai.refreshModels());
-    ok(await pg.locator('#aiModel').inputValue() === 'roomcurve-test', 'la scelta manuale resta selezionata dopo l’aggiornamento');
-    await pg.locator('[data-ai="quick"][data-mode="analyze"]').click(); await pg.waitForTimeout(250);
-    const analysis = await pg.evaluate(() => {
-      const call = window.__aiCalls[window.__aiCalls.length - 1];
-      return { available: call && call.context.measurements && call.context.measurements.available,
-        response: document.getElementById('aiMessages').innerText.includes('Risposta IA locale di prova.') };
-    });
-    ok(analysis.available, 'la richiesta di analisi include solo il riepilogo campionato delle misure locali');
-    ok(analysis.response, 'la risposta del modello viene mostrata senza alterazioni');
-    await pg.locator('#aiMessages [data-ai="copy"]').last().click();
-    ok(await pg.evaluate(() => window.__clipboardText) === 'Risposta IA locale di prova.', 'la risposta dell’assistente può essere copiata negli appunti');
-    await pg.evaluate(() => {
-      window.__clipboardText = 'testo da incollare ';
-      const field = document.getElementById('aiPrompt'); field.value = 'prima dopo'; field.setSelectionRange(6, 6);
-    });
-    await pg.locator('#aiView [data-ai="paste"]').click();
-    const pastedValue = await pg.locator('#aiPrompt').inputValue();
-    ok(pastedValue === 'prima testo da incollare dopo', `il testo dagli appunti si inserisce nella posizione del cursore (${JSON.stringify(pastedValue)})`);
-    for (const [lang, copy, paste, recommended] of [
-      ['en', 'Copy response', 'Paste from clipboard', 'Recommended: qwen3:4b'],
-      ['de', 'Antwort kopieren', 'Aus Zwischenablage einfügen', 'Empfehlung: qwen3:4b']
-    ]) {
-      const localized = await open(lang);
-      await localized.pg.evaluate(() => { location.hash = '#assistente'; }); await localized.pg.waitForTimeout(500);
-      await localized.pg.locator('#aiView [data-ai="quick"]').first().click(); await localized.pg.waitForTimeout(250);
-      const text = await localized.pg.locator('#aiView').innerText();
-      ok(text.includes(copy) && text.includes(paste) && text.includes(recommended), `testi assistenza tradotti in ${lang}: ${text.slice(-240)}`);
-      await localized.pg.close();
-    }
-    await pg.locator('#aiPrompt').fill('Proponi una modifica sicura.');
-    await pg.locator('#aiSend').click(); await pg.waitForTimeout(250);
-    const before = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
-    ok(await pg.locator('#aiProposal [data-ai="apply"]').count() === 1 && before === 0, 'le modifiche appaiono come proposta e non si applicano da sole');
-    await pg.locator('#aiProposal [data-ai="apply"]').click(); await pg.waitForTimeout(500);
-    const after = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
-    ok(after === -1, 'il livello cambia solo dopo la conferma esplicita');
-    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
-    await pg.close();
-  }
 
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} prove dell'interfaccia superate`);

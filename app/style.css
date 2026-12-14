@@ -432,3 +432,114 @@ select optgroup{color:var(--mu);font-style:normal}
 
 /* Prima/Dopo: tutto il pulsante è cliccabile, le scritte interne non intercettano il clic */
 .ab *{pointer-events:none}
+
+/* ================= procedura guidata (calibrazione semplice) ================= */
+body.wzon #gbar{display:none!important}
+.wz{display:flex;flex-direction:column;min-height:calc(100vh - 96px);gap:10px}
+.wzbar{display:flex;align-items:flex-start;justify-content:space-between;position:relative;margin:4px 6px 0;padding:0 4px}
+.wzbar::before{content:"";position:absolute;left:34px;right:34px;top:15px;height:2px;background:var(--ln)}
+.wzbar button{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;min-height:0;color:var(--mu);font-size:13px;cursor:pointer}
+.wzbar button i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg);border:2px solid var(--ln);font-style:normal;font-weight:700;font-size:13px;color:var(--mu)}
+.wzbar button.done i{border-color:var(--ok);color:var(--ok)}
+.wzbar button.cur{color:var(--ink);font-weight:600}
+.wzbar button.cur i{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px rgba(76,155,232,.18)}
+.wzhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 6px}
+.wzhead p{margin:0;font-size:17px;color:var(--ink)}
+.wzadv{opacity:.85}
+.wzbody{flex:1;min-height:0}
+.wznav{display:flex;justify-content:space-between;align-items:center;position:sticky;bottom:0;padding:12px 6px;background:linear-gradient(transparent,var(--bg) 35%);z-index:5}
+.wzback{min-height:46px;padding:0 20px;border-radius:24px}
+.wznext{min-height:50px;padding:0 28px;border-radius:26px;background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;font-size:16px}
+.wznext:disabled{opacity:.4;cursor:not-allowed}
+.wzback2{margin:0 0 10px}
+.wzwrap h2{font-size:15px;color:var(--mu);font-weight:600;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.wzwrap h2:first-child{margin-top:4px}
+.wzcards{display:flex;flex-wrap:wrap;gap:12px}
+.wzcard{width:200px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 12px;border-radius:14px;background:var(--p);border:2px solid var(--ln);color:var(--ink);text-align:center;cursor:pointer}
+.wzcard:hover{border-color:#4a5563}
+.wzcard.sel{border-color:var(--blue);background:#17263a;box-shadow:0 0 0 4px rgba(76,155,232,.15)}
+.wzcard b{font-size:14px;line-height:1.25}
+.wzcard small{color:var(--mu);font-size:12.5px;line-height:1.3}
+.wzi,.wzmic svg{width:46px;height:46px;color:var(--mu)}
+.wzcard.sel .wzi,.wzcard.sel .wzmic svg{color:var(--blue)}
+.wzseg{display:inline-flex;gap:0;border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:2px 0}
+.wzseg button{border:0;border-radius:0;min-height:44px;padding:0 22px;background:var(--p);font-size:15px}
+.wzseg button+button{border-left:1px solid var(--ln)}
+.wzseg button.act{background:var(--blue);color:#fff;font-weight:700}
+.wzseg.sm2 button{min-height:38px;padding:0 14px;font-size:13.5px}
+.wzseg.wrap{display:flex;flex-wrap:wrap}
+.wzrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
+.wzline{color:var(--mu);margin:8px 0 0;font-size:14px}
+.wzline.bad,.wzline .bad{color:#ff9b9b}
+.wzmeter{display:flex;align-items:center;gap:12px;max-width:560px;margin-top:16px}
+.wzmeter .mbar{flex:1}
+.wzempty{padding:60px 20px;text-align:center;color:var(--mu);font-size:16px;border:1px dashed var(--ln);border-radius:14px}
+/* livelli: il mixer di sempre, senza i testi lunghi */
+.wz-vol .panel{background:none;border:0;padding:0}.wz-vol .panel>h3,.wz-vol .panel>p.note:last-child,.wz-vol #noiseL{display:none}
+.wz-vol .mixer{justify-content:center}
+/* posizione */
+.wzdis{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.wzcards.dis .wzcard{width:calc(33.3% - 8px);min-height:150px}
+.wza{width:84px;height:68px;color:var(--mu)}
+.wzcard.sel .wza{color:var(--blue)}
+.wzprev{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.wzprev svg{max-height:360px}
+/* misura */
+.wzmis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);grid-template-rows:auto auto;gap:14px 18px}
+.wzleft,.wzright{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.wzleft svg{max-height:330px}
+.wzright .mgraph{height:300px}
+.wzact{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.wztimer{display:inline-flex;align-items:stretch}
+.wztimer .big{border-radius:24px 0 0 24px;min-height:50px;padding:0 26px;font-size:16px}
+.wztimer select{border-radius:0 24px 24px 0;min-height:50px;border-left:0;padding:0 12px;background:var(--p2)}
+/* curva */
+.wzfil{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+.wzgraph{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.wzgraph .fgraph{height:430px}
+.wzside{display:flex;flex-direction:column;gap:8px}
+.wzside h3{margin:6px 0 0;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+.wzscore{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column}
+.wzscore b{font-size:30px;color:var(--ok)}
+.wzscore span{color:var(--mu);font-size:13px}
+.wzscore.big{align-items:center;padding:18px}.wzscore.big b{font-size:44px}
+.wzgrp{display:flex;flex-direction:column;gap:6px}
+.wzgrp button{text-align:left;min-height:40px}
+.wzgrp button.act{border-color:var(--blue);background:#17263a}
+.wzab{min-height:64px;border-radius:16px;font-size:17px;font-weight:700;background:var(--ok);border-color:var(--ok);color:#0b1a12;margin-top:6px}
+.wzab.off{background:var(--cue);border-color:var(--cue);color:#1d1406}
+/* salva */
+.wzesp{display:flex;flex-direction:column;gap:16px;max-width:980px}
+.wzslots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.wzslot{background:var(--p);border:2px solid var(--ln);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.wzslot.sel{border-color:var(--ok)}
+.wzslot input{width:100%}
+.wzslot small{color:var(--mu)}.wzslot small.ok{color:var(--ok)}
+.wztab{border-collapse:collapse;font-size:14px}.wztab th,.wztab td{padding:5px 12px;border-bottom:1px solid var(--ln);text-align:center}.wztab td:first-child,.wztab th:first-child{text-align:left;color:var(--mu)}
+@media(max-width:1100px){.wzfil,.wzmis,.wzdis{grid-template-columns:minmax(0,1fr)}.wzslots{grid-template-columns:repeat(2,minmax(0,1fr))}.wzbar span{font-size:11.5px}}
+.wzgraph .fgraph{height:360px}
+.wzside select{width:100%}
+.wzseg.wrap{display:grid;grid-template-columns:1fr 1fr}
+.wzseg.wrap button{padding:0 8px}
+.wzseg.wrap button:nth-child(3){border-left:0}
+.wzseg.wrap button:nth-child(n+3){border-top:1px solid var(--ln)}
+.wzgrp button.act{color:var(--ink)}
+.wzside{gap:6px}.wzside .wzseg:not(.wrap) button{padding:0 12px;min-height:38px}
+.wzab{min-height:56px}
+.wzgrp button{min-height:34px;padding:0 12px}
+.wzab{margin-top:0;min-height:52px}
+
+#provaTag{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:50;background:#d9a441;color:#1d1406;font:700 11.5px/1 system-ui;padding:5px 10px;border-radius:999px;pointer-events:none;opacity:.9}
+/* centratura del microfono */
+.mcmodal{z-index:40}
+.mcb{max-width:640px}
+.mcrow{gap:14px;margin:0 0 10px}.mcrow label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu,#9aa)}
+.mcmeter{display:block;width:100%;height:90px;background:rgba(0,0,0,.25);border:1px solid var(--ln);border-radius:10px}
+.mcres{display:flex;flex-direction:column;align-items:center;gap:4px;margin:12px 0 4px;text-align:center}
+.mcres b{font-size:22px}.mcres b.good{color:#4dd8a2}.mcres span{font-variant-numeric:tabular-nums;opacity:.85}
+.mcdet{text-align:center;min-height:1.2em;margin:4px 0 8px}
+.mcbtn{justify-content:center;flex-wrap:wrap}
+.aboutby{font-size:15px;margin:0 0 6px}
+
+.mcb .note{display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible;max-height:none}
+.mcb .note::before{display:none}

@@ -498,6 +498,26 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
   }
 
+  console.log('Centratura del microfono (impulsi S-D-D-S)');
+  {
+    const MCX = require('../app/miccenter.js');
+    for (const fsr of [48000, 44100]) {
+      const P = MCX.make(fsr);
+      const sh = (x, d) => { const y = new Float32Array(x.length), di = Math.floor(d), f = d - di; for (let i = 0; i < x.length; i++) { let s = 0; for (let k = -16; k <= 16; k++) { const j = i - di - k; if (j < 0 || j >= x.length) continue; const t = k - f, w = 0.5 + 0.5 * Math.cos(Math.PI * t / 17); s += x[j] * (t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * w; } y[i] = s; } return y; };
+      let r0 = 7; const rn = () => { r0 = (r0 * 16807) % 2147483647; return r0 / 2147483647 - 0.5; };
+      for (const [dl, dr] of [[1500.3, 1512.7], [2400, 2399.25]]) {
+        const a = sh(MCX.track(P, 0), dl), b = sh(MCX.track(P, 1), dr), rf = sh(MCX.track(P, 0), dl + 300), x = new Float32Array(P.GROUP);
+        for (let i = 0; i < P.GROUP; i++) x[i] = 0.05 * a[i] + 0.04 * b[i] + 0.03 * rf[i] + 0.002 * rn();
+        const r = MCX.analyze(P, i => x[i] ?? 0, 0);
+        ok(r.d != null && Math.abs(r.d - (dr - dl)) < 0.1, `${fsr} Hz: R-L ${(dr - dl).toFixed(2)} campioni trovato ${r.d && r.d.toFixed(3)}`);
+      }
+      const q = new Float32Array(P.GROUP); for (let i = 0; i < q.length; i++) q[i] = 0.001 * rn();
+      ok(MCX.analyze(P, i => q[i] ?? 0, 0).d == null, `${fsr} Hz: solo rumore, nessuna lettura`);
+      const c = MCX.track(P, 0); for (let i = 0; i < c.length; i++) c[i] *= 1.2; const c2 = c.map(v => Math.max(-1, Math.min(1, v)));
+      ok(MCX.analyze(P, i => c2[i] ?? 0, 0).why === 'clip', `${fsr} Hz: microfono saturato riconosciuto`);
+    }
+  }
+
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });
