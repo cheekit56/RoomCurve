@@ -5,7 +5,7 @@ Created by Alessandro Orlandini and Mauro Ottonello.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
 <p align="center"><img src="docs/img/en-nuovo-curva.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-nuovo-microfono.jpg" width="49%" alt="New guided interface: microphone step"></p>
-<p align="center"><sub>New guided interface (3.9.1). Left: curve step, before (thin) and after (thick) against the target, room score 64 → 93. Right: microphone step.</sub></p>
+<p align="center"><sub>New guided interface (3.9.2). Left: curve step, before (thin) and after (thick) against the target, room score 64 → 93. Right: microphone step.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🧪 **Tester version 3.9.1 — new guided interface** (full-screen 7-step calibration, light theme,
+> 🧪 **Tester version 3.9.2 — new guided interface** (full-screen 7-step calibration, light theme,
 > microphone centering). It is **not complete yet**: try it and tell us what works and what doesn't
 > on [Discord](https://discord.gg/nB8nzaXsCv) or in the [issues](../../issues).
-> *Versione per tester 3.9.1 con la nuova interfaccia guidata: non è ancora completa, provala e dicci cosa ne pensi.*
+> *Versione per tester 3.9.2 con la nuova interfaccia guidata: non è ancora completa, provala e dicci cosa ne pensi.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
