@@ -306,8 +306,8 @@ function autoCheck(){const c=C(),chs=chans(),pts=ARR[c.arr].pts;if(!M)return nul
 // riepilogo visivo: una pastiglia per ogni cassa (OK, muta, scambiata) e la fase
 function chkBadges(ck){const chs=chans(),bad=new Map();for(const x of ck.items)if(x.k!=null&&!bad.has(x.k))bad.set(x.k,x);
  let pol=[];try{if(M&&measured().length>=2)pol=CAL.polarityCheck(M.positions,chs,M.fs)}catch(e){}
- const b=chs.map(k=>{const x=bad.get(k),pv=pol.find(q=>q.k===k);const cls=x?(x.sev==='bad'?'bad':'warn'):pv?'warn':'ok';const tx=x?(x.code==='silent'?'muta':x.code==='swapped'||x.code==='mirrored'?'scambiata':x.code==='weak'||x.code==='quiet'?'debole':x.code==='loud'?'troppo forte':'da controllare'):pv?'fase invertita?':'OK';return`<span class="cb ${cls}" title="${esc(x?chkText(x):pv?'Rispetto alle altre casse ha la polarità opposta in '+pv.opp+' punti su '+pv.n+': controlla rosso/nero dei cavi.':'Collegamento corretto')}"><b>${A.LBL[k]}</b> ${tx}</span>`}).join('');
- return`<div class="cbadges">${b}<span class="cb ${pol.length?'warn':'ok'}"><b>Fase</b> ${pol.length?'controlla '+pol.map(q=>A.LBL[q.k]).join(', '):'OK'}</span></div>`}
+ const b=chs.map(k=>{const x=bad.get(k),pv=pol.find(q=>q.k===k||q.k2===k);const cls=x?(x.sev==='bad'?'bad':'warn'):pv?'warn':'ok';const tx=x?(x.code==='silent'?'muta':x.code==='swapped'||x.code==='mirrored'?'scambiata':x.code==='weak'||x.code==='quiet'?'debole':x.code==='loud'?'troppo forte':'da controllare'):pv?'fase invertita?':'OK';return`<span class="cb ${cls}" title="${esc(x?chkText(x):pv?(pv.k2!=null?`${A.LBL[pv.k]} e ${A.LBL[pv.k2]} hanno polarità opposta tra loro in ${pv.opp} punti su ${pv.n}: una delle due potrebbe avere rosso/nero invertiti. Da verificare.`:`Rispetto a L e R ha la polarità opposta in ${pv.opp} punti su ${pv.n}: da verificare (rosso/nero dei cavi).`):'Collegamento corretto')}"><b>${A.LBL[k]}</b> ${tx}</span>`}).join('');
+ return`<div class="cbadges">${b}<span class="cb ${pol.length?'warn':'ok'}"><b>Fase</b> ${pol.length?'da verificare: '+pol.map(q=>q.k2!=null?A.LBL[q.k]+'/'+A.LBL[q.k2]:A.LBL[q.k]).join(', '):'OK'}</span></div>`}
 function chkBox(){const c=C(),ck=c.check&&c.check.auto&&c.check.lay===A.D.dsp.layout?c.check:null;if(!ck)return'';
  const bad=ck.items.filter(x=>x.sev==='bad'),warn=ck.items.filter(x=>x.sev!=='bad');
  if(!bad.length&&!warn.length)return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti${ck.phase===2?' (anche sinistra e destra)':''}</h4>${chkBadges(ck)}</div>`;
@@ -451,7 +451,10 @@ function compute(only){
  // allineamento del sub (o di tutti i sub insieme) con le casse frontali, su tutti i punti
  let sub=null;
  if(chs.includes(3)&&p0.ch[3]&&p0.ch[0]){const x0=xoFor(0),L=[];
-  M.positions.forEach((p,i)=>{if(!p||!p.ch[3])return;const sr=art&&art.comb&&art.comb[i]||p.ch[3];for(const k of [0,1,2])if(p.ch[k]&&chs.includes(k))L.push({main:{re:p.ch[k].re,im:p.ch[k].im},sub:{re:sr.re,im:sr.im},w:i===0?c.firstWeight:1,shiftMs:(delay[k]||0)-(delay[0]||0)})});
+  // con i livelli che avranno davvero (pareggio delle casse e del sub): se il sub misurato era molto più forte o più debole
+  // delle casse, la scelta di ritardo e polarità veniva falsata
+  const gS=Math.pow(10,(lvl(0)-lvl(3)+(+c.bassTrim||0))/20),sc=(z,g)=>({re:z.re.map(v=>v*g),im:z.im.map(v=>v*g)});
+  M.positions.forEach((p,i)=>{if(!p||!p.ch[3])return;const sr=art&&art.comb&&art.comb[i]||p.ch[3];for(const k of [0,1,2])if(p.ch[k]&&chs.includes(k))L.push({main:sc(p.ch[k],Math.pow(10,(lvl(0)-lvl(k))/20)),sub:sc(sr,gS),w:i===0?c.firstWeight:1,shiftMs:(delay[k]||0)-(delay[0]||0)})});
   sub=CAL.alignSubMulti(L,{fs,xover:typeof x0==='number'?x0:90,bm:typeof x0==='number'});
   // ritocco a mano attorno all'incrocio (come Bass Control di Dirac): ritardo in più o in meno e polarità
   if(+c.subNudge||c.subFlip){sub={...sub,auto:{delayMs:sub.delayMs,invert:sub.invert},delayMs:sub.delayMs+(+c.subNudge||0),invert:c.subFlip?!sub.invert:sub.invert}}
@@ -506,7 +509,7 @@ function compute(only){
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
   for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(-x)} dB più bassa delle altre casse. Controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(x)} dB più alta delle altre casse. Controlla le impostazioni del processore o dell'amplificatore.`)}}
- for(const q of out.pol||[])out.warn.push(`${A.LBL[q.k]}: sembra collegata al contrario (+ e − invertiti) in ${q.opp} punti su ${q.n}. Controlla i cavi della cassa o dell'amplificatore; se è voluto, puoi invertirla in DSP.`);
+ for(const q of out.pol||[])out.warn.push(q.k2!=null?`${A.LBL[q.k]} e ${A.LBL[q.k2]}: hanno polarità opposta tra loro in ${q.opp} punti su ${q.n}. Una delle due potrebbe avere + e − invertiti: da verificare sui cavi della cassa o dell'amplificatore.`:`${A.LBL[q.k]}: rispetto a sinistra e destra ha la polarità opposta in ${q.opp} punti su ${q.n}. Da verificare sui cavi (+ e −); se è voluto, puoi invertirla in DSP.`);
  out.sub=sub;out.art=art;out.mode=c.mode;out.softBig=soft?softBig:null;return out}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
 

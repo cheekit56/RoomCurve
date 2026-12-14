@@ -393,10 +393,19 @@
       const mean = sum / wt, sd = Math.sqrt(Math.max(0, sum2 / wt - mean * mean));
       return { s: mean - 0.6 * sd, mean, sd };
     };
-    let best = { d: 0, inv: false, s: -1e9 };
-    for (let d = -12; d <= 12.001; d += 0.1) for (const inv of [false, true]) { const r = score(d, inv); if (r.s > best.s) best = { d: Math.round(d * 10) / 10, inv, ...r }; }
+    // tutte le prove; poi tra i massimi (per ogni polarità) quasi uguali al migliore (entro 0,5 dB) si preferisce il ritardo
+    // più piccolo e la polarità normale: prima vinceva anche 0,1 dB in più, e spesso usciva un «sub invertito» con mezzo
+    // periodo di ritardo, che spaventa e può far arrivare i bassi un ciclo dopo
+    const tries = { false: [], true: [] };
+    for (let d = -12; d <= 12.001; d += 0.1) for (const inv of [false, true]) tries[inv].push({ d: Math.round(d * 10) / 10, inv, ...score(d, inv) });
+    const peaks = [];
+    for (const inv of [false, true]) { const T = tries[inv]; T.forEach((x, i) => { if ((i === 0 || x.s >= T[i - 1].s) && (i === T.length - 1 || x.s >= T[i + 1].s)) peaks.push(x); }); }
+    const top = Math.max(...peaks.map(x => x.s)), near = peaks.filter(x => x.s >= top - 0.5);
+    // il ritardo più piccolo vince; la polarità invertita conta come 2 ms in più (si inverte solo se fa risparmiare davvero ritardo)
+    near.sort((a, b) => (Math.abs(a.d) + (a.inv ? 2 : 0)) - (Math.abs(b.d) + (b.inv ? 2 : 0)));
+    const best = near[0], bestRaw = peaks.find(x => x.s === top);
     const zero = score(0, false);
-    return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd };
+    return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd, alt: bestRaw !== best ? { delayMs: bestRaw.d, invert: bestRaw.inv, lossDb: Math.round((top - best.s) * 100) / 100 } : null };
   }
 
   /* ---------- bassi attivi e più subwoofer (idea simile a Dirac ART e ai programmi multi-sub) ----------
@@ -504,28 +513,29 @@
     return { s: sdSeats + 0.7 * sdFreq, sdSeats, sdFreq };
   }
 
-  /* ---------- polarità delle casse: nella banda 100-400 Hz (il woofer) la prima oscillazione forte ha lo stesso segno
-     in tutte le casse collegate bene; una cassa che in quasi tutti i punti ha il segno opposto alle altre è probabilmente
-     collegata al contrario (+ e - invertiti) ---------- */
-  function polaritySign(irB64, fs) {
+  /* ---------- polarità delle casse, a coppie ----------
+     Si confrontano casse simili tra loro (sinistra con destra, surround sinistro con destro; il centrale con L e R):
+     risposta all'impulso tra 100 e 400 Hz (il woofer), i primi 6 ms dopo l'arrivo, allineate sul proprio arrivo.
+     Se in quasi tutti i punti la correlazione è negativa, una delle due è collegata al contrario. Prima si guardava il segno
+     della prima oscillazione di ogni cassa da sola: con casse diverse tra loro (centrale e frontali) dava falsi allarmi. */
+  function bandSeg(irB64, fs, ms = 6) {
     const ir = irDec(irB64), o = onset(ir, fs).onset;
     const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; y[i] = q; } return y; };
     const h = DSP.biquadCoefs('highpass', 100, DSP.BW_DB, 0, fs), l = DSP.biquadCoefs('lowpass', 400, DSP.BW_DB, 0, fs);
-    const n = Math.min(ir.length, o + Math.round(fs * 0.03)); let y = Float64Array.from(ir.subarray(0, n)); y = run(l, run(l, run(h, run(h, y))));
-    const b = Math.min(y.length, o + Math.round(fs * 0.008)); let mx = 0; for (let j = o; j < b; j++) mx = Math.max(mx, Math.abs(y[j]));
-    for (let j = o; j < b; j++) if (Math.abs(y[j]) > 0.5 * mx) return Math.sign(y[j]);
-    return 0;
+    const n = Math.min(ir.length, o + Math.round(fs * 0.03)); const y = run(l, run(l, run(h, run(h, Float64Array.from(ir.subarray(0, n))))));
+    return y.subarray(o, Math.min(y.length, o + Math.round(fs * ms / 1000)));
+  }
+  function segCorr(a, b, maxLag) {
+    let best = 0;
+    for (let L = -maxLag; L <= maxLag; L++) { let s = 0, ea = 0, eb = 0; for (let i = 0; i < a.length; i++) { const j = i + L; if (j < 0 || j >= b.length) continue; s += a[i] * b[j]; ea += a[i] * a[i]; eb += b[j] * b[j]; } const c = s / Math.sqrt(ea * eb + 1e-30); if (Math.abs(c) > Math.abs(best)) best = c; }
+    return best;
   }
   function polarityCheck(positions, chans, fs) {
-    const ks = chans.filter(k => k !== 3), votes = {};
-    for (const p of positions) {
-      if (!p) continue; const sg = {};
-      for (const k of ks) if (p.ch[k] && p.ch[k].ir) sg[k] = polaritySign(p.ch[k].ir, fs);
-      const vals = Object.values(sg).filter(Boolean); if (vals.length < 3) continue;
-      const maj = Math.sign(vals.reduce((a, b) => a + b, 0)); if (!maj) continue;
-      for (const k in sg) { votes[k] = votes[k] || { opp: 0, n: 0 }; if (sg[k]) { votes[k].n++; if (sg[k] !== maj) votes[k].opp++; } }
-    }
-    return Object.entries(votes).filter(([, v]) => v.n >= 2 && v.opp / v.n >= 0.7).map(([k, v]) => ({ k: +k, opp: v.opp, n: v.n }));
+    const has = k => chans.includes(k), out = [], lag = Math.round(fs * 0.0005);
+    const vote = (k1, k2) => { let n = 0, opp = 0; for (const p of positions) { if (!p || !p.ch[k1] || !p.ch[k2] || !p.ch[k1].ir || !p.ch[k2].ir) continue; const c = segCorr(bandSeg(p.ch[k1].ir, fs), bandSeg(p.ch[k2].ir, fs), lag); if (Math.abs(c) < 0.4) continue; n++; if (c < 0) opp++; } return { n, opp }; };
+    for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) { if (!has(l) || !has(r)) continue; const v = vote(l, r); if (v.n >= 2 && v.opp / v.n >= 0.7) out.push({ k: l, k2: r, opp: v.opp, n: v.n }); }
+    if (has(2) && has(0) && has(1) && !out.some(x => x.k === 0)) { const a = vote(2, 0), b = vote(2, 1); if (a.n >= 2 && b.n >= 2 && a.opp / a.n >= 0.7 && b.opp / b.n >= 0.7) out.push({ k: 2, opp: Math.min(a.opp, b.opp), n: Math.min(a.n, b.n) }); }
+    return out;
   }
 
   /* ---------- bassi MIMO (punto 6): parte dalla soluzione "livello + ritardo + polarità" delle casse di supporto e la
@@ -1046,7 +1056,7 @@
     return out;
   }
 
-  const api = { naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

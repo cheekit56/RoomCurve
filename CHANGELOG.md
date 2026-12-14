@@ -22,6 +22,11 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   (measurement noise) are no longer applied; the Curve step shows both L/R delay and level.
 - **Windows engine: one limiter for all channels.** Each speaker had its own limiter, so a peak on one side
   turned only that side down for a moment and the stereo image jumped; now all channels are turned down together.
+- **Subwoofer alignment**: calculated with the levels the speakers and the sub will really have; when two
+  solutions are almost equal (within 0.5 dB) the one with the smallest delay and normal polarity wins, so the sub
+  is no longer "inverted with half a period of delay" for a 0.1 dB gain.
+- **Speaker polarity check by pairs** (L with R, surround left with right, center with L and R): no more false
+  "inverted?" warnings when the center is a different speaker; the message now says "to be checked".
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 

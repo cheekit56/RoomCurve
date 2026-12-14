@@ -237,7 +237,23 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   // polarità: una cassa invertita su tutti i punti viene trovata
   const P2 = [0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, k === 4 ? -1 : 1, [])) }])) }));
   const pol = CAL.polarityCheck(P2, [0, 1, 2, 3, 4, 5], fs);
-  ok(pol.length === 1 && pol[0].k === 4, 'polarità: trovata la cassa collegata al contrario ' + JSON.stringify(pol));
+  ok(pol.length === 1 && pol[0].k === 4 && pol[0].k2 === 5, 'polarità: coppia Ls/Rs con polarità opposta trovata ' + JSON.stringify(pol));
+  {
+    // centrale diverso dalle frontali (woofer più piccolo, crossover diverso) ma collegato giusto: nessun falso allarme; invertito: trovato
+    const ctr = sg => { const h = mk(4, sg, []), o = new Float32Array(h.length); for (let i = 0; i < h.length; i++) o[i] = 0.6 * h[i] + 0.4 * (h[i - 12] || 0); return o; };
+    const P3 = sg => [0, 1, 2].map(() => ({ ch: { 0: { ir: CAL.irEnc(mk(4, 1, [])) }, 1: { ir: CAL.irEnc(mk(4, 1, [])) }, 2: { ir: CAL.irEnc(ctr(sg)) } } }));
+    ok(CAL.polarityCheck(P3(1), [0, 1, 2], fs).length === 0, 'polarità: centrale diverso dalle frontali ma collegato giusto, nessun allarme');
+    const p3 = CAL.polarityCheck(P3(-1), [0, 1, 2], fs);
+    ok(p3.length === 1 && p3[0].k === 2 && p3[0].k2 == null, 'polarità: centrale invertito trovato confrontandolo con L e R');
+    // sub: tra soluzioni quasi uguali vince il ritardo piccolo con la polarità normale
+    const G = CAL.GRID, nb = (sg, dMs) => ({ re: G.map(f => sg * Math.exp(-0.5 * (Math.log2(f / 80) / 0.06) ** 2) * Math.cos(-2 * Math.PI * f * dMs / 1000)), im: G.map(f => sg * Math.exp(-0.5 * (Math.log2(f / 80) / 0.06) ** 2) * Math.sin(-2 * Math.PI * f * dMs / 1000)) });
+    const a1 = CAL.alignSubMulti([{ main: nb(1, 0), sub: nb(1, 0), w: 1 }], { fs, xover: 80, bm: false });
+    ok(!a1.invert && Math.abs(a1.delayMs) <= 0.3, `sub già allineato: polarità normale e ritardo ~0 (${a1.delayMs} ms${a1.invert ? ', invertito' : ''})`);
+    const a2 = CAL.alignSubMulti([{ main: nb(1, 0), sub: nb(-1, 0), w: 1 }], { fs, xover: 80, bm: false });
+    const a3 = CAL.alignSubMulti([{ main: nb(1, 0), sub: nb(1, 3.1), w: 1 }], { fs, xover: 80, bm: false });
+    ok(!a3.invert, `sub a un quarto di periodo (due soluzioni quasi uguali): si sceglie la polarità normale (${a3.delayMs} ms${a3.alt ? ', scartata: ' + a3.alt.delayMs + ' ms invertito, ' + a3.alt.lossDb + ' dB' : ''})`);
+    ok(a2.invert && Math.abs(a2.delayMs) <= 0.3, `sub collegato al contrario: si inverte invece di ritardarlo di mezzo periodo (${a2.delayMs} ms)`);
+  }
   ok(CAL.polarityCheck([0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, 1, [])) }])) })), [0, 1, 2, 4, 5], fs).length === 0, 'polarità: nessun falso allarme con tutte giuste');
   // incrocio: punteggio finito e diverso tra le frequenze
   const L = pos.map(p => ({ main: p.it[0], sub: p.sub, w: 1, mainMs: 0, subMs: 0 }));
