@@ -695,7 +695,12 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(mx(CAL.designFIR(wig, L5)) < 0.3, 'scarti piccoli (±0,8 dB): quasi nessuna correzione (' + mx(CAL.designFIR(wig, L5)).toFixed(2) + ' dB)');
     const r = CAL.designFIR(hf, L5);
     ok(Math.max(...G.map((f, i) => f > 800 ? Math.abs(r.correction[i]) : 0)) < 0.01, 'limite 500 Hz: sopra gli 800 Hz nessuna correzione');
-    ok(mx(CAL.designFIR(hf, { ...o, deadband: 0 })) > 3, 'tutta la banda: corregge anche gli acuti come prima');
+    // tutta la banda («Decisa»): gli scarti stretti sopra i 500 Hz (qui ±5 dB ogni 1/9 d'ottava) non si inseguono, l'andamento largo sì
+    const mxHF = r => Math.max(...G.map((f, i) => f > 1000 ? Math.abs(r.correction[i]) : 0));
+    const rip = r => { const v = G.map((f, i) => f > 1500 && f < 15000 ? r.correction[i] : null).filter(x => x != null); return Math.max(...v) - Math.min(...v); };
+    ok(rip(CAL.designFIR(hf, { ...o, deadband: 0 })) < 3, 'tutta la banda: sopra i 500 Hz segue solo l\'andamento largo (correzione varia di ' + rip(CAL.designFIR(hf, { ...o, deadband: 0 })).toFixed(1) + ' dB contro 10 dB della misura, prima quasi tutti)');
+    const tiltM = G.map(f => f > 1000 ? 2 * Math.log2(f / 1000) : 0);
+    ok(mxHF(CAL.designFIR(tiltM, { ...o, deadband: 0 })) > 3, 'tutta la banda: una pendenza larga degli acuti si corregge ancora');
     const pk = G.map(f => 6 * Math.exp(-Math.pow(Math.log2(f / 60) / 0.15, 2)) - 6 * Math.exp(-Math.pow(Math.log2(f / 150) / 0.4, 2)) - (f > 300 ? 4 : 0));
     const nr = CAL.designFIR(pk, { ...L5, natural: true }), at = f => nr.correction[G.findIndex(x => x >= f)];
     ok(at(60) < -2 && Math.max(...nr.correction) <= 0.001, 'Delicata: taglia il picco a 60 Hz e non alza mai (' + at(60).toFixed(1) + ' dB)');

@@ -212,8 +212,9 @@
   // Curva X SMPTE ST 202 / ISO 2969: piatta fino a 2 kHz, poi -3 dB/ottava (-7 dB a 10 kHz, -9 dB a 16 kHz)
   const TARGETS = {
     // "automatica": i punti li calcola Calibra dalle misure (vedi autoTarget in calui.js); qui solo un valore di partenza
-    auto: { name: 'Automatica (segue gli alti delle tue casse)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] },
-    music: { name: 'Musica (bassi +3 dB, alti quasi piatti)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] },
+    auto: { name: 'Automatica (segue gli alti delle tue casse)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [1000, 0], [2000, -0.5], [5000, -1.5], [10000, -2.5], [20000, -4]] },
+    // di serie: alti in leggera discesa come nelle ricerche di Toole sull'ascolto in stanza (una curva piatta fino a 20 kHz in stanza suona aspra)
+    music: { name: 'Musica (bassi +3 dB, alti in leggera discesa)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [1000, 0], [2000, -0.5], [5000, -1.5], [10000, -2.5], [20000, -4]] },
     // curve "da casa" delle ricerche sull'ascolto in ambiente: bassi più pieni e alti in leggera discesa
     harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
     tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
@@ -242,22 +243,24 @@
   /* ---------- EQ parametrica automatica ---------- */
   function autoPEQ(meas, opts) {
     const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxCut = opts.maxCut ?? 12;
-    const sm = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6);
+    const sm0 = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6); let sm = sm0;
+    // sopra i 300-500 Hz si segue l'andamento largo (1 ottava), non i picchi e i buchi stretti (come nei FIR)
+    if (!opts.isSub) { const w2 = smooth(meas, 1); sm = sm.map((v, i) => { const k = Math.min(1, Math.max(0, LOG2(GRID[i] / 300) / LOG2(500 / 300))); return v * (1 - k) + w2[i] * k; }); }
     // «Delicata» (natural): come con i FIR, si segue l'andamento delle casse e si tagliano solo i picchi (niente aumenti)
     const nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null, maxBoost = nat ? 0 : (opts.maxBoost ?? 3);
     const tol = Math.max(opts.tol || 1, opts.deadband || 0);
     const tgt = GRID.map(f => target(opts.target, opts.custom, f));
     const ref = opts.isSub ? [40, 100] : [300, 2000];
-    const off = bandMean(sm, ref[0], ref[1]) - bandMean(tgt, ref[0], ref[1]);
+    const off = bandMean(sm0, ref[0], ref[1]) - bandMean(tgt, ref[0], ref[1]);
     const T0 = tgt.map(v => v + off), T = nat || T0;
     // limiti naturali del diffusore: niente correzione dove il diffusore non arriva
     let lo = opts.fmin || 20, hi = opts.fmax || 20000;
     if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
     else if (!opts.isSub) {
-      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
+      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm0[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm0[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
       // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
-      for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
-    } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
+      for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm0[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
+    } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm0[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
     if (!opts.isSub && opts.limit && opts.limit < 20000) hi = Math.min(hi, opts.limit * 1.2);   // limite della correzione
     const inR = GRID.map(f => f >= lo && f <= hi);
     const filters = [];
@@ -274,7 +277,7 @@
       if (sgn < 0 && bw < 1 / 3) { inR[bi] = false; continue; } // buchi stretti: non si riempiono
       const r = Math.pow(2, bw);
       // tagli anche stretti (risonanze della stanza), aumenti solo larghi (Q fino a 3): un buco stretto è una cancellazione e non si riempie
-      const fb = GRID[bi], qTop = Math.min(fb < 300 ? 12 : fb >= HF.qF ? HF.qMax : 6, sgn > 0 ? 99 : 3); // in alto solo campane larghe
+      const fb = GRID[bi], qTop = Math.min(fb < 300 ? 12 : fb >= 500 ? 2 : fb >= HF.qF ? HF.qMax : 6, sgn > 0 ? 99 : 3); // in alto solo campane larghe
       const f = { on: true, type: 'peaking', f: Math.round(fb * 10) / 10, g: Math.max(-cutCap(fb, maxCut), Math.min(boostCap(fb, maxBoost), -e[bi])), q: Math.max(0.5, Math.min(qTop, Math.sqrt(r) / (r - 1))) };
       filters.push(f);
       // affinamento: piccoli passi su guadagno, frequenza e Q
@@ -282,7 +285,7 @@
         let best = cost();
         for (const s of steps) {
           const old = x[k]; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), old + s)) : old * s;
-          if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= HF.qF ? HF.qMax : x.g > 0 ? 3 : 15, x[k]));
+          if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= 500 ? 2 : x.g > 0 ? 3 : 15, x[k]));
           if (k === 'f' && x.f > 19000) x.f = 19000;
           if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), x.g));
           const c = cost(); if (c < best - 1e-6) best = c; else x[k] = old;
@@ -308,10 +311,14 @@
     // non della stanza, quindi non si tocca (sfumatura di mezza ottava). Zona morta: gli scarti piccoli restano come sono.
     // «natural»: invece della curva obiettivo segue l'andamento della cassa stessa (misura lisciata a 1 ottava) e taglia solo i picchi.
     const lim = opts.isSub ? 20000 : (opts.limit || 20000), dz = opts.deadband ?? 1, nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null;
+    // sopra i 300-500 Hz (dove arriva solo «Decisa») la correzione segue l'andamento largo, non i picchi e i buchi stretti:
+    // quelli dipendono dal punto del microfono e dalle riflessioni, e inseguirli suona peggio. tagli e aumenti su 1 ottava
+    const hfW = f => Math.min(1, Math.max(0, LOG2(f / 300) / LOG2(500 / 300)));
     const C = GRID.map((f, i) => {
-      let want = (nat ? nat[i] : peq.target[i]) - sm[i];
+      const k = opts.isSub ? 0 : hfW(f), ref = sm[i] * (1 - k) + wideB[i] * k;
+      let want = (nat ? nat[i] : peq.target[i]) - ref;
       if (nat) want = Math.min(0, want);
-      else if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
+      else if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : k ? wideB : wide)[i]));
       if (lim < 20000) want *= 1 - Math.min(1, Math.max(0, LOG2(f / lim) * 2 + 0.5));
       // zona morta morbida: sotto dz niente, sopra 2·dz correzione piena, in mezzo un raccordo (prima si toglieva dz a tutto:
       // un picco di 6 dB veniva tagliato di 5)

@@ -56,7 +56,9 @@ function ensure(){const c=C();if(wzBoot){wzBoot=false;if(!window.__noWzBoot)c.cl
  if(!c.bm){const b=A.curPreset().bm;c.bm={on:b.on!==false,xover:b.xover||80}}
  if(!c.art)c.art={on:false,set:'front',hp:40};
  if(!c.subs)c.subs={n:1,out:[]};c.seen=c.seen||{};
- c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null}}
+ // curva Musica di serie fino alla 3.9.5 (alti piatti fino a 5 kHz): chi non l'aveva cambiata passa alla nuova, con gli alti in leggera discesa
+ const OLDMUS='20,3|60,3|120,1.8|250,0.5|500,0|5000,0|10000,-1|20000,-2';
+ c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};if(g.id!=='sub'&&(o.base||'music')==='music'&&o.pts&&o.pts.map(p=>p.f+','+p.db).join('|')===OLDMUS)o.pts=null;c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null}}
  // curve delle singole casse: se mancano partono da quella del loro gruppo
  for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
  if(c.perCh&&c.same)c.same=false;
