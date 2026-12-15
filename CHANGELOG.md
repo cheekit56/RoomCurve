@@ -3,6 +3,21 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.6 — 2026-12-15 (stable, for everyone)
+Includes everything from the 3.9.3, 3.9.4 and 3.9.5 test versions, plus:
+- **Fix: mixed phase "out of phase" on stereo systems.** With L and R linked, each speaker could still end up
+  with a different phase-correction strength (full on one side, halved or none on the other, when the pre-ringing
+  guard kicked in on one side only), and a partial recalculation could update one side and not the other.
+  Now both sides always get the same strength and are always recalculated together. Redo "Save and activate" once.
+- **Fix: filter sample rate of old slots.** For slots calibrated before 3.9.3 the FIR sample rate was taken from the
+  measurements currently loaded in Calibrate: opening Calibrate or measuring again (even at another rate) could
+  suddenly resample the active slot's filters from the wrong rate. It is now fixed once at startup.
+- **Treble stays gentle**: above 300-500 Hz the correction follows only the broad (1-octave) trend, in FIR and PEQ,
+  also with "Strong"; PEQ filters there are at most Q 2.
+- **Default "Music" target with gently falling highs** (0 dB at 1 kHz, −1.5 at 5 kHz, −2.5 at 10 kHz, −4 at 20 kHz),
+  in the spirit of Toole's in-room research. Unchanged old default curves switch automatically.
+- macOS build back on the stable `macos-15` runners (`macos-26` jobs stayed queued and were cancelled).
+
 ## 3.9.5 TEST — 2026-12-15 (pre-release)
 Testers' reports.
 - **Start with Windows, no black window**: when an update was installed at startup (e.g. at Windows boot),

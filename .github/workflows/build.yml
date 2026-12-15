@@ -23,8 +23,8 @@ jobs:
             args: --win nsis
           - os: ubuntu-latest
             args: --linux AppImage deb rpm --x64
-          # dicembre 2026: i Mac Intel (macos-15-intel) restano in coda e il lavoro viene annullato; i Mac Apple Silicon costruiscono anche la versione Intel
-          - os: macos-26
+          # dicembre 2026: macos-15-intel e macos-26 (immagine nuova, pochi Mac) restavano in coda e GitHub annullava il lavoro; macos-15 (Apple Silicon, immagine stabile) costruisce anche la versione Intel
+          - os: macos-15
             args: --mac dmg --arm64 --x64
     runs-on: ${{ matrix.os }}
     steps:
