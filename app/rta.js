@@ -32,7 +32,7 @@ async function micOn(ctx){
  st.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:m.deviceId?{exact:m.deviceId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
  st.mic=ctx.createMediaStreamSource(st.stream);st.an=ctx.createAnalyser();st.an.fftSize=32768;st.an.smoothingTimeConstant=0;st.mic.connect(st.an)}
 function micOff(){if(st.stream)st.stream.getTracks().forEach(t=>t.stop());try{st.mic&&st.mic.disconnect()}catch(e){}st.stream=null;st.an=null;st.mic=null}
-function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}}
+function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}if(A.E&&A.E.testSig){A.E.testSig=false;A.applyDSP()}}
 // livello del microfono senza rumore di prova (mezzo secondo): serve a capire se il rumore rosa arriva davvero alla stanza
 function micTotal(){if(!st.an)return -200;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,b=new Float32Array(N);st.an.getFloatFrequencyData(b);const bw=fs/(2*N);let p=0;for(let i=Math.floor(20/bw);i<Math.min(N,Math.ceil(20000/bw));i++)p+=Math.pow(10,b[i]/10);return 10*Math.log10(p+1e-20)}
 async function quietLevel(){let p=0,n=0;for(let k=0;k<6;k++){await new Promise(r=>setTimeout(r,100));const v=micTotal();if(v>-190){p+=Math.pow(10,v/10);n++}}return n?10*Math.log10(p/n):null}
@@ -43,7 +43,7 @@ async function start(ch){
   if(ch!=null){st.base=st.noise?10*Math.log10(st.noise.reduce((a,v)=>a+Math.pow(10,v/10),0)):await quietLevel();st.chkAt=Date.now()+1800;
    const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
-   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g}
+   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
  }catch(e){A.toast('RTA: '+e.message);stop()}}
 async function noiseFloor(){
@@ -220,7 +220,7 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <label class="lbl" style="margin-top:0">Percorso</label><select data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
   ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Correzione, altrimenti il rumore non arriva alle casse.</p>':''}
   <label class="lbl">Livello del rumore</label><div class="row" style="margin:0"><input type="range" min="-40" max="-6" step="1" value="${st.level}" data-r="level"><output class="tc" id="rtL">${st.level} dBFS</output></div>
-  <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p></div>
+  <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p>${(()=>{const pr=A.curPreset(),bm=pr&&pr.bm&&pr.bm.on&&A.D.dsp.layout!=='2.0'&&!pr.noSub;return bm&&st.path!=='direct'?`<p class="note">Gestione dei bassi attiva: sotto l'incrocio (${pr.bm.xover} Hz) il rumore di una cassa esce dal subwoofer, come al cinema. Se il sub è spento o lontano dal microfono i bassi sembrano tagliati: per vedere la cassa da sola a banda intera scegli «Diretto alla scheda».</p>`:''})()}</div>
  <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
   <label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
   ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}

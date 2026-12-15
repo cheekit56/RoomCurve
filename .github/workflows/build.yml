@@ -84,8 +84,8 @@ jobs:
             [ -f "docs/RoomCurve Manual.pdf" ] && cp "docs/RoomCurve Manual.pdf" fisso/RoomCurve-Manual.pdf
           fi
           if [ "$found" -eq 0 ]; then echo "ERRORE: nessun artefatto di installazione trovato in installer/" >&2; exit 1; fi
+          # checksum per l'auto-update e per verificare l'integrità dei download (prima si creavano ma non si caricavano)
+          (cd fisso && for f in *; do sha256sum "$f" > "$f.sha256"; done)
           files=(fisso/*)
           ls -la "${files[@]}"
-          # checksum per l'auto-update e per verificare l'integrità dei download
-          (cd fisso && for f in *; do sha256sum "$f" > "$f.sha256"; done)
           gh release upload "$TAG" "${files[@]}" --clobber

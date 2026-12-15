@@ -485,7 +485,7 @@ function installUpdate(file) {
     // verifica l'integrità del file scaricato con il checksum SHA256, se disponibile
     const j = loadPronto();
     if (j && j.sha && isFile(j.sha)) {
-      if (!verifySha256(file, j.sha)) { log('[aggiornamento] checksum non corrispondente: installazione annullata'); return { ok: false, msg: 'checksum non corrispondente' }; }
+      if (!verifySha256(file, j.sha)) { log('[aggiornamento] checksum non corrispondente: installazione annullata, il file verrà scaricato di nuovo'); cleanUpdDir([]); return { ok: false, msg: 'checksum non corrispondente' }; }
     }
     if (IS_WIN) {
       // l'installer stesso fa tutto, come gli aggiornamenti standard di Electron: aspetta che RoomCurve si chiuda (se serve lo chiude),
@@ -510,8 +510,13 @@ function installUpdate(file) {
 ipcMain.handle('update-download', async (e, o) => {
   try {
     fs.mkdirSync(updDir(), { recursive: true });
-    const dest = path.join(updDir(), path.basename(o.name));
-    if (!isFile(dest)) await download(o.url, dest, p => send('upd', { p }));
+    // nome con la versione e scaricato sempre da capo: prima il file aveva sempre lo stesso nome (RoomCurve-Windows.exe) e, se ne restava
+    // uno vecchio (l'installer appena usato è ancora bloccato da Windows al primo avvio e non si cancella), veniva preso per quello nuovo:
+    // «installa la 3.9.7» reinstallava ogni volta la 3.9.6
+    const ext = path.extname(o.name), base = path.basename(o.name, ext), dest = path.join(updDir(), base + '-' + String(o.version).replace(/[^\w.-]/g, '') + ext);
+    cleanUpdDir([path.basename(dest)]);
+    for (const f of [dest, dest + '.part', dest + '.sha256']) try { fs.unlinkSync(f); } catch (e) {}
+    await download(o.url, dest, p => send('upd', { p }));
     // scarica anche il checksum SHA256 generato dal workflow di build, per verificare l'integrità prima di installare
     const shaUrl = o.url + '.sha256';
     const shaDest = dest + '.sha256';
@@ -526,6 +531,13 @@ ipcMain.handle('update-ready', () => { try { const j = JSON.parse(fs.readFileSyn
 // all'avvio: aggiornamento già scaricato e "da solo" attivo -> lo installa prima di aprire; vecchi file -> via
 // l'ultimo aggiornamento è riuscito? se dopo il tentativo la versione è ancora vecchia, non si riprova in silenzio (niente chiusure a ripetizione):
 // si propone l'installazione normale, con le sue finestre
+// toglie dalla cartella degli aggiornamenti i file vecchi (installer di versioni precedenti, checksum, segni); quelli ancora bloccati
+// da Windows si riprovano più tardi
+function cleanUpdDir(keep) {
+  let left = 0;
+  try { for (const f of fs.readdirSync(updDir())) { if ((keep || []).some(k => f === k || f === k + '.sha256')) continue; try { fs.unlinkSync(path.join(updDir(), f)); } catch (e) { left++; } } } catch (e) {}
+  return left;
+}
 function loadPronto() {
   try { return JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')); } catch (e) { return null; }
 }
@@ -550,6 +562,7 @@ function pendingUpdate() {
     const j = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8'));
     if (newer(j.version, app.getVersion()) && isFile(j.file)) return j.auto && (IS_WIN || process.env.APPIMAGE) ? j : null;
   } catch (e) {}
-  try { for (const f of fs.readdirSync(updDir())) fs.unlinkSync(path.join(updDir(), f)); } catch (e) {}
+  // l'installer appena usato può essere ancora in uso (si chiude qualche secondo dopo aver riaperto RoomCurve): si riprova tra un minuto
+  if (cleanUpdDir([])) setTimeout(() => cleanUpdDir([]), 60000);
   return null;
 }

@@ -3,6 +3,23 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.8 — 2026-12-15
+- **Fix: automatic updates stuck on the old version.** The installer was always saved as `RoomCurve-Windows.exe`; right after an
+  update it is still locked by Windows, so it could not be removed, and the next download was skipped because a file with that name
+  already existed: "Install now" reinstalled the previous version forever. Now each download has the version in its name, is always
+  downloaded fresh, old files are removed (and retried a minute later if still locked), and the SHA-256 checksums are really uploaded
+  to the release (they were created but not uploaded). **If you are stuck on 3.9.6 or 3.9.7, install 3.9.8 once by hand from the release page.**
+- **No measurement without a microphone** (like other room-correction programs): if the recorded level does not rise at least 6 dB above
+  the silence before the sweep, or the signal-to-noise ratio is below 12 dB, the point is not saved and the message says what to check.
+  Before, a "response" made only of background noise was saved.
+- **Curve page fits on one screen** (also at 1093×614, i.e. 1366×768 at 125% scaling): compact right column, graph height follows the window.
+- **Measurement points**: the Position step says clearly that at least 3 points are needed to go on (all of them is best), and the
+  reason is shown next to the disabled "Go to Curve" button.
+- **Pink noise checked**: all three generators are full range (flat within ±0.5 dB per 1/3 octave from 20 Hz to 16 kHz). Bass below the
+  crossover is sent to the subwoofer by bass management, so a speaker measured alone can look cut below ~100 Hz: the Analyzer now says so
+  and suggests the direct path. The automatic upmix is turned off while a test signal plays (a single channel looked like "stereo").
+- Manuals updated.
+
 ## 3.9.7 — 2026-12-15
 - **New manuals** (English and Italian, 13 pages) for the new guided interface, with fresh screenshots; the in-app assistant's
   knowledge and the website are updated too (the old manuals were still from 3.1.0).

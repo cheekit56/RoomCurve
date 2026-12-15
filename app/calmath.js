@@ -42,6 +42,14 @@
      spettro rosa esatto (-3 dB/ottava, 18 Hz - 21 kHz) con fasi casuali: niente buchi casuali nello spettro, quindi la
      divisione per il segnale (deconvolve) resta stabile. Il fattore di cresta si riduce tagliando i picchi e rimettendo
      lo spettro giusto (qualche giro), così il volume medio non è troppo più basso di quello dello sweep. */
+  // quanto sale il livello registrato mentre suona il segnale di prova rispetto al silenzio prima (dB):
+  // con il microfono scollegato o sbagliato resta intorno a 0, e la «risposta» calcolata sarebbe solo rumore
+  function levelRise(data, a, b, q0, q1) {
+    const rms = (x, y) => { let s = 0, n = 0; for (let i = Math.max(0, x); i < Math.min(data.length, y); i++) { s += data[i] * data[i]; n++; } return n ? Math.sqrt(s / n) : 0; };
+    const sig = rms(a, b), q = rms(q0, q1);
+    if (!(sig > 0)) return 0; if (!(q > 0)) return sig > 1e-6 ? 99 : 0;
+    return 20 * Math.log10(sig / q);
+  }
   function makePink(fs, T, f1 = 18, f2 = 21000) {
     const P = 65536, re = new Float64Array(P), im = new Float64Array(P), mag = new Float64Array(P);
     let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -1094,7 +1102,7 @@
     return out;
   }
 
-  const api = { preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

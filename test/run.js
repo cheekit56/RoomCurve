@@ -586,6 +586,11 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/if \(hidden\) try \{ fs\.writeFileSync\(hiddenFlag\(\)/.test(M) && /if \(!hidden && takeHiddenFlag\(\)\)/.test(M) && /path\.join\(userDir\(\), 'riparti-nascosto\.json'\)/.test(M), 'aggiornamento all\'avvio con Windows: la versione nuova riparte nascosta nella barra');
   ok(/app\.on\('second-instance', \(e, argv\) => \{ if \(win && !\(argv \|\| \[\]\)\.includes\('--nascosto'\)\)/.test(M), 'un secondo avvio nascosto non apre la finestra');
   ok(/openAtLogin: !!on, args: \['--nascosto'\]/.test(M), 'avvio con Windows sempre con --nascosto');
+  const dl = M.slice(M.indexOf("ipcMain.handle('update-download'"), M.indexOf("ipcMain.handle('update-install'"));
+  ok(/base \+ '-' \+ String\(o\.version\)/.test(dl) && !/if \(!isFile\(dest\)\) await download/.test(dl) && /cleanUpdDir\(\[path\.basename\(dest\)\]\)/.test(dl), 'aggiornamento: file con la versione nel nome e scaricato sempre da capo (un installer vecchio rimasto non viene più preso per quello nuovo)');
+  ok(/if \(cleanUpdDir\(\[\]\)\) setTimeout\(\(\) => cleanUpdDir\(\[\]\), 60000\)/.test(M), 'aggiornamento: l\'installer ancora bloccato al primo avvio si cancella un minuto dopo');
+  const B = fsx.readFileSync(require('path').join(__dirname, '../.github/workflows/build.yml'), 'utf8');
+  ok(B.indexOf('sha256sum') < B.indexOf('files=(fisso/*)'), 'release: i checksum SHA256 vengono caricati insieme ai programmi');
   ok(!/sono scambiati:|quasi sicuramente|Sistema i cavi/.test(U) && /potrebbero essere scambiati/.test(U), 'avvisi del controllo collegamenti scritti come sospetti da verificare, non come certezze');
 }
 
@@ -729,3 +734,15 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });
+
+{
+  console.log('Misura senza microfono: niente curva inventata dal rumore');
+  const CALd = require('../app/calmath.js'), fs = 48000, T = 2; let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; };
+  const q = Math.round(fs * 0.3), n = q + fs * T, sw = CALd.makeSweep(fs, T);
+  const silent = new Float32Array(n), noisy = new Float32Array(n), good = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const r = rnd() * 2e-3; noisy[i] = r; good[i] = r + (i >= q && i - q < sw.length ? 0.2 * sw[i - q] : 0); }
+  const rise = d => CALd.levelRise(d, q, q + fs * T, 0, q - 100);
+  ok(rise(silent) < 6, 'microfono muto (solo zeri): niente misura');
+  ok(rise(noisy) < 6, 'microfono che sente solo il rumore della stanza: niente misura (' + rise(noisy).toFixed(1) + ' dB)');
+  ok(rise(good) > 30, 'cassa che suona: misura valida (+' + rise(good).toFixed(0) + ' dB sopra il silenzio)');
+}
