@@ -404,6 +404,8 @@ public sealed class Engine : IDisposable
     sealed class OutProvider : IWaveProvider
     {
         readonly Engine e; float[] tmp = new float[0]; readonly int ch, bytes; readonly bool flt;
+        uint rnd = 22222;   // dither TPDF a 16 bit: due numeri casuali uniformi, ±1 LSB, niente distorsione da arrotondamento sui suoni piani
+        double R01() { rnd ^= rnd << 13; rnd ^= rnd >> 17; rnd ^= rnd << 5; return rnd / 4294967296.0; }
         public WaveFormat WaveFormat { get; }
         public OutProvider(Engine e, WaveFormat f, int channels)
         {
@@ -423,7 +425,7 @@ public sealed class Engine : IDisposable
                 double v = Math.Clamp((double)tmp[i], -1.0, 1.0);
                 if (bytes == 4) { int x = (int)Math.Clamp(Math.Round(v * 2147483647.0), int.MinValue, int.MaxValue); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); buffer[o + 3] = (byte)(x >> 24); }
                 else if (bytes == 3) { int x = (int)Math.Clamp(Math.Round(v * 8388607.0), -8388608, 8388607); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); }
-                else { int x = (int)Math.Clamp(Math.Round(v * 32767.0), -32768, 32767); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); }
+                else { int x = (int)Math.Clamp(Math.Round(v * 32767.0 + R01() - R01()), -32768, 32767); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); }
                 o += bytes;
             }
             return n * bytes;

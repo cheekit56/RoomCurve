@@ -40,6 +40,10 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   (0.96 against 0.53 dB average deviation; 1.2 against 0.29 dB when the speakers distort, because the sweep
   separates distortion and pink noise cannot). A periodic version was tested and gave no improvement, so it was
   not added. Use the sweep for the real calibration.
+- **Softer dead band**: deviations under 1 dB are still left alone, but larger ones are no longer all reduced by
+  1 dB (a 6 dB peak is now cut by ~6 dB, not 5); between 1 and 2 dB there is a smooth transition.
+- **Windows engine**: TPDF dither when the sound card only accepts 16 bit; the latency shown (to set in the video
+  player) now includes the per-channel bass filters too.
 - **Parametric EQ follows Gentle, the dead band and the correction limit** like the FIR modes (before, in PEQ
   mode Gentle was the same as Normal and could boost).
 

@@ -475,7 +475,6 @@ function compute(only){
   const it=INTENS[c.intensity]||INTENS.normal;
   const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:(+c.maxBoost||0)+it.boost,maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
   if(c.mode==='peq'&&!isSub&&!rg.fixed&&!it.full)opts.fmax=Math.min(opts.fmax,(+c.limit||500)*1.2);
-  if(it.k<1&&!isSub)avg[k]=softer(avg[k],tg(k).pts,it.k);
   let res;
   if(c.mode==='peq')res=CAL.autoPEQ(avg[k],opts);
   else if(c.mode==='fir')res=CAL.designFIR(avg[k],opts);
@@ -575,12 +574,9 @@ async function exportSlot(n){
  {const sm=p.calib.summary;if(sm){D.history.push({date:p.calib.date,kind:'cal',score:sm.scoreAfter,before:sm.scoreBefore,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60)}}
  if(!A.D.starAsked){A.D.starAsked=true;setTimeout(()=>A.toast('Se RoomCurve ti è utile, una ⭐ su GitHub aiuta altre persone a trovarlo (Aiuto › Lascia una stella). Grazie!'),6000)}
  A.save();await A.applyDSP();A.ev('info','Calibrazione esportata nello slot '+(n+1));A.toast((c.mics[0]&&c.mics[0].pts)?'Salvato nello slot '+(n+1)+' e attivato':'Salvato nello slot '+(n+1)+' · senza il file del microfono la correzione non compensa il microfono');render()}
-// intensità della correzione: sotto i 300 Hz (modi della stanza) sempre piena; sopra i 500 Hz «Delicata» corregge metà dello scarto
-// (rispetta di più il carattere delle casse), «Decisa» concede 1 dB in più di aumento e 3 dB in più di taglio
-window.__calSofter=(m,p,k)=>softer(m,p,k);
-const INTENS={soft:{k:1,boost:0,cut:0,nat:true,dz:1},normal:{k:1,boost:0,cut:0,dz:1},strong:{k:1,boost:1,cut:3,full:true,dz:0.5}};
-function softer(mag,pts,k){const t=GRID.map(f=>CAL.target(null,pts,f)),off=CAL.bandMean(mag.map((v,i)=>v-t[i]),500,2000);
- return mag.map((v,i)=>{const f=GRID[i],w=f<=300?1:f>=500?k:1-(1-k)*Math.log2(f/300)/Math.log2(500/300);return t[i]+off+w*(v-t[i]-off)})}
+// intensità della correzione: «Delicata» = ritocco (curva naturale, solo tagli, livelli e ritardi come sono),
+// «Normale» segue la curva fino al limite, «Decisa» tutta la banda con 1 dB in più di aumento e 3 dB in più di taglio
+const INTENS={soft:{boost:0,cut:0,nat:true,dz:1},normal:{boost:0,cut:0,dz:1},strong:{boost:1,cut:3,full:true,dz:0.5}};
 // bassi per canale: scelta, sub indipendenti per lato e risultato dell'ultimo calcolo
 function artChBox(){const c=C(),xs=extraSubs(),subs=[3,...xs],NM=k=>k===3?'Sub 1':'Sub '+(k-6);
  const st=c.artStats?Object.entries(c.artStats).map(([j,x])=>`<li>${esc(NAMES[j])}: ${x.used?`differenza tra i posti ${x.before.sdSeats.toFixed(1)} → ${x.after.sdSeats.toFixed(1)} dB, rimbombo ${Math.round(x.before.edt)} → ${Math.round(x.after.edt)} ms`:'nessun miglioramento, resta come prima'}</li>`).join(''):'';

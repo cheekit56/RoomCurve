@@ -321,7 +321,7 @@ function profSlotHtml(){const sv=savedSlots();if(sv.length<2&&!D.profSlotOn)retu
  const lst=PROFILES.map(([k,l])=>{const p=D.dsp.presets.find(q=>q.id===m[k]);return l+': '+(p?esc(p.name.split(' · ')[0]):'—')}).join(' · ');
  return`<label class="loud"><input type="checkbox" id="eProfSlot"${D.profSlotOn?' checked':''}> <span>Ogni profilo ricorda il suo slot</span><small class="note">${D.profSlotOn?lst+'. Per cambiare: scegli il profilo, poi lo slot dal menu in alto.':'es. Film con i sub tutti insieme, Musica con i sub stereo'}</small></label>`}
 // ritardo da mettere in VLC per avere audio e video a tempo
-function vlcMs(){const m=E.m;if(!E.running||!m||m.latencyMs==null)return null;const p=curPreset();return Math.round((+m.latencyMs+(p.useFir&&p.calib&&p.calib.latencyMs||0))/5)*5}
+function vlcMs(){const m=E.m;if(!E.running||!m||m.latencyMs==null)return null;const p=curPreset();return Math.round((+m.latencyMs+(p.useFir&&p.calib&&p.calib.latencyMs||0)+(p.artch&&p.bm&&p.bm.on&&+p.artch.latMs||0))/5)*5}
 function renderVlc(){const r=$('#vlcRow');if(!r)return;const ms=vlcMs();r.hidden=ms==null;if(ms==null)return;const v='−'+(ms/1000).toFixed(3).replace('.',',');
  const h=`<span>Sincronia per VLC (Strumenti › Sincronizzazione traccia › audio): <b class="tc">${v} s</b></span><button class="sm" data-a="vlc-copy" data-v="${(-ms/1000).toFixed(3)}">Copia</button>`;if(r.__h!==h){r.__h=h;r.innerHTML=h}}
 /* ---------- test delle vibrazioni: sweep lento da 20 a 120 Hz sul sub (o su L e R senza sub), passando dal DSP ---------- */

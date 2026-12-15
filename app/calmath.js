@@ -313,7 +313,9 @@
       if (nat) want = Math.min(0, want);
       else if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
       if (lim < 20000) want *= 1 - Math.min(1, Math.max(0, LOG2(f / lim) * 2 + 0.5));
-      want = Math.sign(want) * Math.max(0, Math.abs(want) - dz);
+      // zona morta morbida: sotto dz niente, sopra 2·dz correzione piena, in mezzo un raccordo (prima si toglieva dz a tutto:
+      // un picco di 6 dB veniva tagliato di 5)
+      { const a = Math.abs(want); want = Math.sign(want) * (a <= dz ? 0 : a >= 2 * dz ? a : 2 * (a - dz)); }
       let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));

@@ -552,6 +552,17 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   }
 }
 
+{
+  console.log('Zona morta morbida');
+  const CALz = require('../app/calmath.js'), G = CALz.GRID, flatT = [{ f: 20, db: 0 }, { f: 20000, db: 0 }];
+  const pk = (db, f0) => G.map(f => db * Math.exp(-0.5 * (Math.log2(f / f0) / 0.15) ** 2));
+  const cut = db => -Math.min(...CALz.designFIR(pk(db, 100), { custom: flatT, fs: 48000, maxBoost: 2, maxCut: 12, taps: 8192, limit: 500, deadband: 1 }).correction);
+  const c6 = cut(6), c15 = cut(1.5), c08 = cut(0.8);
+  ok(c6 > 5.3, `picco di 6 dB: tagliato di ${c6.toFixed(1)} dB (prima 5)`);
+  ok(c15 > 0.6 && c15 < 1.3, `scarto di 1,5 dB: raccordo, tagliato di ${c15.toFixed(2)} dB`);
+  ok(c08 < 1e-9, 'scarto di 0,8 dB: non si tocca');
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];
