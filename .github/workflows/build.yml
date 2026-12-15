@@ -1,4 +1,4 @@
-# Programmi per Windows, Linux e macOS: si costruiscono da soli quando esce una nuova versione e si aggiungono alla release
+# Programmi per Windows e Linux (macOS: vedi mac-retry.yml): si costruiscono da soli quando esce una nuova versione e si aggiungono alla release
 name: Windows, Linux e macOS
 on:
   release:
@@ -23,9 +23,8 @@ jobs:
             args: --win nsis
           - os: ubuntu-latest
             args: --linux AppImage deb rpm --x64
-          # dicembre 2026: macos-15-intel e macos-26 (immagine nuova, pochi Mac) restavano in coda e GitHub annullava il lavoro; macos-15 (Apple Silicon, immagine stabile) costruisce anche la versione Intel
-          - os: macos-15
-            args: --mac dmg --arm64 --x64
+          # macOS: si costruisce nel workflow «Mac (nuovo tentativo)», che prova più tipi di Mac insieme e riprova ogni ora
+          # (qui un Mac che non arriva faceva risultare fallita tutta la compilazione e saltare la prova d'installazione)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

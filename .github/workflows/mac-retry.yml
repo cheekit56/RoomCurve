@@ -1,9 +1,14 @@
 # Programmi per macOS: GitHub a volte non trova un Mac libero ("capacity constraints") e annulla il lavoro dopo 15 minuti.
-# Questo controllo riparte da solo ogni 3 ore: se all'ultima versione mancano i due .dmg, li costruisce e li aggiunge.
+# Per questo i .dmg si costruiscono qui e non nel workflow principale (così Windows e Linux risultano riusciti e la prova
+# d'installazione parte). Si prova su quattro tipi di Mac insieme (Intel e Apple Silicon, macOS 15 e 26): ognuno costruisce
+# tutte e due le versioni (Apple Silicon e Intel) e il primo che finisce le carica; gli altri vedono che ci sono già e si fermano.
+# Riparte da solo quando esce una versione e poi ogni ora, finché all'ultima versione mancano i .dmg.
 name: Mac (nuovo tentativo)
 on:
+  release:
+    types: [published]
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -31,29 +36,45 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14]   # due tipi di Mac: basta che uno sia libero
+        # dicembre 2026: macos-14 ritirato; i Mac Apple Silicon sono spesso pieni, quelli Intel di solito no
+        os: [macos-15-intel, macos-26-intel, macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
+      - name: Servono ancora?
+        id: s
+        shell: bash
+        run: |
+          names=$(gh api repos/${{ github.repository }}/releases/tags/$TAG -q '.assets[].name')
+          if echo "$names" | grep -qx 'RoomCurve-Mac-AppleSilicon.dmg' && echo "$names" | grep -qx 'RoomCurve-Mac-Intel.dmg'; then
+            echo "i dmg ci sono già (li ha caricati un altro Mac)"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.s.outputs.skip != 'true'
         with:
           ref: ${{ needs.check.outputs.tag }}
       - uses: actions/setup-node@v4
+        if: steps.s.outputs.skip != 'true'
         with:
           node-version: 20
-      - run: node test/run.js
-      - run: npm install --no-audit --no-fund
+      - if: steps.s.outputs.skip != 'true'
+        run: node test/run.js
+      - if: steps.s.outputs.skip != 'true'
+        run: npm install --no-audit --no-fund
       - name: Costruisci
+        if: steps.s.outputs.skip != 'true'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --mac dmg --arm64 --x64 --publish never
-      - name: Controlla la firma (ad-hoc)
+      - name: Controlla la firma (ad-hoc, senza firma la Apple Silicon dice "danneggiata")
+        if: steps.s.outputs.skip != 'true'
         run: |
-          for a in installer/*/mac*/RoomCurve.app; do codesign --verify --deep "$a" && echo "firma OK: $a"; done
+          for a in installer/*/mac*/RoomCurve.app; do codesign -dv "$a" 2>&1 | head -5; codesign --verify --deep "$a" && echo "firma OK: $a"; done
       - name: Aggiungi alla release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.check.outputs.tag }}
+        if: steps.s.outputs.skip != 'true'
         shell: bash
         run: |
           set -e
@@ -61,6 +82,12 @@ jobs:
           mkdir -p fisso
           for f in installer/*/*-mac-arm64.dmg; do cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg; done
           for f in installer/*/*-mac-x64.dmg; do cp "$f" fisso/RoomCurve-Mac-Intel.dmg; done
-          ls -la fisso
           [ -f fisso/RoomCurve-Mac-AppleSilicon.dmg ] && [ -f fisso/RoomCurve-Mac-Intel.dmg ] || { echo "ERRORE: dmg mancanti" >&2; exit 1; }
-          gh release upload "$TAG" fisso/* --clobber
+          (cd fisso && for f in *.dmg; do shasum -a 256 "$f" > "$f.sha256"; done)
+          ls -la fisso
+          names=$(gh api repos/${{ github.repository }}/releases/tags/$TAG -q '.assets[].name')
+          # niente --clobber: se un altro Mac li ha appena caricati, quelli restano
+          for f in fisso/*; do
+            b=$(basename "$f")
+            if echo "$names" | grep -qx "$b"; then echo "già presente: $b"; else gh release upload "$TAG" "$f" || echo "non caricato (forse già presente): $b"; fi
+          done
