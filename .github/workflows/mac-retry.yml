@@ -1,0 +1,66 @@
+# Programmi per macOS: GitHub a volte non trova un Mac libero ("capacity constraints") e annulla il lavoro dopo 15 minuti.
+# Questo controllo riparte da solo ogni 3 ore: se all'ultima versione mancano i due .dmg, li costruisce e li aggiunge.
+name: Mac (nuovo tentativo)
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.c.outputs.tag }}
+      need: ${{ steps.c.outputs.need }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/${{ github.repository }}/releases/latest -q .tag_name)
+          names=$(gh api repos/${{ github.repository }}/releases/latest -q '.assets[].name')
+          need=false
+          echo "$names" | grep -qx 'RoomCurve-Mac-AppleSilicon.dmg' || need=true
+          echo "$names" | grep -qx 'RoomCurve-Mac-Intel.dmg' || need=true
+          echo "ultima versione $tag, servono i dmg: $need"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "need=$need" >> "$GITHUB_OUTPUT"
+  mac:
+    needs: check
+    if: needs.check.outputs.need == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14]   # due tipi di Mac: basta che uno sia libero
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node test/run.js
+      - run: npm install --no-audit --no-fund
+      - name: Costruisci
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+      - name: Controlla la firma (ad-hoc)
+        run: |
+          for a in installer/*/mac*/RoomCurve.app; do codesign --verify --deep "$a" && echo "firma OK: $a"; done
+      - name: Aggiungi alla release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          mkdir -p fisso
+          for f in installer/*/*-mac-arm64.dmg; do cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg; done
+          for f in installer/*/*-mac-x64.dmg; do cp "$f" fisso/RoomCurve-Mac-Intel.dmg; done
+          ls -la fisso
+          [ -f fisso/RoomCurve-Mac-AppleSilicon.dmg ] && [ -f fisso/RoomCurve-Mac-Intel.dmg ] || { echo "ERRORE: dmg mancanti" >&2; exit 1; }
+          gh release upload "$TAG" fisso/* --clobber
