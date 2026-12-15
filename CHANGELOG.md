@@ -3,6 +3,11 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.7 — 2026-12-15
+- **New manuals** (English and Italian, 13 pages) for the new guided interface, with fresh screenshots; the in-app assistant's
+  knowledge and the website are updated too (the old manuals were still from 3.1.0).
+- Slot names ("Slot 1 · Music · EQ"), the "next point" line and the profile description now follow the interface language.
+
 ## 3.9.6 — 2026-12-15 (stable, for everyone)
 Includes everything from the 3.9.3, 3.9.4 and 3.9.5 test versions, plus:
 - **Fix: mixed phase "out of phase" on stereo systems.** With L and R linked, each speaker could still end up
