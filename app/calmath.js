@@ -773,7 +773,9 @@
     const fir = convolve(mp.fir, ap, taps);
     const fo2 = Math.round(taps * 0.05); for (let n = taps - fo2; n < taps; n++) fir[n] *= 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo2)) / fo2);
     return fir; };
-    for (const st of [1, 0.5]) { const fir = build(st), pr = preRingDb(fir, fs); if (pr <= PRE_MAX_DB) return { ...mp, fir, mixed: true, pre, preDb: Math.round(pr * 10) / 10, phaseStrength: st }; }
+    // opts.maxStrength: con L e R collegati tutte e due le casse devono avere la stessa correzione di fase (altrimenti il centro si sposta)
+    const top = opts.maxStrength == null ? 1 : opts.maxStrength;
+    for (const st of [1, 0.5].filter(v => v <= top)) { const fir = build(st), pr = preRingDb(fir, fs); if (pr <= PRE_MAX_DB) return { ...mp, fir, mixed: true, pre, preDb: Math.round(pr * 10) / 10, phaseStrength: st }; }
     // troppo pre-ringing anche a metà: fase minima con lo stesso ritardo (allineata agli altri canali)
     return { ...mp, fir: delayFir(mp.fir, pre, taps), mixed: false, pre, preDb: null, phaseStrength: 0 };
   }

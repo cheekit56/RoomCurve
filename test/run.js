@@ -549,7 +549,22 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     const r = CALm.designMixed(meas, irs, [2, 1, 1, 1], { custom: [{ f: 20, db: 0 }, { f: 20000, db: 0 }], fs, taps: 16384, pre: 1024, fMix: 350, maxBoost: 2, maxCut: 12, limit: 500, deadband: 1 });
     const pr = CALm.preRingDb(r.fir, fs);
     ok(pr <= -40 + 1e-9, `stanza con modi ${amp === 1 ? 'normali' : 'molto forti'}: pre-ringing ${pr.toFixed(1)} dB (massimo −40), ${r.mixed ? 'fase mista con forza ' + r.phaseStrength : 'fase minima'}`);
+    // L e R collegati: la forza della correzione di fase si può limitare a quella dell'altra cassa
+    for (const mx of [0.5, 0]) { const q = CALm.designMixed(meas, irs, [2, 1, 1, 1], { custom: [{ f: 20, db: 0 }, { f: 20000, db: 0 }], fs, taps: 16384, pre: 1024, fMix: 350, maxBoost: 2, maxCut: 12, limit: 500, deadband: 1, maxStrength: mx });
+      let pk = 0, pm = 0; for (let i = 0; i < q.fir.length; i++) { const a = Math.abs(q.fir[i]); if (a > pm) { pm = a; pk = i; } }
+      ok(q.phaseStrength <= mx && pk >= 1024, `forza limitata a ${mx}: risultato ${q.phaseStrength}, stessa latenza (picco al campione ${pk})`); }
   }
+}
+
+{
+  console.log('Frequenza dei filtri degli slot: non dipende dalle misure aperte in Calibra');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'app.js'), 'utf8');
+  const fn = src.match(/function firFsOf\(p\)\{[^\n]*\}/)[0];
+  ok(!/__calM/.test(fn), 'firFsOf non guarda più le misure in memoria');
+  const firFsOf = new Function(fn + ';return firFsOf')();
+  ok(firFsOf({ firFs: 44100 }) === 44100 && firFsOf({ calib: { fs: 96000 } }) === 96000 && firFsOf({}) === 0, 'usa la frequenza salvata nello slot');
+  const ui = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'calui.js'), 'utf8');
+  ok(/only=\[\.\.\.new Set\(\[\.\.\.only,0,1\]\)\]/.test(ui), 'ricalcolo parziale: L e R sempre insieme');
 }
 
 {

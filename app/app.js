@@ -82,7 +82,14 @@ let HR=0;
 function slotTrim(){if(D.abMatch===false||!D.dsp.on)return 0;const t=+curPreset().lvlTrim;return isFinite(t)?Math.max(-6,Math.min(6,t)):0}
 const outVol=()=>D.vol+abOff()+slotTrim()-HR;
 // frequenza a cui sono stati calcolati i FIR di uno slot (le calibrazioni vecchie non la salvavano: si prende quella delle misure)
-function firFsOf(p){const v=+(p&&(p.firFs||(p.calib&&p.calib.fs)));if(v>0)return v;try{const m=window.__calM&&window.__calM();if(m&&m.fs)return m.fs}catch(e){}return 0}
+// Prima, per gli slot senza questo dato si guardavano le misure in memoria: cambiavano quando si apriva Calibra o si rimisurava
+// (anche a un'altra frequenza), e i filtri dello slot venivano adattati di colpo da una frequenza sbagliata. Ora il dato si fissa
+// una volta sola all'avvio (firFsFix) e non dipende più da cosa c'è in Calibra.
+function firFsOf(p){const v=+(p&&(p.firFs||(p.calib&&p.calib.fs)));return v>0?v:0}
+async function firFsFix(){const old=D.dsp.presets.filter(p=>p.useFir&&!firFsOf(p));if(!old.length)return;let m=null;
+ try{const t=await X.loadBlob('misure.json');if(t){const o=JSON.parse(t);m={fs:+o.fs,date:Date.parse(o.date||'')||0}}}catch(e){}
+ // le misure salvate valgono per lo slot solo se non sono più nuove della calibrazione dello slot; altrimenti 48 kHz (la frequenza delle misure di RoomCurve fino alla 3.9.2)
+ for(const p of old){const cd=Date.parse(p.calib&&p.calib.date||'')||0;p.firFs=m&&m.fs>0&&cd&&m.date&&m.date<=cd+60000?m.fs:48000}save()}
 // FIR portati alla frequenza della scheda: un FIR usato alla frequenza sbagliata sposta tutta la correzione
 let fsWarned='';
 function firAt(p,fir,fs){const f0=firFsOf(p);if(!fir||!f0||!fs||f0===fs)return fir;
@@ -562,7 +569,7 @@ case'pr-imp':{const f=await X.openText(['roomcurve','json']);if(!f)break;let P;t
 case'pr-imp-go':{const P=window.__prP;if(!P)break;const wm=$('#prIM')&&$('#prIM').checked;$('#modal').hidden=true;
  try{X.backupCfg&&await X.backupCfg('prima-del-preset')}catch(e){}
  const r=RCPreset.apply(D,P,{withMeasures:wm});D=merge(r.D);
- for(const [id,arr] of Object.entries(P.firs||{}))if(Array.isArray(arr)&&P.dsp.presets.some(q=>q.id===id))await saveFir(id,arr.map(x=>x?fb64(x):null));
+ for(const [id,arr] of Object.entries(P.firs||{}))if(Array.isArray(arr)&&P.dsp.presets.some(q=>q.id===id))await saveFir(id,arr.map(x=>x?fb64(x):null));await firFsFix();
  save();if(r.M&&window.__calSetM)await window.__calSetM(r.M);await applyDSP();window.__renderDsp&&window.__renderDsp();window.__prP=null;window.__calRefresh&&window.__calRefresh();renderShell&&renderShell();toast('Preset importato');break}
 case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
   case'upd':{if(UPD)X.openUrl(UPD.url);break}
@@ -637,6 +644,7 @@ window.__app={get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTri
 
 {const tp=$('.top'),vm=$('#v-motore');if(tp&&vm){tp.classList.add('listen');vm.prepend(tp)}}
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
+ await firFsFix();
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||'calibrazione';
  let ver='';try{ver=(await X.appInfo()).version}catch(e){}

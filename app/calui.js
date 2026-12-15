@@ -412,6 +412,8 @@ function compute(only){
  if(!M||!measured().length)return null;const c=C(),fs=M.fs;
  const chs=chans().filter(k=>M.positions.some(p=>p&&p.ch[k]));
  for(const [g,o] of Object.entries(c.groups||{}))if(o&&o.base==='auto'){const ks=g==='fr'&&c.same?chs.filter(k=>k!==3):chs.filter(k=>cgOf(k)===g);o.pts=g==='sub'?CAL.targetPts('auto').slice(0,6).concat([{f:20000,db:0}]):autoTarget(ks)}
+ // L e R collegati: si ricalcolano sempre insieme (un ricalcolo di una sola delle due lasciava l'altra con la fase vecchia)
+ if(only&&c.linkLR!==false&&(only.includes(0)||only.includes(1)))only=[...new Set([...only,0,1])];
  const out=R&&only?R:{ch:{},fs,date:Date.now()};
  const avg={},sm={};for(const k of chs){const L=[],W=[];let MI=-1;M.positions.forEach((p,i)=>{if(p&&p.ch[k]){if(i===0)MI=L.length;L.push(k===3?p.ch[k].mag:fdwMag(p.ch[k],fs));W.push(i===0?c.firstWeight:1)}});
   avg[k]=CAL.averageW(L,W,MI);sm[k]=CAL.smooth(avg[k],3)}
@@ -481,6 +483,12 @@ function compute(only){
   else if(isSub&&art&&art.sup.length){const f=CAL.designFIR(avg[k],opts);res={...f,fir:CAL.delayFir(f.fir,c.pre,16384)}}
   else{const two=lrLink&&(k===0||k===1),irs=two?irsOf(0).concat(irsOf(1)):irsOf(k),wts=two?weightsFor(0).concat(weightsFor(1)):weightsFor(k);
    res=irs.some(Boolean)?CAL.designMixed(avg[k],irs,wts,{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(avg[k],opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
+  // L e R collegati: se una delle due ha dovuto ridurre la correzione di fase (pre-eco), la stessa riduzione vale per l'altra.
+  // Prima una cassa poteva avere la fase corretta in pieno e l'altra a metà o per niente: suono «fuori fase» tra sinistra e destra
+  if(c.mode==='mix'&&lrLink&&k===1&&res.phaseStrength!=null&&out.ch[0]&&out.ch[0].phase!=null&&out.ch[0].phase!==res.phaseStrength){
+   const lo=Math.min(out.ch[0].phase,res.phaseStrength),irs=irsOf(0).concat(irsOf(1)),wts=weightsFor(0).concat(weightsFor(1)),mo=o=>({...o,taps:16384,pre:c.pre,fMix:c.fMix,maxStrength:lo});
+   if(res.phaseStrength!==lo)res=CAL.designMixed(avg[1],irs,wts,mo(opts));
+   if(out.ch[0].phase!==lo){const r0=CAL.designMixed(avg[0],irs,wts,mo(out.ch[0].src.opts));out.ch[0].fir=r0.fir;out.ch[0].phase=r0.phaseStrength;mixNotes.forEach(n=>{if(n.k===0)n.st=r0.phaseStrength});if(r0.phaseStrength<1&&!mixNotes.some(n=>n.k===0))mixNotes.push({k:0,st:r0.phaseStrength})}}
   if(c.mode==='mix'&&res.phaseStrength!=null&&res.phaseStrength<1)mixNotes.push({k,st:res.phaseStrength});
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
   // «dopo» = la stessa misura del «prima» (lisciata a 1/12 d'ottava) più la correzione: prima il dopo usava una lisciatura più
@@ -488,7 +496,7 @@ function compute(only){
   const meas12=CAL.smooth(avg[k],12),corr=res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null;
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:meas12,spread:L.length>1?CAL.spread(L):null,target:res.target,pred:corr?meas12.map((v,i)=>v+corr[i]):res.predicted,range:res.range,
-   snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts},
+   snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts},phase:res.phaseStrength??null,
    corr}}
  // incrocio consigliato: dove la cassa (media dei punti) scende di 6 dB sotto i medi, con un margine di un terzo d'ottava
  out.xoRec={};for(const k of chs){if(k===3)continue;const v=sm[k],ref=CAL.bandMean(v,300,2000);let f6=null;
