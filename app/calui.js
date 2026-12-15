@@ -58,6 +58,11 @@ function ensure(){const c=C();if(wzBoot){wzBoot=false;if(!window.__noWzBoot)c.cl
  if(!c.subs)c.subs={n:1,out:[]};c.seen=c.seen||{};
  // curva Musica di serie fino alla 3.9.5 (alti piatti fino a 5 kHz): chi non l'aveva cambiata passa alla nuova, con gli alti in leggera discesa
  const OLDMUS='20,3|60,3|120,1.8|250,0.5|500,0|5000,0|10000,-1|20000,-2';
+ // curve tolte nella 3.9.9 (curva X per sale piccole e curva X con bassi da casa): si passa a «Cinema in casa»; la curva X segue la tabella ST 202
+ const GONE={xs:'20,0|200,0|2000,0|10000,-3.5|20000,-5',xh:'20,5|60,4|150,1|300,0|2000,0|10000,-7|16000,-9|20000,-10'},OLDX='20,0|200,0|2000,0|10000,-7|16000,-9|20000,-10';
+ for(const id in (c.groups||{})){const o=c.groups[id];if(!o)continue;const key=o.pts?o.pts.map(p=>p.f+','+p.db).join('|'):'';
+  if(GONE[o.base]){if(o.pts&&key!==GONE[o.base])o.base='custom';else{o.base='home';o.pts=null}}
+  else if(o.base==='x'&&(!o.pts||key===OLDX))o.pts=null}
  c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};if(g.id!=='sub'&&(o.base||'music')==='music'&&o.pts&&o.pts.map(p=>p.f+','+p.db).join('|')===OLDMUS)o.pts=null;c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null}}
  // curve delle singole casse: se mancano partono da quella del loro gruppo
  for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
@@ -199,7 +204,9 @@ async function verify(){
 function chData({ir,o,snr,off},kGain,t0,cal,fs){const res=CAL.response(ir,fs,t0),gk=outDb(kGain);
  const mag=res.mag.map((v,i)=>v-gk-(cal?CAL.interpLog(cal,GRID[i]):0)),sc=Math.pow(10,-gk/20)*1e3;
  const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=ir.slice(a,a+Math.round(fs*IR_MS/1000)).map(v=>v*Math.pow(10,-gk/20));
- return{mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg))}}
+ // tempo di riverbero per ottava sulla risposta intera (non solo i 400 ms salvati): serve alla curva calcolata per la stanza
+ let rt;if(kGain<3)try{rt=CAL.rtPack(CAL.rt60(ir.subarray(Math.max(0,o.onset-Math.round(fs*0.001)),Math.min(ir.length,o.onset+Math.round(fs*1.2))),fs))}catch(e){rt=undefined}
+ return{mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg)),rt}}
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 // sotto questo rapporto segnale/rumore il microfono non sente la cassa: la misura non si salva (stessa soglia di «non si sente» nel controllo dei collegamenti)
 const MIN_SNR=12,MIN_RISE=6;   // e il livello deve salire almeno di 6 dB sopra il silenzio mentre suona la cassa
@@ -376,6 +383,52 @@ function advText(x){const md=x.mode;switch(x.code){
  case'fine':return'Nelle misure non ci sono problemi importanti della stanza.';
  default:return x.code}}
 function groupAdv(adv){const out=[];for(const [code,grp] of [['peak','peaks'],['dip','dips']]){const L=adv.filter(x=>x.code===code);if(L.length<2)continue;const i=adv.indexOf(L[0]);L.sort((p,q)=>p.f-q.f);adv=adv.filter(x=>x.code!==code);adv.splice(Math.min(i,adv.length),0,{code:grp,sev:L.some(x=>x.sev==='warn')?'warn':L[0].sev,list:L})}return adv}
+/* ---------- curva calcolata per la stanza (formule in CAL.roomTarget) ----------
+   Mai attiva da sola: si vede come linea azzurra tratteggiata e si usa solo con «Usala come base». Con qualsiasi dato mancante
+   o misura poco affidabile si propone lo stesso, con valori tipici e un'affidabilità più bassa (mai un errore o un blocco). */
+const SPKN={dome:'Scaffale o colonna (tweeter a cupola)',wave:'Con guida d\'onda o tromba',mon:'Monitor da studio o coassiali',dip:'Dipolo o pannello',omni:'Omnidirezionali'};
+const FURNN={bare:'Stanza spoglia, pareti nude',furn:'Arredata (divano, tende, tappeto)',treat:'Trattata acusticamente'};
+// RT60 di una misura: salvato con la misura (dalla 3.9.9) oppure calcolato una volta dai 400 ms salvati (misure vecchie) e tenuto
+function chRT(e){if(!e)return null;if(Array.isArray(e.rt))return e.rt;if(!e.ir||!M)return null;let v=null;try{v=CAL.rtPack(CAL.rt60(CAL.irDec(e.ir),M.fs||48000))}catch(err){v=null}e.rt=v||[];return e.rt}
+let rtKey='',rtVal=[];
+function roomRT(){if(!M)return[];const key=(M.date||'')+'|'+measured().join(',');if(key===rtKey)return rtVal;
+ const vals=CAL.RT_BANDS.map(()=>[]);let tot=0;
+ for(const p of M.positions||[]){if(!p||!p.ch)continue;for(const k of [0,1,2]){const r=chRT(p.ch[k]);if(!r||!r.length)continue;tot++;r.forEach((v,i)=>{if(v>0)vals[i].push(v)})}}
+ const need=Math.max(2,Math.ceil(tot*0.3));rtKey=key;rtVal=vals.map(a=>{if(a.length<need)return 0;a.sort((x,y)=>x-y);return a[a.length>>1]});return rtVal}
+function roomInputs(){const c=C(),d=c.room||{},g=A.D.geo,src={};let V=null,r=null,S=null;
+ const planOk=g&&g.room&&g.room.L>0&&!(g.room.L===5&&g.room.W===4&&g.room.H===2.7);
+ const sf=(l,w,h)=>2*(l*w+l*h+w*h);
+ if(d.l>1&&d.w>1){const h=d.h>1?d.h:2.7;V=d.l*d.w*h;S=sf(d.l,d.w,h);src.V='user'}else if(planOk){const h=g.room.H||2.7;V=g.room.L*g.room.W*h;S=sf(g.room.L,g.room.W,h);src.V='plan'}else src.V='typ';
+ const hy=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;
+ if(d.dist>0.3){r=d.dist;src.r='user'}else if(planOk&&g.seat&&g.spk&&g.spk[0]&&g.spk[1]){r=(hy(g.spk[0],g.seat)+hy(g.spk[1],g.seat))/2;src.r=r>0.3?'plan':'typ'}else src.r='typ';
+ const spk=CAL.SPK[d.spk]?d.spk:null,furn=CAL.FURN[d.furn]?d.furn:null;src.spk=spk?'user':'typ';src.furn=furn?'user':'typ';
+ let rt=[];try{rt=roomRT()}catch(e){rt=[]}
+ return{V,S,r,spk,furn,rt,src}}
+function roomProp(grp){const c=C();let inp={};try{inp=roomInputs()}catch(e){inp={}}
+ try{return CAL.roomTarget(inp,grp&&grp.pts,(c.roomComp??100)/100)}catch(e){return CAL.roomTarget({},null,(c.roomComp??100)/100)}}
+const fmtN=(v,d)=>{const s=String(Math.round(v*Math.pow(10,d))/Math.pow(10,d));return window.RC_LANG==='en'?s:s.replace('.',',')};
+function roomBox(){const c=C(),grp=c.groups[c.same&&selG!=='sub'?'fr':selG],P=roomProp(grp),s=P.src||{},comp=c.roomComp??100;
+ const iT=i=>fmtN(P.T[i],2)+' s',meas=P.rtMeasured.filter(Boolean).length;
+ const srcT=meas>=4?'misurato':meas>=1?'in parte misurato, il resto stimato':s.furn==='user'?'stimato dall\'arredamento':'valore tipico di una stanza arredata';
+ const srcOf=x=>x==='user'?'inserito':x==='plan'?'dalla pianta':'valore tipico';
+ const cf={high:'alta',mid:'media',low:'bassa'}[P.conf];
+ return`<div class="wzroombox" role="dialog" aria-label="Curva calcolata per la tua stanza"><div class="rbh"><b>Curva calcolata per la tua stanza</b><button class="sm" data-c="wroom" aria-label="Chiudi">✕</button></div>
+  <p class="rbconf ${P.conf}">Affidabilità: ${cf}</p>
+  <label class="rbcomp"><span>Quanta compensazione</span><input type="range" min="0" max="100" step="5" value="${comp}" data-v="rcomp" aria-label="Quanta compensazione"><output id="rcompO" class="tc">${comp}%</output></label>
+  <div class="row" style="margin:6px 0 4px"><button class="pri" data-c="ruse">Usala come base</button><button data-c="rdata">Dati della stanza</button></div>
+  <p class="rbtx">La linea azzurra tratteggiata è la proposta. Non è attiva: la usi solo se premi «Usala come base».</p>
+  ${P.conf!=='high'?'<p class="rbtx">Mancano dati: dove non ci sono, la proposta usa valori tipici. Inseriscili nel passo Impianto per renderla più precisa.</p>':''}
+  <h4>Da dove viene</h4>
+  <ul class="rbing"><li>Tempo di riverbero: ${iT(2)} a 500 Hz, ${iT(5)} a 4 kHz · ${srcT}</li>
+   <li>Volume della stanza: ${Math.round(P.V)} m³ · ${srcOf(s.V)}</li>
+   <li>Distanza d'ascolto: ${fmtN(P.r,1)} m · ${srcOf(s.r)}</li>
+   <li>Casse: ${SPKN[P.spk]} · ${s.spk==='user'?'scelto':'valore tipico'}</li>
+   <li>Suono riflesso rispetto al diretto: ${P.rev500>0?'+':''}${fmtN(P.rev500,0)} dB a 500 Hz, ${P.rev4k>0?'+':''}${fmtN(P.rev4k,0)} dB a 4 kHz</li>
+   <li>Sotto ${P.fsch} Hz (frequenza di Schroeder) la stanza è dominata dai modi: lì restano i bassi della curva scelta.</li>
+   <li>Fino a ${P.ftr} Hz il suono riflesso non è ancora uniforme (zona di transizione): anche lì resta la curva scelta, il calcolo vale sopra.</li></ul>
+  ${P.full10k>=-3?`<p class="rbtx"><b>Stanza molto assorbente</b>: il suono riflesso è poco, quindi la proposta resta quasi piatta (${fmtN(P.full10k,1)} dB a 10 kHz). Se preferisci una taratura piatta, porta «Quanta compensazione» a 0% o scegli la curva «Piatta».</p>`:P.room==='live'?'<p class="rbtx"><b>Stanza riverberante</b>: tanto suono riflesso, quindi la proposta scende di più sugli alti, ma mai più di 1,5 dB per ottava.</p>':''}
+  <details class="rbwhy"><summary>Perché la curva scende sugli alti</summary><p class="rbtx">In una stanza all'orecchio arrivano il suono diretto della cassa e quello riflesso dalle pareti. Sui bassi e sui medi il riflesso pesa di più; sugli alti le casse sono più direttive e la stanza assorbe di più, quindi il riflesso pesa meno. Per questo il microfono misura un suono che scende piano verso gli alti anche quando all'orecchio è giusto. In una stanza molto trattata il riflesso è poco a tutte le frequenze e la proposta resta quasi piatta; in una stanza spoglia scende di più. RoomCurve calcola quanto deve scendere nella tua stanza con formule pubbliche dell'acustica (distanza critica, teoria rivista di Barron, formula di Eyring e frequenza di Schroeder): è lo stesso ragionamento da cui nacque la curva X del cinema, fatto con i numeri della tua stanza.</p></details>
+  <p class="rbtx">Sopra i 500 Hz RoomCurve corregge solo l'andamento largo: lì questa curva cambia l'equilibrio generale (più o meno brillante), non i singoli picchi. Conta di più con «Decisa» o con il limite alzato.</p></div>`}
 function roomPanel(){if(!R)return'';const c=C(),d=c.room||{};let adv=groupAdv(CAL.roomAdvice(R,d.l||d.w||d.h?d:null));
  if(d.l>2)adv.push({sev:'info',code:'seat',L:d.l,v:Math.round(d.l*0.38*10)/10});
  const inp=(k,l)=>`<label class="dim">${l} <input type="number" min="1" max="30" step="0.1" value="${d[k]||''}" data-v="room${k}" placeholder="m"></label>`;
@@ -674,6 +727,7 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
  // curva obiettivo (allineata al livello del primo canale del gruppo) con i punti trascinabili
  if(view.target&&ks.length){const r=R.ch[ks[0]],off=r.target[GRID.findIndex(f=>f>=1000)]-CAL.target(null,grp.pts,1000);grp._off=off;
   line(GRID.map(f=>CAL.target(null,grp.pts,f)+off),'#ffcf5c',2.4,[8,5]);
+  if(view.room&&selG!=='sub'){const P=roomProp(grp);line(GRID.map(f=>CAL.target(null,P.pts,f)+off),'#7cc4ff',2.2,[3,4])}
   grp.pts.forEach((p,i)=>{const x=gx(p.f,w),y=gy(p.db+off);g.fillStyle=drag&&drag.t==='pt'&&drag.i===i?'#fff':'#ffcf5c';g.beginPath();g.arc(x,y,6,0,7);g.fill();g.strokeStyle='#121418';g.lineWidth=2;g.stroke()})}
  // tende: le zone escluse dalla correzione
  if(view.curtain&&ks.length){const rg=R.ch[ks[0]].range,x1=gx(rg[0],w),x2=gx(rg[1],w);const SIM=document.body.classList.contains('simple');g.fillStyle=SIM?'rgba(120,130,145,.10)':'rgba(255,77,77,.13)';g.fillRect(46,12,x1-46,h-40);g.fillRect(x2,12,w-14-x2,h-40);if(SIM)return;
@@ -770,7 +824,14 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Cerco le schede audio… Se non compaiono, premi <button class="sm" data-a="dev-ref">Aggiorna</button></p>`}
   ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-a="vbcable">Installa VB-CABLE</button></p>':''}
   <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div></div>
-  ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}</div>`}
+  ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}
+  ${roomFields()}</div>`}
+// dati della stanza per la curva calcolata: tutti facoltativi, vuoto = «Non so»
+function roomFields(){const d=C().room||{},num=(k,l,v)=>`<label class="dim">${l} <input type="number" min="0.3" max="60" step="0.1" value="${v||''}" data-v="${k}" placeholder="m" inputmode="decimal"></label>`;
+ return`<div class="wzroomf"><h2>La tua stanza <small>· facoltativo</small></h2><p class="wzline">Serve alla curva calcolata per la stanza (pagina Curva). Se non sai un dato lascialo vuoto o su «Non so».</p>
+  <div class="row">${num('rooml','Lunghezza',d.l)}${num('roomw','Larghezza',d.w)}${num('roomh','Altezza',d.h)}${num('roomdist','Distanza d\'ascolto',d.dist)}</div>
+  <div class="row"><label class="dim">Tipo di casse <select data-v="roomspk"><option value="">Non so</option>${Object.entries(SPKN).map(([k,l])=>`<option value="${k}"${d.spk===k?' selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="dim">Arredamento <select data-v="roomfurn"><option value="">Non so</option>${Object.entries(FURNN).map(([k,l])=>`<option value="${k}"${d.furn===k?' selected':''}>${l}</option>`).join('')}</select></label></div></div>`}
 
 async function wMic(){const c=C(),devs=await micDevices(),m=c.mics[0]||{};
  const card=d=>`<button class="wzcard${d.deviceId===m.deviceId?' sel':''}" data-c="wmic" data-id="${esc(d.deviceId)}" data-l="${esc(d.label||'Microfono')}"><span class="wzmic">${window.RCArt.mic(m.orient)}</span><b>${esc(d.label||'Microfono')}</b><small>${d.deviceId===m.deviceId?(m.pts?'calibrazione: '+esc(m.file||'caricata'):'nessuna calibrazione'):'tocca per sceglierlo'}</small></button>`;
@@ -811,17 +872,18 @@ function wFil(){const c=C();if(!M||!measured().length)return'<div class="wzempty
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]),S=CAL.summary(R);
  const Q=[['music','Musica'],['home','Cinema'],['harman','Calda'],['flat','Piatta']];
  return`<div class="wzfil"><div class="wzgraph"><canvas id="cfGraph" class="fgraph" aria-label="Misura, obiettivo e risultato"></canvas>${view.time?'<canvas id="cfTime" class="tgraph" aria-label="Risposta nel tempo"></canvas>':''}
-  <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}<span><i class="sw" style="background:var(--tgt,#ffcf5c)"></i> obiettivo</span><span>sottile: prima · spessa: dopo</span><span class="tc" id="cfTip"></span></div>
+  <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}<span><i class="sw" style="background:var(--tgt,#ffcf5c)"></i> obiettivo</span>${view.room&&selG!=='sub'?'<span><i class="sw" style="background:#7cc4ff"></i> proposta per la stanza</span>':''}<span>sottile: prima · spessa: dopo</span><span class="tc" id="cfTip"></span></div>
   <div class="wzrow" style="margin:6px 0 0"><p class="wzline xp" style="margin:0;flex:1">Trascina i punti gialli · doppio clic aggiunge o toglie un punto · le maniglie rosse limitano la correzione.</p><div class="wzseg sm2"><button class="xp${view.time?' act':''}" data-c="wtime">Nel tempo</button><button data-c="treset" title="Torna alla curva calcolata">Ripristina</button></div></div></div>
  <div class="wzside"><div class="wzsa"><div class="wzscore"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza</span></div>
   <button class="wzab${A.D.dsp.on?'':' off'}" data-c="ab">${A.D.dsp.on?'Dopo · ascolta prima':'Prima · ascolta dopo'}</button></div>
   <h3>Curva</h3><div class="wzseg wrap">${Q.map(([k,l])=>`<button data-c="wbase" data-v="${k}" class="${grp.base===k?'act':''}">${l}</button>`).join('')}</div>
   <select class="xp" data-v="base" id="wzBase" aria-label="Altre curve">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
+  <button class="wzroomb${view.room?' act':''}" data-c="wroom" title="Una curva proposta dalle misure e dai dati della tua stanza">📐 Curva per la tua stanza</button>
   <h3>Canali</h3><div class="wzgrp">${gl.map(g=>`<button class="${g.id===selG?'act':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>
   <h3>Quanto correggere</h3><div class="wzseg">${[['soft','Delicata'],['normal','Normale'],['strong','Decisa']].map(([k,l])=>`<button data-c="wint" data-v="${k}" class="${(c.intensity||'normal')===k?'act':''}" title="${{soft:'Ritocco per un impianto già tarato: taglia solo i picchi e lascia livelli e ritardi come sono',normal:'Segue la curva fino al limite, aumenti al massimo di 2 dB',strong:'Corregge tutta la banda; sopra i 500 Hz solo l\'andamento largo'}[k]}">${l}</button>`).join('')}</div>
   ${(c.intensity||'normal')!=='strong'?`<label class="wzlim">Correggi fino a <select data-v="wlim">${[[300,'300 Hz'],[500,'500 Hz'],[1000,'1000 Hz'],[20000,'tutta la banda']].map(([v,l])=>`<option value="${v}"${(+c.limit||500)===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
   ${softNote()}${lrCheck()}
-  ${!(c.mics[0]&&c.mics[0].pts)?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}</div></div>`}
+  ${!(c.mics[0]&&c.mics[0].pts)?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}</div>${view.room&&selG!=='sub'?roomBox():''}</div>`}
 // «Delicata»: livelli e ritardi lasciati come sono; elenco delle differenze grandi con la scelta di correggerle
 function softNote(){const c=C();if(c.intensity!=='soft'||!R||!R.softBig)return'';const B=R.softBig;
  const tx=x=>x.kind==='level'?`${A.LBL[x.k]} ${x.v>0?'+':''}${String(x.v).replace('.',',')} dB`:x.kind==='delay'?`${A.LBL[x.k]} ${String(x.v).replace('.',',')} ms`:`Sub ${x.inv?'polarità invertita, ':''}${String(Math.round(x.v*10)/10).replace('.',',')} ms`;
@@ -1055,7 +1117,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <div class="f2c adv shapeb"><div><label class="lbl">Rinforzo bassi (dB sotto 100 Hz)</label><input type="number" min="0" max="10" step="0.5" value="${c.shape?c.shape.b:3}" id="shB"></div><div><label class="lbl">Inclinazione alti (dB/ottava sopra 1 kHz)</label><input type="number" min="-3" max="1" step="0.25" value="${c.shape?c.shape.t:-0.5}" id="shT"></div></div>
    <div class="row adv"><button class="sm" data-c="shape">Crea la curva con questi valori</button></div>
    <p class="note">La linea spessa segue la curva solo tra le tende rosse e può alzare al massimo di ${c.maxBoost} dB: fuori dalle tende, o dove la cassa non arriva, resta uguale alla misura. Con i bassi al sub, sotto l\'incrocio lavora la curva del gruppo Subwoofer.</p>
-   <p class="note"><b>Sopra gli 8 kHz la correzione è dolce</b>: lassù basta spostare il microfono di pochi centimetri per cambiare picchi e buchi, quindi segue solo l\'andamento generale (media su 1/3–1/2 ottava, il punto 1 pesa di più, conta il suono diretto della cassa e non le riflessioni), alza al massimo 3 dB e abbassa al massimo 6 dB. Così non insegue riflessioni di pochi millimetri e non affatica i tweeter.</p>${/^x/.test(grp.base)?'<p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi −3 dB per ottava, come si tarano gli impianti dei cinema. In casa di solito rende gli alti spenti: prova «Musica» o «Automatica».</p>':grp.base==='auto'?'<p class="note">Automatica: bassi come «Musica», alti che seguono la discesa naturale delle tue casse (media dei punti misurati).</p>':''}</div>
+   <p class="note"><b>Sopra gli 8 kHz la correzione è dolce</b>: lassù basta spostare il microfono di pochi centimetri per cambiare picchi e buchi, quindi segue solo l\'andamento generale (media su 1/3–1/2 ottava, il punto 1 pesa di più, conta il suono diretto della cassa e non le riflessioni), alza al massimo 3 dB e abbassa al massimo 6 dB. Così non insegue riflessioni di pochi millimetri e non affatica i tweeter.</p>${/^x/.test(grp.base)?'<p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi circa −3 dB per ottava. È il riferimento delle sale cinema oltre 125 m³, non un metodo per casa: in una stanza rende gli alti spenti. Prova «Musica», «Automatica» o «📐 Curva per la tua stanza».</p>':grp.base==='auto'?'<p class="note">Automatica: bassi come «Musica», alti che seguono la discesa naturale delle tue casse (media dei punti misurati).</p>':''}</div>
   <div class="panel"><h3>Gestione dei bassi</h3><label class="chk" style="margin-top:0"><input type="checkbox" data-v="bm"${c.bm.on?' checked':''}> Bassi dei diffusori al subwoofer</label>
    <label class="lbl">Incrocio generale (Hz)</label><select data-v="xo">${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option${f===c.bm.xover?' selected':''}>${f}</option>`).join('')}</select>
    ${c.bm.on?`<div class="adv"><label class="lbl">Incrocio di ogni gruppo</label><div class="xog">${liveGroups().filter(g=>g.id!=='sub').map(g=>{const v=(c.bmx||{})[g.id];const rc=R&&R.xoRec?R.xoRec[g.id]:null;return`<span>${esc(g.name)}${rc?`<small class="tc xrec"> · consigliato ${rc} Hz</small>`:''}</span><select data-bmx="${g.id}" aria-label="Incrocio ${esc(g.name)}"><option value="g"${v==null?' selected':''}>Generale (${c.bm.xover})</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${v===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${v==='large'?' selected':''}>Grande, nessun taglio</option></select>`}).join('')}</div>${R&&R.xoRec&&Object.keys(R.xoRec).length?`<div class="row"><button class="sm" data-c="xorec">Usa gli incroci consigliati</button><button class="sm" data-c="bmreset">Ripristina i valori calcolati</button></div>`:''}<p class="note">Casse piccole (es. surround) con incrocio più alto, casse grandi più basso o "Grande". Il consigliato è calcolato dalle tue misure: dove la cassa scende di 6 dB sotto i medi, più un margine.</p></div>`:''}
@@ -1176,7 +1238,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
  R=R||compute();
  const cp=A.curPreset(),T=window.RC_tr||((s)=>s);
  return`${sumHtml(CAL.summary(R),cp.calib&&cp.calib.measured?{measured:cp.calib.measured}:null,true)}<div class="ovg2"><div class="panel"><h3>Salva i filtri in uno slot</h3>
-  <p class="note" style="margin-top:0">Puoi tenere fino a 4 calibrazioni diverse (per esempio curva X, curva X per sale piccole, fase mista) e passare dall'una all'altra al volo per confrontarle.</p>
+  <p class="note" style="margin-top:0">Puoi tenere fino a 4 calibrazioni diverse (per esempio «Musica», «Cinema in casa», fase mista) e passare dall'una all'altra al volo per confrontarle.</p>
   ${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<div class="slotrow${cur?' cur':''}"><b>Slot ${i+1}${cur?' · attivo':ok?' · salvato':' · vuoto'}</b><span>${ok?`<input class="slotnm" data-c="slotnm" data-i="${i}" value="${esc(slotName(i))}" aria-label="Nome dello slot ${i+1}" title="Scrivi un nome (es. Divano film) e premi Invio">`+'<small>'+new Date(s.date).toLocaleString('it-IT')+'</small>':'<small>vuoto</small>'}</span><button class="pri" data-c="toslot" data-i="${i}">Salva qui</button>${ok?`<button data-c="useslot" data-i="${i}"${cur?' disabled':''}>${cur?'Attivo':'Attiva'}</button>`:''}</div>`}).join('')}
   <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div></div>
  <div class="panel adv"><h3>Progetto</h3><p class="note" style="margin-top:0">Il progetto contiene misure, curve, tende e impostazioni: puoi riaprirlo e rifare i filtri senza rimisurare.</p>
@@ -1291,6 +1353,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'worient':c.mics[0].orient=t.dataset.v;A.save();break;
   case'wbase':{const s=$('#wzBase');if(s){s.value=t.dataset.v;s.dispatchEvent(new Event('change',{bubbles:true}))}return}
   case'wtime':view.time=!view.time;break;
+  case'wroom':view.room=!view.room;if(view.room&&selG==='sub')selG=liveCG()[0].id;break;
+  case'rdata':view.room=false;window.__calGo('imp');return;
+  case'ruse':{snapT();const ids=c.same?['fr']:liveCG().filter(g=>g.id!=='sub').map(g=>g.id);let P=null;
+   for(const id of ids){const g=c.groups[id];if(!g)continue;P=roomProp(g);g.base='custom';g.pts=P.pts.map(p=>({...p}))}
+   c.roomUsed={date:new Date().toISOString(),conf:P&&P.conf,comp:c.roomComp??100};view.room=false;A.save();R=null;msg='Ricalcolo…';
+   A.toast('Curva per la stanza usata come base: puoi trascinare i punti');break}
   case'wref':break;
   case'wgo':location.hash=t.dataset.v;return;
   case'classic':c.classic=true;A.save();break;
@@ -1378,6 +1446,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
  render()});
 function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o=t.textContent;t.textContent='Sicuro? Tocca di nuovo';t.classList.add('warn');setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=o;t.classList.remove('warn')}},3500);return false}
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
+ if(v==='rcomp'){c.roomComp=+t.value;const o=$('#rcompO');if(o)o.textContent=c.roomComp+'%';A.save();drawFil();return}
  if(v==='level'){c.level=+t.value;$('#cvL').textContent=c.level+' dBFS';if(levelTest)levelTest.g.gain.value=outGain(levelTest.ch);A.save()}
  else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});
@@ -1405,7 +1474,10 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'subo':c.subOffset=clamp(+t.value,0,15);break;case'basst':c.bassTrim=clamp(+t.value,-10,10);break;case'subn':c.subNudge=clamp(+t.value||0,-10,10);R=null;break;case'subf':c.subFlip=t.checked;R=null;break;
   case'art':c.art.on=t.checked;break;case'artmode':c.art.mode=t.value;c.artMsg=null;c.artStats=null;break;case'artst':c.art.stereo=t.checked;break;
   case'vbpt':vbPt=+t.value;return;
-  case'rooml':case'roomw':case'roomh':{c.room=c.room||{};const x=parseFloat(t.value);c.room[v.slice(4)]=x>1&&x<40?x:null;A.save();render();return}
+  case'rooml':case'roomw':case'roomh':{c.room=c.room||{};const x=parseFloat(String(t.value).replace(',','.'));c.room[v.slice(4)]=x>1&&x<40?x:null;A.save();render();return}
+  case'roomdist':{c.room=c.room||{};const x=parseFloat(String(t.value).replace(',','.'));c.room.dist=x>0.3&&x<60?x:null;A.save();render();return}
+  case'roomspk':c.room=c.room||{};c.room.spk=CAL.SPK[t.value]?t.value:null;A.save();render();return;
+  case'roomfurn':c.room=c.room||{};c.room.furn=CAL.FURN[t.value]?t.value:null;A.save();render();return;
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;
   case'mode':c.mode=t.value;break;case'intens':c.intensity=t.value;break;case'wlim':c.limit=+t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;

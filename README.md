@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Version 3.9.7 — for everyone**: new manuals, honest room score, Gentle = touch-up for tuned systems, more stable
-> stereo center, gentler treble, Music target with gently falling highs. RoomCurve updates itself.
+> 🆕 **Version 3.9.9 — for everyone**: 📐 **curve calculated for your room** (from the measured reverberation and the room data,
+> with a "Where it comes from" panel; almost flat in treated rooms), cleaner list of target curves, fixed automatic updates. RoomCurve updates itself.
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
-> *Versione 3.9.7 per tutti: si aggiorna da sola. Manuale in italiano e inglese nei link qui sopra.*
+> *Versione 3.9.9 per tutti: 📐 curva calcolata per la tua stanza (dal riverbero misurato e dai dati della stanza, con il riquadro «Da dove viene»; quasi piatta nelle stanze trattate), elenco delle curve ripulito, aggiornamenti automatici corretti. Si aggiorna da sola.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.

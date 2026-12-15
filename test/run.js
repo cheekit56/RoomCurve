@@ -746,3 +746,58 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(rise(noisy) < 6, 'microfono che sente solo il rumore della stanza: niente misura (' + rise(noisy).toFixed(1) + ' dB)');
   ok(rise(good) > 30, 'cassa che suona: misura valida (+' + rise(good).toFixed(0) + ' dB sopra il silenzio)');
 }
+
+{
+  console.log('Curva calcolata per la stanza: RT60 per ottava e proposta');
+  const C2 = require('../app/calmath.js'), fs = 48000; let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; };
+  const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s * 1.41; };
+  const synth = (Ts, len, nd) => { const n = Math.round(fs * len), out = new Float64Array(n);
+    C2.RT_BANDS.forEach((fc, i) => { const x = new Float64Array(n), k = 6.9078 / Ts[i]; for (let j = 0; j < n; j++) x[j] = g() * Math.exp(-k * j / fs); const y = C2.octaveBand(x, fs, fc); for (let j = 0; j < n; j++) out[j] += y[j]; });
+    let pk = 0; for (const v of out) pk = Math.max(pk, Math.abs(v)); const nl = pk * Math.pow(10, nd / 20); for (let j = 0; j < n; j++) out[j] += g() * nl; return out; };
+  for (const [lab, Ts, nd] of [['arredata', [0.6, 0.5, 0.45, 0.42, 0.4, 0.38, 0.33], -70], ['spoglia', [0.9, 0.8, 0.75, 0.7, 0.65, 0.6, 0.5], -55], ['trattata', [0.4, 0.32, 0.28, 0.25, 0.23, 0.22, 0.2], -65]]) {
+    const r = C2.rt60(synth(Ts, 1.0, nd), fs), bad = r.filter((b, i) => i >= 2 && (!b.ok || Math.abs(b.T / Ts[i] - 1) > 0.12));
+    ok(!bad.length, `RT60 stanza ${lab}: da 500 Hz a 8 kHz entro il 12% (${r.map(b => b.ok ? b.T.toFixed(2) : '—').join(' ')})`);
+  }
+  {
+    const Ts = [0.2, 0.14, 0.11, 0.095, 0.09, 0.085, 0.08], r = C2.rt60(synth(Ts, 1.2, -65), fs);
+    ok(r.every((b, i) => b.ok && Math.abs(b.T / Ts[i] - 1) < 0.25), `RT60 molto corto (stanza trattata, 95 ms a 1 kHz): tutte le bande misurate entro il 25% (${r.map(b => b.ok ? b.T.toFixed(3) : '—').join(' ')})`);
+  }
+  const noisy = C2.rt60(synth([0.6, 0.5, 0.45, 0.42, 0.4, 0.38, 0.33], 1.0, -25), fs);
+  ok(noisy.every(b => !b.ok), 'RT60 con troppo rumore: nessun valore inventato (si usa la riserva)');
+  let threw = false; try { C2.rt60(new Float32Array(0), fs); C2.rt60(new Float32Array(48000), fs); C2.decayTimes(null, fs); } catch (e) { threw = true; }
+  ok(!threw, 'RT60 con risposte vuote o mute: nessun errore');
+  const base = C2.targetPts('music'), P = C2.roomTarget({}, base, 1);
+  ok(P.conf === 'low' && P.pts.length > 6 && P.pts.every(p => isFinite(p.db)), 'senza nessun dato la proposta c\'è lo stesso, con affidabilità bassa');
+  ok(P.ftr >= P.fsch * 3.9 || P.ftr === 1000, 'la zona di transizione arriva a 4 volte la frequenza di Schroeder (al massimo 1 kHz)');
+  ok(P.pts.filter(p => p.f < P.ftr * 0.98).every(p => Math.abs(p.db - C2.target(null, base, p.f)) < 0.11), 'sotto Schroeder e nella zona di transizione restano i bassi e i medi della curva scelta');
+  const b0 = C2.target(null, base, P.ftr), sl = P.pts.filter(p => p.f > P.ftr); let worst = 0; for (const p of sl) worst = Math.min(worst, (p.db - b0) / Math.log2(p.f / P.ftr));
+  ok(worst >= -1.56 && sl.every(p => p.db - b0 >= -9.06), 'sopra la zona di transizione scende piano: in media mai più di -1,5 dB/ottava, al massimo -9 dB (' + worst.toFixed(2) + ')');
+  const flat = C2.roomTarget({}, base, 0);
+  ok(flat.pts.filter(p => p.f > flat.ftr).every(p => Math.abs(p.db - C2.target(null, base, flat.ftr)) < 0.11), 'compensazione 0%: piatta sopra la zona di transizione');
+  // caso estremo del tester: stanza molto trattata, RT60 circa 95 ms a 1 kHz → quasi piatta, niente calo da sala cinema
+  const MT = [0.2, 0.14, 0.11, 0.095, 0.09, 0.085, 0.08];
+  const dead = C2.roomTarget({ V: 40, r: 2.5, spk: 'mon', rt: MT, src: { V: 'user', r: 'user', spk: 'user' } }, base, 1);
+  const deadTyp = C2.roomTarget({ rt: MT }, base, 1), furnT = C2.roomTarget({ furn: 'furn' }, base, 1);
+  const live = C2.roomTarget({ V: 60, r: 3, rt: [1.1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.6], src: { V: 'user', r: 'user' } }, base, 1), liveF = C2.roomTarget({ furn: 'bare' }, base, 1);
+  ok(dead.full10k >= -3 && deadTyp.full10k >= -3 && dead.drop1k10k >= -1.5, `stanza trattata (RT60 95 ms): proposta quasi piatta (${dead.full10k} dB a 10 kHz, ${dead.drop1k10k} dB da 1 a 10 kHz)`);
+  ok(dead.room === 'dead' && dead.conf === 'high', 'stanza trattata: riconosciuta come molto assorbente, affidabilità alta con i dati');
+  ok(live.full10k <= -4 && liveF.full10k <= -4 && live.full10k >= -9 && live.room === 'live', `stanza spoglia: proposta che scende in modo sensato (${live.full10k} dB a 10 kHz), mai blocchi`);
+  ok(dead.full10k > furnT.full10k && furnT.full10k > live.full10k - 0.01, 'più la stanza è sorda, meno scende la proposta (trattata > arredata ≥ spoglia)');
+  const X10 = C2.target('x', null, 10000) - C2.target('x', null, 1000);
+  ok(dead.drop1k10k > X10 + 4, 'nella stanza trattata la proposta è lontana dalla curva X del cinema');
+  const full = C2.roomTarget({ V: 62, r: 3, spk: 'dome', furn: 'furn', rt: [0.6, 0.5, 0.45, 0.42, 0.4, 0.38, 0.33], src: { V: 'user', r: 'user', spk: 'user' } }, base, 1);
+  ok(full.conf === 'high', 'RT60 misurato, volume, distanza e casse inseriti: affidabilità alta');
+  const near = C2.roomTarget({ V: 62, r: 1.2 }, base, 1), far = C2.roomTarget({ V: 62, r: 4 }, base, 1);
+  ok(far.rev500 > near.rev500 && far.rev4k > near.rev4k, 'più lontano dalle casse = più suono riflesso');
+  const bare = C2.roomTarget({ furn: 'bare' }, base, 1), treat = C2.roomTarget({ furn: 'treat' }, base, 1);
+  ok(bare.rev500 > treat.rev500 && bare.fsch > treat.fsch, 'stanza spoglia: più riflesso e frequenza di Schroeder più alta che trattata');
+  let bad2 = false; try { const z = C2.roomTarget({ V: -3, r: NaN, spk: 'boh', furn: 7, rt: [NaN, 99, -1, 'x'] }, [{ f: 20, db: NaN }], 9); bad2 = !z.pts.every(p => isFinite(p.db)); } catch (e) { bad2 = true; }
+  ok(!bad2, 'dati assurdi: nessun errore e numeri validi');
+  ok(!C2.TARGETS.xs && !C2.TARGETS.xh, 'tolte «Curva X per sale piccole» e «Curva X con bassi da casa»');
+  const X = C2.TARGETS.x, xv = f => C2.target('x', null, f);
+  ok(/solo sale cinema/.test(X.name) && xv(2000) === 0 && xv(4000) === -3 && xv(8000) === -6 && xv(10000) === -7 && xv(16000) === -11, 'curva X uguale alla tabella SMPTE ST 202 e indicata solo per le sale cinema');
+  ok(Object.values(C2.TARGETS).filter(t => /curva X/i.test(t.name)).length === 1, 'nessun\'altra curva da cinema presentata come curva per casa');
+  const UI = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
+  ok(/GONE=\{xs:/.test(UI) && /o\.base='home'/.test(UI), 'chi usava una curva tolta passa a «Cinema in casa» (i punti modificati a mano restano)');
+  ok(/kGain<3\)try\{rt=CAL\.rtPack\(CAL\.rt60\(/.test(UI), 'le misure nuove salvano l\'RT60 calcolato sulla risposta intera');
+}

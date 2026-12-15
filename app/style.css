@@ -705,3 +705,21 @@ html:not(.light) body{background:var(--bg)}
 
 .wznextw{display:flex;align-items:center;gap:12px}.wzblock{font-size:13.5px;color:var(--cue);font-weight:600;max-width:260px;text-align:right}
 .wzreq{background:var(--p);border:1px solid var(--ln);border-left:4px solid var(--blue);border-radius:10px;padding:8px 12px}
+/* curva calcolata per la stanza: pulsante, riquadro «Da dove viene» (a destra, sopra la colonna: il grafico resta visibile) e dati nel passo Impianto */
+.wzroomb{width:100%;min-height:34px;font-size:13.5px;border:1px dashed #7cc4ff;color:var(--ink);background:transparent}
+.wzroomb.act{background:rgba(124,196,255,.14)}
+.wzroombox{position:fixed;right:12px;top:84px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 170px);overflow:auto;z-index:40;
+ background:var(--p);border:1px solid var(--ln);border-left:4px solid #7cc4ff;border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.wzroombox .rbh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+.wzroombox h4{margin:8px 0 2px;font-size:13px}
+.wzroombox .rbtx{margin:4px 0;font-size:12.5px;line-height:1.4;color:var(--mu)}
+.wzroombox .rbing{margin:4px 0;padding-left:18px;font-size:12.5px;line-height:1.45}
+.wzroombox .rbconf{margin:2px 0;font-weight:700;font-size:13px}
+.wzroombox .rbconf.high{color:var(--ok)}.wzroombox .rbconf.mid{color:var(--cue)}.wzroombox .rbconf.low{color:var(--red)}
+.wzroombox .rbcomp{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:13px}.wzroombox .rbcomp input{flex:1}
+.wzroomf{margin-top:14px}.wzroomf h2 small{font-weight:400;color:var(--mu);font-size:.7em}
+.wzroomf .row{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0}.wzroomf .dim{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.wzroomf input[type=number]{width:74px}.wzroomf select{max-width:260px}
+.wzroombox .rbwhy summary{cursor:pointer;font-size:12.5px;color:var(--blue);margin:4px 0}
+.wzroombox .row{display:flex;gap:8px;flex-wrap:wrap}.wzroombox .row button{min-height:36px;font-size:14px;padding:0 14px}
+.wzroomf select{width:auto;min-width:240px;max-width:100%}

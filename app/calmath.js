@@ -42,6 +42,161 @@
      spettro rosa esatto (-3 dB/ottava, 18 Hz - 21 kHz) con fasi casuali: niente buchi casuali nello spettro, quindi la
      divisione per il segnale (deconvolve) resta stabile. Il fattore di cresta si riduce tagliando i picchi e rimettendo
      lo spettro giusto (qualche giro), così il volume medio non è troppo più basso di quello dello sweep. */
+  /* ---------- tempo di riverbero per ottava (RT60) ----------
+     Metodo pubblico della norma ISO 3382-2: filtro d'ottava, integrale all'indietro di Schroeder (M. R. Schroeder, «New method
+     of measuring reverberation time», JASA 1965), rumore di fondo trattato come nel metodo di Lundeby (A. Lundeby et al.,
+     Acustica 81, 1995): si trova dove la discesa incontra il rumore, si tronca lì e si aggiunge la coda che manca.
+     T20 = pendenza fra -5 e -25 dB, T30 = fra -5 e -35 dB, EDT = fra 0 e -10 dB.
+     Impostazione come in pyrato (MIT, github.com/pyfar/pyrato) e pyroomacoustics (MIT); codice scritto qui. */
+  const RT_BANDS = [125, 250, 500, 1000, 2000, 4000, 8000];
+  function bqCoef(type, f, fs, q) {
+    const w = 2 * Math.PI * f / fs, cw = Math.cos(w), al = Math.sin(w) / (2 * q);
+    const b = type === 'hp' ? [(1 + cw) / 2, -(1 + cw), (1 + cw) / 2] : [(1 - cw) / 2, 1 - cw, (1 - cw) / 2], a0 = 1 + al;
+    return [b[0] / a0, b[1] / a0, b[2] / a0, (-2 * cw) / a0, (1 - al) / a0];
+  }
+  function bqRun(c, y) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < y.length; i++) { const x = y[i], v = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = v; y[i] = v; } }
+  // passa-banda d'ottava di Butterworth applicato avanti e indietro (fase zero: la discesa non viene spostata nel tempo)
+  // rev = filtraggio a tempo invertito (Jacobsen e Rindel, 1987): stessa banda, ma la coda del filtro finisce prima del picco
+  // invece che dentro la discesa, così anche i riverberi molto corti (stanze trattate) si misurano bene
+  function octaveBand(x, fs, fc, rev) {
+    const y = Float64Array.from(x), hp = bqCoef('hp', fc / Math.SQRT2, fs, Math.SQRT1_2), lp = bqCoef('lp', Math.min(fc * Math.SQRT2, fs * 0.45), fs, Math.SQRT1_2);
+    if (rev) { y.reverse(); for (const c of [hp, lp, hp, lp]) { bqRun(c, y); bqRun(c, y); } y.reverse(); return y; }
+    for (const c of [hp, lp, hp, lp]) { bqRun(c, y); y.reverse(); bqRun(c, y); y.reverse(); }
+    return y;
+  }
+  function linFit(xs, ys) {
+    const n = xs.length; if (n < 3) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; syy += ys[i] * ys[i]; }
+    const d = n * sxx - sx * sx; if (!d) return null; const m = (n * sxy - sx * sy) / d, q = (sy - m * sx) / n;
+    const r = (n * sxy - sx * sy) / Math.sqrt(Math.max(1e-30, d * (n * syy - sy * sy)));
+    return { m, q, r };
+  }
+  // tempi di decadimento di una risposta già filtrata in banda. Restituisce sempre un oggetto (mai eccezioni): ok=false se la misura non basta
+  function decayTimes(h, fs) {
+    const out = { t20: null, t30: null, edt: null, dyn: 0, T: null, ok: false };
+    if (!h || h.length < fs * 0.05) return out;
+    let pk = 0, pm = 0; for (let i = 0; i < h.length; i++) { const v = h[i] * h[i]; if (v > pm) { pm = v; pk = i; } }
+    if (!(pm > 0)) return out;
+    const blk = Math.max(1, Math.round(fs * 0.01)), env = [];
+    for (let i = pk; i + blk <= h.length; i += blk) { let s = 0; for (let j = i; j < i + blk; j++) s += h[j] * h[j]; env.push(s / blk); }
+    const n = env.length; if (n < 8) return out;
+    const db = env.map(v => 10 * Math.log10(v + 1e-30));
+    const tailMean = a => { let s = 0, c = 0; for (let i = Math.max(0, Math.floor(a)); i < n; i++) { s += env[i]; c++; } return c ? s / c : env[n - 1]; };
+    let noise = tailMean(n * 0.9), slope = null, icp = db[0], tc = n;
+    for (let it = 0; it < 5; it++) {
+      const nd = 10 * Math.log10(noise + 1e-30); let j = 0; while (j < n && db[j] > nd + 10) j++;
+      if (j < 3) break;
+      const xs = [], ys = []; for (let i = 0; i < j; i++) { xs.push(i); ys.push(db[i]); }
+      const f = linFit(xs, ys); if (!f || f.m >= 0) break;
+      slope = f.m; icp = f.q; tc = Math.min(n, Math.max(1, (nd - icp) / slope));
+      const st = Math.min(n - Math.max(1, Math.round(n * 0.1)), Math.round(tc + (-10 / slope)));
+      noise = tailMean(st);
+    }
+    out.dyn = Math.round(db[0] - 10 * Math.log10(noise + 1e-30));
+    if (slope == null) return out;
+    // integrale all'indietro fino a dove la discesa incontra il rumore, più la coda esponenziale che manca (correzione di Lundeby)
+    const end = Math.min(h.length, pk + Math.round(tc * blk)), k = -slope / blk * Math.LN10 / 10;   // decadimento dell'energia per campione
+    const cTail = noise / Math.max(1e-12, k);
+    const edc = new Float64Array(end - pk + 1); let acc = cTail;
+    for (let i = end - 1; i >= pk; i--) { acc += h[i] * h[i]; edc[i - pk] = acc; }
+    const e0 = edc[0]; if (!(e0 > 0)) return out;
+    const step = Math.max(1, Math.round(fs / 2000)), tdb = [], tt = [];
+    for (let i = 0; i < edc.length - 1; i += step) { tdb.push(10 * Math.log10(edc[i] / e0)); tt.push(i / fs); }
+    const fit = (a, b) => { const xs = [], ys = []; let reached = false; for (let i = 0; i < tdb.length; i++) { if (tdb[i] <= a && tdb[i] >= b) { xs.push(tt[i]); ys.push(tdb[i]); } if (tdb[i] < b) reached = true; }
+      if (!reached) return null; const f = linFit(xs, ys); if (!f || f.m >= 0) return null; return { T: -60 / f.m, xi: 1000 * (1 - f.r * f.r) }; };
+    const r20 = fit(-5, -25), r30 = fit(-5, -35), re = fit(-0.01, -10);
+    // ξ < 10 ‰ è la discesa dritta della norma; fino a 60 ‰ (discesa un po' curva: stanze molto sorde, bande vicine diverse)
+    // il valore si usa lo stesso perché qui serve solo a stimare il suono riflesso, ed è segnato come «curvo»
+    // (solo se T20 e T30 concordano entro il 35%: una discesa a due pendenze, per esempio suono diretto forte e coda lunga, si scarta)
+    const agree = r20 && r30 && Math.abs(r30.T / r20.T - 1) < 0.35;
+    const good = (r, need) => r && r.T > 0.04 && r.T < 6 && (r.xi < 10 || (r.xi < 60 && agree)) && out.dyn >= need;
+    if (r20) { out.t20 = Math.round(r20.T * 1000) / 1000; out.xi20 = Math.round(r20.xi * 10) / 10; } if (r30) { out.t30 = Math.round(r30.T * 1000) / 1000; out.xi30 = Math.round(r30.xi * 10) / 10; } if (re) out.edt = Math.round(re.T * 1000) / 1000;
+    const use = good(r30, 45) ? r30 : good(r20, 35) ? r20 : null;
+    out.T = use ? Math.round(use.T * 1000) / 1000 : null; out.ok = out.T != null; out.curved = !!use && use.xi >= 10;
+    return out;
+  }
+  // RT60 per ottava di una risposta all'impulso (che parte poco prima dell'arrivo del suono)
+  function rt60(ir, fs) {
+    return RT_BANDS.map(fc => { if (fc * Math.SQRT2 >= fs * 0.45) return { f: fc, T: null, ok: false, dyn: 0 }; const d = decayTimes(octaveBand(ir, fs, fc, true), fs, fc); return { f: fc, T: d.T, ok: d.ok, dyn: d.dyn, t20: d.t20, t30: d.t30, edt: d.edt }; });
+  }
+  // forma compatta da salvare con la misura: tempo (s) per banda, 0 = non affidabile
+  const rtPack = r => r.map(b => b.ok ? Math.round(b.T * 1000) / 1000 : 0);
+
+  /* ---------- curva obiettivo calcolata per la stanza ----------
+     In una stanza all'orecchio arrivano il suono diretto della cassa e quello riflesso. Con la formula pubblica della distanza
+     critica rc = 0,057·√(Q·V/T) (Sabine) il riflesso rispetto al diretto vale (r/rc)². Due correzioni pubbliche la rendono giusta
+     anche nelle stanze sorde:
+       · teoria rivista di Barron (M. Barron, L.-J. Lee, J. Acoust. Soc. Am. 84, 1988): il riflesso parte quando arriva il suono
+         diretto, quindi si moltiplica per e^(−0,04·r/T);
+       · formula di Eyring (C. F. Eyring, «Reverberation time in "dead" rooms», J. Acoust. Soc. Am. 1, 1930) e costante della
+         stanza R = S·α/(1−α) (Hopkins e Stryker, 1948): con tanto assorbimento il riflesso è più basso di quanto dice Sabine.
+     Il suono stazionario misurato (rumore rosa, sweep lungo) di una cassa con suono diretto piatto è 10·log10(1 + riflesso).
+     Sugli alti le casse sono più direttive (Q sale) e la stanza assorbe di più (T scende): il riflesso pesa meno e la curva misurata
+     scende piano; in una stanza molto trattata il riflesso è poco a tutte le frequenze e la curva resta quasi piatta.
+     Sotto la frequenza di Schroeder (2000·√(T/V)) la stanza è dominata dai modi, e fino a circa 4 volte quella frequenza (zona di
+     transizione) il campo riflesso non è ancora uniforme: lì le formule non valgono e restano i bassi e i medi della curva scelta. */
+  // direttività tipica (DI in dB) per tipo di cassa, alle frequenze di DI_F: valori indicativi, non misure di una cassa precisa
+  const DI_F = [125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  const SPK = {
+    dome: { di: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 7, 8] },        // scaffale o colonna a 2-3 vie con tweeter a cupola
+    wave: { di: [0.5, 2, 4, 6, 7.5, 8.5, 9, 10] },             // con guida d'onda o tromba
+    mon: { di: [0.5, 2, 3.5, 5, 6, 7, 8, 9] },                 // monitor da studio o coassiale
+    dip: { di: [3, 4.5, 4.8, 4.8, 5, 5.5, 6, 7] },             // dipolo o pannello
+    omni: { di: [0.3, 0.5, 0.8, 1, 1.5, 2, 3, 4] },            // omnidirezionale
+  };
+  // tempo di riverbero tipico per arredamento, alle frequenze di RT_BANDS (riserva quando la misura non basta)
+  const FURN = {
+    bare: [0.9, 0.8, 0.75, 0.7, 0.65, 0.6, 0.5],
+    furn: [0.6, 0.5, 0.45, 0.42, 0.4, 0.38, 0.33],
+    treat: [0.4, 0.32, 0.28, 0.25, 0.23, 0.22, 0.2],
+  };
+  const ROOM_DEF = { V: 50, r: 2.8 };   // soggiorno tipico (circa 5 × 4 × 2,5 m), ascolto a 2,8 m
+  const logInterp = (fx, ys, f) => interpLog(fx.map((x, i) => [x, ys[i]]), f);
+  // in: { V, r, spk, furn, rt: [T per banda o 0] } (tutto facoltativo; src dice da dove viene ogni dato), base: punti [{f,db}] della curva scelta, comp 0..1
+  // out: sempre una curva (mai eccezioni): punti, forma, frequenza di Schroeder, ingredienti e affidabilità
+  function roomTarget(inp, base, comp) {
+    inp = inp || {}; comp = comp == null ? 1 : Math.min(1, Math.max(0, comp));
+    const src = inp.src || {};
+    const V = inp.V > 5 && inp.V < 20000 ? inp.V : ROOM_DEF.V, r = inp.r > 0.3 && inp.r < 60 ? inp.r : ROOM_DEF.r;
+    const S = inp.S > 2 * Math.pow(V, 2 / 3) && inp.S < 40 * Math.pow(V, 2 / 3) ? inp.S : 6.4 * Math.pow(V, 2 / 3);   // superficie: dalle misure o stimata dal volume
+    const spk = SPK[inp.spk] ? inp.spk : 'dome', furn = FURN[inp.furn] ? inp.furn : 'furn';
+    // tempo di riverbero: bande misurate dove affidabili, le altre dai vicini misurati o dall'arredamento
+    const meas = (inp.rt || []).map(v => v > 0.04 && v < 6 ? v : 0), nOk = meas.slice(1).filter(Boolean).length;
+    const T = RT_BANDS.map((f, i) => {
+      if (meas[i]) return meas[i];
+      const ok = RT_BANDS.map((g, j) => [g, meas[j]]).filter(x => x[1]);
+      if (ok.length >= 2) return Math.max(0.04, interpLog(ok, f));
+      if (ok.length === 1) return Math.max(0.04, ok[0][1] * FURN[furn][i] / FURN[furn][RT_BANDS.indexOf(ok[0][0])]);
+      return FURN[furn][i];
+    });
+    const Tf = f => Math.max(0.04, logInterp(RT_BANDS, T, f));
+    const Tmid = (Tf(500) + Tf(1000)) / 2;
+    const fsch = Math.min(400, Math.max(80, 2000 * Math.sqrt(Tmid / V))), ftr = Math.min(1000, 4 * fsch);
+    const di = SPK[spk].di, Q = f => Math.pow(10, logInterp(DI_F, di, f) / 10);
+    // riflesso rispetto al diretto (energia): Sabine × Barron × Eyring
+    const refl = f => { const t = Tf(f), A = 0.161 * V / t, a = Math.min(0.95, 1 - Math.exp(-A / S)), R = S * a / (1 - a);
+      return Math.pow(r, 2) * 16 * Math.PI / (Q(f) * R) * Math.exp(-0.04 * r / t); };
+    const L = f => 10 * Math.log10(1 + refl(f));
+    const bpts = (base && base.length > 1 ? base : targetPts('music')).map(p => [p.f, p.db]).filter(p => isFinite(p[0]) && isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+    const bp = bpts.length > 1 ? bpts : targetPts('music').map(p => [p.f, p.db]);
+    const B = f => interpLog(bp, f), L0 = L(ftr), b0 = B(ftr);
+    // forma sopra la zona di transizione, dentro limiti sensati (tra +0,5 e −1,5 dB/ottava, al massimo −9 dB): parte da 0
+    const shape = f => { if (f <= ftr) return 0; const oc = LOG2(f / ftr); return Math.max(-1.5 * oc, -9, Math.min(0.5 * oc, L(f) - L0)); };
+    const at = f => f <= ftr ? B(f) : b0 + comp * shape(f);
+    const fx = [...bp.map(p => p[0]).filter(f => f < ftr * 0.98), ftr, ftr * 1.41, ftr * 2, 1000, 2000, 4000, 8000, 12000, 16000, 20000]
+      .filter((f, i, a) => f >= 20 && f <= 20000 && a.findIndex(g => Math.abs(LOG2(g / f)) < 0.2) === i).sort((a, b) => a - b);
+    const pts = fx.map(f => ({ f: Math.round(f), db: Math.round(at(f) * 10) / 10 }));
+    // affidabilità: quanti ingredienti sono misurati o inseriti invece che tipici
+    let score = (nOk >= 4 ? 2 : nOk >= 2 ? 1 : 0) + (src.V === 'user' || src.V === 'plan' ? 1 : 0) + (src.r === 'user' || src.r === 'plan' ? 1 : 0) + (src.spk === 'user' ? 1 : 0);
+    const conf = score >= 4 ? 'high' : score >= 2 ? 'mid' : 'low';
+    const rr = f => Math.round(10 * Math.log10(refl(f)) * 10) / 10;   // riflesso rispetto al diretto (dB)
+    const r1 = v => Math.round(v * 10) / 10, sh = f => comp * shape(f);
+    return { pts, fsch: Math.round(fsch), ftr: Math.round(ftr), V: r1(V), r: Math.round(r * 100) / 100, spk, furn, T: T.map(v => Math.round(v * 1000) / 1000), Tmid: Math.round(Tmid * 1000) / 1000,
+      rtMeasured: meas.map(Boolean), nOk, rev500: rr(500), rev4k: rr(4000), drop10k: r1(sh(10000)), drop1k10k: r1(sh(10000) - sh(1000)), full10k: r1(shape(10000)),
+      room: Tmid <= 0.25 ? 'dead' : Tmid >= 0.6 ? 'live' : 'normal', score, conf, src, comp };
+  }
+
+
   // quanto sale il livello registrato mentre suona il segnale di prova rispetto al silenzio prima (dB):
   // con il microfono scollegato o sbagliato resta intorno a 0, e la «risposta» calcolata sarebbe solo rumore
   function levelRise(data, a, b, q0, q1) {
@@ -217,7 +372,6 @@
   }
 
   /* ---------- curve obiettivo (definite da punti, modificabili trascinandoli) ---------- */
-  // Curva X SMPTE ST 202 / ISO 2969: piatta fino a 2 kHz, poi -3 dB/ottava (-7 dB a 10 kHz, -9 dB a 16 kHz)
   const TARGETS = {
     // "automatica": i punti li calcola Calibra dalle misure (vedi autoTarget in calui.js); qui solo un valore di partenza
     auto: { name: 'Automatica (segue gli alti delle tue casse)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [1000, 0], [2000, -0.5], [5000, -1.5], [10000, -2.5], [20000, -4]] },
@@ -227,12 +381,11 @@
     harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
     tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
     flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] },
-    // curve da cinema (per chi le vuole provare): in casa di solito suonano spente sugli alti
-    x: { name: 'Curva X SMPTE ST 202 (riferimento delle sale cinema)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
-    xs: { name: 'Curva X per sale piccole (ST 202, -1,5 dB/ott.)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -3.5], [20000, -5]] },
-    xh: { name: 'Curva X con bassi da casa (+5 dB)', pts: [[20, 5], [60, 4], [150, 1], [300, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
-    // come la X per sale piccole sopra i 300 Hz, con un rialzo dei bassi raccolto sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz)
-    home: { name: 'Home theater (bassi pieni, alti come la sala piccola)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
+    // per il cinema in casa: bassi pieni raccolti sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz), alti in leggera discesa
+    home: { name: 'Cinema in casa (bassi pieni, alti in leggera discesa)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
+    // solo per sale cinema vere: tabella 1 della norma SMPTE ST 202:2010 (sala media; la norma vale per sale oltre 125 m³).
+    // In una stanza di casa suona spenta sugli alti: per casa c'è la curva calcolata per la stanza
+    x: { name: 'Curva X SMPTE ST 202 (solo sale cinema oltre 125 m³)', pts: [[20, -4], [31.5, -2], [40, -1], [50, 0], [2000, 0], [2500, -1], [3150, -2], [4000, -3], [5000, -4], [6300, -5], [8000, -6], [10000, -7], [12500, -9], [16000, -11], [20000, -13]] },
   };
   const targetPts = id => (TARGETS[id] || TARGETS.music).pts.map(([f, db]) => ({ f, db }));
   // id = nome della curva, custom = punti [{f,db}] (se presenti hanno la precedenza)
@@ -1102,7 +1255,7 @@
     return out;
   }
 
-  const api = { levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

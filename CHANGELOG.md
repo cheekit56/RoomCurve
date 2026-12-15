@@ -3,6 +3,23 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.9 — 2026-12-15
+- **📐 Curve calculated for your room** (Curve page, new button): RoomCurve measures the reverberation time (RT60) per octave from the
+  measurements (ISO 3382 method: Schroeder backward integration, Lundeby noise handling, T20/T30, time-reversed octave filters so that very
+  short decays are measured too) and, with the optional room data entered in the System step (dimensions, listening distance, speaker type,
+  furnishing, each with "Don't know"), suggests a target curve. Public formulas only: critical distance (Sabine), Barron's revised theory
+  (Barron & Lee, 1988), Eyring's formula and room constant for dead rooms, Schroeder frequency. Below the Schroeder frequency and in the
+  transition zone (up to about 4×) the bass and midrange of the chosen curve stay. The suggestion is a dashed light-blue line and is never
+  active by itself: "Use it as a starting point" turns it into an editable curve; "How much compensation" goes from 0% (flat) to 100%.
+  The "Where it comes from" panel shows every number and whether it is measured, entered or typical, plus a reliability level.
+- **Every room**: heavily treated room (RT60 ≈ 0.1 s) → almost flat (about −2 dB at 10 kHz); furnished → about −4 to −5 dB at 10 kHz;
+  bare and reverberant → about −5 dB, never steeper than −1.5 dB/octave. When the measured reverberation is not usable the chosen
+  furnishing is used and the reliability drops; the curve is always suggested, never an error.
+- **Target curves cleaned up**: removed "X-curve for small rooms" and "X-curve with home bass" (not a correct application of ST 202);
+  "X-curve SMPTE ST 202" now follows the standard's table and is marked for cinema auditoriums over 125 m³ only; "Home theater" is now
+  "Home cinema". Projects using a removed curve move to "Home cinema" (hand-edited points are kept). The default for new users is "Music".
+- Manuals updated (new section and screenshots).
+
 ## 3.9.8 — 2026-12-15
 - **Fix: automatic updates stuck on the old version.** The installer was always saved as `RoomCurve-Windows.exe`; right after an
   update it is still locked by Windows, so it could not be removed, and the next download was skipped because a file with that name
