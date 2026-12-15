@@ -307,25 +307,25 @@ function autoCheck(){const c=C(),chs=chans(),pts=ARR[c.arr].pts;if(!M)return nul
 // riepilogo visivo: una pastiglia per ogni cassa (OK, muta, scambiata) e la fase
 function chkBadges(ck){const chs=chans(),bad=new Map();for(const x of ck.items)if(x.k!=null&&!bad.has(x.k))bad.set(x.k,x);
  let pol=[];try{if(M&&measured().length>=2)pol=CAL.polarityCheck(M.positions,chs,M.fs)}catch(e){}
- const b=chs.map(k=>{const x=bad.get(k),pv=pol.find(q=>q.k===k||q.k2===k);const cls=x?(x.sev==='bad'?'bad':'warn'):pv?'warn':'ok';const tx=x?(x.code==='silent'?'muta':x.code==='swapped'||x.code==='mirrored'?'scambiata':x.code==='weak'||x.code==='quiet'?'debole':x.code==='loud'?'troppo forte':'da controllare'):pv?'fase invertita?':'OK';return`<span class="cb ${cls}" title="${esc(x?chkText(x):pv?(pv.k2!=null?`${A.LBL[pv.k]} e ${A.LBL[pv.k2]} hanno polarità opposta tra loro in ${pv.opp} punti su ${pv.n}: una delle due potrebbe avere rosso/nero invertiti. Da verificare.`:`Rispetto a L e R ha la polarità opposta in ${pv.opp} punti su ${pv.n}: da verificare (rosso/nero dei cavi).`):'Collegamento corretto')}"><b>${A.LBL[k]}</b> ${tx}</span>`}).join('');
+ const b=chs.map(k=>{const x=bad.get(k),pv=pol.find(q=>q.k===k||q.k2===k);const cls=x?(x.sev==='bad'?'bad':'warn'):pv?'warn':'ok';const tx=x?(x.code==='silent'?'non si sente?':x.code==='swapped'||x.code==='mirrored'?'scambiata?':x.code==='weak'||x.code==='quiet'?'debole?':x.code==='loud'?'più forte?':'da controllare'):pv?'fase invertita?':'OK';return`<span class="cb ${cls}" title="${esc(x?chkText(x):pv?(pv.k2!=null?`${A.LBL[pv.k]} e ${A.LBL[pv.k2]} hanno polarità opposta tra loro in ${pv.opp} punti su ${pv.n}: una delle due potrebbe avere rosso/nero invertiti. Da verificare.`:`Rispetto a L e R ha la polarità opposta in ${pv.opp} punti su ${pv.n}: da verificare (rosso/nero dei cavi).`):'Collegamento corretto')}"><b>${A.LBL[k]}</b> ${tx}</span>`}).join('');
  return`<div class="cbadges">${b}<span class="cb ${pol.length?'warn':'ok'}"><b>Fase</b> ${pol.length?'da verificare: '+pol.map(q=>q.k2!=null?A.LBL[q.k]+'/'+A.LBL[q.k2]:A.LBL[q.k]).join(', '):'OK'}</span></div>`}
 function chkBox(){const c=C(),ck=c.check&&c.check.auto&&c.check.lay===A.D.dsp.layout?c.check:null;if(!ck)return'';
  const bad=ck.items.filter(x=>x.sev==='bad'),warn=ck.items.filter(x=>x.sev!=='bad');
  if(!bad.length&&!warn.length)return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti${ck.phase===2?' (anche sinistra e destra)':''}</h4>${chkBadges(ck)}</div>`;
- return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti</h4>${chkBadges(ck)}<ul class="chkl">${ck.items.map(x=>`<li class="${x.sev}"><i>${x.sev==='bad'?'✕':'!'}</i>${esc(chkText(x))}</li>`).join('')}</ul>
-  ${bad.length?'<p class="note bad">Sistema i cavi e rimisura i punti 1 e 2: con un collegamento sbagliato la correzione verrebbe calcolata male.</p>':''}</div>`}
+ return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti</h4>${chkBadges(ck)}<ul class="chkl">${ck.items.map(x=>`<li class="${x.sev}"><i>!</i>${esc(chkText(x))}</li>`).join('')}</ul>
+  ${bad.length?'<p class="note bad">Sono controlli automatici e possono sbagliare: verifica i cavi e, se serve, rimisura i punti 1 e 2. Se un collegamento fosse davvero sbagliato, la correzione verrebbe calcolata male.</p>':''}</div>`}
 function skipCheck2(){const c=C();if(!chk0||!c.check)return;const r=CAL.checkConn(chk0.P,null,chans());c.check={...c.check,phase:2,ok:r.ok,items:r.items,pairs:[],skipped:true};A.save();msg='Secondo passo saltato: sinistra e destra non sono state controllate.'}
 const nmK=k=>NAMES[k];
 function chkText(x){const k=x.k,v=x.v;switch(x.code){
- case'silent':return`${nmK(k)}: non si sente. Controlla il cavo, che l'amplificatore sia acceso e che il canale sia collegato all'uscita giusta.`;
- case'weak':return`${nmK(k)}: si sente poco (${v} dB sopra il rumore della stanza). Alza il volume dell'amplificatore, poi ripeti.`;
- case'loud':return`${nmK(k)}: circa ${v} dB più forte delle altre casse. Controlla il volume di quel canale sull'amplificatore o sul processore.`;
- case'quiet':return`${nmK(k)}: circa ${v} dB più piano delle altre casse. Controlla il volume di quel canale sull'amplificatore o sul processore.`;
- case'fullrange-on-lfe':return'Sul canale del subwoofer suona una cassa normale, con gli alti: probabilmente centrale e subwoofer sono scambiati. Controlla i cavi (con CamillaDSP anche l\'ordine dei canali in Correzione).';
- case'sub-on-center':return'Sul canale centrale non ci sono alti: forse lì è collegato il subwoofer. Controlla i cavi del centrale e del sub.';
- case'swapped':return`${nmK(k)} e ${nmK(x.k2)} sono scambiati: il suono di sinistra esce a destra. Scambia i due cavi sull'amplificatore o sulla scheda.`;
- case'swapped-or-mirrored':return`${nmK(k)} e ${nmK(x.k2)} sembrano scambiati. Controlla che il punto 2 sia stato misurato a sinistra del punto 1 (guardando lo schermo) e rimisuralo: se il risultato non cambia, scambia i due cavi.`;
- case'mirrored':return'Tutte le coppie risultano al contrario: quasi sicuramente il punto 2 è stato misurato a destra invece che a sinistra. Rimisura il punto 2 dal lato della cassa sinistra.';
+ case'silent':return`${nmK(k)}: non sono riuscito a sentirla. Controlla il cavo, che l'amplificatore sia acceso e che il canale sia collegato all'uscita giusta.`;
+ case'weak':return`${nmK(k)}: sembra debole (solo ${v} dB sopra il rumore della stanza). Se puoi, alza un po' il volume dell'amplificatore e ripeti.`;
+ case'loud':return`${nmK(k)}: sembra circa ${v} dB più forte delle altre casse. Se non è voluto, controlla il volume di quel canale sull'amplificatore o sul processore.`;
+ case'quiet':return`${nmK(k)}: sembra circa ${v} dB più piano delle altre casse. Se non è voluto, controlla il volume di quel canale sull'amplificatore o sul processore.`;
+ case'fullrange-on-lfe':return'Sul canale del subwoofer sembra suonare una cassa normale, con gli alti: forse centrale e subwoofer sono scambiati. Vale la pena controllare i cavi (con CamillaDSP anche l\'ordine dei canali in Correzione).';
+ case'sub-on-center':return'Sul canale centrale non sento alti: forse lì è collegato il subwoofer. Vale la pena controllare i cavi del centrale e del sub.';
+ case'swapped':return`${nmK(k)} e ${nmK(x.k2)} potrebbero essere scambiati: dalla misura il suono di sinistra sembra arrivare da destra. Prima di toccare i cavi, controlla che il punto 2 fosse davvero a sinistra del punto 1 e rimisuralo; se il risultato non cambia, prova a scambiare i due cavi.`;
+ case'swapped-or-mirrored':return`${nmK(k)} e ${nmK(x.k2)} sembrano scambiati. Controlla che il punto 2 sia stato misurato a sinistra del punto 1 (guardando lo schermo) e rimisuralo: se il risultato non cambia, prova a scambiare i due cavi.`;
+ case'mirrored':return'Tutte le coppie risultano al contrario: probabilmente il punto 2 è stato misurato a destra invece che a sinistra. Prova a rimisurare il punto 2 dal lato della cassa sinistra.';
  case'unclear':return`${nmK(k)} e ${nmK(x.k2)}: non riesco a capire se sono al posto giusto: i punti 1 e 2 sono troppo vicini. Non è un errore, solo un controllo in meno.`;
  default:return x.code}}
 // disegno visto dall'alto: schermo in alto, casse, poltrona e microfono (al posto o spostato a sinistra)
@@ -382,7 +382,7 @@ function vChk(){const c=C(),ck=c.check&&c.check.lay===A.D.dsp.layout?c.check:nul
   <div class="miclive"><span>Microfono</span><div class="mbar"><i data-mm="0"></i></div><b data-ms="0">—</b></div>
   <div class="prog"><i id="cProg" style="width:${progress*100}%"></i></div><p class="note" id="cMsg">${esc(msg)}</p>
   <div class="row">${busy?'<button class="warn" data-c="cancel">Annulla</button>':`<button class="${ph===0?'big':''}" data-c="chk" data-v="0">1 · Misura al tuo posto</button><button class="${ph===1?'big':''}" data-c="chk" data-v="1"${chk0?'':' disabled'}>2 · Misura 40 cm a sinistra</button>${ph===1?'<button class="sm" data-c="chkskip">Salta il passo 2</button>':''}`}</div></div>
- <div class="panel"><h3>Risultato del controllo</h3>${ck?`<ul class="chkl">${items.map(x=>`<li class="${x.sev}"><i>${x.sev==='bad'?'✕':'!'}</i>${esc(chkText(x))}</li>`).join('')}${okL.join('')}</ul>
+ <div class="panel"><h3>Risultato del controllo</h3>${ck?`<ul class="chkl">${items.map(x=>`<li class="${x.sev}"><i>!</i>${esc(chkText(x))}</li>`).join('')}${okL.join('')}</ul>
   ${ck.phase===1?'<p class="note">Manca la misura 2: sinistra e destra non sono ancora controllate.</p>':ck.skipped?'<p class="note">Sinistra e destra non sono state controllate (passo 2 saltato).</p>':''}
   ${ck.phase===2&&ck.ok?'<p class="note good">Puoi passare alle misure.</p>':ck.phase===2?'<p class="note bad">Sistema i problemi segnati con ✕ e ripeti il controllo: con un cavo sbagliato la calibrazione verrebbe sbagliata.</p>':''}`:'<p class="empty">Qui comparirà il risultato.</p>'}
   ${ck&&ck.phase===2&&!ck.skipped?`<h4 class="sub">Posizione delle casse</h4>${placeHtml()}`:''}
@@ -509,8 +509,8 @@ function compute(only){
  // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
  out.warn=[];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
-  for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(-x)} dB più bassa delle altre casse. Controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
-   else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(x)} dB più alta delle altre casse. Controlla le impostazioni del processore o dell'amplificatore.`)}}
+  for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
+   else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(x)} dB più alta delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla le impostazioni del processore o dell'amplificatore.`)}}
  for(const q of mixNotes)out.warn.push(q.st>0?`${A.LBL[q.k]}: fase mista con la correzione di fase dimezzata, per non avere pre-ringing (un pre-eco sui colpi dei bassi).`:`${A.LBL[q.k]}: qui la fase mista darebbe pre-ringing (un pre-eco sui colpi dei bassi): per questa cassa si usa la fase minima.`);
  for(const q of out.pol||[])out.warn.push(q.k2!=null?`${A.LBL[q.k]} e ${A.LBL[q.k2]}: hanno polarità opposta tra loro in ${q.opp} punti su ${q.n}. Una delle due potrebbe avere + e − invertiti: da verificare sui cavi della cassa o dell'amplificatore.`:`${A.LBL[q.k]}: rispetto a sinistra e destra ha la polarità opposta in ${q.opp} punti su ${q.n}. Da verificare sui cavi (+ e −); se è voluto, puoi invertirla in DSP.`);
  out.sub=sub;out.art=art;out.mode=c.mode;out.softBig=soft?softBig:null;return out}

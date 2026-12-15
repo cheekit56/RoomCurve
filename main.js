@@ -18,7 +18,7 @@ let win = null, tray = null, eng = null, engBuf = '', quitting = false, engWante
 const userDir = () => app.getPath('userData');
 const cfgFile = () => path.join(userDir(), 'config.json');
 const today = () => new Date().toISOString().slice(0, 10);
-const hidden = process.argv.includes('--nascosto');
+let hidden = process.argv.includes('--nascosto');   // avvio con Windows: solo l'icona nella barra
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 function log(line) {
   try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), new Date().toISOString() + ' ' + line + '\r\n'); } catch (e) {}
@@ -113,12 +113,14 @@ app.whenReady().then(() => {
   log('[avvio] RoomCurve ' + app.getVersion() + ' su ' + process.platform + ' ' + process.arch);
   const failed = PROVA ? null : lastUpdateFailed(), up = PROVA ? null : pendingUpdate(); if (up && !failed && installUpdate(up.file).ok) return;
   LANG = readLang();
+  if (!hidden && takeHiddenFlag()) { hidden = true; log('[avvio] dopo l\'aggiornamento riparto nascosto, come all\'avvio con Windows'); }
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
   createWindow(); createTray(); startEngine();
   if (failed) setTimeout(() => offerManualUpdate(failed), 2500);
 });
-app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+// un secondo avvio «nascosto» (es. avvio con Windows mentre RoomCurve è già aperto dopo un aggiornamento) non apre la finestra
+app.on('second-instance', (e, argv) => { if (win && !(argv || []).includes('--nascosto')) { win.show(); win.focus(); } });
 app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
 app.on('window-all-closed', () => {});
 
@@ -449,12 +451,28 @@ const { newer, download, verifySha256 } = require('./updater.js');
 // tiene aperti i file, l'installer non li può sostituire, rinuncia e riapre la versione vecchia. Si passa da cmd (niente file
 // di script, che l'antivirus può togliere): aspetta 3 secondi, poi l'installer stesso aspetta che RoomCurve sia sparito
 // (build/installer.nsh, customInit) e chiude a forza quello che resta.
+// Dalla 3.9.5 l'installer (un programma con finestra, senza console) si avvia direttamente: l'attesa la fa lui (customInit).
+// Prima passava da cmd + ping per aspettare 3 secondi, ma un cmd «staccato» apre una finestra nera per il ping: con
+// l'aggiornamento installato all'avvio di Windows i tester vedevano il prompt dei comandi. cmd resta solo come riserva.
 function launchAfterQuit(file, args) {
+  let p;
+  try { p = spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }); }
+  catch (err) { log('[aggiornamento] avvio diretto non riuscito: ' + err.message); return launchViaCmd(file, args); }
+  p.on('error', err => { log('[aggiornamento] avvio diretto non riuscito: ' + err.message); launchViaCmd(file, args); });
+  p.unref();
+}
+function launchViaCmd(file, args) {
   const q = s => '"' + s + '"';
   const line = 'ping -n 4 127.0.0.1 >nul & start "" ' + q(file) + (args.length ? ' ' + args.join(' ') : '');
   const p = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', q(line)], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
   p.on('error', err => log('[aggiornamento] avvio installer: ' + err.message));
   p.unref();
+}
+// aggiornamento installato mentre RoomCurve partiva nascosto (avvio con Windows): la versione nuova deve ripartire nascosta,
+// ma l'installer la riapre senza argomenti; un segno su disco (valido 10 minuti) glielo dice
+const hiddenFlag = () => path.join(userDir(), 'riparti-nascosto.json');   // fuori da «aggiornamenti», che all'avvio si svuota
+function takeHiddenFlag() {
+  try { const j = JSON.parse(fs.readFileSync(hiddenFlag(), 'utf8')); fs.unlinkSync(hiddenFlag()); return Date.now() - (+j.time || 0) < 10 * 60 * 1000; } catch (e) { return false; }
 }
 function quitAll() {
   quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {}
@@ -476,6 +494,7 @@ function installUpdate(file) {
       let ver = ''; try { ver = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')).version || ''; } catch (e) {}
       try { fs.writeFileSync(path.join(updDir(), 'tentativo.json'), JSON.stringify({ version: ver, from: app.getVersion(), file, time: Date.now() })); } catch (e) {}
       try { fs.unlinkSync(path.join(updDir(), 'aggiorna.ps1')); } catch (e) {}
+      if (hidden) try { fs.writeFileSync(hiddenFlag(), JSON.stringify({ time: Date.now() })); } catch (e) {}
       launchAfterQuit(file, ['/S', '--updated', '--force-run']);
     }
     else if (process.platform === 'linux' && process.env.APPIMAGE && /\.AppImage$/i.test(file)) {

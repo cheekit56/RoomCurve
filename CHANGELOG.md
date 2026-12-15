@@ -3,6 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.9.5 TEST — 2026-12-15 (pre-release)
+Testers' reports.
+- **Start with Windows, no black window**: when an update was installed at startup (e.g. at Windows boot),
+  the installer was launched through the command prompt, which showed a black window. It now starts directly.
+- **Start with Windows, straight to the tray**: after an update installed at Windows boot, the new version
+  reopened with its window instead of staying in the tray. It now stays hidden, like a normal start with Windows.
+- **Calibration warnings worded as suspicions, not certainties**: "may be swapped", "seems quieter", with a note
+  that these are automatic checks and can be wrong; no more red ✕ on connection items.
+
 ## 3.9.4 TEST — 2026-12-15 (pre-release)
 All the changes from the full audio audit (3.9.3 had the first two).
 - **Honest room score — the numbers go down, on purpose.** Until now the "after" score was computed on a

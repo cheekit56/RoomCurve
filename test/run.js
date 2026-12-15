@@ -563,6 +563,17 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(c08 < 1e-9, 'scarto di 0,8 dB: non si tocca');
 }
 
+{
+  console.log('Avvio con Windows e aggiornamenti (segnalazioni dei tester)');
+  const fsx = require('fs'), M = fsx.readFileSync(require('path').join(__dirname, '../main.js'), 'utf8'), U = fsx.readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
+  const lf = M.slice(M.indexOf('function launchAfterQuit'), M.indexOf('function launchViaCmd'));
+  ok(/spawn\(file, args, \{ detached: true, stdio: 'ignore', windowsHide: true \}\)/.test(lf) && !/cmd\.exe|ping/.test(lf), 'aggiornamento: l\'installer parte direttamente, senza la finestra nera del prompt (cmd resta solo come riserva)');
+  ok(/if \(hidden\) try \{ fs\.writeFileSync\(hiddenFlag\(\)/.test(M) && /if \(!hidden && takeHiddenFlag\(\)\)/.test(M) && /path\.join\(userDir\(\), 'riparti-nascosto\.json'\)/.test(M), 'aggiornamento all\'avvio con Windows: la versione nuova riparte nascosta nella barra');
+  ok(/app\.on\('second-instance', \(e, argv\) => \{ if \(win && !\(argv \|\| \[\]\)\.includes\('--nascosto'\)\)/.test(M), 'un secondo avvio nascosto non apre la finestra');
+  ok(/openAtLogin: !!on, args: \['--nascosto'\]/.test(M), 'avvio con Windows sempre con --nascosto');
+  ok(!/sono scambiati:|quasi sicuramente|Sistema i cavi/.test(U) && /potrebbero essere scambiati/.test(U), 'avvisi del controllo collegamenti scritti come sospetti da verificare, non come certezze');
+}
+
 (async () => {
   console.log('Export SigmaStudio / ADAU');
   const saved = [];
