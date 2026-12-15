@@ -3,7 +3,8 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## Next (in progress)
+## 3.9.4 TEST — 2026-12-15 (pre-release)
+All the changes from the full audio audit (3.9.3 had the first two).
 - **Honest room score — the numbers go down, on purpose.** Until now the "after" score was computed on a
   more heavily smoothed curve (1/6 octave) than the "before" (1/12 octave): smoothing alone made the
   score rise. On a rough test room it went from 73 to 82 with **no correction at all**, and to 87 with

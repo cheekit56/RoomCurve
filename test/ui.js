@@ -253,6 +253,14 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5j) Novità della 3.9.4 all\'apertura dopo l\'aggiornamento (da 3.9.2)');
+  {
+    const { pg, errs } = await open('it');
+    const r = await pg.evaluate(() => { window.__app.news('3.9.4', '3.9.2'); const m = document.getElementById('modal'), t = document.getElementById('mbox').innerText; return { open: !m.hidden, n: document.querySelectorAll('#mbox .newsl li').length, first: document.querySelector('#mbox .newsl li').innerText, title: t.split('\n')[0] }; });
+    ok(r.open && /3\.9\.4/.test(r.title) && /Voto della stanza onesto/.test(r.first) && r.n === 8, `si apre «${r.title}», prima voce il voto onesto, ${r.n} voci (le 5 della 3.9.4 e le 3 della 3.9.3)`);
+    await pg.close();
+  }
+
   console.log('5c) Scheda a 96 kHz, calibrazione a 48 kHz: i FIR vengono adattati');
   {
     const { pg, errs } = await open('it');
