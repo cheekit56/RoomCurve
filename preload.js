@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('cabina', {
   rewReq: (m, p, b) => inv('rew-req', m, p, b),
   rewSend: files => inv('rew-send', files),
   openWavs: () => inv('open-wavs'),
+  openMdat: () => inv('open-mdat'),
   saveBundle: b => inv('save-bundle', b),
   lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
   setLang: l => ipcRenderer.send('set-lang', l),

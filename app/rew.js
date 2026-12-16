@@ -380,6 +380,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   /* ---------- REW: misure da REW ---------- */
   function guessCh(name) {
     const s = ' ' + name.toLowerCase().replace(/[_\-.()]/g, ' ') + ' ';
+    const sn = s.match(/\b(?:sw|sub|subwoofer|lfe)\s*([1-7])\b/); if (sn) return +sn[1] === 1 ? 3 : 6 + +sn[1];
     const tests = [[3, /\b(sub|lfe|subwoofer)\b/], [6, /\b(lr|sbl|rear left|back left|posteriore sinistro|rl|bl)\b/], [7, /\b(rr|sbr|rear right|back right|posteriore destro|br)\b/], [4, /\b(ls|sl|surround left|surround sinistro|left surround)\b/], [5, /\b(rs|sr|surround right|surround destro|right surround)\b/], [2, /\b(c|center|centre|centrale|centro)\b/], [0, /\b(l|left|fl|sinistro|sx)\b/], [1, /\b(r|right|fr|destro|dx)\b/]];
     for (const [k, re] of tests) if (re.test(s)) return k;
     return 0;
@@ -405,14 +406,16 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   function importDialog(items, opts) {
     const old = document.getElementById('rewDlg'); if (old) old.remove();
     const nPts = opts.points, nm = opts.pointName;
-    const chs = opts.chans;
+    const chs = opts.chans.slice(), sel = items.map(it => guessCh(it.name));
+    if (chs.includes(3)) for (const k of [8, 9, 10, 11, 12, 13]) if (!chs.includes(k)) chs.push(k);
+    for (let i = 0; i < sel.length; i++) if (!chs.includes(sel[i])) sel[i] = chs[0];
     const d = document.createElement('div'); d.id = 'rewDlg'; d.className = 'rewdlg';
-    d.innerHTML = `<div class="rewbox"><h3>Importa misure da REW</h3>
+    d.innerHTML = `<div class="rewbox"><h3>Importa misure da REW</h3>${opts.info ? `<p class="note">${esc(opts.info)}</p>` : ''}
       <p class="note">Scegli per ogni misura il canale e il punto. Le misure importate sostituiscono quelle di RoomCurve (sono su un'altra scala di livello).</p>
       <div class="rewlist">${items.map((it, i) => `<div class="rewrow"><span title="${esc(it.name)}">${esc(it.name)}</span>
-        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${guessCh(it.name) === k ? ' selected' : ''}>${LBL[k]} · ${esc(NAMES[k])}</option>`).join('')}<option value="-1">Non importare</option></select>
+        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${sel[i] === k ? ' selected' : ''}>${k >= 8 ? 'Sub ' + (k - 6) : k === 3 ? 'LFE · Sub 1' : LBL[k] + ' · ' + esc(NAMES[k])}</option>`).join('')}<option value="-1">Non importare</option></select>
         <select data-rp="${i}">${Array.from({ length: nPts }, (_, p) => `<option value="${p}"${Math.min(nPts - 1, guessPt(it.name)) === p ? ' selected' : ''}>Punto ${p + 1} · ${esc(nm(p))}</option>`).join('')}</select></div>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="rewTime"> Le misure di REW hanno un riferimento di tempo (loopback o acustico): usa i loro tempi per calcolare i ritardi</label>
+      <label class="chk"><input type="checkbox" id="rewTime"${opts.timing ? ' checked' : ''}> Le misure di REW hanno un riferimento di tempo (loopback o acustico): usa i loro tempi per calcolare i ritardi</label>
       <label class="chk"><input type="checkbox" id="rewCal"> Applica il file di calibrazione del microfono 1 (lascialo spento se in REW era già applicato)</label>
       <div class="row"><button class="act" id="rewGo">Importa</button><button id="rewNo">Annulla</button></div></div>`;
     document.body.appendChild(d);
@@ -433,6 +436,33 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     }
     return items;
   }
+  // .mdat di REW: lettura sicura dei soli dati (vedi jser.js); prende la risposta all'impulso di ogni misura
+  function mdatItems(buf) {
+    const J = window.RCJser; if (!J) throw new Error('lettore .mdat mancante');
+    let all; try { all = J.parse(buf); } catch (e) { throw new Error('file .mdat non leggibile (' + e.message + ')'); }
+    if (typeof all[0] !== 'string' || !/^REW Measurement Data File/.test(all[0])) throw new Error('non è un file di misure di REW (.mdat)');
+    const notes = all.find(x => typeof x === 'string' && /^Notes:/.test(x)) || '';
+    const items = [], skipped = [];
+    for (const m of all) {
+      if (!m || m.$class !== 'roomeqwizard.MeasData') continue;
+      const name = String(m.shortDesc || m.sourceFileName || m.title || ('misura ' + (items.length + skipped.length + 1)));
+      const d = m.irData, ir = d && d.ir, data = ir && ir.data;
+      if (!(data instanceof Float32Array) || data.length < 256) { skipped.push(name); continue; }
+      const fs = Math.round(+m.sampleRate || (ir.T ? 1 / ir.T : 0)); if (!(fs >= 8000 && fs <= 384000)) { skipped.push(name); continue; }
+      let mx = 0, ok = true; for (let i = 0; i < data.length; i++) { const v = data[i]; if (!isFinite(v)) { ok = false; break; } const a = Math.abs(v); if (a > mx) mx = a; }
+      if (!ok || !(mx > 0)) { skipped.push(name); continue; }
+      const inv = d.invertImpulse && d.invertImpulse.value === true;
+      const a = inv ? Float32Array.from(data, v => -v) : Float32Array.from(data);
+      items.push({ name, fs, ir: a, t0: (+ir.startTime || 0) + (+d.timingOffset || 0), usedRef: !!(d.usedTimingRef && d.usedTimingRef.value) });
+    }
+    if (!items.length) throw new Error('nel file .mdat non ci sono risposte all\'impulso');
+    return { items, skipped, notes: notes.replace(/^Notes:/, ''), timing: /shared timing|timing reference|riferimento/i.test(notes) || items.some(x => x.usedRef) };
+  }
+  async function fromMdat() {
+    const f = await X().openMdat(); if (!f) return null;
+    if (f.error === 'too-big') throw new Error(f.name + ': file troppo grande (oltre 1 GB)');
+    const r = mdatItems(f.data); r.file = f.name; return r;
+  }
   async function fromRewApi() {
     const list = await listRew(); if (!list.length) throw new Error('In REW non ci sono misure aperte');
     const items = [];
@@ -441,5 +471,5 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     return items;
   }
 
-  window.RCRew = { adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
+  window.RCRew = { mdatItems, fromMdat, guessCh, guessPt, adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
 })();

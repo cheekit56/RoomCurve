@@ -873,3 +873,31 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/function latParts/.test(APP4) && /function driftTxt/.test(APP4), 'Ascolto: ritardo spiegato a pezzi e deriva degli orologi spiegata');
   ok(/msgC\(/.test(rd('rta.js')), 'Analizzatore: messaggio chiaro quando non c\'è segnale');
 }
+{
+  console.log('3.11.1: import .mdat di REW (lettura sicura), sub e posizioni, PEQ di REW, Stato stabile');
+  const J = require('../app/jser.js'), D5 = require('../app/dsp.js');
+  // piccolo file .mdat finto scritto secondo la specifica pubblica di Java serialization
+  const B = []; const u1 = v => B.push(v & 255), u2 = v => { u1(v >> 8); u1(v); }, i4 = v => { u2(v >>> 16); u2(v & 65535); }, str = t => { const b = Buffer.from(t); u2(b.length); b.forEach(u1); };
+  const f64 = v => { const b = Buffer.alloc(8); b.writeDoubleBE(v); b.forEach(u1); }, f32s = a => a.forEach(v => { const b = Buffer.alloc(4); b.writeFloatBE(v); b.forEach(u1); });
+  const cls = (name, flds) => { u1(0x72); str(name); for (let i = 0; i < 8; i++) u1(0); u1(0x02); u2(flds.length); flds.forEach(([t, n, cn]) => { u1(t.charCodeAt(0)); str(n); if (cn) { u1(0x74); str(cn); } }); u1(0x78); u1(0x70); };
+  u2(0xACED); u2(5); u1(0x74); str('REW Measurement Data File V2'); u1(0x74); str('Notes:shared timing within each position');
+  const mk = (nm, pk) => { u1(0x73); cls('roomeqwizard.MeasData', [['I', 'sampleRate'], ['L', 'irData', 'Lroomeqwizard/IRData;'], ['L', 'shortDesc', 'Ljava/lang/String;']]); i4(48000);
+    u1(0x73); cls('roomeqwizard.IRData', [['D', 'timingOffset'], ['L', 'ir', 'Lroomeqwizard/SampledData;']]); f64(0);
+    u1(0x73); cls('roomeqwizard.SampledData', [['D', 'startTime'], ['[', 'data', '[F']]); f64(-0.05);
+    u1(0x75); u1(0x72); str('[F'); for (let i = 0; i < 8; i++) u1(0); u1(0x02); u2(0); u1(0x78); u1(0x70); const d = new Array(4800).fill(0); d[pk] = 0.5; i4(d.length); f32s(d);
+    u1(0x74); str(nm); };
+  mk('SW1_P01', 2400); mk('SW2_P01', 2450); mk('SW1_P14', 2400);
+  const items = J.parse(new Uint8Array(B)); ok(items[0] === 'REW Measurement Data File V2' && items.filter(x => x && x.$class === 'roomeqwizard.MeasData').length === 3, 'lettore .mdat: legge il file seguendo solo la specifica dei dati (niente codice eseguito)');
+  let bad = 0; try { J.parse(new Uint8Array([0xAC, 0xED, 0, 5, 0x73, 0x72, 0, 5])); } catch (e) { bad = 1; } ok(bad, 'lettore .mdat: un file rotto dà un errore chiaro, non blocca il programma');
+  global.window = global.window || {}; window.RCJser = J; window.CinemaCal = window.CinemaCal || require('../app/calmath.js'); if (!window.RCRew) require('../app/rew.js');
+  const RW = window.RCRew, M = RW.mdatItems(new Uint8Array(B));
+  ok(M.items.length === 3 && M.items[0].fs === 48000 && M.items[0].ir.length === 4800 && Math.abs(M.items[0].t0 + 0.05) < 1e-9 && M.timing, '.mdat: risposte all\'impulso, frequenza, tempo d\'inizio e riferimento di tempo comune letti');
+  ok(RW.guessCh('SW1_P01') === 3 && RW.guessCh('SW2_P01') === 8 && RW.guessCh('SW4_P14') === 10 && RW.guessCh('Sub 3') === 9 && RW.guessPt('SW1_P14') === 13 && RW.guessPt('SW3_P01') === 0, 'mappa: SW1 → LFE/Sub 1, SW2…SW4 → Sub 2…4, P01…P14 → punti 1…14');
+  const rew = 'Filter Settings file\r\n\r\nRoom EQ V5.40\r\nEqualiser: Generic\r\nFilter  1: ON  PK       Fc   32,50 Hz  Gain  -8,00 dB  Q  4,000\r\nFilter  2: ON  LS 6dB   Fc   80,0 Hz  Gain   3,0 dB\r\nFilter  3: ON  None\r\nFilter  4: ON  PK       Fc   120 Hz  Gain  -4.0 dB  BW Oct  0.333\r\n';
+  const P = D5.parsePEQ('\uFEFF' + rew);
+  ok(P.filters.length === 3 && P.filters[0].f === 32.5 && P.filters[0].g === -8 && P.filters[1].type === 'lowshelf' && Math.abs(P.filters[2].q - 4.32) < 0.02 && !P.skipped.length, 'PEQ di REW: virgola decimale, «LS 6dB», «BW Oct», filtri «None» ignorati');
+  const DU = require('fs').readFileSync(require('path').join(__dirname, '../app/dspui.js'), 'utf8');
+  ok(!/A\.toast\('File non valido'\)/.test(DU) && /openText\(\['json','txt'\]\)/.test(DU), 'Importa nel DSP: un .txt di filtri viene letto come PEQ, niente più «File non valido»');
+  const AP = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+  ok(/function stabLat/.test(AP) && /ei\.__h!==eh/.test(AP), 'Stato: ritardo e deriva stabili, il riquadro si aggiorna solo quando cambia');
+}

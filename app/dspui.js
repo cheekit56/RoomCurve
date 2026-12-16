@@ -125,7 +125,13 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);D.dsp.cur=q.id;commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);D.dsp.cur=D.dsp.presets[0].id;delPreset='';commit()}
  else if(a==='p-exp'){const r=await A.X.saveText((p.name||'preset')+'.roomcurve.json',JSON.stringify(p,null,1));if(r)A.toast('Preset esportato')}
- else if(a==='p-imp'){const r=await A.X.openText(['json']);if(!r)return;try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;D.dsp.presets.push(q);D.dsp.cur=q.id;commit();A.toast('Preset importato')}catch(err){A.toast('File non valido')}}
+ else if(a==='p-imp'){const r=await A.X.openText(['json','txt']);if(!r)return;
+  // un file di filtri PEQ (.txt di REW, Topping, AutoEq) scelto qui: lo legge come filtri invece di dire «non valido»
+  if(!/^\s*[{[]/.test(String(r.text).replace(/^\uFEFF/,''))){const P=DSP.parsePEQ(r.text);
+   if(!P.filters.length){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)');return}
+   peqImportBox(P,r.name||'',(k,usePre)=>{p.ch[k].peq=P.filters.slice(0,20);if(usePre&&P.preamp!=null)p.ch[k].gain=Math.max(-30,Math.min(12,P.preamp));commit();
+    A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)});return}
+  try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;D.dsp.presets.push(q);D.dsp.cur=q.id;commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
  else if(a==='fir-off'){p.useFir=false;commit()}
  else if(a==='sel'){sel=+t.dataset.k}
  else if(a==='noise'){const k=+t.dataset.k;document.querySelector(`[data-a="tch"][data-i="${k}"]`)?.click();return}

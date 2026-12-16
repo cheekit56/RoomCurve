@@ -84,7 +84,8 @@
   function parseREW(text) {
     const out = [];
     const T = { PK: 'peaking', PEQ: 'peaking', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf', HSQ: 'highshelf', HP: 'highpass', HPQ: 'highpass', LP: 'lowpass', LPQ: 'lowpass', NO: 'notch' };
-    for (const line of String(text).split(/\r?\n/)) {
+    text = String(text).replace(/^\uFEFF/, '').replace(/\u0000/g, '');
+    for (const line of text.split(/\r?\n/)) {
       const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)\s+Fc\s+([\d.,]+)\s*(k?)Hz(?:\s+Gain\s+([-\d.,]+)\s*dB)?(?:\s+Q\s+([\d.,]+))?/i.exec(line);
       if (!m || !T[m[2].toUpperCase()]) continue;
       const type = T[m[2].toUpperCase()];
@@ -106,11 +107,12 @@
     for (const line of String(text).split(/\r?\n/)) {
       const pa = /^\s*Preamp\s*:\s*([-+]?[\d.,]+)\s*dB/i.exec(line); if (pa) { preamp = num(pa[1]); continue; }
       const h = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\S+)/i.exec(line); if (!h) continue;
-      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)\s+Fc\s+([\d.,]+)\s*(k?)Hz(?:\s+Gain\s+([-+]?[\d.,]+)\s*dB)?(?:\s+Q\s+([\d.,]+))?/i.exec(line);
+      // REW scrive anche «LS 6dB», «HS 12dB», «Fc 1.000 Hz»/«Fc 1000Hz», «Gain -8,00 dB», «Q 4,000» oppure «BW Oct 0,333»
+      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)(?:\s+\d+\s*dB)?\s+Fc\s*([\d.,]+)\s*(k?)Hz(?:\s+Gain\s*([-+]?[\d.,]+)\s*dB)?(?:\s+(?:Q\s*([\d.,]+)|BW\s*(?:Oct\s*)?([\d.,]+)))?/i.exec(line);
       const ty = h[2].toUpperCase();
-      if (!m || !T[m[2].toUpperCase()]) { if (h[1].toUpperCase() === 'OFF' && ty === 'NONE') continue; skipped.push({ line: line.trim(), type: ty }); continue; }
+      if (!m || !T[m[2].toUpperCase()]) { if (ty === 'NONE') continue; skipped.push({ line: line.trim(), type: ty }); continue; }
       const type = T[m[2].toUpperCase()], f = num(m[3]) * (m[4] ? 1000 : 1);
-      let q = m[6] ? num(m[6]) : 0.707;
+      let q = m[6] ? num(m[6]) : m[7] ? (() => { const n = num(m[7]), t = Math.pow(2, n); return Math.sqrt(t) / (t - 1); })() : 0.707;
       if (type === 'highpass' || type === 'lowpass') q = 20 * Math.log10(q);
       filters.push({ on: m[1].toUpperCase() === 'ON', type, f, g: m[5] ? num(m[5]) : 0, q });
     }

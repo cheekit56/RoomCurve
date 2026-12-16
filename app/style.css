@@ -863,3 +863,8 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .side.shell .shnav a{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 .adyl{margin:6px 0 12px;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
 .selfull{font-size:12.5px;line-height:1.35;color:var(--mut,#667);margin:3px 2px 0;white-space:normal;overflow-wrap:anywhere}
+.wzimp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--mut,#667);margin-top:8px}
+/* 3.11.1: riquadro Stato stabile: le spiegazioni lunghe vanno a capo sotto il titolo, allineate a sinistra, senza sovrapporsi */
+#eInfo{grid-template-columns:max-content minmax(0,1fr);align-items:start}
+#eInfo dd{text-align:right;font-variant-numeric:tabular-nums}
+#eInfo dd.long{grid-column:1/-1;text-align:left;margin:-4px 0 4px;padding:6px 10px;border-radius:8px;background:var(--bg2,rgba(127,127,127,.08));line-height:1.4;font-size:13px}

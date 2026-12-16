@@ -155,6 +155,14 @@ ipcMain.handle('open-wavs', async () => {
   if (r.canceled) return [];
   return r.filePaths.slice(0, 64).map(p => ({ name: path.basename(p), b64: fs.readFileSync(p).toString('base64') }));
 });
+ipcMain.handle('open-mdat', async () => {
+  // file .mdat di REW: solo lettura dei dati, il programma non esegue niente di quello che c'è dentro
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'REW (.mdat)', extensions: ['mdat'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const f = r.filePaths[0], st = fs.statSync(f);
+  if (st.size > 1024 * 1024 * 1024) return { name: path.basename(f), error: 'too-big' };
+  return { name: path.basename(f), data: new Uint8Array(fs.readFileSync(f)) };
+});
 ipcMain.handle('save-bundle', async (e, b) => {
   const r = await dialog.showOpenDialog(win, { title: T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return null;
@@ -226,7 +234,9 @@ ipcMain.handle('text-save', async (e, name, text) => {
 ipcMain.handle('text-open', async (e, exts) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files', 'Alle Dateien'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
-  try { return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return null; }
+  try { const b = fs.readFileSync(r.filePaths[0]); // anche file in UTF-16 (alcuni programmi su Windows)
+    const text = b[0] === 0xFF && b[1] === 0xFE ? b.slice(2).toString('utf16le') : b[0] === 0xFE && b[1] === 0xFF ? Buffer.from(b.slice(2)).swap16().toString('utf16le') : b.toString('utf8');
+    return { name: path.basename(r.filePaths[0]), text }; } catch (err) { return null; }
 });
 ipcMain.handle('log', (e, line) => { log(line); return true; });
 // ultimi registri, per il pacchetto d'aiuto (al massimo 3 giorni, 300 kB ciascuno)

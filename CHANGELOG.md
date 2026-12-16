@@ -3,6 +3,18 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.11.1 — 2026-12-16
+- **REW .mdat import** (Measure step, and Advanced › Measure): a safe reader written from the public Java Object Serialization
+  stream specification reads only data (class names are just text, no code is loaded or run; size and count limits; clear error on
+  broken files). Impulse responses, sample rate and start time are taken from each measurement; channel and point are suggested from
+  the name (SW1…SW4 → LFE/Sub 1, Sub 2…4; P01…P14 → points 1…14), extra subs are added with a free output to check in System, and the
+  "Room" layout (17 points) is chosen when more than the current points are needed. Tested with a 91 MB file (56 measurements,
+  4 subs × 14 positions): read in ~0.2 s, dialog in ~0.5 s.
+- **PEQ import**: the DSP "Import" button no longer says "File not valid" for a REW .txt: it reads it as PEQ filters. The PEQ reader
+  accepts decimal commas, "LS 6dB"/"HS 12dB", "BW Oct", skips "None" filters, and UTF-16 files.
+- **Status box** (Listening): delay and clock drift are smoothed (change only by ≥5 ms / ≥50 ppm), the total equals the sum of the
+  parts, the box is redrawn only when its text changes, long explanations wrap on their own line without overlapping.
+
 ## 3.11.0 — 2026-12-16
 - **Microphone question** in the System step: "Do you have a measurement microphone?" Yes / No; No opens the room floor plan
   (delays, estimated levels, crossovers, no EQ). (Includes 3.10.1, never published: "No microphone?" also in the Microphone step.)
