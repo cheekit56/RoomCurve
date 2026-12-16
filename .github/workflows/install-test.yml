@@ -148,7 +148,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true; sudo apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
           gh release download -R $GITHUB_REPOSITORY -p 'RoomCurve-Linux.*'
           sudo apt-get install -y -qq ./RoomCurve-Linux.deb > /dev/null && ls /opt/RoomCurve/ | head
           chmod +x RoomCurve-Linux.AppImage
