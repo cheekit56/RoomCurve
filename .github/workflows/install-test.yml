@@ -19,7 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe
-          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S' -Wait
+          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait
           $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
           # il setup silenzioso può finire di copiare dopo che il processo principale è uscito: aspetta fino a 90 s
           for ($i = 0; $i -lt 90 -and !(Test-Path "$d\resources\engine\RoomCurveEngine.exe"); $i++) { Start-Sleep 1 }
@@ -56,7 +56,7 @@ jobs:
           Remove-Item "$d\LICENSE.electron.txt" -Force
           $n0 = @(Select-String -Path "$env:APPDATA\RoomCurve\registro\*.log" -Pattern '\[avvio\]').Count
           # stessi argomenti che usa il programma (main.js, installUpdate)
-          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S','--updated','--force-run' -Wait
+          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser','--updated','--force-run' -Wait
           for ($i = 0; $i -lt 60 -and !(Test-Path "$d\LICENSE.electron.txt"); $i++) { Start-Sleep 1 }
           if (!(Test-Path "$d\LICENSE.electron.txt")) { throw "aggiornamento con il programma aperto: file non sostituiti" }
           if (!$p.HasExited) { throw "aggiornamento: il programma vecchio è rimasto aperto" }
@@ -102,7 +102,7 @@ jobs:
         shell: pwsh
         run: |
           $u = Get-ChildItem "$env:LOCALAPPDATA\Programs\RoomCurve\Uninstall*.exe" | Select-Object -First 1
-          Start-Process $u.FullName -ArgumentList '/S' -Wait
+          Start-Process $u.FullName -ArgumentList '/S','/currentuser' -Wait
           Start-Sleep 5
           if (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") { throw "non disinstallato" } else { "disinstallato" }
   mac:
