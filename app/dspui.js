@@ -72,7 +72,7 @@ function render(){
  <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
  <div class="fig" style="min-height:260px"><canvas id="dsGraph"></canvas></div>
  <div id="dsPeq"></div>
- <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew">Importa filtri da REW</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
+ <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
 
  <div class="ovg2" style="margin-top:14px">
  <div class="panel"><h3>Gestione dei bassi</h3>
@@ -134,7 +134,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  else if(a==='geq-del'){p.ch[sel].geq=null;commit()}
  else if(a==='sup-off'){p.bassSup=[];commit()}
  else if(a==='f-copy'){const src=JSON.stringify(p.ch[sel].peq);p.ch.forEach((c,k)=>{if(k!==3&&k!==sel)c.peq=JSON.parse(src)});commit();A.toast('EQ copiata su tutti i canali principali')}
- else if(a==='f-rew'){const r=await A.X.openText(['txt']);if(!r)return;const L=DSP.parseREW(r.text);if(!L.length){A.toast('Nessun filtro trovato nel file');return}p.ch[sel].peq=L.slice(0,20);commit();A.toast(L.length+' filtri importati da REW su '+A.LBL[sel])}
+ else if(a==='f-rew'){const r=await A.X.openText(['txt']);if(!r)return;const P=DSP.parsePEQ(r.text);
+  if(!P.filters.length){A.toast(P.skipped.length?'Nessun filtro supportato nel file: tipi non supportati '+[...new Set(P.skipped.map(x=>x.type))].join(', '):'Nessun filtro trovato nel file');return}
+  peqImportBox(P,r.name||'',(k,usePre)=>{p.ch[k].peq=P.filters.slice(0,20);if(usePre&&P.preamp!=null)p.ch[k].gain=Math.max(-30,Math.min(12,P.preamp));commit();
+   A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${usePre&&P.preamp!=null?`, livello ${String(P.preamp).replace('.',',')} dB dal Preamp`:''}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)})}
  else return;
  render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'))return;const D=A.D,p=P(),v=t.value;
@@ -158,3 +161,16 @@ window.__dspGraph=()=>graph();
 const prevRouted=window.__routed;window.__routed=v=>{if(v==='dsp')render();prevRouted&&prevRouted(v)};
 window.addEventListener('resize',()=>{if(location.hash==='#dsp')graph()});
 }
+
+// import PEQ: scelta del canale (si può ripetere canale per canale); misure e calibrazione non si toccano
+function peqImportBox(P,name,done){let b=document.getElementById('peqImp');if(!b){b=document.createElement('div');b.id='peqImp';b.className='modal';document.body.appendChild(b)}b.hidden=false;
+ const p=A.curPreset(),sel0=CLs()[0];
+ b.innerHTML=`<div class="mbox" role="dialog" aria-label="Importa filtri PEQ"><h3>Importa filtri PEQ</h3>
+  <p class="note" style="margin:0 0 8px">${A.esc(name)}: ${P.filters.length} filtri${P.filters.some(f=>f.on===false)?` (${P.filters.filter(f=>f.on===false).length} spenti, importati spenti)`:''}${P.preamp!=null?` · Preamp ${String(P.preamp).replace('.',',')} dB`:''}</p>
+  ${P.skipped.length?`<p class="note bad">Non importati, tipo non supportato: ${P.skipped.map(x=>A.esc(x.line)).join('<br>')}</p>`:''}
+  <label class="lbl">Su quale canale?</label><select id="peqCh">${CLs().map(k=>`<option value="${k}"${k===sel?" selected":""}>${A.LBL[k]} · ${A.esc(NAMES[k])}</option>`).join('')}</select>
+  ${P.preamp!=null?'<label class="chk"><input type="checkbox" id="peqPre" checked> Usa il Preamp come livello del canale</label>':''}
+  <p class="note">I filtri di quel canale vengono sostituiti da questi; le misure e la calibrazione restano. Per gli altri canali importa il loro file, uno alla volta.</p>
+  <div class="row"><button class="pri" id="peqOk">Importa</button><button id="peqNo">Annulla</button></div></div>`;
+ b.querySelector('#peqNo').onclick=()=>{b.hidden=true};
+ b.querySelector('#peqOk').onclick=()=>{const k=+b.querySelector('#peqCh').value,pre=b.querySelector('#peqPre');b.hidden=true;done(k,!!(pre&&pre.checked))}}

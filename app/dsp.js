@@ -97,6 +97,26 @@
   }
 
 
+  // Import di file PEQ .txt: formato REW, Topping e AutoEq (stesso schema "Filter N: ON|OFF TIPO Fc ... Hz Gain ... dB Q ...")
+  // più la riga "Preamp: -12,0 dB". Restituisce anche le righe con tipi non supportati, da mostrare all'utente.
+  function parsePEQ(text) {
+    const T = { PK: 'peaking', PEQ: 'peaking', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf', HSQ: 'highshelf', HP: 'highpass', HPQ: 'highpass', LP: 'lowpass', LPQ: 'lowpass', NO: 'notch' };
+    const num = x => parseFloat(String(x).replace(',', '.'));
+    const filters = [], skipped = []; let preamp = null;
+    for (const line of String(text).split(/\r?\n/)) {
+      const pa = /^\s*Preamp\s*:\s*([-+]?[\d.,]+)\s*dB/i.exec(line); if (pa) { preamp = num(pa[1]); continue; }
+      const h = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\S+)/i.exec(line); if (!h) continue;
+      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)\s+Fc\s+([\d.,]+)\s*(k?)Hz(?:\s+Gain\s+([-+]?[\d.,]+)\s*dB)?(?:\s+Q\s+([\d.,]+))?/i.exec(line);
+      const ty = h[2].toUpperCase();
+      if (!m || !T[m[2].toUpperCase()]) { if (h[1].toUpperCase() === 'OFF' && ty === 'NONE') continue; skipped.push({ line: line.trim(), type: ty }); continue; }
+      const type = T[m[2].toUpperCase()], f = num(m[3]) * (m[4] ? 1000 : 1);
+      let q = m[6] ? num(m[6]) : 0.707;
+      if (type === 'highpass' || type === 'lowpass') q = 20 * Math.log10(q);
+      filters.push({ on: m[1].toUpperCase() === 'ON', type, f, g: m[5] ? num(m[5]) : 0, q });
+    }
+    return { filters, preamp, skipped };
+  }
+
   /* --- EQ a terzi d'ottava calcolata con il rumore rosa (RTA): una campana per banda, sopra ai filtri del canale --- */
   function geqFilters(c) { return c && c.geq ? c.geq.b.filter(([, g]) => Math.abs(g) >= 0.05).map(([f, g]) => ({ on: true, type: 'peaking', f, g, q: c.geq.q || 3 })) : []; }
   function allPeq(c) { return (c.peq || []).concat(geqFilters(c)); }
@@ -164,7 +184,7 @@
       Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
-  /* --- bassi per canale (come Dirac ART) ---
+  /* --- bassi per canale ---
      Ogni canale porta i suoi bassi (sotto l'incrocio) non solo al sub ma a tutte le casse scelte, ciascuna con un suo filtro:
      i filtri sono calcolati sulle misure di tutti i punti perché ogni canale arrivi uguale in tutti i posti, con meno rimbombo.
      Si lavora a frequenza ridotta (48 kHz / 32 = 1500 Hz): filtri lunghi ma poco calcolo. Il motore di Windows usa ArtProc
@@ -291,7 +311,7 @@
     if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
   }
 
-  const api = { sincResampler, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { parsePEQ, sincResampler, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

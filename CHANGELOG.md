@@ -3,6 +3,33 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.10.0 — 2026-12-16
+- **New look**: calibration steps listed vertically on the left (numbered, ticks on finished steps), logo colours (near-black,
+  blue, yellow) in dark and light themes, rounded buttons, logo and "Created by Alessandro Orlandini and Mauro Ottonello" at the start
+  and in Options. Correction status and a **FIR on/off** button at the bottom left (compare with and without the FIR filters).
+- **New FIR step** between Curve and Save and activate: mixed-phase FIR (recommended, preselected), minimum-phase FIR, parametric EQ
+  only, linear-phase FIR (amplitude only, new: symmetric FIR, constant delay of 4096 samples). Delays shown on the page are computed
+  from the sample rate of the measurements. After "Save and activate" the correction turns on by itself (DSP on, FIR on, engine started
+  if ready) with a large confirmation, or a clear "not active" box with a start button.
+- **Multi-point averaging**: per frequency RoomCurve measures how much the points disagree (standard deviation in dB) and pulls the
+  average towards the target where a deviation is small compared with that spread: deviations common to all points are corrected,
+  position-dependent peaks and dips much less. Synthetic test: common 45 Hz peak −8.0 → −8.0 dB, position-dependent 110 Hz feature
+  −2.4 → 0.0 dB; 9-point example data: 12% less correction with the same error from the target at the 9 points.
+- System: speaker types on-wall/in-wall, soundbar, cinema speakers behind the screen; furnishing heavily furnished with bookcases,
+  open to another room; both lists open upwards.
+- Microphone: virtual inputs (VB-CABLE, stereo mix) listed last and marked "not a real microphone"; calibration file name with a green
+  tick; warning without a calibration file.
+- Levels: "Levels OK" / "Turn up the amplifier volume" result, note that the correction is off during the test, larger test-signal value.
+- Position and Measure: "Only 3 points, quick"; next microphone position in centimetres from point 1; "✓ Point done" after each point;
+  larger Measure button.
+- Curve: explanation of the pink zone and red handles, larger legend, separate "Listen before" / "Listen after" buttons, "higher is
+  better" under the room score, low reliability of the room curve explained.
+- Save and activate: slots can be named before saving, levels/delays table one row per speaker with aligned columns.
+- Export: FIRs ready at 44.1, 48, 88.2, 96, 176.4 and 192 kHz (one folder per rate, per channel and multichannel), README updated.
+- DSP page: import of PEQ .txt files in REW, Topping and AutoEq format (Preamp, PK, LSC, HSC, HP, LP, OFF filters), channel chosen in a
+  dialog, unsupported types reported.
+- Manuals (IT/EN) and translations (EN/DE) updated.
+
 ## 3.9.9 — 2026-12-15
 - **📐 Curve calculated for your room** (Curve page, new button): RoomCurve measures the reverberation time (RT60) per octave from the
   measurements (ISO 3382 method: Schroeder backward integration, Lundeby noise handling, T20/T30, time-reversed octave filters so that very

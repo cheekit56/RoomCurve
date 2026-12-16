@@ -449,34 +449,34 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('5w) Procedura guidata: 7 passi, Avanti, Avanzate, nessun IA, Ricomincia da capo');
+  console.log('5w) Procedura guidata: 8 passi (con FIR), passi in verticale a sinistra, Avanti, Avanzate, nessun IA, Ricomincia da capo');
   {
     const { pg, errs } = await open('it', true);
     await pg.setViewportSize({ width: 1280, height: 800 });
     const r = await pg.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
       location.hash = '#calibrazione'; await w(900);
-      out.bar = [...document.querySelectorAll('.wzbar button span')].map(e => e.textContent);
+      out.bar = [...document.querySelectorAll('.shsteps button span')].map(e => e.textContent);
       out.wzon = document.body.classList.contains('wzon');
       out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.side.shell #shNav') && location.hash === '#calibrazione';
       const seen = [];
-      for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.wzbar .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
-        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
+      for (let i = 0; i < 7; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.shsteps .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
+        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','fir','esp'][i + 1]); } else nx.click(); await w(500); }
       out.seen = seen;
       window.__calGo('mis'); await w(400); out.misBlocked = document.querySelector('.wznext').disabled;
       out.timer = !!document.querySelector('[data-v="wtimer"]');
       document.querySelector('[data-c="mccen"]').click(); await w(300); const mb = document.querySelector('#mcBox');
       out.mc = !!mb && !mb.hidden && !!mb.querySelector('#mcMeter') && !!mb.querySelector('[data-mc="go"]');
       mb.querySelector('[data-mc="close"]').click(); await w(150); out.mcClosed = mb.hidden;
-      document.querySelector('[data-c="classic"]').click(); await w(400); out.classic = !!document.querySelector('[data-c="wizard"]') && !document.querySelector('.wzbar');
-      document.querySelector('[data-c="wizard"]').click(); await w(400); out.back = !!document.querySelector('.wzbar');
+      document.querySelector('[data-c="classic"]').click(); await w(400); out.classic = !!document.querySelector('[data-c="wizard"]') && !document.querySelector('.shsteps ol');
+      document.querySelector('[data-c="wizard"]').click(); await w(400); out.back = !!document.querySelector('.shsteps ol');
       location.hash = '#impostazioni'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
       out.noAI = !document.querySelector('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText);
       location.hash = '#impostazioni'; await w(300); out.reset = !!document.querySelector('[data-a="cfg-reset"]');
       out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText);
       return out;
     });
-    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: barra dei 7 passi (' + r.bar.join(', ') + ')');
+    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|FIR|Salva e attiva' && r.wzon, 'procedura guidata: 8 passi in verticale a sinistra (' + r.bar.join(', ') + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
     ok(r.shell, 'all\'avvio si apre la procedura guidata a tutto schermo con il pannello a sinistra');
     ok(r.mc && r.mcClosed, 'Misura: «Centra il microfono» apre e chiude il pannello');
@@ -495,7 +495,9 @@ function serve(meas) {
     await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
     await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'peq'; c.room = {}; window.__calGo('imp'); });
     await pg.waitForTimeout(1500);
-    ok(await pg.locator('[data-v="roomdist"]').count() === 1 && await pg.locator('select[data-v="roomspk"]').count() === 1 && await pg.locator('select[data-v="roomfurn"]').count() === 1, 'Impianto: dati della stanza facoltativi (dimensioni, distanza, casse, arredamento)');
+    ok(await pg.locator('[data-v="roomdist"]').count() === 1 && await pg.locator('[data-c="ddpick"][data-k="roomspk"]').count() === 9 && await pg.locator('[data-c="ddpick"][data-k="roomfurn"]').count() === 6, 'Impianto: dati della stanza facoltativi (dimensioni, distanza, 8 tipi di casse e 5 arredamenti, più «Non so»)');
+    { const up = await pg.evaluate(() => { const b = document.querySelector('[data-c="ddopen"]'); b.click(); const l = b.parentElement.querySelector('.ddl'), r1 = l.getBoundingClientRect(), r0 = b.getBoundingClientRect(); const o = r1.bottom <= r0.top + 1 && getComputedStyle(l).display !== 'none'; document.body.click(); return o; });
+      ok(up, 'Impianto: le tendine si aprono verso l\'alto'); }
     await pg.evaluate(() => window.__calGo('fil')); await pg.waitForTimeout(5000);
     const before = await pg.evaluate(() => JSON.stringify(window.__app.D.calib.groups.fr.pts));
     await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(2500);

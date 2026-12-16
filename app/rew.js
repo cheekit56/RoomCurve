@@ -218,6 +218,8 @@
     if (!done.length) throw new Error('none');
     return { text: /\n/.test(text.trim()) ? JSON.stringify(o, null, 2) : JSON.stringify(o), channels: done };
   }
+  const FIR_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
+  const rateName = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + ' kHz';
   async function exportFilters(R, info) {
     const fs = R.fs, ks = Object.keys(R.ch).map(Number).sort((a, b) => a - b), files = [], date = new Date().toLocaleString();
     const peqOf = k => info.mode === 'peq' ? R.ch[k].peq : info.peqAlt(k);
@@ -225,6 +227,13 @@
     for (const k of ks) { firs[k] = fullFir(R.ch[k], fs, info.mode); files.push({ name: `FIR/${LBL[k]}.wav`, b64: abToB64(wavEncode([firs[k]], fs)) }); }
     const n = Math.max(...ks.map(k => firs[k].length)), order = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => ks.includes(k));
     files.push({ name: 'FIR/RoomCurve-multicanale-multichannel.wav', b64: abToB64(wavEncode(order.map(k => { const a = new Float32Array(n); a.set(firs[k]); return a; }), fs)) });
+    // FIR pronti per ogni frequenza di campionamento, ricampionati come fa il motore dal vivo (stessa qualità): una cartella per frequenza
+    for (const rate of FIR_RATES) {
+      const dir = `FIR per frequenza - by sample rate/${rateName(rate)}`, rs = {};
+      for (const k of ks) { rs[k] = rate === fs ? firs[k] : resampleFir(firs[k], fs, rate); files.push({ name: `${dir}/${LBL[k]}_${rate}.wav`, b64: abToB64(wavEncode([rs[k]], rate)) }); }
+      const m = Math.max(...ks.map(k => rs[k].length));
+      files.push({ name: `${dir}/RoomCurve-multicanale-multichannel_${rate}.wav`, b64: abToB64(wavEncode(order.map(k => { const a = new Float32Array(m); a.set(rs[k]); return a; }), rate)) });
+    }
     // Equalizer APO
     let apo = `# RoomCurve - Equalizer APO (${date})\n# Convoluzione con i FIR completi (livello, ritardo e polarità già dentro) / full FIR convolution (level, delay, polarity included)\n# Frequenza di campionamento dei FIR / FIR sample rate: ${fs} Hz\n`;
     for (const k of ks) apo += `\nChannel: ${APO[k]}\nConvolution: FIR\\${LBL[k]}.wav\n`;
@@ -265,6 +274,9 @@ ITALIANO
 FIR\\*.wav            Un FIR per canale, già con livello, ritardo e polarità (${fs} Hz, float 32 bit).
                       Per JRiver, Roon, HQPlayer, Equalizer APO, CamillaDSP e altri programmi di convoluzione.
 FIR\\RoomCurve-multicanale-multichannel.wav  Gli stessi FIR in un solo file multicanale.
+FIR per frequenza - by sample rate\\  Gli stessi FIR pronti a 44,1, 48, 88,2, 96, 176,4 e 192 kHz, una cartella per frequenza
+                      (un file per canale e uno multicanale). Usa la cartella con la frequenza a cui lavora il tuo convolutore:
+                      i file sono già ricampionati con la stessa qualità che RoomCurve usa dal vivo.
 EqualizerAPO-FIR.txt  Copia questa cartella nella cartella config di Equalizer APO e aggiungi a config.txt:
                       Include: <nome cartella>\\EqualizerAPO-FIR.txt
 EqualizerAPO-PEQ.txt  Solo filtri parametrici, livelli e ritardi (per chi non vuole la convoluzione).
@@ -278,12 +290,15 @@ Curva obiettivo - Target curve.txt  La curva obiettivo usata (0 dB a 1 kHz), nel
 Livelli e ritardi     Tabella da copiare a mano su processori o amplificatori.
 Nota: ${info.mode === 'peq' ? 'la calibrazione è in modo PEQ: i FIR sono la risposta degli stessi filtri.' : 'la calibrazione è in modo FIR: i file PEQ sono una versione approssimata con filtri parametrici.'}
 La gestione dei bassi (incrocio verso il sub) NON è dentro i FIR: impostala nel tuo processore o programma.
-I FIR sono a ${fs} Hz: se il tuo programma lavora a un'altra frequenza, lascia che li ricampioni o rifai la calibrazione a quella frequenza.
+I FIR nella cartella FIR sono a ${fs} Hz (frequenza della calibrazione); per le altre frequenze usa la cartella «FIR per frequenza». Roon e miniDSP restano come sopra.
 
 ENGLISH
 FIR\\*.wav            One FIR per channel, level, delay and polarity included (${fs} Hz, 32-bit float).
                       For JRiver, Roon, HQPlayer, Equalizer APO, CamillaDSP and other convolution programs.
 FIR\\RoomCurve-multicanale-multichannel.wav  The same FIRs in one multichannel file.
+FIR per frequenza - by sample rate\\  The same FIRs ready at 44.1, 48, 88.2, 96, 176.4 and 192 kHz, one folder per rate
+                      (one file per channel and one multichannel file). Use the folder that matches your convolver's rate:
+                      they are already resampled with the same quality RoomCurve uses live.
 EqualizerAPO-FIR.txt  Copy this folder into Equalizer APO's config folder and add to config.txt:
                       Include: <folder name>\\EqualizerAPO-FIR.txt
 EqualizerAPO-PEQ.txt  Parametric filters, levels and delays only (no convolution).
@@ -297,7 +312,7 @@ Curva obiettivo - Target curve.txt  The target curve used (0 dB at 1 kHz), in th
 Levels and delays     Table to copy by hand into processors or AVRs.
 Note: ${info.mode === 'peq' ? 'the calibration is in PEQ mode: the FIRs are the response of the same filters.' : 'the calibration is in FIR mode: the PEQ files are an approximate parametric version.'}
 Bass management (crossover to the sub) is NOT inside the FIRs: set it in your processor or program.
-The FIRs are at ${fs} Hz: if your program runs at another rate, let it resample them or calibrate again at that rate.
+The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates use the "FIR per frequenza - by sample rate" folder. Roon and miniDSP stay as above.
 `;
   }
   async function exportSigmaStudio(R, info) {

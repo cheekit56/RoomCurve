@@ -59,7 +59,7 @@
       }
       // 3) gestione dei bassi: ogni canale manda una copia filtrata al sub
       const ch = k => (cfg.Ch || [])[k] || {};
-      // bassi per canale (come Dirac ART): ogni canale porta i suoi bassi a più casse, un FIR per ogni coppia canale -> cassa
+      // bassi per canale: ogni canale porta i suoi bassi a più casse, un FIR per ogni coppia canale -> cassa
       const art = cfg.BmOn && cfg.Art && cfg.Art.Taps && o.artFirPath ? cfg.Art : null, pairs = [];
       if (art) art.Taps.forEach((row, j) => (row || []).forEach((t, s) => { if (t && t.length && o.artFirPath(j, s)) pairs.push({ j, s }); }));
       if (art && pairs.length) {

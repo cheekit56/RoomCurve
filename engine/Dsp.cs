@@ -311,7 +311,7 @@ public sealed class GraphConfig
     public int[][] SubOut { get; set; }                  // [canale della scheda, canale interno 8..12]: dove escono i sub in più
     public ArtConfig Art { get; set; }                   // bassi per canale (null = gestione dei bassi di sempre)
 }
-// Bassi per canale (come Dirac ART): i bassi di ogni canale (già nel passa-basso dell'incrocio) escono da più casse, ognuna con il
+// Bassi per canale: i bassi di ogni canale (già nel passa-basso dell'incrocio) escono da più casse, ognuna con il
 // suo filtro, calcolato in RoomCurve sulle misure di tutti i punti. Si lavora a fs/Dec (1500 Hz a 48 kHz): si scende di frequenza
 // con un passa-basso a fase lineare, si applicano i filtri, si risale con lo stesso passa-basso. Latenza fissa La-1 campioni più
 // quella dentro ai filtri; il resto dell'audio è già ritardato della stessa quantità (in RoomCurve, nei ritardi dei canali).

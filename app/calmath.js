@@ -143,12 +143,17 @@
     mon: { di: [0.5, 2, 3.5, 5, 6, 7, 8, 9] },                 // monitor da studio o coassiale
     dip: { di: [3, 4.5, 4.8, 4.8, 5, 5.5, 6, 7] },             // dipolo o pannello
     omni: { di: [0.3, 0.5, 0.8, 1, 1.5, 2, 3, 4] },            // omnidirezionale
+    wall: { di: [3, 3.5, 4, 4.5, 5.5, 6.5, 7.5, 8.5] },        // a parete o da incasso: la parete raddoppia l'emissione verso la stanza (+3 dB)
+    bar: { di: [1, 2, 3, 4.5, 5.5, 6.5, 7.5, 8.5] },            // soundbar: altoparlanti piccoli in fila, più direttiva in orizzontale
+    screen: { di: [1, 2.5, 5, 7, 8.5, 9.5, 10, 10.5] },         // casse cinema dietro lo schermo: trombe a direttività costante
   };
   // tempo di riverbero tipico per arredamento, alle frequenze di RT_BANDS (riserva quando la misura non basta)
   const FURN = {
     bare: [0.9, 0.8, 0.75, 0.7, 0.65, 0.6, 0.5],
     furn: [0.6, 0.5, 0.45, 0.42, 0.4, 0.38, 0.33],
     treat: [0.4, 0.32, 0.28, 0.25, 0.23, 0.22, 0.2],
+    lib: [0.5, 0.42, 0.37, 0.34, 0.32, 0.3, 0.27],            // molto arredata, con librerie piene (assorbono e diffondono)
+    open: [0.7, 0.6, 0.52, 0.48, 0.45, 0.42, 0.36],           // aperta su un altro ambiente: l'apertura lascia uscire il suono, ma l'altro ambiente lo rimanda
   };
   const ROOM_DEF = { V: 50, r: 2.8 };   // soggiorno tipico (circa 5 × 4 × 2,5 m), ascolto a 2,8 m
   const logInterp = (fx, ys, f) => interpLog(fx.map((x, i) => [x, ys[i]]), f);
@@ -314,6 +319,26 @@
     if (!list.length) return [];
     return GRID.map((f, i) => { let s = 0, t = 0; const mb = mainBoostAt(f); list.forEach((m, k) => { const q = (w[k] ?? 1) * (k === main ? mb : 1); s += q * Math.pow(10, m[i] / 10); t += q; }); return 10 * Math.log10(s / t); });
   }
+  /* ---------- più punti: correggere ciò che resta uguale ----------
+     La media di energia dei punti segue anche picchi e buchi che ci sono solo in qualche punto (cambiano di 20-30 cm).
+     Per ogni frequenza si guarda quanto le curve dei punti si scostano tra loro (deviazione standard in dB, dopo aver
+     pareggiato il livello di ogni punto tra 500 Hz e 2 kHz): uno scarto dall'obiettivo grande rispetto a σ è comune a tutti i punti
+     e si corregge quasi tutto; uno scarto piccolo rispetto a σ cambia da punto a punto e si corregge poco. Con meno di 3 punti
+     non cambia nulla. */
+  function consistentAvg(list, w, main = 0) {
+    const avg = averageW(list, w, main), one = GRID.map(() => 1);
+    if (list.length < 3) return { avg, sigma: GRID.map(() => 0), weight: one };
+    const sm = list.map(m => { const x = smooth(m, 6), ref = bandMean(x, 500, 2000); return x.map(v => v - ref); });
+    const sigma = GRID.map((_, i) => { const v = sm.map(m => m[i]), mu = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - mu) * (b - mu), 0) / (v.length - 1)); });
+    const sg = smooth(sigma, 3), weight = sg.map(x => 1 / (1 + (x / 3) * (x / 3)));
+    return { avg, sigma: sg, weight };
+  }
+  // la media che va al calcolo dei filtri: dove i punti non sono d'accordo si avvicina all'obiettivo (target già allineato in livello),
+  // quindi lì si corregge meno; dove sono uguali resta la media e si corregge tutto
+  // peso = scarto² / (scarto² + σ²): un picco di 8 dB presente in tutti i punti con σ 3 dB resta all'88%, uno scarto di 2 dB
+  // con σ 6 dB (diverso in ogni punto) scende al 10%
+  function towardTarget(avg, target, sigma) { return avg.map((v, i) => { const d = v - target[i], s = sigma ? sigma[i] : 0; return target[i] + d * (d * d / (d * d + s * s + 1e-9)); }); }
+
   /* finestra che si accorcia salendo in frequenza (FDW): 300 ms fino a 200 Hz (si vedono i modi della stanza), poi sempre meno
      fino a 8 cicli da 3 kHz in su (minimo 2 ms): in alto conta il suono diretto della cassa, non le riflessioni tardive.
      Restituisce la differenza da sommare alla risposta a finestra lunga: l'equilibrio generale (media su un'ottava) resta quello
@@ -508,6 +533,25 @@
     return { fir: h, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
   }
 
+  /* ---------- FIR a fase lineare («solo ampiezza»): stessa correzione d'ampiezza, fase non toccata ----------
+     modulo dalla correzione in dB sulla griglia, fase zero, poi spostato a metà lunghezza e finestrato (Blackman):
+     ritardo costante = taps/2 campioni, uguale su tutte le frequenze e su tutti i canali */
+  function linearFir(corrDb, fs, taps) {
+    taps = taps || 8192; const N = pow2(taps), re = new Float64Array(N), im = new Float64Array(N), pts = GRID.map((g, i) => [g, corrDb[i] || 0]);
+    for (let k = 0; k <= N / 2; k++) {
+      const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N)), a = Math.pow(10, interpLog(pts, f) / 20);
+      re[k] = a; if (k > 0 && k < N / 2) re[N - k] = a;
+    }
+    fft(re, im, true);
+    const h = new Float32Array(taps), c = taps / 2;
+    for (let n = 0; n < taps; n++) {
+      const src = ((n - c) % N + N) % N, x = n / (taps - 1);
+      const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * x) + 0.08 * Math.cos(4 * Math.PI * x);
+      h[n] = re[src] * w;
+    }
+    return h;
+  }
+
   /* ---------- allineamento subwoofer / principali al crossover ---------- */
   function lr4H(type, fc, f, fs) {
     const c = DSP.biquadCoefs(type, fc, DSP.BW_DB, 0, fs);
@@ -578,7 +622,7 @@
     return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd, alt: bestRaw !== best ? { delayMs: bestRaw.d, invert: bestRaw.inv, lossDb: Math.round((top - best.s) * 100) / 100 } : null };
   }
 
-  /* ---------- bassi attivi e più subwoofer (idea simile a Dirac ART e ai programmi multi-sub) ----------
+  /* ---------- bassi attivi e più subwoofer ----------
      L'uscita del sub principale (già corretta) esce anche da altre sorgenti: sub in più e, se scelto, altre casse
      (con un passa-alto di protezione). Per ognuna si cercano livello, ritardo e polarità che rendono i bassi
      uguali tra i posti, senza buchi, e con un rimbombo più corto (decadimento misurato sulle risposte all'impulso).
@@ -1137,7 +1181,7 @@
   }
   // risonanze assiali teoriche di una stanza rettangolare (f = c / 2L · n)
   function roomModes(L, W, H, fmax) { const c = 343, out = []; [['lunghezza', L], ['larghezza', W], ['altezza', H]].forEach(([nm, d]) => { if (!(d > 0)) return; for (let n = 1; n < 6; n++) { const fr = c / (2 * d) * n; if (fr <= (fmax || 200)) out.push({ f: Math.round(fr * 10) / 10, dim: nm, n }); } }); return out.sort((a, b) => a.f - b.f); }
-  /* ---------- bassi per canale (come Dirac ART) ----------
+  /* ---------- bassi per canale ----------
      Per ogni canale j (frontali, surround, LFE) si cercano i filtri G[j][s] con cui le casse s (sub, sub in più e, se scelte,
      le altre casse) riproducono i bassi di j. Per ogni frequenza sotto ~2,5x l'incrocio: minimi quadrati su tutti i punti
      misurati, verso una risposta obiettivo uguale in ogni posto (stesso livello e stesso tempo d'arrivo del canale), con una
@@ -1255,7 +1299,7 @@
     return out;
   }
 
-  const api = { RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

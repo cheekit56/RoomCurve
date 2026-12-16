@@ -801,3 +801,43 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/GONE=\{xs:/.test(UI) && /o\.base='home'/.test(UI), 'chi usava una curva tolta passa a «Cinema in casa» (i punti modificati a mano restano)');
   ok(/kGain<3\)try\{rt=CAL\.rtPack\(CAL\.rt60\(/.test(UI), 'le misure nuove salvano l\'RT60 calcolato sulla risposta intera');
 }
+{
+  console.log('3.10: FIR solo ampiezza, più punti, import PEQ, nuove casse e arredamento');
+  const C3 = require('../app/calmath.js'), D3 = require('../app/dsp.js'), G = C3.GRID, fs = 48000;
+  const corr = G.map(f => f > 100 && f < 200 ? -6 : 0), h = C3.linearFir(corr, fs, 8192);
+  let pk = 0, pi = 0; h.forEach((v, i) => { if (Math.abs(v) > pk) { pk = Math.abs(v); pi = i; } });
+  const H = f => { let a = 0, b = 0; const w = 2 * Math.PI * f / fs; for (let n = 0; n < h.length; n++) { a += h[n] * Math.cos(w * n); b -= h[n] * Math.sin(w * n); } return [20 * Math.log10(Math.hypot(a, b)), Math.atan2(b, a)]; };
+  let sym = 0; for (let n = 1; n < 4000; n++) sym = Math.max(sym, Math.abs(h[4096 + n] - h[4096 - n]));
+  ok(pi === 4096 && sym < 1e-6, 'FIR «solo ampiezza»: simmetrico, picco a metà (fase lineare, ritardo costante 4096 campioni = 85 ms a 48 kHz)');
+  ok(Math.abs(H(140)[0] + 6) < 0.3 && Math.abs(H(1000)[0]) < 0.2 && Math.abs(H(50)[0]) < 0.3, 'FIR «solo ampiezza»: stessa correzione d\'ampiezza (−6 dB a 140 Hz, 0 dB a 1 kHz)');
+  // più punti
+  let sd = 3; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; };
+  const bump = (f, f0, g, q) => g / (1 + Math.pow(Math.log2(f / f0) * q, 2)), at = f => G.findIndex(g => g >= f);
+  const opts = { custom: C3.targetPts('flat'), fmin: 20, fmax: 20000, maxBoost: 2, maxCut: 12, fs, taps: 8192, limit: 500 };
+  const pos = []; for (let p = 0; p < 9; p++) { const v = (p % 2 ? 1 : -1) * (4 + 8 * Math.abs(r())); pos.push(G.map(f => bump(f, 45, 8, 3) + bump(f, 110, v, 4) + r() * 0.6)); }
+  const run = L => { const W = L.map((_, i) => i ? 1 : 2), ca = C3.consistentAvg(L, W, 0), T = C3.autoPEQ(ca.avg, { ...opts, maxFilters: 0, limit: 20000, natural: false }).target;
+    return [C3.designFIR(ca.avg, opts).correction, C3.designFIR(L.length >= 3 ? C3.towardTarget(ca.avg, T, ca.sigma) : ca.avg, opts).correction]; };
+  const [o9, n9] = run(pos);
+  ok(Math.abs(n9[at(45)] - o9[at(45)]) < 0.3 && o9[at(45)] < -7, 'più punti: il picco presente in tutti i punti (45 Hz) si corregge come prima');
+  ok(Math.abs(n9[at(110)]) < Math.abs(o9[at(110)]) - 1, `più punti: il picco/buco che cambia da punto a punto (110 Hz) si corregge meno (${o9[at(110)].toFixed(1)} → ${n9[at(110)].toFixed(1)} dB)`);
+  const good = []; for (let p = 0; p < 9; p++) good.push(G.map(() => r() * 0.8));
+  ok(run(good)[1].every(v => Math.abs(v) < 0.5), 'stanza già tarata (curve buone e uguali): correzione quasi nulla');
+  const [o1, n1] = run(pos.slice(0, 1)); ok(o1.every((v, i) => v === n1[i]), 'un punto solo: nessun cambiamento');
+  // import PEQ Topping / AutoEq
+  const txt = 'Preamp: -12,0 dB\nFilter 1: ON HP Fc 37 Hz Q 0.71\nFilter 2: ON HSC Fc 78 Hz Gain 4,5 dB Q 0.70\nFilter 3: ON PK Fc 129 Hz Gain -6.2 dB Q 3.10\nFilter 4: ON PK Fc 392 Hz Gain -3.0 dB Q 2.0\nFilter 5: ON PK Fc 874 Hz Gain 2.0 dB Q 1.5\nFilter 6: ON PK Fc 1350 Hz Gain -2.5 dB Q 2.2\nFilter 7: ON PK Fc 3477 Hz Gain 1.8 dB Q 1.1\nFilter 8: ON PK Fc 9684 Hz Gain -4 dB Q 0.9\nFilter 9: ON LP Fc 18050 Hz Q 0.71\nFilter 10: OFF PK Fc 632 Hz Gain 0 dB Q 1\nFilter 11: ON BP Fc 500 Hz Q 1';
+  const P = D3.parsePEQ(txt);
+  ok(P.preamp === -12 && P.filters.length === 10, 'import PEQ Topping: Preamp −12,0 dB e 10 filtri letti');
+  ok(P.filters[0].type === 'highpass' && P.filters[0].f === 37 && P.filters[1].type === 'highshelf' && P.filters[1].g === 4.5 && P.filters[8].type === 'lowpass' && P.filters[8].f === 18050, 'import PEQ: HP 37 Hz, HSC 78 Hz (virgola come decimale), LP 18050 Hz');
+  ok(P.filters[9].on === false && P.filters[9].f === 632, 'import PEQ: il filtro OFF a 632 Hz arriva spento');
+  ok(P.skipped.length === 1 && P.skipped[0].type === 'BP', 'import PEQ: il tipo non supportato (BP) viene segnalato, non ignorato in silenzio');
+  const REWT = 'Filter Settings file\n\nEqualiser: Generic\nFilter  1: ON  PK       Fc   129.0 Hz  Gain  -3.0 dB  Q  4.000\nFilter  2: ON  LS       Fc    80.0 Hz  Gain   2.0 dB\nFilter  3: ON  HP       Fc    30.0 Hz';
+  const P2 = D3.parsePEQ(REWT); ok(P2.filters.length === 3 && !P2.skipped.length, 'import PEQ: lo stesso lettore legge il .txt che RoomCurve esporta (formato REW)');
+  // nuove casse e arredamento
+  ok(['wall', 'bar', 'screen'].every(k => C3.SPK[k]) && ['lib', 'open'].every(k => C3.FURN[k]), 'nuovi tipi di cassa (parete/incasso, soundbar, cinema) e arredamento (librerie, aperta)');
+  ok(['wall', 'bar', 'screen'].every(k => C3.roomTarget({ spk: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))) && ['lib', 'open'].every(k => C3.roomTarget({ furn: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))), 'curva per la stanza con i nuovi tipi: sempre valida');
+  const UI3 = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), REW3 = require('fs').readFileSync(require('path').join(__dirname, '../app/rew.js'), 'utf8');
+  ok(/\['fil','Curva'\],\['fir','FIR'\],\['esp','Salva e attiva'\]/.test(UI3), 'passo FIR tra Curva e Salva e attiva');
+  ok(/if\(!c\.firStep\)\{c\.firStep=1;c\.mode='mix'\}/.test(UI3), 'FIR a fase mista già scelta (consigliata)');
+  ok(/D\.dsp\.on=true;D\.dsp\.firOff=false/.test(UI3), 'dopo Salva e attiva la correzione si accende da sola');
+  ok(/FIR_RATES = \[44100, 48000, 88200, 96000, 176400, 192000\]/.test(REW3), 'export FIR pronti a 44,1/48/88,2/96/176,4/192 kHz');
+}

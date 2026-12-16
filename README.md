@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Version 3.9.9 — for everyone**: 📐 **curve calculated for your room** (from the measured reverberation and the room data,
-> with a "Where it comes from" panel; almost flat in treated rooms), cleaner list of target curves, fixed automatic updates. RoomCurve updates itself.
+> 🆕 **Version 3.10.0 — for everyone**: new look with the steps on the left, new FIR step (mixed phase recommended) and correction
+> that starts by itself after saving, multi-point averaging that corrects what stays the same, Topping/AutoEq PEQ import. RoomCurve updates itself.
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
-> *Versione 3.9.9 per tutti: 📐 curva calcolata per la tua stanza (dal riverbero misurato e dai dati della stanza, con il riquadro «Da dove viene»; quasi piatta nelle stanze trattate), elenco delle curve ripulito, aggiornamenti automatici corretti. Si aggiorna da sola.*
+> *Versione 3.10.0 per tutti: nuova grafica con i passi a sinistra, nuovo passo FIR (fase mista consigliata) e correzione che parte da sola dopo il salvataggio, misure in più punti che correggono ciò che resta uguale, import PEQ Topping/AutoEq. Si aggiorna da sola.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -159,7 +159,7 @@ Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). 
 ## License / Licenza
 GPL-3.0-or-later (from version 3.6.2; earlier versions were MIT), see `LICENSE.txt`. Copyright (C) 2026 orlandinialle12 and RoomCurve contributors. You can use, change and share RoomCurve; anyone who distributes a modified version must publish its source code under the same licence. / Puoi usare, modificare e condividere RoomCurve; chi distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Third-party components in `THIRD-PARTY.txt`.
 VB-CABLE is not included: it is a product of VB-Audio Software.
-RoomCurve is not affiliated with Dirac or Dolby.
+RoomCurve is an independent project, not affiliated with any audio company.
 
 ## Code signing
 
