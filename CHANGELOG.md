@@ -3,6 +3,10 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.10.1 — 2026-12-16
+- The no-microphone room planner (floor plan with draggable speakers and seat: delays, estimated levels, crossovers) was reachable only
+  from the Advanced view; the guided steps now show "No microphone?" in the System and Microphone steps. Manuals updated.
+
 ## 3.10.0 — 2026-12-16
 - **New look**: calibration steps listed vertically on the left (numbered, ticks on finished steps), logo colours (near-black,
   blue, yellow) in dark and light themes, rounded buttons, logo and "Created by Alessandro Orlandini and Mauro Ottonello" at the start

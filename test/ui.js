@@ -498,6 +498,11 @@ function serve(meas) {
     ok(await pg.locator('[data-v="roomdist"]').count() === 1 && await pg.locator('[data-c="ddpick"][data-k="roomspk"]').count() === 9 && await pg.locator('[data-c="ddpick"][data-k="roomfurn"]').count() === 6, 'Impianto: dati della stanza facoltativi (dimensioni, distanza, 8 tipi di casse e 5 arredamenti, più «Non so»)');
     { const up = await pg.evaluate(() => { const b = document.querySelector('[data-c="ddopen"]'); b.click(); const l = b.parentElement.querySelector('.ddl'), r1 = l.getBoundingClientRect(), r0 = b.getBoundingClientRect(); const o = r1.bottom <= r0.top + 1 && getComputedStyle(l).display !== 'none'; document.body.click(); return o; });
       ok(up, 'Impianto: le tendine si aprono verso l\'alto'); }
+    ok(await pg.locator('.wznomic[data-s="geo"]').count() === 1, 'procedura guidata, Impianto: c\'è «Non hai il microfono?» per la pianta della stanza');
+    await pg.evaluate(() => document.querySelector('.wznomic[data-s="geo"]').click()); await pg.waitForTimeout(1500);
+    ok(await pg.evaluate(() => window.__app.D.calib.step === 'geo' && !!document.querySelector('.geohead')), '«Non hai il microfono?» apre la pianta con casse trascinabili');
+    await pg.evaluate(() => document.querySelector('.geohead [data-s="imp"]').click()); await pg.waitForTimeout(1200);
+    ok(await pg.evaluate(() => window.__app.D.calib.step === 'imp' && !!document.querySelector('.shsteps ol')), 'dalla pianta si torna alla procedura guidata');
     await pg.evaluate(() => window.__calGo('fil')); await pg.waitForTimeout(5000);
     const before = await pg.evaluate(() => JSON.stringify(window.__app.D.calib.groups.fr.pts));
     await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(2500);

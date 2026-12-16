@@ -833,7 +833,7 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
  const card=d=>`<button class="wzcard${d.id===D.eng.out?' sel':''}" data-c="wout" data-id="${esc(d.id)}"><svg viewBox="0 0 48 48" class="wzi" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="30" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="15" r="3.5" fill="currentColor"/></svg><b>${esc(d.name||'Scheda audio')}</b><small>${d.ch||'?'} canali · ${d.rate?(d.rate/1000)+' kHz':'—'}</small></button>`;
  const hasCable=((A.E&&A.E.devs)||[]).some(d=>/CABLE/i.test(d.name||''));
  const lay=A.chList(),hasSub=lay.includes(3),sn=(C().subs||{}).n||1;
- return`<div class="wzwrap"><div class="rcsign sm"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini e Mauro Ottonello</span></div></div><h2>Uscita audio</h2>
+ return`<div class="wzwrap"><div class="rcsign sm"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini e Mauro Ottonello</span></div></div>${noMicCard()}<h2>Uscita audio</h2>
   ${cam?`<p class="wzline">Su Mac e Linux la scheda si sceglie nella pagina Correzione. <button class="sm" data-a="dev-ref">Aggiorna</button></p>`
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Cerco le schede audio… Se non compaiono, premi <button class="sm" data-a="dev-ref">Aggiorna</button></p>`}
   ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-a="vbcable">Installa VB-CABLE</button></p>':''}
@@ -851,6 +851,8 @@ function ddUp(k,lab,opts,v){return`<div class="dim ddup"><span>${lab}</span><div
 
 // ingressi che non sono microfoni (scheda virtuale, missaggio stereo): in fondo e segnati
 const isFakeMic=l=>/CABLE|VB-Audio|Voicemeeter|Virtual|Stereo Mix|Missaggio stereo|Stereomix/i.test(l||'');
+// strada senza microfono: pianta della stanza con casse e posto trascinabili (ritardi, livelli stimati, incroci)
+function noMicCard(){return`<button class="wznomic" data-c="step" data-s="geo"><b>🎤✕ Non hai il microfono?</b><span>Disegna la stanza e sposta le casse sulla pianta: RoomCurve calcola ritardi, livelli stimati e incroci. Niente equalizzazione: per quella serve il microfono.</span></button>`}
 async function wMic(){const c=C(),devs0=await micDevices(),m=c.mics[0]||{},devs=[...devs0.filter(d=>!isFakeMic(d.label)),...devs0.filter(d=>isFakeMic(d.label))];
  const card=d=>{const fk=isFakeMic(d.label);return`<button class="wzcard${d.deviceId===m.deviceId?' sel':''}${fk?' fake':''}" data-c="wmic" data-id="${esc(d.deviceId)}" data-l="${esc(d.label||'Microfono')}"><span class="wzmic">${window.RCArt.mic(m.orient)}</span><b>${esc(d.label||'Microfono')}</b><small>${fk?'<span class="bad">non è un microfono vero</span>':d.deviceId===m.deviceId?(m.pts?'calibrazione: '+esc(m.file||'caricata'):'nessuna calibrazione'):'tocca per sceglierlo'}</small></button>`};
  const umik=/umik/i.test(m.label||'');
@@ -858,6 +860,7 @@ async function wMic(){const c=C(),devs0=await micDevices(),m=c.mics[0]||{},devs=
   ${m.deviceId?`<div class="wzbox"><div class="wzrow"><button class="${m.pts?'':'pri'}" data-c="calfile" data-i="0">${m.pts?'✓ '+esc(m.file||'File di calibrazione')+' · cambia':'Carica il file di calibrazione'}</button>
    <div class="wzseg sm2"><button data-c="worient" data-v="90" class="${m.orient!=='0'?'act':''}">90° verso il soffitto</button><button data-c="worient" data-v="0" class="${m.orient==='0'?'act':''}">0° verso le casse</button></div></div>
    ${umik&&!m.pts?'<p class="wzline">Per l\'UMIK-1 usa il file che finisce con <b>_90deg</b>.</p>':''}
+   ${noMicCard()}
    ${m.pts?`<p class="wzline good">✓ File di calibrazione caricato: <b>${esc(m.file||'file')}</b></p>`:'<p class="wzline bad">Senza file di calibrazione la correzione è affidabile solo nei bassi.</p>'}
    ${isFakeMic(m.label)?'<p class="wzline bad">Hai scelto un ingresso che non è un microfono vero (scheda virtuale o missaggio stereo): scegli il microfono di misura.</p>':''}
    <div class="wzmeter" title="Parla o batti le mani: la barra si deve muovere."><span>Livello</span><div class="mbar big"><i data-mm="0"></i><s></s></div><b class="tc" data-ml="0">—</b></div></div>`:''}</div>`}
