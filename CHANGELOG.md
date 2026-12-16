@@ -3,6 +3,28 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.11.0 — 2026-12-16
+- **Microphone question** in the System step: "Do you have a measurement microphone?" Yes / No; No opens the room floor plan
+  (delays, estimated levels, crossovers, no EQ). (Includes 3.10.1, never published: "No microphone?" also in the Microphone step.)
+- **Limiter off by default**, also in new calibrations and (one-time migration) in slots already saved; the automatic headroom keeps
+  protecting from clipping. Simple explanation on the DSP page.
+- DSP: "Use only the parametric EQ" removed; a badge shows which calibration correction is active (go back to the FIR step to change it).
+- Save and activate: only one "Listen without correction" (left column); slot name shown in full (wraps) and clearly renamable.
+- System: virtual outputs (CABLE, VB-Audio, Voicemeeter) hidden or marked "not the real output".
+- Measure: the chosen point keeps its number visible, plus the green tick when measured.
+- "Pink noise" no longer marked experimental (the sweep stays the default).
+- Speed: the mixed-phase FIR design used two O(n²) 1/6-octave averages; now prefix sums (same result, ~3.3 s → 0.33 s per channel).
+  App start with 9 measured points: 19 s → 3 s.
+- No truncated texts: notes no longer clamped, long values wrap, the full text of a select that doesn't fit is shown below it.
+- Listening: the output shows the real card in use; the delay is explained in parts (audio path + FIR filter + bass); clock drift now
+  shows only the slow clock difference (ppm) with a plain explanation (≤200 normal, ≤1000 handled, above: check the rates).
+- Analyzer: "No signal…" message on the graph when nothing arrives from the microphone.
+- Export: optional short minimum-phase FIRs with a chosen number of taps (4096/2048/1024/1023/512), one per channel, with a README
+  (levels and delays to set by hand). REW .mdat is not read (proprietary format): use WAV export or the REW API.
+- Audyssey (.ady, on trial): shorter guide; verified it writes only the target curve into a copy and asks for a backup first.
+- Raspberry Pi / CamillaDSP: safe path explained in the program, the export README and the manuals.
+- Translations (EN/DE) and IT/EN manuals updated.
+
 ## 3.10.1 — 2026-12-16
 - The no-microphone room planner (floor plan with draggable speakers and seat: delays, estimated levels, crossovers) was reachable only
   from the Advanced view; the guided steps now show "No microphone?" in the System and Microphone steps. Manuals updated.

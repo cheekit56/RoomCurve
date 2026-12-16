@@ -220,6 +220,29 @@
   }
   const FIR_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
   const rateName = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + ' kHz';
+  function shortReadme(R, ks, taps, fs) {
+    const ms = (taps / fs * 1000).toFixed(1), fmin = Math.round(fs / taps * 3);
+    return `RoomCurve · FIR corti a ${taps} taps (${fs} Hz) / short FIRs at ${taps} taps (${fs} Hz)
+
+ITALIANO
+Un file per canale, a fase minima, con la stessa correzione d'ampiezza della calibrazione e il livello del canale già dentro.
+I ritardi NON sono dentro: impostali nel processore (sotto). Con ${taps} taps il filtro dura ${ms} ms: la correzione resta
+precisa sopra circa ${fmin} Hz, sotto diventa più larga (picchi stretti dei bassi corretti solo in parte). Più taps = bassi più precisi,
+ma più calcolo per il processore. La correzione di fase della fase mista non entra in un FIR così corto.
+Per correggere i singoli driver di una cassa attiva: misura ogni driver come un canale a sé (un'uscita del processore per driver)
+e usa il file di quel canale.
+
+ENGLISH
+One file per channel, minimum phase, with the same amplitude correction as the calibration and the channel level included.
+Delays are NOT included: set them in your processor (below). At ${taps} taps the filter lasts ${ms} ms: the correction stays
+accurate above about ${fmin} Hz, below it gets broader (narrow bass peaks only partly corrected). More taps = more accurate bass,
+but more processing. The phase correction of the mixed-phase mode does not fit in such a short FIR.
+To correct the single drivers of an active speaker: measure each driver as its own channel (one processor output per driver)
+and use that channel's file.
+
+${ks.map(k => `${LBL[k]}: livello / level ${(R.ch[k].trim || 0).toFixed(1)} dB · ritardo / delay ${(R.ch[k].delay || 0).toFixed(2)} ms`).join('\n')}
+`;
+  }
   async function exportFilters(R, info) {
     const fs = R.fs, ks = Object.keys(R.ch).map(Number).sort((a, b) => a - b), files = [], date = new Date().toLocaleString();
     const peqOf = k => info.mode === 'peq' ? R.ch[k].peq : info.peqAlt(k);
@@ -227,6 +250,13 @@
     for (const k of ks) { firs[k] = fullFir(R.ch[k], fs, info.mode); files.push({ name: `FIR/${LBL[k]}.wav`, b64: abToB64(wavEncode([firs[k]], fs)) }); }
     const n = Math.max(...ks.map(k => firs[k].length)), order = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => ks.includes(k));
     files.push({ name: 'FIR/RoomCurve-multicanale-multichannel.wav', b64: abToB64(wavEncode(order.map(k => { const a = new Float32Array(n); a.set(firs[k]); return a; }), fs)) });
+    // FIR corti con i taps scelti (processori poco potenti): fase minima, stessa correzione d'ampiezza; livelli e ritardi a parte (LEGGIMI)
+    if (info.taps && ks.some(k => R.ch[k].corr)) {
+      const dir = `FIR corti - short/${info.taps} taps`;
+      for (const k of ks) { const r = R.ch[k]; if (!r.corr) continue; const h = CAL.shortFir(r.corr, fs, info.taps), g = Math.pow(10, (r.trim || 0) / 20) * (r.inv ? -1 : 1); for (let i = 0; i < h.length; i++) h[i] *= g;
+        files.push({ name: `${dir}/${LBL[k]}_${info.taps}taps_${fs}.wav`, b64: abToB64(wavEncode([h], fs)) }); }
+      files.push({ name: `${dir}/LEGGIMI - README.txt`, b64: abToB64(new TextEncoder().encode(shortReadme(R, ks, info.taps, fs)).buffer) });
+    }
     // FIR pronti per ogni frequenza di campionamento, ricampionati come fa il motore dal vivo (stessa qualità): una cartella per frequenza
     for (const rate of FIR_RATES) {
       const dir = `FIR per frequenza - by sample rate/${rateName(rate)}`, rs = {};
@@ -273,6 +303,8 @@
 ITALIANO
 FIR\\*.wav            Un FIR per canale, già con livello, ritardo e polarità (${fs} Hz, float 32 bit).
                       Per JRiver, Roon, HQPlayer, Equalizer APO, CamillaDSP e altri programmi di convoluzione.
+                      Raspberry Pi con CamillaDSP: copia CamillaDSP.yml e la cartella FIR nel Pi e completa la sezione devices.
+                      La calibrazione si fa su un computer normale: RoomCurve sul Pi non è supportato né provato.
 FIR\\RoomCurve-multicanale-multichannel.wav  Gli stessi FIR in un solo file multicanale.
 FIR per frequenza - by sample rate\\  Gli stessi FIR pronti a 44,1, 48, 88,2, 96, 176,4 e 192 kHz, una cartella per frequenza
                       (un file per canale e uno multicanale). Usa la cartella con la frequenza a cui lavora il tuo convolutore:
@@ -295,6 +327,8 @@ I FIR nella cartella FIR sono a ${fs} Hz (frequenza della calibrazione); per le 
 ENGLISH
 FIR\\*.wav            One FIR per channel, level, delay and polarity included (${fs} Hz, 32-bit float).
                       For JRiver, Roon, HQPlayer, Equalizer APO, CamillaDSP and other convolution programs.
+                      Raspberry Pi with CamillaDSP: copy CamillaDSP.yml and the FIR folder to the Pi and fill in the devices section.
+                      Calibrate on a regular computer: running RoomCurve on the Pi is not supported or tested.
 FIR\\RoomCurve-multicanale-multichannel.wav  The same FIRs in one multichannel file.
 FIR per frequenza - by sample rate\\  The same FIRs ready at 44.1, 48, 88.2, 96, 176.4 and 192 kHz, one folder per rate
                       (one file per channel and one multichannel file). Use the folder that matches your convolver's rate:

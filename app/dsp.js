@@ -15,7 +15,7 @@
       id: Math.random().toString(36).slice(2, 9), name: name || 'Predefinito',
       ch: Array.from({ length: CH }, defChannel),
       bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120, lfeTrim: 10 },
-      limiter: { on: true, ceil: -1, auto: true }, // auto: margine automatico contro la saturazione (vedi headroomDb)
+      limiter: { on: false, ceil: -1, auto: true }, // limitatore spento di serie (3.11: schiacciava la dinamica); auto: margine automatico contro la saturazione (vedi headroomDb)
       night: false, dialog: 0, upmix: 'off'
     };
   }
@@ -181,7 +181,7 @@
         ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [], Fir: supFir(o, x.ch) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
       SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: artOn ? 0 : +p.subOwn || 0,
-      Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+      Night: !!p.night, LimOn: !!(p.limiter && p.limiter.on === true), LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
   /* --- bassi per canale ---

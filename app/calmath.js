@@ -533,6 +533,20 @@
     return { fir: h, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
   }
 
+  /* ---------- FIR corto a fase minima (export per processori poco potenti, per esempio 1023 taps) ----------
+     stessa correzione d'ampiezza della calibrazione, rifatta con il numero di taps scelto. Meno taps = meno risoluzione
+     nei bassi: con 1023 taps a 48 kHz la finestra dura 21 ms, quindi sotto circa 100-150 Hz la correzione diventa larga. */
+  function shortFir(corrDb, fs, taps) {
+    taps = Math.max(64, Math.min(65536, Math.round(taps) || 1024)); const N = 4 * pow2(taps), lr = new Float64Array(N), li = new Float64Array(N), pts = GRID.map((g, i) => [g, corrDb[i] || 0]);
+    for (let k = 0; k <= N / 2; k++) { const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N)); lr[k] = interpLog(pts, f) / 20 * Math.LN10; if (k > 0 && k < N / 2) lr[N - k] = lr[k]; }
+    fft(lr, li, true); for (let n = 1; n < N / 2; n++) { lr[n] *= 2; li[n] *= 2; } for (let n = N / 2 + 1; n < N; n++) { lr[n] = 0; li[n] = 0; } fft(lr, li);
+    for (let k = 0; k < N; k++) { const m = Math.exp(lr[k]); const re = m * Math.cos(li[k]), im = m * Math.sin(li[k]); lr[k] = re; li[k] = im; }
+    fft(lr, li, true);
+    const h = new Float32Array(taps), fo = Math.max(8, Math.round(taps * 0.2));
+    for (let n = 0; n < taps; n++) { let w = 1; if (n > taps - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo)) / fo); h[n] = lr[n] * w; }
+    return h;
+  }
+
   /* ---------- FIR a fase lineare («solo ampiezza»): stessa correzione d'ampiezza, fase non toccata ----------
      modulo dalla correzione in dB sulla griglia, fase zero, poi spostato a metà lunghezza e finestrato (Blackman):
      ritardo costante = taps/2 campioni, uguale su tutte le frequenze e su tutti i canali */
@@ -965,11 +979,14 @@
     for (let k = 0; k <= K; k++) { let p = Math.atan2(avI[k], avR[k]) - ci[k]; let d = p - prev; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; prev = p; ex[k] = acc; }
     const gd = new Float64Array(K + 1); for (let k = 1; k <= K; k++) gd[k] = -(ex[k] - ex[k - 1]) / dw;
     const gs = new Float64Array(K + 1);
-    for (let k = 1; k <= K; k++) { const f = k * fs / N; const h = Math.max(1, Math.round(k * (Math.pow(2, 1 / 6) - 1))); let s = 0, c = 0; for (let j = Math.max(1, k - h); j <= Math.min(K, k + h); j++) { s += gd[j]; c++; } gs[k] = s / c; }
+    // media mobile a 1/6 d'ottava con somme cumulative (stesso risultato della somma diretta, ma in tempo lineare: prima ~15 s per canale)
+    const H6 = Math.pow(2, 1 / 6) - 1, cg = new Float64Array(K + 2); for (let j = 1; j <= K; j++) cg[j + 1] = cg[j] + gd[j];
+    for (let k = 1; k <= K; k++) { const h = Math.max(1, Math.round(k * H6)), lo = Math.max(1, k - h), hi = Math.min(K, k + h); gs[k] = (cg[hi + 1] - cg[lo]) / (hi - lo + 1); }
     const ref = (() => { let s = 0, c = 0; for (let k = 1; k <= K; k++) { const f = k * fs / N; if (f >= fMix && f < fMix * 1.5) { s += gs[k]; c++; } } return c ? s / c : 0; })();
     // coerenza tra i punti (1 = tutti uguali, 0 = fasi a caso), lisciata a 1/6 d'ottava: sotto 0,4 niente correzione, sopra 0,8 piena
     const coh = new Float64Array(K + 1);
-    for (let k = 1; k <= K; k++) { const h = Math.max(1, Math.round(k * (Math.pow(2, 1 / 6) - 1))); let s = 0, c = 0; for (let j = Math.max(1, k - h); j <= Math.min(K, k + h); j++) { s += Math.hypot(avR[j], avI[j]) / (amS[j] || 1e-30); c++; } coh[k] = Math.min(1, Math.max(0, (s / c - 0.4) / 0.4)); }
+    const rq = new Float64Array(K + 2); for (let j = 1; j <= K; j++) rq[j + 1] = rq[j] + Math.hypot(avR[j], avI[j]) / (amS[j] || 1e-30);
+    for (let k = 1; k <= K; k++) { const h = Math.max(1, Math.round(k * H6)), lo = Math.max(1, k - h), hi = Math.min(K, k + h); const s = rq[hi + 1] - rq[lo], c = hi - lo + 1; coh[k] = Math.min(1, Math.max(0, (s / c - 0.4) / 0.4)); }
     const build = strength => {
     const ph = new Float64Array(K + 1); let phi = 0;
     for (let k = 1; k <= K; k++) {
@@ -1299,7 +1316,7 @@
     return out;
   }
 
-  const api = { consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

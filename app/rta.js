@@ -93,7 +93,12 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
  g.fillStyle='rgba(255,207,92,.07)';g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]+3);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=BANDS.length-1;i>=0;i--)g.lineTo(L+bw*(i+.5),gy(TL[i]-3));g.closePath();g.fill();
  if(st.mem){g.strokeStyle='#cfd6de';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();st.mem.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
  if(st.noise){g.strokeStyle='#9aa3ad';g.lineWidth=2;g.beginPath();st.noise.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(clamp(v-ref,ymin,ymax));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle='#9aa3ad';g.textAlign='left';g.fillText('rumore di fondo',L+6,gy(clamp(st.noise[0]-ref,ymin,ymax))-6)}
- if(!bars){drawDots(g,L,bw,gy,abs);return}
+ // niente barre: lo si dice chiaramente invece di lasciare il grafico vuoto
+ const msgC=t=>{g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--mu')||'#8a94a0';g.font='600 16px system-ui,sans-serif';g.textAlign='center';t.split('\n').forEach((l,j)=>g.fillText(l,(L+w-R)/2,gy((ymin+ymax)/2)+j*22))};
+ const LG=window.RC_LANG,M1=LG==='en'?'No signal from the microphone\ncheck that the measurement microphone is connected and selected below':LG==='de'?'Kein Signal vom Mikrofon\nprüfe, ob das Messmikrofon angeschlossen und unten gewählt ist':'Nessun segnale dal microfono\ncontrolla che il microfono di misura sia collegato e scelto qui sotto',
+  M0=LG==='en'?'No signal: connect the measurement microphone\nand press a channel (L, R…) for pink noise, or MIC to listen':LG==='de'?'Kein Signal: schließe das Messmikrofon an\nund drücke einen Kanal (L, R…) für Rosa Rauschen oder MIC zum Zuhören':'Nessun segnale: collega il microfono di misura\ne premi un canale (L, R…) per il rumore rosa, oppure MIC per ascoltare';
+ if(!bars){drawDots(g,L,bw,gy,abs);msgC(st.on?M1:M0);return}
+ if(Math.max(...bars)<-95){msgC(M1)}
  bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=TL[i],err=Math.abs(d-tg);
   const weak=st.ch!=null&&(st.noSig||(st.noise&&v<st.noise[i]+10));
   g.fillStyle=st.ch==null?'#4c9be8':weak?'#4a525d':err<=3?'#3fcf8e':err<=6?'#d9a441':'#ff5c5c';g.fillRect(x,y,bw-4,gy(ymin)-y);

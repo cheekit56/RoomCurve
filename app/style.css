@@ -846,3 +846,20 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .wznomic{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;max-width:760px;padding:10px 14px;margin:0 0 12px;border-radius:12px;background:var(--p);border:1.5px dashed var(--ln)}
 .wznomic:hover{border-color:var(--blue)}.wznomic b{font-size:15px}.wznomic span{color:var(--mu);font-size:13.5px;font-weight:400}
 .ddup{align-items:flex-start}.ddup>span{align-self:flex-start}
+/* 3.11: nome dello slot completo (va a capo) e chiaramente modificabile */
+.wzslot .slotlb{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mu)}
+.wzslot textarea.slotnm{width:100%;box-sizing:border-box;resize:none;min-height:52px;font:inherit;font-size:14.5px;color:var(--ink);background:var(--p2);border:1.5px dashed var(--ln);border-radius:8px;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wzslot textarea.slotnm:hover,.wzslot textarea.slotnm:focus{border-style:solid;border-color:var(--blue)}
+/* 3.11: in Misura il punto selezionato tiene numero e spunta visibili (prima bianco su verde chiaro) */
+.ptchips button.act,.ptchips button.done.act{background:var(--blue)!important;border-color:var(--blue)!important;color:#fff!important;font-weight:700}
+.wzmicq{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:760px;padding:10px 14px;margin:0 0 12px;border-radius:12px;background:var(--p);border:1.5px solid var(--ln)}
+.wzmicq b{font-size:15.5px}.wzmicq small{flex-basis:100%;color:var(--mu);font-size:13.5px}
+/* 3.11: nessuna spiegazione troncata con «…»: tutte le note si leggono per intero e vanno a capo */
+.note.clamp,.note.clamp.open{display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;overflow:visible!important;max-height:none!important;cursor:default;padding-left:0}
+.note.clamp::before,.note.clamp.open::before{content:none!important}
+.info dd,.kv dd,.curS,.checklist li small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.note,.hint,.warnline,label.chk,.lbl{white-space:normal;overflow-wrap:anywhere}
+.wzpslot span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.side.shell .shnav a{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.adyl{margin:6px 0 12px;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.selfull{font-size:12.5px;line-height:1.35;color:var(--mut,#667);margin:3px 2px 0;white-space:normal;overflow-wrap:anywhere}

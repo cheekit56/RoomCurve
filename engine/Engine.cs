@@ -389,7 +389,7 @@ public sealed class Engine : IDisposable
                 ev = "meters",
                 inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
                 outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                fill = fifoLen - (int)readPos, target, adj = Math.Round(ratioAdj * 1e6, 1), under = underruns,
+                fill = fifoLen - (int)readPos, target, adj = Math.Round(ratioAdj * 1e6, 1), drift = Math.Round(integ * 1e6, 1), under = underruns,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };

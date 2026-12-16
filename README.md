@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Version 3.10.0 — for everyone**: new look with the steps on the left, new FIR step (mixed phase recommended) and correction
-> that starts by itself after saving, multi-point averaging that corrects what stays the same, Topping/AutoEq PEQ import. RoomCurve updates itself.
+> 🆕 **Version 3.11.0 — for everyone**: "Do you have a microphone?" choice, limiter off by default, simpler DSP and Save pages, no truncated
+> texts, delay and clock drift explained, short FIR export with chosen taps, much faster start. RoomCurve updates itself.
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
-> *Versione 3.10.0 per tutti: nuova grafica con i passi a sinistra, nuovo passo FIR (fase mista consigliata) e correzione che parte da sola dopo il salvataggio, misure in più punti che correggono ciò che resta uguale, import PEQ Topping/AutoEq. Si aggiorna da sola.*
+> *Versione 3.11.0 per tutti: scelta «Hai il microfono?», limitatore spento di serie, DSP e Salva più semplici, niente testi tagliati, ritardo e deriva spiegati, export di FIR corti con i taps scelti, avvio molto più veloce. Si aggiorna da sola.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.

@@ -301,7 +301,7 @@ public sealed class GraphConfig
     public double BmSubGain { get; set; } = 1;
     public ChannelConfig[] Ch { get; set; }
     public bool Night { get; set; }
-    public bool LimOn { get; set; } = true;
+    public bool LimOn { get; set; } = false;   // 3.11: spento di serie
     public double LimCeilDb { get; set; } = -1;
     public double MasterDb { get; set; }
     public bool Mute { get; set; }

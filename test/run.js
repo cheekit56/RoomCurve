@@ -841,3 +841,35 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/D\.dsp\.on=true;D\.dsp\.firOff=false/.test(UI3), 'dopo Salva e attiva la correzione si accende da sola');
   ok(/FIR_RATES = \[44100, 48000, 88200, 96000, 176400, 192000\]/.test(REW3), 'export FIR pronti a 44,1/48/88,2/96/176,4/192 kHz');
 }
+{
+  console.log('3.11: limitatore spento, FIR corti, uscite virtuali, guida Audyssey e Raspberry');
+  const D4 = require('../app/dsp.js'), C4 = require('../app/calmath.js'), G = C4.GRID, fs = 48000, rd = f => require('fs').readFileSync(require('path').join(__dirname, '../app/' + f), 'utf8');
+  const p0 = D4.defaultPreset ? D4.defaultPreset() : null;
+  ok(/limiter: \{ on: false/.test(rd('dsp.js')), 'limitatore spento di serie nei preset nuovi');
+  ok(D4.engineConfig({ ...preset, limiter: { ceil: -1 } }, { layout: '5.1', fs }).LimOn === false && D4.engineConfig({ ...preset, limiter: { on: true, ceil: -1 } }, { layout: '5.1', fs }).LimOn === true, 'il motore accende il limitatore solo se scelto apposta');
+  ok(/LimOn \{ get; set; \} = false|LimOn = false|bool LimOn;/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Dsp.cs'), 'utf8')), 'motore: limitatore spento se manca il campo');
+  ok(/limOff311/.test(rd('app.js')) && /p\.limiter=\{\.\.\.p\.limiter,on:false\}/.test(rd('calui.js')), 'aggiornamento: limitatore spento anche negli slot esistenti e nelle calibrazioni nuove');
+  const corr = G.map(f => f > 180 && f < 400 ? -6 * Math.exp(-Math.pow(Math.log2(f / 270) * 3, 2)) : 0);
+  const h = C4.shortFir(corr, fs, 1023);
+  const H = f => { let a = 0, b = 0; const w = 2 * Math.PI * f / fs; for (let n = 0; n < h.length; n++) { a += h[n] * Math.cos(w * n); b -= h[n] * Math.sin(w * n); } return 20 * Math.log10(Math.hypot(a, b)); };
+  const ci = f => corr[G.findIndex(g => g >= f)];
+  ok(h.length === 1023, 'FIR corto: esattamente 1023 taps');
+  ok([270, 1000, 4000, 12000].every(f => Math.abs(H(f) - ci(f)) < 0.8), `FIR corto 1023 taps: correzione giusta sopra 150 Hz (270 Hz ${H(270).toFixed(1)} dB invece di ${ci(270).toFixed(1)})`);
+  let pk = 0, pi = 0; h.forEach((v, i) => { if (Math.abs(v) > pk) { pk = Math.abs(v); pi = i; } }); ok(pi < 20, 'FIR corto: fase minima, picco all\'inizio (nessun ritardo aggiunto)');
+  const REW4 = rd('rew.js'), UI4 = rd('calui.js'), APP4 = rd('app.js'), DSPUI = rd('dspui.js');
+  ok(/FIR corti - short\//.test(REW4) && /LEGGIMI - README\.txt/.test(REW4), 'export: cartella FIR corti con LEGGIMI quando si scelgono i taps');
+  ok(/data-v="exptaps"/.test(UI4) && /1023/.test(UI4), 'scelta dei taps nell\'export (anche 1023)');
+  ok(!/Usa solo l'EQ parametrica/.test(DSPUI) && /Per cambiare tipo torna al passo FIR/.test(DSPUI), 'DSP: tolto «Usa solo l\'EQ parametrica», mostra quale correzione è attiva');
+  ok(!/sperimentale\)/.test(UI4.match(/Rumore rosa[^<']*/g).join('')), 'Rumore rosa senza «(sperimentale)»');
+  ok(/isFakeOut/.test(UI4) && /CABLE\|VB-Audio/.test(UI4), 'Impianto: CABLE e schede virtuali segnate come uscita non vera');
+  ok(/class="slotnm"/.test(UI4) && /textarea/.test(UI4), 'nome dello slot intero e rinominabile');
+  ok(/data-a="hasmic"|data-a=hasmic|'hasmic':c.hasMic/.test(UI4), 'Impianto: scelta «hai il microfono? sì/no»');
+  ok(/Raspberry Pi \(DietPi/.test(APP4) && /Raspberry Pi con CamillaDSP/.test(REW4), 'Raspberry Pi: strada sicura spiegata (calibra sul computer, porta CamillaDSP.yml e FIR)');
+  ok(/Fai prima una copia di sicurezza/.test(UI4) && /Ho la copia, scegli il file \.ady/.test(UI4) && /in prova/.test(UI4), 'Audyssey: guida breve, in prova, copia di sicurezza prima');
+  { const W = global.window || (global.window = {}); W.CinemaCal = W.CinemaCal || C4; if (!W.RCRew) require('../app/rew.js'); const A = W.RCRew.adyApply;
+    const ady = JSON.stringify({ detectedChannels: [{ commandId: 'FL', channelLevel: -2.5, customDistance: 3.1, responseData: { '0': [1, 2] }, customCrossover: 80, customTargetCurvePoints: [] }] });
+    const tg = G.map(f => f < 100 ? 4 : 0), o = JSON.parse(A(ady, { ch: { 0: { target: tg } } }).text), c = o.detectedChannels[0];
+    ok(c.channelLevel === -2.5 && c.customDistance === 3.1 && c.customCrossover === 80 && JSON.stringify(c.responseData) === '{"0":[1,2]}' && c.customTargetCurvePoints.length > 20, 'Audyssey: cambia solo la curva obiettivo; livelli, distanze, crossover e misure non toccati'); }
+  ok(/function latParts/.test(APP4) && /function driftTxt/.test(APP4), 'Ascolto: ritardo spiegato a pezzi e deriva degli orologi spiegata');
+  ok(/msgC\(/.test(rd('rta.js')), 'Analizzatore: messaggio chiaro quando non c\'è segnale');
+}
