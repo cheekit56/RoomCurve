@@ -231,21 +231,30 @@ async function measureZero(){const c=C(),k=+(c.zeroCh??0),dcm=Math.max(0,Math.mi
   const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let pk=0;for(let j=0;j<data.length;j++)pk=Math.max(pk,Math.abs(data[j]));
   let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));
   if(pk<1e-4||snr<MIN_SNR){zMsg=`Il microfono non sente ${NAMES[k]}: controlla che la cassa suoni e che il microfono sia attaccato alla griglia, poi riprova.`;return}
-  const arr=(o.onset+(a-sf))/fs;c.zero={arr:arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:pk>0.98};A.save();
+  const arr=(o.onset+(a-sf))/fs;c.zero={arr:arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:pk>0.98};R=null;A.save();
   zMsg=pk>0.98?'Zero salvato, ma il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.':'Zero salvato. Ora rimetti il microfono al punto d\'ascolto e misura: le distanze compaiono qui.';
  }catch(e){zMsg=errMsg(e);A.ev('err','Zero: '+e.message)}finally{zBusy=false;busy=false;A.measureEnd();render()}}
-function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),chs=chans().filter(k=>k!==3),pts=M?M.positions.map((p,i)=>p?i:-1).filter(i=>i>=0):[];
+function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),on=c.zeroW!==false,chs=chans().filter(k=>k!==3&&k<8),pts=M?M.positions.map((p,i)=>p?i:-1).filter(i=>i>=0):[];
+ let far=false,inc=false,used=false;
  const rows=ok&&pts.length?chans().map(k=>{const ds=pts.map(i=>zDist(M.positions[i].ch[k])).filter(v=>v!=null);if(!ds.length)return'';const d0=zDist(M.positions[pts[0]]&&M.positions[pts[0]].ch[k]);
-  return`<tr><td>${A.LBL[k]}</td><td class="n">${d0!=null?d0.toFixed(2)+' m':'—'}</td><td class="n">${ds.length>1?(Math.min(...ds).toFixed(2)+'–'+Math.max(...ds).toFixed(2)+' m'):''}</td></tr>`}).join(''):'';
+  const sub=k===3||k>=8,zw=sub?null:zWeights(k);if(d0!=null&&d0>8)far=true;if(zw&&zw.bad)inc=true;if(zw&&zw.w&&zw.min<1)used=true;
+  const pw=!on?'—':sub?'standard (bassi)':!zw?'standard':zw.bad?'standard (misure incoerenti)':zw.min>=1?'normale (da 3 m)':'fino a '+Math.round(zw.min*100)+' %';
+  return`<tr><td>${A.LBL[k]}</td><td class="n">${d0!=null?d0.toFixed(2)+' m':'—'}</td><td class="n">${ds.length>1?(Math.min(...ds).toFixed(2)+'–'+Math.max(...ds).toFixed(2)+' m'):''}</td><td class="n">${pw}</td></tr>`}).join(''):'';
  return`<details class="xp zbox"${c.zeroOpen?' open':''}><summary data-c="zopen">📐 Distanze reali delle casse (facoltativo)</summary>
   <p class="note"><b>Come funziona:</b> 1) appoggia il microfono alla griglia di una cassa e premi «Misura lo zero» (serve una volta sola). 2) Rimetti il microfono al punto d'ascolto e misura come sempre. RoomCurve scrive a che distanza è ogni cassa, in metri.</p>
-  <p class="note">Serve solo a controllare (per esempio un sub che risulta a 4 m quando è a 2 m): <b>non cambia livelli, ritardi o filtri</b> e non serve per andare avanti. Lo zero resta valido anche se chiudi RoomCurve o fermi la correzione: va rifatto solo se cambi scheda audio, collegamento o microfono. Precisione tipica ±10–20 cm. Sub attivi e casse con DSP interno possono risultare più lontani del vero, per il ritardo della loro elettronica.</p>
+  <p class="note"><b>Peso dei punti:</b> se la cassa è vicina (meno di 3 m), pochi centimetri cambiano molto il livello. Con l'opzione accesa i punti lontani dal punto 1 contano meno nella media di quella cassa (mai meno del 25 %), così la correzione non insegue differenze dovute solo alla vicinanza. Da 3 m in su, e per sub e bassi, non cambia nulla. Senza zero la calibrazione resta quella di sempre. Ritardi e regola «non peggiorare» non cambiano.</p>
+  <p class="note">Lo zero resta valido anche se chiudi RoomCurve o fermi la correzione: va rifatto solo se cambi scheda audio, collegamento o microfono. Precisione tipica ±10–20 cm. Casse con DSP interno possono risultare più lontane del vero, per il ritardo della loro elettronica: in quel caso il peso cambia meno (scelta prudente).</p>
   <div class="row" style="align-items:center"><label>Cassa <select data-v="zch">${chs.map(k=>`<option value="${k}"${+(c.zeroCh??0)===k?' selected':''}>${A.LBL[k]} · ${NAMES[k]}</option>`).join('')}</select></label>
    <label>Microfono dalla griglia <input type="number" min="0" max="20" step="1" value="${c.zeroCm??2}" data-v="zcm" style="width:70px"> cm</label>
    <button data-c="zero"${busy?' disabled':''}>${zBusy?'Misuro…':'Misura lo zero'}</button>${z?'<button class="sm" data-c="zerox">Cancella lo zero</button>':''}</div>
+  <label class="chk"><input type="checkbox" data-v="zw"${on?' checked':''}> Usa le distanze per pesare i punti</label>
   ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}
-  <p class="note">${!z?'Zero non ancora misurato.':ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo per vedere le distanze.'}</p>
-  ${rows?`<table class="ztab"><thead><tr><th>Cassa</th><th class="n">Punto 1</th><th class="n">Tutti i punti</th></tr></thead><tbody>${rows}</tbody></table>`:ok&&pts.length?'<p class="note">Le misure fatte prima dello zero non hanno le distanze: misura di nuovo almeno un punto.</p>':''}</details>`}
+  <p class="note">${!z?'Zero non ancora misurato: calibrazione classica.':ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo. Finché non lo rifai la calibrazione è quella classica.'}</p>
+  ${z&&z.clip&&ok?'<p class="note bad">Durante lo zero il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.</p>':''}
+  ${rows?`<table class="ztab"><thead><tr><th>Cassa</th><th class="n">Punto 1</th><th class="n">Tutti i punti</th><th class="n">Peso punti lontani</th></tr></thead><tbody>${rows}</tbody></table>`:ok&&pts.length?'<p class="note">Le misure fatte prima dello zero non hanno le distanze: misura di nuovo i punti (almeno il punto 1) per usarle.</p>':''}
+  ${inc?'<p class="note bad">Per alcune casse le distanze tra i punti non tornano con lo spostamento del microfono (zero sbagliato o microfono mosso): lì il peso resta standard. Controlla e, se serve, rifai lo zero.</p>':''}
+  ${far?'<p class="note">Una cassa risulta a più di 8 m: probabilmente ha un DSP o un ritardo interno. Il peso resta prudente (quasi standard).</p>':''}
+  ${on&&used?'<p class="note">Peso dalle distanze in uso: livelli e filtri sono calcolati con questi pesi.</p>':''}</details>`}
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 // sotto questo rapporto segnale/rumore il microfono non sente la cassa: la misura non si salva (stessa soglia di «non si sente» nel controllo dei collegamenti)
 const MIN_SNR=12,MIN_RISE=6;   // e il livello deve salire almeno di 6 dB sopra il silenzio mentre suona la cassa
@@ -496,7 +505,22 @@ function vChk(){const c=C(),ck=c.check&&c.check.lay===A.D.dsp.layout?c.check:nul
   <p class="note">Il controllo trova: casse che non suonano o suonano poco, volumi molto diversi tra le casse, centrale e sub scambiati, sinistra e destra scambiati (con la misura 2). La polarità (+ e − dei cavi) non si può controllare in modo affidabile con un microfono in stanza: per il sub la calcola la calibrazione.</p></div></div>`}
 
 /* ---------- calcolo dei filtri ---------- */
-function weightsFor(k){return M.positions.map((p,i)=>p&&p.ch[k]?(i===0?C().firstWeight:1):0)}
+/* ---------- peso dei punti dalle distanze (facoltativo: solo con lo zero valido e l'opzione accesa) ----------
+ vicino a una cassa pochi centimetri cambiano molto il livello: 20·log10(1+r/d). Rispetto a una distanza di riferimento di 3 m
+ i punti lontani dal punto 1 contano meno, in proporzione (mai meno di ZMIN). Da 3 m in su, sub e bassi: nessun cambiamento. */
+const ZREF=3,ZMIN=0.25;
+function zWeights(k){const c=C();if(c.zeroW===false||!c.zero||!M||k===3||k>=8)return null;
+ const a=ARR[arrBase(M.arr||c.arr)],pts=a&&a.pts,p1=M.positions[0];if(!pts||!p1||!p1.ch[k])return null;
+ const d=zDist(p1.ch[k]);if(d==null||d<0.3)return null;
+ const s=(r,x)=>20*Math.log10(1+r/x);let n=0,bad=0,min=1;
+ const w=M.positions.map((p,i)=>{if(!p||!p.ch[k]||i===0||!pts[i])return 1;const g=pts[i],r=Math.hypot(g[0],g[1],g[2]);if(!(r>0))return 1;
+  // controllo di coerenza: tra due punti la distanza non può cambiare più dello spostamento del microfono (+25 cm di tolleranza)
+  const di=zDist(p.ch[k]);if(di!=null){n++;if(Math.abs(di-d)>r+0.25)bad++}
+  const v=d>=ZREF?1:Math.max(ZMIN,Math.min(1,s(r,ZREF)/s(r,d)));min=Math.min(min,v);return v});
+ if(n&&bad>n/3)return{d,bad:true,w:null,min:1};
+ return{d,w,min}}
+const zwOf=(zw,i)=>zw&&zw.w?zw.w[i]:1;
+function weightsFor(k){const zw=zWeights(k);return M.positions.map((p,i)=>p&&p.ch[k]?(i===0?C().firstWeight:1)*zwOf(zw,i):0)}
 // incrocio di un canale: numero in Hz oppure 'large' (nessun taglio); senza gestione bassi = 'large'
 function xoFor(k){const c=C();if(!c.bm.on||k===3||A.D.dsp.layout==='2.0')return'large';const v=(c.bmx||{})[groupOf(k)];return v==null?c.bm.xover:v}
 function subTop(){const c=C(),xs=chans().filter(k=>k!==3).map(xoFor).filter(v=>typeof v==='number');return (xs.length?Math.max(...xs):(c.bm.on?c.bm.xover:90))*1.8}
@@ -522,7 +546,7 @@ function compute(only){
  // L e R collegati: si ricalcolano sempre insieme (un ricalcolo di una sola delle due lasciava l'altra con la fase vecchia)
  if(only&&c.linkLR!==false&&(only.includes(0)||only.includes(1)))only=[...new Set([...only,0,1])];
  const out=R&&only?R:{ch:{},fs,date:Date.now()};
- const avg={},sm={},cw={};for(const k of chs){const L=[],W=[];let MI=-1;M.positions.forEach((p,i)=>{if(p&&p.ch[k]){if(i===0)MI=L.length;L.push(k===3?p.ch[k].mag:fdwMag(p.ch[k],fs));W.push(i===0?c.firstWeight:1)}});
+ const avg={},sm={},cw={};for(const k of chs){const L=[],W=[],zw=zWeights(k);let MI=-1;M.positions.forEach((p,i)=>{if(p&&p.ch[k]){if(i===0)MI=L.length;L.push(k===3?p.ch[k].mag:fdwMag(p.ch[k],fs));W.push((i===0?c.firstWeight:1)*zwOf(zw,i))}});
   // più punti: si corregge ciò che resta uguale tra i punti, non i picchi e i buchi che cambiano da un punto all'altro
   const ca=CAL.consistentAvg(L,W,MI);avg[k]=ca.avg;cw[k]=c.consistent===false||L.length<3?null:ca.sigma;sm[k]=CAL.smooth(avg[k],3)}
  // 3.13 livelli in casa (1–3 m, solo ambienti chiusi): il livello di ogni cassa è la media di tutti i punti dove ascolti,
@@ -1544,7 +1568,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
   case'zero':c.zeroOpen=true;measureZero();return;
-  case'zerox':delete c.zero;zMsg='';A.save();break;
+  case'zerox':delete c.zero;zMsg='';R=null;A.save();break;
   case'zopen':c.zeroOpen=!e.target.closest('details').open;A.save();return;
   case'allmeas':mzOpen();return;
   case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';selPt=null;c.seen[c.step]=true;if(c.step==='geo'&&t.dataset.s!=='geo')c.hasMic=true;c.step=t.dataset.s;A.save();if(!['mic','vol','mis','chk'].includes(c.step))closeMics();break;
@@ -1714,7 +1738,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'express':c.express=t.checked;A.save();return;
   case'mimo':c.art.mimo=t.checked;mimoKey='';R=null;break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
-  case'zch':c.zeroCh=+t.value;A.save();return;case'zcm':c.zeroCm=clamp(+t.value||0,0,20);A.save();return;
+  case'zw':c.zeroW=t.checked;R=null;break;case'zch':c.zeroCh=+t.value;A.save();return;case'zcm':c.zeroCm=clamp(+t.value||0,0,20);A.save();return;
   case'subo':c.subOffset=clamp(+t.value,0,15);break;case'basst':c.bassTrim=clamp(+t.value,-10,10);break;case'subn':c.subNudge=clamp(+t.value||0,-10,10);R=null;break;case'subf':c.subFlip=t.checked;R=null;break;
   case'art':c.art.on=t.checked;break;case'artmode':c.art.mode=t.value;c.artMsg=null;c.artStats=null;break;case'artst':c.art.stereo=t.checked;break;
   case'vbpt':vbPt=+t.value;return;

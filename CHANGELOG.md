@@ -3,6 +3,16 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.15.0 — 2026-12-17
+- **Point weighting from real distances (optional, Expert)**: with a valid zero, each point's weight in a speaker's average
+  (EQ and levels) is multiplied by s(r, 3 m) / s(r, d), where s(r, x) = 20·log10(1 + r/x), d = speaker distance at point 1 and r =
+  the point's nominal offset from point 1; clamped to 25–100 %. d ≥ 3 m → unchanged. Subs/bass channels excluded.
+- Strictly optional: no zero, zero from another card/connection/mic/sample rate, measurements without distances, or the switch
+  "Use the distances to weight the points" off → exactly the classic calculation. Delays and the "don't make it worse" rule unchanged.
+- Edge cases: consistency check (|d_i − d_1| ≤ r + 0.25 m, otherwise standard weighting for that speaker, warned); speakers reading
+  > 8 m (DSP/internal latency) flagged — overestimated distance moves weights toward 100 % (cautious); clipping during the zero warned.
+- Zero box shows per-speaker weighting; update popup, manuals (IT/EN), EN/DE translations, unit tests for every case.
+
 ## 3.14.0 — 2026-12-17
 - **Real speaker distances (optional, Expert › Calibration › Measure)**: a one-off "zero" — the microphone against the grille of one
   speaker (distance from the grille settable in cm) — gives the system latency; every point measured afterwards shows how far each

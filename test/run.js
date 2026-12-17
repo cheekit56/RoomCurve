@@ -932,7 +932,25 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(zd({ arr: 0.12, lz: 20, fp: 'B' }) === null, 'zero: con altra scheda o microfono non mostra distanze');
     ok(mk(null)({ arr: 0.12, lz: 20, fp: 'A' }) === null && zd({ arr: 0.12, fp: 'A' }) === null, 'zero: senza zero o misure vecchie niente distanze');
     ok(/<details class="xp zbox"/.test(CU) && /\$\{zeroBox\(\)\}/.test(CU), 'zero: riquadro solo in Esperto (.xp) dentro Misura');
-    ok(!/c\.zero[^\n]{0,80}(gainDb|delayMs|lvl\()/.test(CU), 'zero: non tocca livelli e ritardi');
+    ok(!/c\.zero[^\n]{0,80}(gainDb|delayMs|lvl\()/.test(CU), 'zero: non tocca direttamente livelli e ritardi');
+    // peso dei punti dalle distanze (opzione B): solo con zero valido, mai sotto il 25 %, niente per sub e da 3 m in su
+    const zsrc = CU.match(/const ZREF=[\s\S]*?\nconst zwOf=[^\n]*/)[0], zd2 = CU.match(/function zDist\(e\)\{[^\n]*\}/)[0];
+    const pts = [[0, 0, 0], [-.3, 0, 0], [.3, 0, 0]];
+    const run = (cfg, Mx, k) => new Function('C', 'M', 'ARR', 'arrBase', zd2 + ';' + zsrc + ';return zWeights')(() => cfg, Mx, { chair: { pts } }, x => String(x || '').split(':')[0])(k);
+    const Z = { arr: 0.1, lz: 20, fp: 'A' }, e = (d, fp = 'A') => ({ arr: 0.1 + d / 343, lz: 20, fp });
+    const mm = (d1, d2, d3, fp) => ({ arr: 'chair', positions: [{ ch: { 0: e(d1, fp), 3: e(d1, fp) } }, { ch: { 0: e(d2, fp), 3: e(d2, fp) } }, { ch: { 0: e(d3, fp), 3: e(d3, fp) } }] });
+    const w1 = run({ zero: Z, arr: 'chair' }, mm(1, 1.1, 0.95), 0);
+    near(w1.w[1], (20 * Math.log10(1 + .3 / 3)) / (20 * Math.log10(1 + .3 / 1)), 0.01, 'peso: a 1 m un punto a 30 cm conta circa il 36 %');
+    ok(w1.w[0] === 1, 'peso: il punto 1 non cambia');
+    ok(run({ zero: Z, arr: 'chair' }, mm(3.5, 3.4, 3.6), 0).w.every(v => v === 1), 'peso: da 3 m in su nessun cambiamento');
+    const w05 = run({ zero: Z, arr: 'chair' }, mm(0.4, 0.5, 0.45), 0); ok(w05.w[1] >= 0.25 - 1e-9 && w05.min >= 0.25 - 1e-9, 'peso: mai sotto il 25 %');
+    ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1), 3) === null, 'peso: il sub resta standard');
+    ok(run({ zero: Z, arr: 'chair', zeroW: false }, mm(1, 1, 1), 0) === null, 'peso: opzione spenta = calibrazione classica');
+    ok(run({ arr: 'chair' }, mm(1, 1, 1), 0) === null, 'peso: senza zero = calibrazione classica');
+    ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1, 'B'), 0) === null, 'peso: zero di un\'altra scheda o microfono = classica');
+    const wb = run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0); ok(wb.bad && wb.w === null, 'peso: distanze incoerenti tra i punti = standard');
+    ok(/W\.push\(\(i===0\?c\.firstWeight:1\)\*zwOf\(zw,i\)\)/.test(CU) && /function weightsFor\(k\)\{const zw=zWeights\(k\)/.test(CU), 'peso: usato nella media della correzione e dei livelli');
+    ok(/data-v="zw"/.test(CU) && /case'zw':c\.zeroW=t\.checked;R=null/.test(CU), 'peso: interruttore chiaro nel riquadro, ricalcola');
   }
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
