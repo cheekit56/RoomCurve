@@ -210,7 +210,42 @@ function chData({ir,o,snr,off},kGain,t0,cal,fs){const res=CAL.response(ir,fs,t0)
  const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=ir.slice(a,a+Math.round(fs*IR_MS/1000)).map(v=>v*Math.pow(10,-gk/20));
  // tempo di riverbero per ottava sulla risposta intera (non solo i 400 ms salvati): serve alla curva calcolata per la stanza
  let rt;if(kGain<3)try{rt=CAL.rtPack(CAL.rt60(ir.subarray(Math.max(0,o.onset-Math.round(fs*0.001)),Math.min(ir.length,o.onset+Math.round(fs*1.2))),fs))}catch(e){rt=undefined}
- return{mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg)),rt}}
+ return{mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg)),rt,lz:latSnap(),fp:zfp()}}
+/* ---------- 3.14 distanze reali con lo «zero» (idea di Mauro Ottonello) ----------
+   Il tempo d'arrivo di ogni misura = ritardo del sistema (browser, scheda virtuale, motore, scheda, microfono) + viaggio del suono.
+   Con il microfono appoggiato a una cassa il viaggio è quasi zero: quel tempo è il ritardo del sistema. Dopo, a ogni misura:
+   distanza = (tempo d'arrivo − zero − variazione del ritardo misurata dal motore e dal browser) × 343 m/s.
+   Solo informativo (Esperto): non cambia livelli, ritardi o filtri. Vale finché non cambiano schede, collegamento o microfono. */
+function zfp(){const D=A.D,c=C(),m=(c.mics||[])[0]||{};return[D.eng.outName||'',D.eng.inName||'',D.eng.mode||'',A.camMode&&A.camMode()?'cam':'',m.deviceId||m.label||'',A.AC?A.AC.sampleRate:0].join('|')}
+function latSnap(){const AC=A.AC,br=AC?((AC.baseLatency||0)+(AC.outputLatency||0))*1000:0,eng=A.viaVirt&&A.viaVirt()&&window.RCLatNow?window.RCLatNow():0;return Math.round((br+(eng||0))*100)/100}
+function zDist(e){const z=C().zero;if(!z||!e||e.arr==null||e.lz==null||e.fp!==z.fp)return null;const d=(e.arr-z.arr-(e.lz-z.lz)/1000)*343;return d>0.15&&d<25?Math.round(d*100)/100:null}
+let zBusy=false,zMsg='';
+async function measureZero(){const c=C(),k=+(c.zeroCh??0),dcm=Math.max(0,Math.min(20,+(c.zeroCm??2)));if(busy||zBusy||camOff())return;zBusy=true;busy=true;cancel=false;stopLevel();A.stopAll();zMsg='Misuro lo zero…';render();
+ try{await openMics();const AC=A.AC,fs=AC.sampleRate,sweep=CAL.makeSweep(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
+  const recs=recordAll();await sleep(400);const t0=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;
+  // con il microfono attaccato alla cassa il livello è molto più alto: 12 dB in meno del volume di prova
+  g.gain.value=outGain(k)*Math.pow(10,-12/20);src.connect(g);g.connect(measOut(),0,A.wch(AC,k));src.start(t0);
+  while(AC.currentTime<t0+SWEEP_T+GAP+0.3){if(cancel)break;await sleep(120)}
+  const {data,first}=recs.map(r=>r.stop())[0];if(cancel){zMsg='Annullato';return}
+  const sf=Math.round(t0*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+  const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let pk=0;for(let j=0;j<data.length;j++)pk=Math.max(pk,Math.abs(data[j]));
+  let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));
+  if(pk<1e-4||snr<MIN_SNR){zMsg=`Il microfono non sente ${NAMES[k]}: controlla che la cassa suoni e che il microfono sia attaccato alla griglia, poi riprova.`;return}
+  const arr=(o.onset+(a-sf))/fs;c.zero={arr:arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:pk>0.98};A.save();
+  zMsg=pk>0.98?'Zero salvato, ma il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.':'Zero salvato. Ora rimetti il microfono al punto d\'ascolto e misura: le distanze compaiono qui.';
+ }catch(e){zMsg=errMsg(e);A.ev('err','Zero: '+e.message)}finally{zBusy=false;busy=false;A.measureEnd();render()}}
+function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),chs=chans().filter(k=>k!==3),pts=M?M.positions.map((p,i)=>p?i:-1).filter(i=>i>=0):[];
+ const rows=ok&&pts.length?chans().map(k=>{const ds=pts.map(i=>zDist(M.positions[i].ch[k])).filter(v=>v!=null);if(!ds.length)return'';const d0=zDist(M.positions[pts[0]]&&M.positions[pts[0]].ch[k]);
+  return`<tr><td>${A.LBL[k]}</td><td class="n">${d0!=null?d0.toFixed(2)+' m':'—'}</td><td class="n">${ds.length>1?(Math.min(...ds).toFixed(2)+'–'+Math.max(...ds).toFixed(2)+' m'):''}</td></tr>`}).join(''):'';
+ return`<details class="xp zbox"${c.zeroOpen?' open':''}><summary data-c="zopen">📐 Distanze reali delle casse (facoltativo)</summary>
+  <p class="note"><b>Come funziona:</b> 1) appoggia il microfono alla griglia di una cassa e premi «Misura lo zero» (serve una volta sola). 2) Rimetti il microfono al punto d'ascolto e misura come sempre. RoomCurve scrive a che distanza è ogni cassa, in metri.</p>
+  <p class="note">Serve solo a controllare (per esempio un sub che risulta a 4 m quando è a 2 m): <b>non cambia livelli, ritardi o filtri</b> e non serve per andare avanti. Lo zero resta valido anche se chiudi RoomCurve o fermi la correzione: va rifatto solo se cambi scheda audio, collegamento o microfono. Precisione tipica ±10–20 cm. Sub attivi e casse con DSP interno possono risultare più lontani del vero, per il ritardo della loro elettronica.</p>
+  <div class="row" style="align-items:center"><label>Cassa <select data-v="zch">${chs.map(k=>`<option value="${k}"${+(c.zeroCh??0)===k?' selected':''}>${A.LBL[k]} · ${NAMES[k]}</option>`).join('')}</select></label>
+   <label>Microfono dalla griglia <input type="number" min="0" max="20" step="1" value="${c.zeroCm??2}" data-v="zcm" style="width:70px"> cm</label>
+   <button data-c="zero"${busy?' disabled':''}>${zBusy?'Misuro…':'Misura lo zero'}</button>${z?'<button class="sm" data-c="zerox">Cancella lo zero</button>':''}</div>
+  ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}
+  <p class="note">${!z?'Zero non ancora misurato.':ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo per vedere le distanze.'}</p>
+  ${rows?`<table class="ztab"><thead><tr><th>Cassa</th><th class="n">Punto 1</th><th class="n">Tutti i punti</th></tr></thead><tbody>${rows}</tbody></table>`:ok&&pts.length?'<p class="note">Le misure fatte prima dello zero non hanno le distanze: misura di nuovo almeno un punto.</p>':''}</details>`}
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 // sotto questo rapporto segnale/rumore il microfono non sente la cassa: la misura non si salva (stessa soglia di «non si sente» nel controllo dei collegamenti)
 const MIN_SNR=12,MIN_RISE=6;   // e il livello deve salire almeno di 6 dB sopra il silenzio mentre suona la cassa
@@ -936,7 +971,7 @@ function wMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),sel=selPt!=null&&
   <p class="wzline"><b>${done.length}/${c.fast3?Math.min(3,pts.length):pts.length} punti</b>${c.fast3?' · solo 3 punti, veloce':''}</p>
   <p class="wznextpt">${sel!=null?`Punto ${sel+1}: <span class="nt">${esc(ptDist(pts[sel]))}</span>`:c.fast3&&done.length>=Math.min(3,pts.length)?'✓ Fatti i 3 punti: puoi andare a Curva':`Prossimo, punto ${c.cur+1}: <span class="nt">${esc(ptDist(pts[c.cur]))}</span>`}</p>
   ${done.length<2&&!busy?nearTip():''}
-  ${busy?'':`<p class="wzimp">Hai già le misure in REW? <button class="sm" data-c="fromrewmdat">Importa file .mdat</button><button class="sm" data-c="fromrewwav">Importa WAV</button>${done.length?'<button class="sm" data-c="allmeas">📈 Tutte le misure</button>':''}</p>`}</div>
+  ${busy?'':`<p class="wzimp">Hai già le misure in REW? <button class="sm" data-c="fromrewmdat">Importa file .mdat</button><button class="sm" data-c="fromrewwav">Importa WAV</button>${done.length?'<button class="sm" data-c="allmeas">📈 Tutte le misure</button>':''}</p>`}${zeroBox()}</div>
  <div class="wzright">${last!=null?`<canvas id="cmGraph" class="mgraph" data-p="${last}"></canvas><div class="leg">${chans().map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}</div>`:'<div class="wzempty">Qui compare la risposta di ogni cassa dopo la prima misura.</div>'}
   <div class="miclive"><span>Microfono</span><div class="mbar"><i data-mm="0"></i></div><b data-ms="0">—</b></div>
   <div class="prog"><i id="cProg" style="width:${progress*100}%"></i></div><p class="wzline" id="cMsg">${esc(msg)}</p></div>
@@ -1260,7 +1295,7 @@ function vMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
  <div class="mbtns">${busy?'<button class="warn" data-c="cancel">Annulla la misura</button>':`<button class="big" data-c="meas">${done.length===pts.length?'Tutti misurati · rimisura il punto '+(c.cur+1):'Misura il prossimo punto ('+(c.cur+1)+(nm>1?'–'+Math.min(pts.length,c.cur+nm):'')+')'}</button>${done.length<pts.length?`<button data-c="skip" title="Per i punti che non si possono raggiungere (per esempio dentro il muro)">Salta questo punto</button>`:''}<button data-c="mccen" title="Trova il centro tra le due casse con brevi impulsi">🎯 Centra il microfono</button><select data-v="sig" title="Segnale di misura" aria-label="Segnale di misura"><option value="sweep"${C().sig!=='pink'?' selected':''}>〰 Sweep</option><option value="pink"${C().sig==='pink'?' selected':''}>Rumore rosa</option></select>
   ${!busy&&done.length>=3&&done.length<pts.length?`<button data-c="finish">Basta così: usa i ${done.length} punti misurati</button>`:''}
   <button class="pink" data-c="remeas"${sel==null?' disabled':''}>Rimisura il punto scelto${sel!=null?' ('+(sel+1)+')':''}</button><span class="remone"><select id="remCh" aria-label="Cassa da rimisurare"${sel==null||!M||!M.positions[sel]?' disabled':''}>${chans().map(k=>`<option value="${k}">${A.LBL[k]}</option>`).join('')}</select><button class="pink" data-c="remch"${sel==null||!M||!M.positions[sel]?' disabled':''}>Rimisura solo questa cassa</button></span><button class="pink" data-c="delpt"${sel==null?' disabled':''}>Cancella il punto${sel!=null?' ('+(sel+1)+')':''}</button>`}
-  <span class="sp1"></span><span class="adv">${done.length?`<button class="sm" data-c="export">Esporta misure</button><button class="sm" data-c="rew">Per REW</button><button class="sm" data-c="torew">Invia a REW</button><button class="sm" data-c="clear">Cancella tutto</button>`:''}<button class="sm" data-c="import">Importa</button><button class="sm" data-c="fromrewapi" title="Con REW aperto e l'API attiva (Preferenze › API): legge le misure direttamente, anche centinaia">Da REW aperto</button><button class="sm" data-c="fromrewmdat" title="Legge le risposte all'impulso dal file di REW (.mdat). Si possono usare anche i WAV esportati da REW o REW aperto con l'API.">Da file .mdat di REW</button><button class="sm" data-c="fromrewwav" title="In REW: File › Export › Export impulse response as WAV (anche tutte le misure insieme)">Da file WAV di REW</button></span></div>`}
+  <span class="sp1"></span><span class="adv">${done.length?`<button class="sm" data-c="export">Esporta misure</button><button class="sm" data-c="rew">Per REW</button><button class="sm" data-c="torew">Invia a REW</button><button class="sm" data-c="clear">Cancella tutto</button>`:''}<button class="sm" data-c="import">Importa</button><button class="sm" data-c="fromrewapi" title="Con REW aperto e l'API attiva (Preferenze › API): legge le misure direttamente, anche centinaia">Da REW aperto</button><button class="sm" data-c="fromrewmdat" title="Legge le risposte all'impulso dal file di REW (.mdat). Si possono usare anche i WAV esportati da REW o REW aperto con l'API.">Da file .mdat di REW</button><button class="sm" data-c="fromrewwav" title="In REW: File › Export › Export impulse response as WAV (anche tutte le misure insieme)">Da file WAV di REW</button></span></div>${zeroBox()}`}
 function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions[+cv.dataset.p];if(!p)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const L=chans().filter(k=>p.ch[k]).map(k=>[k,CAL.smooth(p.ch[k].mag,6)]);let hi=-1e9;L.forEach(([k,m])=>m.forEach((v,i)=>{if(GRID[i]>25&&GRID[i]<16000)hi=Math.max(hi,v)}));
@@ -1508,6 +1543,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    M=d.M;await saveM();for(const [k,v] of Object.entries(d.c||{}))c[k]=v;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
+  case'zero':c.zeroOpen=true;measureZero();return;
+  case'zerox':delete c.zero;zMsg='';A.save();break;
+  case'zopen':c.zeroOpen=!e.target.closest('details').open;A.save();return;
   case'allmeas':mzOpen();return;
   case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';selPt=null;c.seen[c.step]=true;if(c.step==='geo'&&t.dataset.s!=='geo')c.hasMic=true;c.step=t.dataset.s;A.save();if(!['mic','vol','mis','chk'].includes(c.step))closeMics();break;
   case'chk':runCheck(+t.dataset.v);render();return;
@@ -1676,6 +1714,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'express':c.express=t.checked;A.save();return;
   case'mimo':c.art.mimo=t.checked;mimoKey='';R=null;break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
+  case'zch':c.zeroCh=+t.value;A.save();return;case'zcm':c.zeroCm=clamp(+t.value||0,0,20);A.save();return;
   case'subo':c.subOffset=clamp(+t.value,0,15);break;case'basst':c.bassTrim=clamp(+t.value,-10,10);break;case'subn':c.subNudge=clamp(+t.value||0,-10,10);R=null;break;case'subf':c.subFlip=t.checked;R=null;break;
   case'art':c.art.on=t.checked;break;case'artmode':c.art.mode=t.value;c.artMsg=null;c.artStats=null;break;case'artst':c.art.stereo=t.checked;break;
   case'vbpt':vbPt=+t.value;return;

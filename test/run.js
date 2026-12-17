@@ -923,6 +923,17 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(/if\(ms\.length&&PI\.length<3\)\{artFew=true/.test(CU) && /k >= 8 \? -20 : -5/.test(CM), 'bassi attivi: almeno 3 punti per le casse d\'appoggio; anticipo massimo 5 ms');
     ok(/function accPanels/.test(CU) && /class="filhead"/.test(CU) && /class="cvtools"/.test(CU), 'Curve e filtri ed Esporta: pannelli a fisarmonica, intestazione compatta'); }
   ok(/function nearTip\(\)/.test(CU) && /\$\{nearTip\(\)\}/.test(CU) && /done\.length<2&&!busy\?nearTip\(\)/.test(CU), 'procedura: promemoria su quanto contano pochi centimetri vicino alle casse (Posizione e Misura)');
+  { // zero facoltativo: distanza = (arrivo − zero − differenza di latenza) × 343, solo con la stessa scheda/microfono
+    const src = CU.match(/function zDist\(e\)\{[^\n]*\}/)[0];
+    const mk = z => new Function('C', src + ';return zDist')(() => ({ zero: z }));
+    const z = { arr: 0.100, lz: 20, fp: 'A' }, zd = mk(z);
+    near(zd({ arr: 0.100 + 2.5 / 343, lz: 20, fp: 'A' }), 2.5, 0.01, 'zero: cassa a 2,5 m');
+    near(zd({ arr: 0.105 + 3 / 343, lz: 25, fp: 'A' }), 3, 0.01, 'zero: la latenza cambiata dopo il riavvio viene tolta');
+    ok(zd({ arr: 0.12, lz: 20, fp: 'B' }) === null, 'zero: con altra scheda o microfono non mostra distanze');
+    ok(mk(null)({ arr: 0.12, lz: 20, fp: 'A' }) === null && zd({ arr: 0.12, fp: 'A' }) === null, 'zero: senza zero o misure vecchie niente distanze');
+    ok(/<details class="xp zbox"/.test(CU) && /\$\{zeroBox\(\)\}/.test(CU), 'zero: riquadro solo in Esperto (.xp) dentro Misura');
+    ok(!/c\.zero[^\n]{0,80}(gainDb|delayMs|lvl\()/.test(CU), 'zero: non tocca livelli e ritardi');
+  }
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');

@@ -3,6 +3,16 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.14.0 — 2026-12-17
+- **Real speaker distances (optional, Expert › Calibration › Measure)**: a one-off "zero" — the microphone against the grille of one
+  speaker (distance from the grille settable in cm) — gives the system latency; every point measured afterwards shows how far each
+  speaker is: distance = (arrival − zero − latency change) × 343 m/s. Latency changes after a restart (browser output latency and the
+  engine's measured latency) are subtracted, so the zero stays valid across restarts and correction stop/start; it is invalidated
+  only when sound card, connection mode, microphone or sample rate change (fingerprint), and the box says so.
+- Informational only: never changes levels, delays or filters and is never required to continue. Typical accuracy ±10–20 cm;
+  active subs and DSP speakers may read farther because of their internal latency (stated in the box).
+- Update popup explains how it works; manuals updated (IT/EN), translations EN/DE, unit tests.
+
 ## 3.13.1 — 2026-12-17
 - Guided calibration (Position step, and Measure step before the second point): short practical reminder that near a speaker a few
   centimetres matter much more than far away (10 cm ≈ 1 dB at 1 m, ≈ 0.3 dB at 3 m; 20·log10 of the distance ratio), with home

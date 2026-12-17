@@ -930,3 +930,6 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 #calView .filg .fgraph{min-height:0}
 #calView .navb{margin-top:4px!important}
 .wztip{font-size:13px;color:var(--mu);margin-top:6px}
+.zbox{margin:10px 0;padding:8px 12px;border:1px solid var(--ln,#d8dde5);border-radius:10px}.zbox>summary{cursor:pointer;font-weight:600;font-size:14px}
+.zbox .row{gap:8px 14px;flex-wrap:wrap}.zbox label{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.ztab{border-collapse:collapse;font-size:13.5px;margin-top:6px}.ztab td,.ztab th{padding:3px 12px 3px 0;text-align:left}.ztab .n{text-align:right;font-variant-numeric:tabular-nums}
