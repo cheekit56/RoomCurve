@@ -177,6 +177,9 @@ voto della stanza (prima → dopo) e il pulsante per ascoltare prima e dopo.
    oltre 125 m³: in una stanza di casa rende gli alti spenti. I punti gialli si trascinano; doppio clic
    aggiunge o toglie un punto; le maniglie rosse limitano la correzione.
    Canali: curva separata per frontali, centrale, surround e subwoofer.
+   L e R: di serie ricevono la stessa correzione sopra i 300 Hz (immagine stereo stabile); nel
+   grafico ognuna mostra comunque la sua misura vera. Con Correggi L e R separatamente
+   ognuna ha la sua.
    Non peggiorare (regola fissa): se un canale è già vicino all'obiettivo, o la correzione lo
    migliorerebbe di meno del 5%, RoomCurve lo lascia com'è e cambia solo livello e ritardo.
    Nella pagina Curva compare quali canali sono stati lasciati così.
@@ -193,12 +196,11 @@ voto della stanza (prima → dopo) e il pulsante per ascoltare prima e dopo.
                            Passo 6: curva obiettivo, prima e dopo, voto della stanza
 
 📐 Curva per la tua stanza
-Il pulsante 📐 Curva per la tua stanza apre una proposta di curva calcolata per la tua stanza,
-disegnata come linea azzurra tratteggiata. La proposta non è mai attiva da sola: diventa la tua
-
-
                                         Manuale RoomCurve 3.12.1 · 8/16
-curva solo se premi Usala come base, e dopo puoi trascinarne i punti come sempre.
+          📐
+Il pulsante Curva per la tua stanza apre una proposta di curva calcolata per la tua stanza,
+disegnata come linea azzurra tratteggiata. La proposta non è mai attiva da sola: diventa la tua
+curva solo se premi Usala come base, e dopo puoi trascinarne i punti come sempre.
    Da dove viene: dalle misure RoomCurve calcola il tempo di riverbero (RT60) per ottava, con
    il metodo pubblico della norma ISO 3382 (integrazione di Schroeder, filtri a tempo invertito
    per misurare bene anche i riverberi cortissimi). Con volume della stanza, distanza d'ascolto
@@ -225,12 +227,10 @@ disegnata come linea azzurra tratteggiata. La proposta non è mai attiva da sola
 
 
 
-          Passo 6: la proposta per la stanza (linea azzurra tratteggiata) con il riquadro «Da dove viene»
+                                     Manuale RoomCurve 3.12.1 · 9/16
+          Passo 6: la proposta per la stanza (linea azzurra tratteggiata) con il riquadro «Da dove viene»
 
-
-
-                                          Manuale RoomCurve 3.12.1 · 9/16
-  Il voto confronta prima e dopo nello stesso modo, quindi mostra solo quello che fa davvero
+  Il voto confronta prima e dopo nello stesso modo, quindi mostra solo quello che fa davvero
   la correzione. Con Verifica con il microfono RoomCurve rimisura nello stesso punto con la
   correzione spenta e accesa.
 
@@ -248,7 +248,8 @@ nel passo successivo.
 
 
 
-                            Passo 7: tipo di correzione, la consigliata già scelta
+                                          Manuale RoomCurve 3.12.1 · 10/16
+                            Passo 7: tipo di correzione, la consigliata già scelta
 
 8 · Salva e attiva
                                                               ✏️
@@ -257,10 +258,7 @@ Notte; il nome si vede intero). Con ↺ Riapri e modifica riapri misure e scelte
 salvata e cambi curva, FIR o altro senza misurare di nuovo e premi Salva qui e attiva: la
 correzione parte subito da sola, con l'opzione scelta nel passo FIR, e compare la conferma
 grande «Correzione attiva, FIR a fase mista». Se il motore è fermo compare invece «La
-
-
-                                       Manuale RoomCurve 3.12.1 · 10/16
-correzione non è attiva» con il pulsante per avviarla. Puoi tenere più versioni (per esempio
+correzione non è attiva» con il pulsante per avviarla. Puoi tenere più versioni (per esempio
 Musica e Cinema) e passare dall'una all'altra. La tabella mostra livelli e ritardi calcolati per ogni
 cassa. Prima di sovrascrivere uno slot RoomCurve ne tiene una copia (Opzioni › Ripristina una
 copia di sicurezza).
@@ -268,7 +266,8 @@ copia di sicurezza).
 
 
 
-                        Passo 8: conferma, slot con nome, livelli e ritardi, esportazioni
+                                       Manuale RoomCurve 3.12.1 · 11/16
+                       Passo 8: conferma, slot con nome, livelli e ritardi, esportazioni
 
 Esporta per altri programmi: Esporta filtri… crea FIR in WAV, file per Equalizer APO, PEQ in txt e
 csv, miniDSP, CamillaDSP, pacchetto per Roon e curva obiettivo. I FIR sono pronti anche a 44,1,
@@ -282,7 +281,7 @@ Importa WAV, o Da REW aperto con l'API attiva). RoomCurve legge solo i dati dell
 all'impulso, propone canale e punto dal nome (SW1…SW4 = Sub 1…4, P01…P14 = punti 1…14;
 con più di 9 punti passa alla disposizione «Sala») e tu puoi cambiarli prima di importare. Le
 misure «L+R» non si importano. Dopo l'import RoomCurve va direttamente a Curva: i passi
-                                                               📈
+                                                              📈
 Impianto, Microfono, Livelli e Posizione non servono. Tutte le misure (nei passi Misura e
 Curva) mostra le curve come in REW: Singole sovrapposte per canale e punto, Medie prima,
 dopo e obiettivo, e Subwoofer con ogni sub (SW1…SW4), la loro somma così com'è e la somma
@@ -292,15 +291,14 @@ preset RoomCurve… sposta calibrazione e impostazioni su un altro PC. Curva per
 (nome-RoomCurve.ady) con dentro solo la curva obiettivo. Livelli, distanze, crossover e filtri di
 Audyssey non cambiano.
 
-
-                                         Manuale RoomCurve 3.12.1 · 11/16
-  Raspberry Pi e CamillaDSP: la strada sicura è calibrare su un computer normale (Windows,
+  Raspberry Pi e CamillaDSP: la strada sicura è calibrare su un computer normale (Windows,
   Mac o Linux), poi con Esporta filtri… copiare il file CamillaDSP.yml e la cartella FIR nel Pi e
   completare la sezione devices. Installare RoomCurve sul Pi o misurare dal Pi non è
   supportato né provato.
 
 
-6. Ascolto
+                                       Manuale RoomCurve 3.12.1 · 12/16
+6. Ascolto
 La pagina di tutti i giorni: slot attivo, Prima/Dopo, volume e muto. Sotto, il motore audio (scheda
 virtuale, scheda vera e collegamento), lo stato e i livelli di ingresso e uscita.
    Profilo d'ascolto: Film (il suono della calibrazione), Musica (bassi e alti propri), Notte
@@ -322,11 +320,13 @@ virtuale, scheda vera e collegamento), lo stato e i livelli di ingresso e uscita
 
 
 
-                                     Manuale RoomCurve 3.12.1 · 12/16
-                         Ascolto: slot, Prima/Dopo, volume, profili e stato del motore
+                        Ascolto: slot, Prima/Dopo, volume, profili e stato del motore
 
 
-7. DSP (Esperto)
+
+
+                                       Manuale RoomCurve 3.12.1 · 13/16
+7. DSP (Esperto)
 Ritocchi a mano dello slot: per ogni canale livello, distanza o ritardo, incrocio, polarità, muto e
 solo, ed equalizzatore parametrico (fino a 12 filtri). Importa filtri PEQ (.txt)… (o Importa in alto,
 scegliendo un .txt) legge i file di REW (Filters › Save filter settings as text, anche con virgola
@@ -344,8 +344,7 @@ distorsione sui picchi.
 
 
 
-                                        Manuale RoomCurve 3.12.1 · 13/16
-                                 DSP: canali, incroci ed equalizzatore
+                                   DSP: canali, incroci ed equalizzatore
 
 
 8. Analizzatore (Esperto)
@@ -354,33 +353,35 @@ dovrebbero stare dentro la fascia gialla intorno alla curva obiettivo. Con la ge
 attiva, sotto l'incrocio il rumore di una cassa esce dal subwoofer, come al cinema. Il percorso
 Attraverso il DSP controlla la correzione, Diretto alla scheda mostra la stanza senza correzione.
 Se non arriva niente dal microfono compare la scritta «Nessun segnale…» con cosa controllare.
-La Calibrazione con rumore rosa ritocca gli alti con più posizioni del microfono (sopra i 300 Hz,
+
+
+                                      Manuale RoomCurve 3.12.1 · 14/16
+La Calibrazione con rumore rosa ritocca gli alti con più posizioni del microfono (sopra i 300 Hz,
 aumento massimo 2 dB per banda).
 
 
 
 
-                                    Manuale RoomCurve 3.12.1 · 14/16
-                           Analizzatore in tempo reale a un terzo di ottava
+                             Analizzatore in tempo reale a un terzo di ottava
 
 
 9. Opzioni
-  Lingua (italiano, inglese, tedesco), tema chiaro o scuro, Semplice o Esperto, guida passo
-  passo.
-  Avvio con Windows: RoomCurve parte nascosto nella barra vicino all'orologio, senza aprire
-  la finestra.
-  Aggiornamenti automatici: scaricati da soli e installati al riavvio successivo.
-  Volume massimo di sicurezza e pareggio del volume tra Prima/Dopo e tra gli slot, per un
-  confronto onesto.
-  Tasti rapidi: M muto, B Prima/Dopo, + e − volume, S confronta slot, 1·2·3 profili.
-  Telecomando dal telefono (stessa rete Wi-Fi): volume, Prima/Dopo, profili e slot dal browser
-  del telefono.
-  Configurazione: esporta e importa, registro, copie di sicurezza, ricomincia da capo.
+   Lingua (italiano, inglese, tedesco), tema chiaro o scuro, Semplice o Esperto, guida passo
+   passo.
+   Avvio con Windows: RoomCurve parte nascosto nella barra vicino all'orologio, senza aprire
+   la finestra.
+   Aggiornamenti automatici: scaricati da soli e installati al riavvio successivo.
+   Volume massimo di sicurezza e pareggio del volume tra Prima/Dopo e tra gli slot, per un
+   confronto onesto.
+   Tasti rapidi: M muto, B Prima/Dopo, + e − volume, S confronta slot, 1·2·3 profili.
+   Telecomando dal telefono (stessa rete Wi-Fi): volume, Prima/Dopo, profili e slot dal browser
+   del telefono.
+   Configurazione: esporta e importa, registro, copie di sicurezza, ricomincia da capo.
 
 
 
 
-                                   Manuale RoomCurve 3.12.1 · 15/16
+                                     Manuale RoomCurve 3.12.1 · 15/16
                            Opzioni: lingua, interfaccia, avvio, aggiornamenti, telecomando
 
 
@@ -580,6 +581,9 @@ room score (before → after) and the button to listen to before and after.
    a home room it makes the treble dull. Drag the yellow points; double-click adds or removes a
    point; the red handles limit the correction.
    Channels: separate curves for fronts, center, surrounds and subwoofer.
+   L and R: by default they get the same correction above 300 Hz (stable stereo image); the
+   graph still shows each one's real measurement. With Correct L and R separately each gets
+   its own.
    Don't make it worse (fixed rule): if a channel is already close to the target, or the correction
    would improve it by less than 5%, RoomCurve leaves it as it is and changes only level and
    delay. The Curve page shows which channels were left that way.
@@ -596,12 +600,11 @@ room score (before → after) and the button to listen to before and after.
                              Step 6: target curve, before and after, room score
 
 📐 Curve for your room
-The 📐 Curve for your room button opens a curve suggestion calculated for your room, drawn
-as a dashed light-blue line. The suggestion is never active by itself: it becomes your curve only
-
-
                                        RoomCurve Manual 3.12.1 · 8/16
-if you press Use it as a starting point, and then you can drag its points as usual.
+    📐
+The Curve for your room button opens a curve suggestion calculated for your room, drawn
+as a dashed light-blue line. The suggestion is never active by itself: it becomes your curve only
+if you press Use it as a starting point, and then you can drag its points as usual.
    Where it comes from: from your measurements RoomCurve works out the reverberation
    time (RT60) per octave, with the public method of the ISO 3382 standard (Schroeder
    integration, time-reversed filters so that very short reverberation is measured well too). With
@@ -631,7 +634,7 @@ as a dashed light-blue line. The suggestion is never active by itself: it become
 
 
 
-                                      RoomCurve Manual 3.12.1 · 9/16
+                                     RoomCurve Manual 3.12.1 · 9/16
            Step 6: the room suggestion (dashed light-blue line) with the “Where it comes from” panel
 
   The score compares before and after in the same way, so it only shows what the correction

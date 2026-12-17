@@ -10,6 +10,9 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   import the old point selection could hide every curve: "Choose at least one channel and one point").
 - Wizard header: the "☰ Step N of 8" row is removed; "Step N of 8" is a small label above the title and "Advanced" is a button on the
   right of the header. Manual screenshots updated.
+- L and R: with L/R linking on, the two channels share one average above ~300 Hz for the correction, and the graph showed that shared
+  curve for both (L looked identical to R, hidden under it). The graph, the score and the "don't make it worse" check now use each
+  channel's own measurement; the correction stays linked. New option on the Curve page: "Correct L and R separately".
 - "Don't make it worse" is a fixed rule (no switch), as in 3.12.0's final build.
 
 ## 3.12.0 — 2026-12-17

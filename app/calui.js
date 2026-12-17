@@ -493,6 +493,7 @@ function compute(only){
  const mains=chs.filter(k=>k!==3),ref=mains.reduce((t,k)=>t+lvl(k),0)/Math.max(1,mains.length);
  const p0=M.positions.find(p=>p),arr={};for(const k of chs)arr[k]=p0.ch[k]?p0.ch[k].arr:null;
  const amax=Math.max(...chs.filter(k=>k!==3&&arr[k]!=null).map(k=>arr[k]));
+ const avgOwn={...avg};   // 3.12.1: la misura vera di ogni canale, per il grafico (prima L e R sopra i 300 Hz si vedevano uguali)
  if(c.linkLR!==false&&avg[0]&&avg[1]){const a0=avg[0],a1=avg[1];avg[0]=a0.map((v,i)=>{const w=Math.min(1,Math.max(0,Math.log2(GRID[i]/200)*2+0.5));return v*(1-w)+(a0[i]+a1[i])/2*w});avg[1]=a1.map((v,i)=>{const w=Math.min(1,Math.max(0,Math.log2(GRID[i]/200)*2+0.5));return v*(1-w)+(a0[i]+a1[i])/2*w})}
  const delay={};for(const k of chs)delay[k]=arr[k]!=null?Math.max(0,(amax-arr[k])*1000):0;
  if(c.lrSame&&arr[0]!=null&&arr[1]!=null){const m=(delay[0]+delay[1])/2;delay[0]=delay[1]=m}
@@ -568,7 +569,7 @@ function compute(only){
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
   // «dopo» = la stessa misura del «prima» (lisciata a 1/12 d'ottava) più la correzione: prima il dopo usava una lisciatura più
   // larga (1/6 d'ottava) e una parte del miglioramento mostrato veniva solo da quella, non dalla correzione
-  const meas12=CAL.smooth(avg[k],12),corr=res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null;
+  const meas12=CAL.smooth(avgOwn[k]||avg[k],12),corr=res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null;
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:meas12,spread:L.length>1?CAL.spread(L):null,target:res.target,pred:corr?meas12.map((v,i)=>v+corr[i]):res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],av,opts},phase:res.phaseStrength??null,
@@ -580,8 +581,12 @@ function compute(only){
    const dev=a0=>{if(!a0||!o.target||!ix.length)return null;const a=CAL.smooth(a0,3),d=ix.map(i=>a[i]-o.target[i]),m=d.reduce((x,y)=>x+y,0)/d.length;return Math.sqrt(d.reduce((x,y)=>x+(y-m)*(y-m),0)/d.length)};
    const b=dev(o.meas),af=dev(o.pred);o.dev={before:b,after:af};
    if(b!=null&&af!=null&&(af>b*0.95||b<1.0)){
+    o._orig={fir:o.fir,peq:o.peq,pred:o.pred,corr:o.corr};
     if(o.fir){const f=o.fir,n=f.length;let pk=0,pi=0;for(let i=0;i<n;i++){const v=Math.abs(f[i]);if(v>pk){pk=v;pi=i}}const id=new Float32Array(n);id[c.mode==='lin'?(n>>1):c.mode==='mix'?Math.min(n-1,c.pre):pi]=1;o.fir=id}
     o.peq=[];o.pred=o.meas.slice();o.corr=o.meas.map(()=>0);o.kept=true;keptCh.push(k)}}}
+ // L e R collegati: si lasciano com'erano solo se lo sono tutte e due, altrimenti la correzione resta uguale su entrambe
+ if(lrLink&&keptCh.includes(0)!==keptCh.includes(1)){for(const k of [0,1]){const o=out.ch[k];if(o&&o.kept&&o._orig){Object.assign(o,o._orig);o.kept=false;keptCh.splice(keptCh.indexOf(k),1)}}}
+ for(const k of chs)if(out.ch[k])delete out.ch[k]._orig;
  out.kept=keptCh;
  // incrocio consigliato: dove la cassa (media dei punti) scende di 6 dB sotto i medi, con un margine di un terzo d'ottava
  out.xoRec={};for(const k of chs){if(k===3)continue;const v=sm[k],ref=CAL.bandMean(v,300,2000);let f6=null;
@@ -941,7 +946,7 @@ function wFil(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <h3>Quanto correggere</h3><div class="wzseg">${[['soft','Delicata'],['normal','Normale'],['strong','Decisa']].map(([k,l])=>`<button data-c="wint" data-v="${k}" class="${(c.intensity||'normal')===k?'act':''}" title="${{soft:'Ritocco per un impianto già tarato: taglia solo i picchi e lascia livelli e ritardi come sono',normal:'Segue la curva fino al limite, aumenti al massimo di 2 dB',strong:'Corregge tutta la banda; sopra i 500 Hz solo l\'andamento largo'}[k]}">${l}</button>`).join('')}</div>
   ${(c.intensity||'normal')!=='strong'?`<label class="wzlim">Correggi fino a <select data-v="wlim">${[[300,'300 Hz'],[500,'500 Hz'],[1000,'1000 Hz'],[20000,'tutta la banda']].map(([v,l])=>`<option value="${v}"${(+c.limit||500)===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
   ${softNote()}${lrCheck()}
-${R&&R.kept&&R.kept.length?`<p class="wzline">Lasciati come sono: ${R.kept.map(k=>A.LBL[k]).join(', ')}</p>`:''}
+${R&&R.kept&&R.kept.length?`<p class="wzline">Lasciati come sono: ${R.kept.map(k=>A.LBL[k]).join(', ')}</p>`:''}${chans().includes(0)&&chans().includes(1)&&(selG==='fr'||(c.same&&selG!=='sub'))?`<label class="chk wzlr" title="Uniti: sopra i 300 Hz L e R ricevono la stessa correzione (immagine stereo stabile). Separati: ognuna la sua"><input type="checkbox" data-c="lrsep"${c.linkLR===false?' checked':''}> Correggi L e R separatamente</label>`:''}
   <button class="sm wzallm" data-c="allmeas">📈 Tutte le misure</button>
   ${!(c.mics[0]&&c.mics[0].pts)&&!(M&&M.src==='REW')?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}${M&&M.src==='REW'?'<p class="wzline">Misure importate da REW (la calibrazione del microfono è già dentro).</p>':''}</div>${view.room&&selG!=='sub'?roomBox():''}</div>`}
 // «Delicata»: livelli e ritardi lasciati come sono; elenco delle differenze grandi con la scelta di correggerle
@@ -1459,6 +1464,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    if(!d||!d.M){A.toast('Questa calibrazione è stata salvata con una versione vecchia: le sue misure non sono state conservate. Le prossime che salvi si potranno riaprire.');return}
    M=d.M;await saveM();for(const [k,v] of Object.entries(d.c||{}))c[k]=v;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
+  case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
   case'allmeas':mzOpen();return;
   case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';selPt=null;c.seen[c.step]=true;if(c.step==='geo'&&t.dataset.s!=='geo')c.hasMic=true;c.step=t.dataset.s;A.save();if(!['mic','vol','mis','chk'].includes(c.step))closeMics();break;
   case'chk':runCheck(+t.dataset.v);render();return;
