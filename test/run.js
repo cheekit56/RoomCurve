@@ -956,4 +956,24 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
   ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');
+  // issue #9: ASIO con endpoint di Windows stereo e scheda a 8 canali
+  const asioFn = EN.match(/internal static int\[\] AsioOrder\(int ch\)[\s\S]*?\n    \}/)[0];
+  const ord8 = asioFn.match(/ch >= 8 \? new\[\] \{ ([^}]*) \}/)[1].split(',').map(Number);
+  ok(JSON.stringify(ord8) === JSON.stringify(CC.orderOf('wav', 8)), 'ASIO: ordine delle 8 uscite uguale a quello del selettore dei sub e di CamillaDSP (WAV 7.1)');
+  const oa = EN.match(/void OpenAsio\(string name\)[\s\S]*?\n    \}/)[0];
+  ok(/outCh = ch; outBase = AsioOrder\(ch\); outMap = EffMap\(Config\);/.test(oa) && !/Array\.Copy\(outBase/.test(oa), 'ASIO: conta e ordine delle uscite dal driver, non dall\'endpoint stereo di Windows');
+  ok(oa.indexOf('if (ch < 2)') < oa.indexOf('outBase = AsioOrder'), 'ASIO: la mappa cambia solo dopo i controlli del driver');
+  ok(/catch \(Exception ex\)\s*\{\s*CloseOut\(\); warn = "ASIO non disponibile[\s\S]{0,120}outCh = outFmt\.Channels; outBase = MapByMask\(outFmt\); outMap = EffMap\(Config\);/.test(EN), 'ASIO non riuscito: si torna alla mappa e ai canali dell\'endpoint di Windows');
+  ok(/outputBase = outBase/.test(EN) && /outputMap = outMap/.test(EN) && /ev = "outmap", outputMap = outMap/.test(EN), 'stato del motore: mappa di uscita effettiva (anche dopo il cambio dei sub)');
+  ok(/Engine\.OutMapSelfTest\(Console\.WriteLine\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8')), 'test del motore in CI: mappe di uscita ASIO e sub');
+  const AJ = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+  ok(/\['Mappa uscite',st\.outputMap\.map/.test(AJ) && /case'outmap':/.test(AJ), 'Stato: riga «Mappa uscite» aggiornata');
+  { // selettore dei sub: con la correzione in corso usa la mappa vera dell'uscita, non l'ordine della scheda virtuale
+    ok(/nOut=base\?base\.length:/.test(CU) && /ord=base\|\|window\.CinemaCamilla\.orderOf/.test(CU), 'sub: selettore basato sulla mappa di uscita del motore');
+    const base = [0, 1, 2, 3, 6, 7, 4, 5], lay = [0, 1, 2, 3, 4, 5];   // ASIO 8 canali, impianto 5.1
+    const free = base.map((k, j) => (k >= 0 && lay.includes(k)) ? -1 : j).filter(j => j >= 0);
+    ok(JSON.stringify(free) === '[4,5]', 'sub: 5.1 su ASIO 8 canali → libere le uscite 5 e 6 (come nel manuale)');
+    const vin6 = CC.orderOf('wav', 6), freeOld = [0, 1, 2, 3, 4, 5, 6, 7].map(j => { const k = vin6[j]; return k != null && k >= 0 && lay.includes(k) ? -1 : j }).filter(j => j >= 0);
+    ok(JSON.stringify(freeOld) !== JSON.stringify(free), 'sub: con ingresso virtuale a 6 canali il vecchio calcolo dava uscite diverse (conflitto corretto)');
+  }
 }

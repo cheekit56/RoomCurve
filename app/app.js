@@ -256,6 +256,7 @@ function onEng(m){
   case'restarted':break;
   case'devices':E.ready=true;E.devs=m.render||[];E.asio=m.asio||[];renderDevs();if(window.__calRefresh)window.__calRefresh();
    if(!E.running&&D.auto&&D.eng.in&&D.eng.out&&!E.autoTried){E.autoTried=true;startEngine()}break;
+  case'outmap':if(E.st&&Array.isArray(m.outputMap))E.st.outputMap=m.outputMap;break;
   case'status':E.running=!!m.running;if(m.running){E.st=m;E.err='';if(camMode())camDefaults();else{D.eng.inName=m.input.name;D.eng.outName=m.output.name}save();if(!camMode())applyDSP();
     if(AC)sinkCtx(AC,measSink());if(TC){TC.close().catch(()=>{});TC=null}}else{LV.fill(0);LO.fill(0)}
    renderDevs();break;
@@ -332,7 +333,7 @@ function renderStatus(){if(!D)return;renderShell();remotePush();queueMicrotask((
  // valori che cambiano di continuo (ritardo, deriva): mostrati stabili, cambiano solo quando la differenza conta
  const sl=window.__stab=window.__stab||{},stab=(k,v,step)=>{if(v==null||!isFinite(+v))return null;v=+v;const o=sl[k];if(o==null||Math.abs(v-o)>=step)sl[k]=Math.round(v/step)*step;return sl[k]};
  const ei=$('#eInfo'),eh=r&&st?[
-  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),
+  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),...(Array.isArray(st.outputMap)?[['Mappa uscite',st.outputMap.map((k,i)=>(i+1)+' '+(k<0?'—':k<8?LBL[k]:'S'+(k-6))).join(' · ')]]:[]),
   ['Ritardo aggiunto',vlcMs()!=null?latParts():'—'],...(camMode()?[['CamillaDSP',m&&m.adj!=null?String(m.adj):'—'],['Campioni tagliati',m&&m.under!=null?String(m.under):'—']]:[['Deriva orologi',m&&(m.drift??m.adj)!=null?driftTxt(stab('drift',stabDrift(m.drift??m.adj),50)):'—'],['Interruzioni',m&&m.under!=null?String(m.under):'—']]),
   ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd${String(b).length>40||/^(Ritardo|Deriva)/.test(a)?' class="long"':''}>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>';
  if(ei&&ei.__h!==eh){ei.__h=eh;ei.innerHTML=eh}}

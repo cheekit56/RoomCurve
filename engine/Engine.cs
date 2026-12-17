@@ -24,11 +24,35 @@ public sealed class Engine : IDisposable
     int[] inMap = new int[0];                 // canale del dispositivo -> canale Cinema (o -1)
     int[] outMap = new int[0], outBase = new int[0];   // canale del dispositivo di uscita <- canale Cinema (o -1); outBase = solo dalla maschera di Windows
     // i sub in più escono sui canali della scheda scelti nel programma (anche oltre l'ottavo)
-    int[] EffMap(GraphConfig c)
+    int[] EffMap(GraphConfig c) => ApplySubOut(outBase, c?.SubOut);
+    internal static int[] ApplySubOut(int[] b, int[][] subOut)
     {
-        var m = (int[])outBase.Clone();
-        if (c?.SubOut != null) foreach (var p in c.SubOut) if (p != null && p.Length == 2 && p[0] >= 0 && p[0] < m.Length && p[1] >= Graph.IN && p[1] < Graph.CH) m[p[0]] = p[1];
+        var m = (int[])b.Clone();
+        if (subOut != null) foreach (var p in subOut) if (p != null && p.Length == 2 && p[0] >= 0 && p[0] < m.Length && p[1] >= Graph.IN && p[1] < Graph.CH) m[p[0]] = p[1];
         return m;
+    }
+    // ASIO: ordine esplicito delle uscite del driver, indipendente dall'endpoint di Windows (che può essere stereo).
+    // È lo stesso ordine WAV/Windows del 7.1 usato in WASAPI, in CamillaDSP («wav») e nel selettore dei sub:
+    // 1 L, 2 R, 3 C, 4 LFE, 5-6 posteriori, 7-8 laterali (surround del 5.1); dalla 9 in poi libere per i sub in più.
+    internal static int[] AsioOrder(int ch)
+    {
+        var m = Enumerable.Repeat(-1, Math.Max(0, ch)).ToArray();
+        int[] o = ch >= 8 ? new[] { 0, 1, 2, 3, 6, 7, 4, 5 } : ch >= 6 ? new[] { 0, 1, 2, 3, 4, 5 } : ch >= 4 ? new[] { 0, 1, 4, 5 } : ch == 3 ? new[] { 0, 1, 3 } : new[] { 0, 1 };
+        for (int i = 0; i < o.Length && i < m.Length; i++) m[i] = o[i];
+        return m;
+    }
+    internal static bool OutMapSelfTest(Action<string> log)
+    {
+        bool ok = true; void T(bool c, string n) { log((c ? "OK  " : "NO  ") + "mappa uscite: " + n); ok &= c; }
+        bool Eq(int[] a, params int[] b) => a.Length == b.Length && a.Zip(b, (x, y) => x == y).All(z => z);
+        T(Eq(AsioOrder(8), 0, 1, 2, 3, 6, 7, 4, 5), "ASIO 8 canali = ordine WAV 7.1 anche con endpoint Windows stereo");
+        T(Eq(AsioOrder(10), 0, 1, 2, 3, 6, 7, 4, 5, -1, -1), "ASIO 10 canali: uscite 9-10 libere");
+        T(Eq(AsioOrder(6), 0, 1, 2, 3, 4, 5) && Eq(AsioOrder(2), 0, 1) && Eq(AsioOrder(4), 0, 1, 4, 5), "ASIO 6/4/2 canali");
+        var m = ApplySubOut(AsioOrder(8), new[] { new[] { 4, 8 } });
+        T(Eq(m, 0, 1, 2, 3, 8, 7, 4, 5), "5.1 + Sub 2 sull'uscita 5 (indice interno 8)");
+        T(Eq(ApplySubOut(AsioOrder(8), new[] { new[] { 9, 8 }, new[] { 2, 3 }, new[] { 1, 99 } }), 0, 1, 2, 3, 6, 7, 4, 5), "sub fuori dal driver o non validi: ignorati");
+        T(Eq(ApplySubOut(AsioOrder(10), new[] { new[] { 8, 8 }, new[] { 9, 9 } }), 0, 1, 2, 3, 6, 7, 4, 5, 8, 9), "Sub 2 e 3 sulle uscite 9 e 10");
+        return ok;
     }
     int inCh, outCh; double inRate, outRate;
     public bool Running { get; private set; }
@@ -121,7 +145,11 @@ public sealed class Engine : IDisposable
         if (mode == "asio")
         {
             try { OpenAsio(asioName); }
-            catch (Exception ex) { CloseOut(); warn = "ASIO non disponibile (" + ex.Message + "): uso WASAPI esclusivo"; mode = "exclusive"; }
+            catch (Exception ex)
+            {
+                CloseOut(); warn = "ASIO non disponibile (" + ex.Message + "): uso WASAPI esclusivo"; mode = "exclusive";
+                outCh = outFmt.Channels; outBase = MapByMask(outFmt); outMap = EffMap(Config);   // di nuovo la mappa dell'endpoint di Windows
+            }
         }
         if (mode == "exclusive")
         {
@@ -139,7 +167,9 @@ public sealed class Engine : IDisposable
             ev = "status", running = true,
             input = new { name = inDev.FriendlyName, ch = inCh, rate = inRate },
             output = new { name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
-            map = inMap
+            map = inMap, inputMap = inMap,
+            outputBase = outBase,   // uscita della scheda -> canale interno (0-7 L R C LFE SL SR BL BR, -1 libera), senza i sub in più
+            outputMap = outMap      // mappa effettiva, con i sub in più (8 = Sub 2, 9 = Sub 3…)
         });
     }
 
@@ -187,8 +217,9 @@ public sealed class Engine : IDisposable
         asio = new AsioOut(name);
         // con ASIO si possono usare tutte le uscite del driver (fino a 16): servono per i sub in più
         int ch = Math.Min(16, asio.DriverOutputChannelCount);
-        if (ch > outBase.Length) { var nb = Enumerable.Repeat(-1, ch).ToArray(); Array.Copy(outBase, nb, outBase.Length); outBase = nb; outMap = EffMap(Config); }
         if (ch < 2) throw new Exception("il driver non ha uscite");
+        // conta e ordine delle uscite vengono dal driver ASIO, non dall'endpoint di Windows (issue #9: endpoint stereo + scheda a 8 canali)
+        outCh = ch; outBase = AsioOrder(ch); outMap = EffMap(Config);
         if (!asio.IsSampleRateSupported((int)outRate)) throw new Exception("il driver non accetta " + outRate + " Hz");
         var f = WaveFormat.CreateIeeeFloatWaveFormat((int)outRate, ch);
         prov = new OutProvider(this, f, ch);
@@ -236,6 +267,7 @@ public sealed class Engine : IDisposable
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
             Config = c; graph = g; if (outBase.Length > 0) outMap = EffMap(c);
         }
+        if (Running && outBase.Length > 0) emit(new { ev = "outmap", outputMap = outMap });   // per lo stato: la mappa cambia quando cambiano i sub in più
     }
     public void SetVolume(double db, bool mute)
     {
