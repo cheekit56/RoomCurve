@@ -1,6 +1,6 @@
 === Manuale completo italiano ===
 Manuale RoomCurve
-Versione 3.15.0 · correzione acustica gratuita e open source per l'audio del PC · Windows, Linux
+Versione 3.15.1 · correzione acustica gratuita e open source per l'audio del PC · Windows, Linux
 e macOS
 
 1. Che cos'è
@@ -24,13 +24,13 @@ Servono una scheda audio collegata all'impianto (multicanale per 5.1/7.1) e un m
 misura USB, per esempio UMIK-1, con il suo file di calibrazione.
 
 2. Scaricare e installare
- Sistema            File                      Serve anche
- Windows 10/11      RoomCurve-                VB-CABLE, la scheda virtuale (RoomCurve la propone e la
- 64 bit             Windows.exe               scarica dal sito ufficiale)
- Linux              AppImage · .deb ·         PulseAudio o PipeWire e CamillaDSP 4
+ Sistema            File                          Serve anche
+ Windows 10/11      RoomCurve-                    VB-CABLE, la scheda virtuale (RoomCurve la propone e la
+ 64 bit             Windows.exe                   scarica dal sito ufficiale)
+ Linux              AppImage · .deb ·             PulseAudio o PipeWire e CamillaDSP 4
                     .rpm
- macOS              Apple Silicon · Intel     BlackHole 16ch e CamillaDSP 4. La prima volta: clic destro
-                                              sull'app › Apri
+ macOS              Apple Silicon · Intel         BlackHole 16ch e CamillaDSP 4. La prima volta: clic destro
+                                                  sull'app › Apri
 
 I link scaricano sempre l'ultima versione. Una volta installato, RoomCurve si aggiorna da solo:
 scarica la nuova versione in sottofondo e la installa al riavvio successivo (si può spegnere in
@@ -39,7 +39,7 @@ Opzioni).
 
 
 
-                                        Manuale RoomCurve 3.15.0 · 1/17
+                                            Manuale RoomCurve 3.15.1 · 1/17
 3. Come passa l'audio
 I programmi suonano su una scheda virtuale; RoomCurve la ascolta, applica la correzione e
 manda il risultato alla scheda vera.
@@ -52,6 +52,14 @@ manda il risultato alla scheda vera.
 Su Windows il collegamento alla scheda vera può essere WASAPI esclusivo (consigliato), ASIO
 (il driver della scheda: RoomCurve lo sceglie da solo se c'è) o WASAPI condiviso. Se la scheda
 rifiuta l'esclusivo o l'ASIO, RoomCurve torna da solo al condiviso.
+
+  Ordine delle uscite (anche con ASIO): RoomCurve usa sempre lo stesso ordine, qualunque
+  sia l'uscita impostata in Windows (anche se è stereo): 1 L, 2 R, 3 C, 4 LFE, 5–6 posteriori, 7–
+  8 surround laterali. Con un impianto 5.1 su una scheda a 8 canali i surround vanno sulle
+  uscite 7 e 8 e restano libere la 5 e la 6 per i sub in più; con ASIO dalla 9 in poi (fino a 16) le
+  uscite sono libere. Con ASIO RoomCurve usa tutte le uscite del driver. Nella pagina Ascolto,
+  riquadro Correzione › Stato (Esperto), la riga Mappa uscite mostra dove va ogni canale (per
+  esempio «5 S2» = Sub 2 sull'uscita 5): è il primo controllo da fare se una cassa non suona.
 
   Regola d'oro: la correzione la fa uno solo. Se RoomCurve corregge la stanza, l'amplificatore
   o il processore deve lasciar passare il segnale senza EQ né correzioni proprie, con il volume
@@ -72,7 +80,11 @@ Gli 8 passi sono elencati a sinistra, numerati: quelli fatti hanno la spunta ver
 in blu, e con un clic vai a qualsiasi passo. In basso a sinistra ci sono lo stato della correzione e il
 pulsante FIR acceso/spento, per confrontare al volo con e senza i filtri FIR.
 
-1 · Impianto
+
+
+
+                                        Manuale RoomCurve 3.15.1 · 2/17
+1 · Impianto
 Scegli l'uscita audio (la scheda collegata all'impianto), il tipo di impianto (2.0, 2.1, 5.1, 7.1) e
 quanti subwoofer hai.
 La tua stanza · facoltativo: lunghezza, larghezza, altezza, distanza d'ascolto, tipo di casse e
@@ -81,8 +93,10 @@ lasciare vuoto o su «Non so»: la curva viene proposta lo stesso, con valori ti
 anche a parete o da incasso, soundbar e casse cinema dietro lo schermo; arredamento: anche
 molto arredata, con librerie e aperta su un altro ambiente. Le due tendine si aprono verso l'alto.
 
-                                        Manuale RoomCurve 3.15.0 · 2/17
-                Passo 1: scheda audio, tipo di impianto, subwoofer e dati facoltativi della stanza
+
+
+
+                 Passo 1: scheda audio, tipo di impianto, subwoofer e dati facoltativi della stanza
 
 In alto RoomCurve chiede Hai un microfono di misura? Con Sì, ce l'ho segui i passi normali. Le
 uscite virtuali come CABLE non vengono proposte come uscita (non sono l'uscita vera verso le
@@ -99,10 +113,7 @@ Tocca il microfono di misura e carica il suo file di calibrazione. Per l'UMIK-1 
 finisce con _90deg e tieni il microfono rivolto verso il soffitto. In Windows: volume di
 registrazione dell'UMIK-1 al 100%, nessun "miglioramento" audio.
 
-
-
-
-                                         Manuale RoomCurve 3.15.0 · 3/17
+                                           Manuale RoomCurve 3.15.1 · 3/17
                                  Passo 2: microfono e file di calibrazione
 
 3 · Livelli
@@ -115,7 +126,7 @@ se il FIR è acceso) e alla fine torna com'era.
 
 
 
-                                      Manuale RoomCurve 3.15.0 · 4/17
+                                      Manuale RoomCurve 3.15.1 · 4/17
                                        Passo 3: livelli per la misura
 
 4 · Posizione
@@ -130,7 +141,7 @@ punti restano la scelta consigliata.
 
 
 
-                                      Manuale RoomCurve 3.15.0 · 5/17
+                                      Manuale RoomCurve 3.15.1 · 5/17
                                  Passo 4: dove ti siedi e i punti di misura
 
 5 · Misura
@@ -159,7 +170,7 @@ compare «✓ Punto fatto, sposta il microfono al punto…».
   di arrivo di ogni cassa e lo trasforma in metri (343 m al secondo). Se una cassa è a meno di
   3 m, ogni punto conta nella media di quella cassa in proporzione: quanto cambierebbe il
 
-                                      Manuale RoomCurve 3.15.0 · 6/17
+                                      Manuale RoomCurve 3.15.1 · 6/17
   livello a 3 m diviso quanto cambia alla distanza vera (per esempio a 1 m un punto a 30 cm
   dal punto 1 conta circa il 36 %, mai meno del 25 %). Così livelli e filtri non inseguono
   differenze dovute solo alla vicinanza. Da 3 m in su non cambia nulla; sub e bassi, ritardi e la
@@ -191,7 +202,7 @@ Centra il microfono (consigliato per il punto 1): RoomCurve manda brevi impulsi 
 sinistra e a quella destra e misura quale arriva prima. Sposta il microfono finché il pallino resta al
 centro e diventa verde: sei esattamente in mezzo alle due casse.
 
-                                       Manuale RoomCurve 3.15.0 · 7/17
+                                       Manuale RoomCurve 3.15.1 · 7/17
                                Centra il microfono tra le casse sinistra e destra
 
 6 · Curva
@@ -218,7 +229,7 @@ voto della stanza (prima → dopo) e il pulsante per ascoltare prima e dopo.
    migliorerebbe di meno del 5%, RoomCurve lo lascia com'è e cambia solo livello e ritardo.
    Nella pagina Curva compare quali canali sono stati lasciati così.
 
-                                        Manuale RoomCurve 3.15.0 · 8/17
+                                        Manuale RoomCurve 3.15.1 · 8/17
    Quanto correggere: Delicata è un ritocco per impianti già tarati (taglia solo i picchi, lascia
    livelli e ritardi); Normale segue la curva; Decisa corregge di più. In ogni caso sopra i 300–
    500 Hz la correzione segue solo l'andamento largo e non insegue picchi e buchi stretti, che
@@ -249,7 +260,7 @@ curva solo se premi Usala come base, e dopo puoi trascinarne i punti come sempre
    proposta resta quasi piatta, circa −2 dB a 10 kHz; in una stanza arredata scende di circa 4–5
 
 
-                                      Manuale RoomCurve 3.15.0 · 9/17
+                                       Manuale RoomCurve 3.15.1 · 9/17
    dB a 10 kHz; in una stanza spoglia e riverberante di circa 5 dB. Per una taratura piatta basta
    portare Quanta compensazione a 0% o scegliere la curva Piatta.
    Quanta compensazione: da 0% (piatta sopra la zona di transizione) a 100% (discesa
@@ -279,7 +290,7 @@ Scegli come correggere; la scelta consigliata è già selezionata:
    FIR a fase lineare (solo ampiezza): corregge solo il volume delle frequenze; è la scelta con
    più ritardo, circa 85 ms a 48 kHz, da usare solo se sposti l'audio nel lettore video.
 
-                                          Manuale RoomCurve 3.15.0 · 10/17
+                                          Manuale RoomCurve 3.15.1 · 10/17
 I ritardi scritti nella pagina si calcolano sulla frequenza delle misure. La scelta vale quando salvi
 nel passo successivo.
 
@@ -303,7 +314,7 @@ copia di sicurezza).
 
 
 
-                                       Manuale RoomCurve 3.15.0 · 11/17
+                                       Manuale RoomCurve 3.15.1 · 11/17
                        Passo 8: conferma, slot con nome, livelli e ritardi, esportazioni
 
 Esporta per altri programmi: Esporta filtri… crea FIR in WAV, file per Equalizer APO, PEQ in txt e
@@ -334,7 +345,7 @@ Audyssey non cambiano.
   supportato né provato.
 
 
-                                       Manuale RoomCurve 3.15.0 · 12/17
+                                        Manuale RoomCurve 3.15.1 · 12/17
 Avanzate: tutte le regolazioni
 In ogni passo, il pulsante Avanzate in alto a destra apre la vista completa. Si torna alla
 procedura con ← Procedura guidata. In «Curve e filtri» ed «Esporta» i pannelli si aprono uno
@@ -378,7 +389,7 @@ virtuale, scheda vera e collegamento), lo stato e i livelli di ingresso e uscita
    ma gestita e non si sente; oltre, controlla che le due schede siano alla stessa frequenza.
 
 
-                                      Manuale RoomCurve 3.15.0 · 13/17
+                                      Manuale RoomCurve 3.15.1 · 13/17
    L'uscita mostra sempre la scheda vera in uso, anche con la correzione accesa.
    Prova canali con rumore rosa e test delle vibrazioni (un suono che sale da 20 a 120 Hz per
    trovare cosa vibra in stanza).
@@ -407,7 +418,7 @@ distorsione sui picchi.
 
 
 
-                                        Manuale RoomCurve 3.15.0 · 14/17
+                                        Manuale RoomCurve 3.15.1 · 14/17
                                   DSP: canali, incroci ed equalizzatore
 
 
@@ -429,7 +440,7 @@ aumento massimo 2 dB per banda).
 
 
 
-                                     Manuale RoomCurve 3.15.0 · 15/17
+                                     Manuale RoomCurve 3.15.1 · 15/17
                            Analizzatore in tempo reale a un terzo di ottava
 
 
@@ -449,7 +460,7 @@ aumento massimo 2 dB per banda).
 
 
 
-                                   Manuale RoomCurve 3.15.0 · 16/17
+                                   Manuale RoomCurve 3.15.1 · 16/17
                            Opzioni: lingua, interfaccia, avvio, aggiornamenti, telecomando
 
 
@@ -465,16 +476,16 @@ aumento massimo 2 dB per banda).
    mandare su Discord.
 
 RoomCurve è gratuito e open source (licenza GPL-3.0), creato da Alessandro Orlandini e Mauro Ottonello ·
-                                                                ⭐
+                                                                 ⭐
 https://github.com/orlandinialle12/RoomCurve · Se ti è utile, una su GitHub aiuta altre persone a trovarlo.
 
 
 
 
-                                           Manuale RoomCurve 3.15.0 · 17/17
+                                            Manuale RoomCurve 3.15.1 · 17/17
 === Complete English manual ===
 RoomCurve Manual
-Version 3.15.0 · free, open-source room correction for PC audio · Windows, Linux and macOS
+Version 3.15.1 · free, open-source room correction for PC audio · Windows, Linux and macOS
 
 1. What it is
 RoomCurve corrects all the computer audio (films, music, YouTube, games) in real time before it
@@ -497,13 +508,13 @@ You need a sound card connected to your system (multichannel for 5.1/7.1) and a 
 measurement microphone, for example a UMIK-1, with its calibration file.
 
 2. Download and install
- System            File                         Also needed
- Windows 10/11     RoomCurve-                   VB-CABLE, the virtual card (RoomCurve offers it and
- 64-bit            Windows.exe                  downloads it from the official site)
- Linux             AppImage · .deb ·            PulseAudio or PipeWire and CamillaDSP 4
+ System            File                        Also needed
+ Windows 10/11     RoomCurve-                  VB-CABLE, the virtual card (RoomCurve offers it and
+ 64-bit            Windows.exe                 downloads it from the official site)
+ Linux             AppImage · .deb ·           PulseAudio or PipeWire and CamillaDSP 4
                    .rpm
- macOS             Apple Silicon · Intel        BlackHole 16ch and CamillaDSP 4. First time: right-click the
-                                                app › Open
+ macOS             Apple Silicon · Intel       BlackHole 16ch and CamillaDSP 4. First time: right-click the
+                                               app › Open
 
 The links always download the latest version. Once installed, RoomCurve updates itself: it
 downloads the new version in the background and installs it at the next start (you can turn this
@@ -512,7 +523,7 @@ off in Options).
 
 
 
-                                           RoomCurve Manual 3.15.0 · 1/17
+                                           RoomCurve Manual 3.15.1 · 1/17
 3. How the audio flows
 Programs play to a virtual card; RoomCurve listens to it, applies the correction and sends the
 result to the real card.
@@ -524,6 +535,14 @@ result to the real card.
 On Windows the connection to the real card can be WASAPI exclusive (recommended), ASIO
 (the card's own driver: RoomCurve picks it by itself when available) or WASAPI shared. If the
 card refuses exclusive or ASIO, RoomCurve falls back to shared by itself.
+
+  Output order (ASIO too): RoomCurve always uses the same order, whatever output is set in
+  Windows (even a stereo one): 1 L, 2 R, 3 C, 4 LFE, 5–6 rear, 7–8 side surround. With a 5.1
+  system on an 8-channel card the surrounds go to outputs 7 and 8 and outputs 5 and 6 stay
+  free for extra subs; with ASIO outputs from 9 on (up to 16) are free. With ASIO RoomCurve
+  uses all the driver's outputs. On the Listening page, Correction panel › Status (Expert), the
+  Output map row shows where each channel goes (for example “5 S2” = Sub 2 on output 5):
+  it is the first thing to check if a speaker is silent.
 
   Golden rule: only one device corrects. If RoomCurve corrects the room, the amplifier or
   processor must pass the signal without its own EQ or room correction, with the volume at a
@@ -544,7 +563,11 @@ The 8 steps are listed on the left, numbered: finished steps have a green tick, 
 blue, and one click takes you to any step. At the bottom left you find the correction status and
 the FIR on/off button, to compare instantly with and without the FIR filters.
 
-1 · System
+
+
+
+                                      RoomCurve Manual 3.15.1 · 2/17
+1 · System
 Choose the audio output (the card connected to your system), the type of system (2.0, 2.1, 5.1,
 7.1) and how many subwoofers you have.
 Your room · optional: length, width, height, listening distance, speaker type and furnishing.
@@ -554,8 +577,9 @@ include on-wall or in-wall, soundbar and cinema speakers behind the screen; furn
 includes heavily furnished, with bookcases and open to another room. Both lists open upwards.
 
 
-                                      RoomCurve Manual 3.15.0 · 2/17
-                  Step 1: sound card, type of system, subwoofers and optional room data
+
+
+                   Step 1: sound card, type of system, subwoofers and optional room data
 
 At the top RoomCurve asks Do you have a measurement microphone? With Yes, I have one
 you follow the normal steps. Virtual outputs such as CABLE are not offered as output (they are
@@ -572,10 +596,7 @@ Tap your measurement microphone and load its calibration file. For the UMIK-1 us
 ending in _90deg and point the microphone at the ceiling. In Windows: UMIK-1 recording level
 at 100%, no audio "enhancements".
 
-
-
-
-                                      RoomCurve Manual 3.15.0 · 3/17
+                                        RoomCurve Manual 3.15.1 · 3/17
                                 Step 2: microphone and calibration file
 
 3 · Levels
@@ -588,7 +609,7 @@ FIR on) and afterwards it goes back as it was.
 
 
 
-                                     RoomCurve Manual 3.15.0 · 4/17
+                                     RoomCurve Manual 3.15.1 · 4/17
                                      Step 3: levels for measuring
 
 4 · Position
@@ -603,7 +624,7 @@ time choose Only 3 points, quick; all points remain the recommended choice.
 
 
 
-                                     RoomCurve Manual 3.15.0 · 5/17
+                                     RoomCurve Manual 3.15.1 · 5/17
                            Step 4: where you sit and the measurement points
 
 5 · Measure
@@ -632,7 +653,7 @@ each point you see “✓ Point done, move the microphone to point…”.
   How it works: the zero measures the delay of the sound card; RoomCurve subtracts it from
   each speaker's arrival time and turns it into metres (343 m per second). If a speaker is
 
-                                     RoomCurve Manual 3.15.0 · 6/17
+                                     RoomCurve Manual 3.15.1 · 6/17
   closer than 3 m, each point counts in that speaker's average in proportion: how much the
   level would change at 3 m divided by how much it changes at the real distance (for example
   at 1 m a point 30 cm from point 1 counts about 36 %, never below 25 %). So levels and
@@ -664,7 +685,7 @@ each point you see “✓ Point done, move the microphone to point…”.
 Center the microphone (recommended for point 1): RoomCurve sends short pulses to the left
 and right speakers and measures which arrives first. Move the microphone until the dot stays in
 
-                                     RoomCurve Manual 3.15.0 · 7/17
+                                     RoomCurve Manual 3.15.1 · 7/17
 the center and turns green: you are exactly between the two speakers.
 
 
@@ -695,7 +716,7 @@ room score (before → after) and the button to listen to before and after.
 
 
 
-                                       RoomCurve Manual 3.15.0 · 8/17
+                                       RoomCurve Manual 3.15.1 · 8/17
    Don't make it worse (fixed rule): if a channel is already close to the target, or the correction
    would improve it by less than 5%, RoomCurve leaves it as it is and changes only level and
    delay. The Curve page shows which channels were left that way.
@@ -726,7 +747,7 @@ if you press Use it as a starting point, and then you can drag its points as usu
    typical.
 
 
-                                      RoomCurve Manual 3.15.0 · 9/17
+                                       RoomCurve Manual 3.15.1 · 9/17
    Below the Schroeder frequency (usually 100–300 Hz) the room is dominated by its modes,
    and up to about 4 times that frequency (transition zone) the reflected sound is not yet even:
    there the bass and midrange of the curve you chose stay.
@@ -757,7 +778,7 @@ if you press Use it as a starting point, and then you can drag its points as usu
 Choose how to correct; the recommended option is already selected:
 
 
-                                         RoomCurve Manual 3.15.0 · 10/17
+                                         RoomCurve Manual 3.15.1 · 10/17
    Mixed-phase FIR (recommended): also corrects the phase in the bass, with the same filter
    for left and right; adds about 21 ms at 48 kHz.
    Minimum-phase FIR: no added delay, for games and lip sync in films.
@@ -788,7 +809,7 @@ and delays calculated for each speaker. Before overwriting a slot RoomCurve keep
 
 
 
-                                       RoomCurve Manual 3.15.0 · 11/17
+                                       RoomCurve Manual 3.15.1 · 11/17
                        Step 8: confirmation, named slots, levels and delays, exports
 
 Export for other programs: Export filters… creates FIR WAV files, Equalizer APO files, PEQ as txt
@@ -819,7 +840,7 @@ Audyssey levels, distances, crossovers and filters don't change.
   Pi is not supported or tested.
 
 
-                                      RoomCurve Manual 3.15.0 · 12/17
+                                       RoomCurve Manual 3.15.1 · 12/17
 Advanced: all the settings
 In every step, the Advanced button at the top right opens the full view. You go back to the
 wizard with ← Guided calibration. In “Curves and filters” and “Export” the panels open one at a
@@ -863,7 +884,7 @@ The everyday page: active slot, Before/After, volume and mute. Below: the audio 
    vibrates in the room).
 
 
-                                     RoomCurve Manual 3.15.0 · 13/17
+                                     RoomCurve Manual 3.15.1 · 13/17
                        Listening: slot, Before/After, volume, profiles and engine status
 
 
@@ -885,7 +906,7 @@ hear distortion on peaks.
 
 
 
-                                        RoomCurve Manual 3.15.0 · 14/17
+                                        RoomCurve Manual 3.15.1 · 14/17
                                DSP: channels, crossovers and equalizer
 
 
@@ -906,7 +927,7 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
 
 
 
-                                    RoomCurve Manual 3.15.0 · 15/17
+                                    RoomCurve Manual 3.15.1 · 15/17
                                  Real-time analyzer at 1/3 octave
 
 
@@ -927,7 +948,7 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
 
 
 
-                                  RoomCurve Manual 3.15.0 · 16/17
+                                  RoomCurve Manual 3.15.1 · 16/17
                            Options: language, interface, startup, updates, phone remote
 
 
@@ -948,5 +969,5 @@ https://github.com/orlandinialle12/RoomCurve · If it helps you, a on GitHub hel
 
 
 
-                                           RoomCurve Manual 3.15.0 · 17/17
+                                           RoomCurve Manual 3.15.1 · 17/17
 

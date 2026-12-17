@@ -3,6 +3,19 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.15.1 — 2026-12-17
+- **Fix #9 — ASIO inherited the stereo WASAPI output mapping** (e.g. TOPPING E8x8 Pre, Windows output Playback 1/2): the engine took
+  channel count and map from the Windows endpoint and padded the extra ASIO outputs with −1, so only L/R played. Now, once the driver
+  passes its checks, ASIO uses the driver's channel count (up to 16) and an explicit output order — the same WAV 7.1 order used by
+  WASAPI 7.1, CamillaDSP ("wav") and the manual: 1 L, 2 R, 3 C, 4 LFE, 5–6 rear, 7–8 side surround, 9+ free — then applies the extra-sub
+  routing (EffMap). If ASIO fails, the Windows endpoint map and channel count are restored before falling back to WASAPI.
+- Engine status now reports `outputBase` and the effective `outputMap` (also re-emitted as `outmap` when the sub routing changes);
+  `map` is still the input map. New **Output map** row in Listening › Correction › Status.
+- The Advanced sub selector uses the real output map of the running engine (WASAPI or ASIO) instead of the virtual input's WAV order,
+  so an extra sub can no longer be put on an output already used by the surrounds.
+- Tests: engine self-test in CI (ASIO 2/4/6/8/10 channels, sub routing, invalid entries) and app tests checking that the engine's
+  ASIO order equals the selector/CamillaDSP order. Manuals updated (IT/EN). Thanks to cheekit56 for the detailed report.
+
 ## 3.15.0 — 2026-12-17
 - **Point weighting from real distances (optional, Expert)**: with a valid zero, each point's weight in a speaker's average
   (EQ and levels) is multiplied by s(r, 3 m) / s(r, d), where s(r, x) = 20·log10(1 + r/x), d = speaker distance at point 1 and r =
