@@ -920,7 +920,9 @@ function wVol(){const c=C();
 function wDis(){const c=C();
  return`<div class="wzdis"><div class="wzcards dis">${Object.keys(ARR).map(k=>`<button class="wzcard${c.arr===k?' sel':''}" data-c="arr" data-v="${k}">${wzSeatArt(k)}<b>${esc((WZDIS[k]||[ARR[k].name])[0])}</b><small>${ARR[k].pts.length} punti</small></button>`).join('')}</div>
   <div class="wzprev">${seatSvg()}<div class="wzseg wzfast"><button data-c="fast3" data-v="0" class="${c.fast3?'':'act'}">Tutti i ${ARR[c.arr].pts.length} punti, consigliato</button><button data-c="fast3" data-v="1" class="${c.fast3?'act':''}">Solo 3 punti, veloce</button></div><p class="wzline">🎤 Microfono su un'asta, mai in mano.</p><p class="wzline wzreq">📍 Per andare avanti servono <b>almeno 3 punti</b> (il punto 1 è il tuo posto). Con tutti i ${ARR[c.arr].pts.length} punti la correzione vale per tutta la zona intorno alla testa: è la scelta migliore. I punti che non puoi raggiungere si saltano con «Salta».</p>
-  ${M&&M.arr&&M.arr!==arrKey()&&measured().length?'<p class="wzline bad">Le misure fatte sono di un\'altra posizione e verranno cancellate alla prossima misura.</p>':''}</div></div>`}
+  ${M&&M.arr&&M.arr!==arrKey()&&measured().length?'<p class="wzline bad">Le misure fatte sono di un\'altra posizione e verranno cancellate alla prossima misura.</p>':''}${nearTip()}</div></div>`}
+// 3.13.1 (idea di Mauro): vicino a una cassa pochi centimetri contano molto di più che lontano. Promemoria breve, solo pratico.
+function nearTip(){return`<p class="wzline wztip">📏 Più il microfono è vicino a una cassa, più pochi centimetri cambiano il livello: spostarlo di 10 cm a 1 m dalla cassa cambia circa 1 dB, a 3 m circa 0,3 dB. Misura dove ascolti davvero e tieni il microfono fermo sul treppiede.</p>`}
 
 // dove va il microfono rispetto al punto 1, in centimetri (i punti sono in metri: x sinistra/destra, y avanti/indietro, z alto/basso)
 function ptDist(q){if(!q||q[3])return'';const[x,y,z]=q,cm=v=>Math.round(Math.abs(v)*100),L=window.RC_LANG,a=[];
@@ -933,6 +935,7 @@ function wMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),sel=selPt!=null&&
   <div class="ptchips">${pts.map((q,i)=>`<button class="sm${M&&M.positions[i]?' done':''}${i===sel?' act':''}${i===c.cur&&sel==null?' cur':''}" data-c="pt" data-i="${i}" title="${esc(window.RCPtName(q))}">${i+1}${M&&M.positions[i]?' ✓':''}</button>`).join('')}</div>
   <p class="wzline"><b>${done.length}/${c.fast3?Math.min(3,pts.length):pts.length} punti</b>${c.fast3?' · solo 3 punti, veloce':''}</p>
   <p class="wznextpt">${sel!=null?`Punto ${sel+1}: <span class="nt">${esc(ptDist(pts[sel]))}</span>`:c.fast3&&done.length>=Math.min(3,pts.length)?'✓ Fatti i 3 punti: puoi andare a Curva':`Prossimo, punto ${c.cur+1}: <span class="nt">${esc(ptDist(pts[c.cur]))}</span>`}</p>
+  ${done.length<2&&!busy?nearTip():''}
   ${busy?'':`<p class="wzimp">Hai già le misure in REW? <button class="sm" data-c="fromrewmdat">Importa file .mdat</button><button class="sm" data-c="fromrewwav">Importa WAV</button>${done.length?'<button class="sm" data-c="allmeas">📈 Tutte le misure</button>':''}</p>`}</div>
  <div class="wzright">${last!=null?`<canvas id="cmGraph" class="mgraph" data-p="${last}"></canvas><div class="leg">${chans().map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</span>`).join('')}</div>`:'<div class="wzempty">Qui compare la risposta di ogni cassa dopo la prima misura.</div>'}
   <div class="miclive"><span>Microfono</span><div class="mbar"><i data-mm="0"></i></div><b data-ms="0">—</b></div>

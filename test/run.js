@@ -922,6 +922,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(!/nearAdj/.test(CU) && /I livelli restano calcolati su tutti i punti/.test(CU), 'livelli in casa: nessun punto escluso per la distanza, nessuna compensazione doppia');
     ok(/if\(ms\.length&&PI\.length<3\)\{artFew=true/.test(CU) && /k >= 8 \? -20 : -5/.test(CM), 'bassi attivi: almeno 3 punti per le casse d\'appoggio; anticipo massimo 5 ms');
     ok(/function accPanels/.test(CU) && /class="filhead"/.test(CU) && /class="cvtools"/.test(CU), 'Curve e filtri ed Esporta: pannelli a fisarmonica, intestazione compatta'); }
+  ok(/function nearTip\(\)/.test(CU) && /\$\{nearTip\(\)\}/.test(CU) && /done\.length<2&&!busy\?nearTip\(\)/.test(CU), 'procedura: promemoria su quanto contano pochi centimetri vicino alle casse (Posizione e Misura)');
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');

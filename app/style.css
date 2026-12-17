@@ -929,3 +929,4 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 #calView .panel.acc.closed>h3{border-bottom:0;padding-top:9px;padding-bottom:9px;margin-bottom:0}
 #calView .filg .fgraph{min-height:0}
 #calView .navb{margin-top:4px!important}
+.wztip{font-size:13px;color:var(--mu);margin-top:6px}

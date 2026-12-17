@@ -3,6 +3,11 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.13.1 — 2026-12-17
+- Guided calibration (Position step, and Measure step before the second point): short practical reminder that near a speaker a few
+  centimetres matter much more than far away (10 cm ≈ 1 dB at 1 m, ≈ 0.3 dB at 3 m; 20·log10 of the distance ratio), with home
+  distances of 1 m, 3 m or more all treated as normal. Levels, delays and the calculation are unchanged. Manuals updated.
+
 ## 3.13.0 — 2026-12-17
 - **Version** shown under the RoomCurve name (top left) and in Options › Configuration, read at run time from `app.getVersion()`
   (package.json), never hard-coded.
