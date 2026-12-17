@@ -220,41 +220,78 @@ function zfp(){const D=A.D,c=C(),m=(c.mics||[])[0]||{};return[D.eng.outName||'',
 function latSnap(){const AC=A.AC,br=AC?((AC.baseLatency||0)+(AC.outputLatency||0))*1000:0,eng=A.viaVirt&&A.viaVirt()&&window.RCLatNow?window.RCLatNow():0;return Math.round((br+(eng||0))*100)/100}
 function zDist(e){const z=C().zero;if(!z||!e||e.arr==null||e.lz==null||e.fp!==z.fp)return null;const d=(e.arr-z.arr-(e.lz-z.lz)/1000)*343;return d>0.15&&d<25?Math.round(d*100)/100:null}
 let zBusy=false,zMsg='';
+// arrivo di una sola cassa (sweep), usato dallo zero
+async function arrOf(k,gDb){const AC=A.AC,fs=AC.sampleRate,sweep=CAL.makeSweep(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
+ const recs=recordAll();await sleep(400);const t0=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;
+ g.gain.value=outGain(k)*Math.pow(10,gDb/20);src.connect(g);g.connect(measOut(),0,A.wch(AC,k));src.start(t0);
+ while(AC.currentTime<t0+SWEEP_T+GAP+0.3){if(cancel)break;await sleep(120)}
+ const {data,first}=recs.map(r=>r.stop())[0];if(cancel)return null;
+ const sf=Math.round(t0*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+ const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let pk=0;for(let j=0;j<data.length;j++)pk=Math.max(pk,Math.abs(data[j]));
+ let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));
+ return{arr:(o.onset+(a-sf))/fs,pk,ok:pk>=1e-4&&snr>=MIN_SNR}}
 async function measureZero(){const c=C(),k=+(c.zeroCh??0),dcm=Math.max(0,Math.min(20,+(c.zeroCm??2)));if(busy||zBusy||camOff())return;zBusy=true;busy=true;cancel=false;stopLevel();A.stopAll();zMsg='Misuro lo zero…';render();
- try{await openMics();const AC=A.AC,fs=AC.sampleRate,sweep=CAL.makeSweep(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
-  const recs=recordAll();await sleep(400);const t0=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;
+ try{await openMics();
   // con il microfono attaccato alla cassa il livello è molto più alto: 12 dB in meno del volume di prova
-  g.gain.value=outGain(k)*Math.pow(10,-12/20);src.connect(g);g.connect(measOut(),0,A.wch(AC,k));src.start(t0);
-  while(AC.currentTime<t0+SWEEP_T+GAP+0.3){if(cancel)break;await sleep(120)}
-  const {data,first}=recs.map(r=>r.stop())[0];if(cancel){zMsg='Annullato';return}
-  const sf=Math.round(t0*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
-  const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let pk=0;for(let j=0;j<data.length;j++)pk=Math.max(pk,Math.abs(data[j]));
-  let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));
-  if(pk<1e-4||snr<MIN_SNR){zMsg=`Il microfono non sente ${NAMES[k]}: controlla che la cassa suoni e che il microfono sia attaccato alla griglia, poi riprova.`;return}
-  const arr=(o.onset+(a-sf))/fs;c.zero={arr:arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:pk>0.98};R=null;A.save();
-  zMsg=pk>0.98?'Zero salvato, ma il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.':'Zero salvato. Ora rimetti il microfono al punto d\'ascolto e misura: le distanze compaiono qui.';
+  const r=await arrOf(k,-12);if(!r){zMsg='Annullato';return}
+  if(!r.ok){zMsg=`Il microfono non sente ${NAMES[k]}: controlla che la cassa suoni e che il microfono sia attaccato alla griglia, poi riprova.`;return}
+  c.zero={arr:r.arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:r.pk>0.98};R=null;A.save();
+  zMsg=r.pk>0.98?'Zero salvato, ma il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.':'Zero salvato. Ora rimetti il microfono al punto d\'ascolto e centralo (passo 2).';
  }catch(e){zMsg=errMsg(e);A.ev('err','Zero: '+e.message)}finally{zBusy=false;busy=false;A.measureEnd();render()}}
-function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),on=c.zeroW!==false,chs=chans().filter(k=>k!==3&&k<8),pts=M?M.positions.map((p,i)=>p?i:-1).filter(i=>i>=0):[];
+/* ---------- null test a 1 kHz sulla coppia anteriore (L/R) ----------
+ tono su L e R insieme → livello memorizzato; poi R in polarità invertita e ricerca del ritardo di R che dà il minimo,
+ in un intervallo ridotto (±0,5 ms = mezzo periodo a 1 kHz) attorno alla differenza d'arrivo misurata. Il ritardo trovato
+ fissa R − L nei ritardi finali (fuoco centrale). La polarità finale resta normale. */
+let nBusy=false,nMsg='';
+const NT_F=1000,NT_RANGE=0.5;
+function goertzel(x,fs,f){const w=2*Math.PI*f/fs,cw=2*Math.cos(w);let s1=0,s2=0;for(let i=0;i<x.length;i++){const s0=x[i]+cw*s1-s2;s2=s1;s1=s0}return Math.sqrt(Math.max(0,s1*s1+s2*s2-cw*s1*s2))/(x.length/2)}
+function ntCenter(){const c=C();if(M&&M.positions[0]){const p=M.positions[0].ch;if(p[0]&&p[1]&&p[0].arr!=null&&p[1].arr!=null)return(p[0].arr-p[1].arr)*1000}return 0}
+async function nullTest(){const c=C();if(busy||nBusy||camOff())return;nBusy=busy=true;cancel=false;stopLevel();A.stopAll();nMsg='Null test: tono a 1 kHz su L e R…';render();
+ let osc,gL,gR,dL,dR;
+ try{const ms=await openMics(),AC=A.AC,fs=AC.sampleRate,an=ms[0].an,buf=new Float32Array(an.fftSize);
+  const lvl=async()=>{await sleep(220);an.getFloatTimeDomainData(buf);return 20*Math.log10(goertzel(buf,fs,NT_F)+1e-12)};
+  const D0=0.01,t0=ntCenter();osc=AC.createOscillator();osc.frequency.value=NT_F;gL=AC.createGain();gR=AC.createGain();dL=AC.createDelay(0.1);dR=AC.createDelay(0.1);
+  const g=Math.min(outGain(0),outGain(1))*Math.pow(10,-6/20);gL.gain.value=g;gR.gain.value=g;dL.delayTime.value=D0;dR.delayTime.value=D0+t0/1000;
+  osc.connect(dL);dL.connect(gL);gL.connect(measOut(),0,A.wch(AC,0));osc.connect(dR);dR.connect(gR);gR.connect(measOut(),0,A.wch(AC,1));osc.start();
+  await sleep(300);const ref=await lvl();if(ref<-90)throw new Error('il microfono non sente il tono a 1 kHz: controlla volume e microfono');
+  gR.gain.value=-g;   // inversione di fase su R
+  const at=async t=>{dR.delayTime.setValueAtTime(D0+t/1000,AC.currentTime);return lvl()};
+  let best={t:t0,v:Infinity};
+  for(let t=t0-NT_RANGE;t<=t0+NT_RANGE+1e-9;t+=0.05){if(cancel)throw new Error('annullato');const v=await at(t);if(v<best.v)best={t,v}}
+  const c0=best.t;for(let t=c0-0.05;t<=c0+0.05+1e-9;t+=0.005){if(cancel)throw new Error('annullato');const v=await at(t);if(v<best.v)best={t,v}}
+  const depth=ref-best.v;c.nullT={ms:Math.round(best.t*1000)/1000,depth:Math.round(depth*10)/10,fp:zfp(),date:new Date().toISOString()};R=null;A.save();
+  nMsg=depth<10?`Null trovato con R ${fmtMs(best.t)}, ma poco profondo (${Math.round(depth)} dB): microfono non centrato o stanza molto riflettente. Puoi ricentrare e rifarlo.`:`Null trovato: ${Math.round(depth)} dB più basso con R ${fmtMs(best.t)}. Il fuoco centrale usa questo ritardo.`;
+ }catch(e){nMsg=/annullato/.test(e.message)?'Annullato':errMsg(e)}finally{try{osc&&osc.stop();[osc,dL,dR,gL,gR].forEach(n=>n&&n.disconnect())}catch(e){}nBusy=false;busy=false;A.measureEnd();render()}}
+function fmtMs(t){return(t>=0?'in ritardo di ':'in anticipo di ')+Math.abs(t).toFixed(3).replace('.',',')+' ms'}
+// sequenza standard: 1 zero, 2 centraggio, 3 null test; ogni passo ha un «Salta» che non blocca (schede non standard, microfoni non UMIK)
+function seqState(){const c=C(),sk=c.seqSkip||{},lr=chans().includes(0)&&chans().includes(1),f=zfp();
+ return{zero:!!(c.zero&&c.zero.fp===f)||!!sk.zero,center:!lr||!!c.seqCen||!!sk.center,null:!lr||!!(c.nullT&&c.nullT.fp===f)||!!sk.null,lr}}
+function seqDone(){const s=seqState();return s.zero&&s.center&&s.null}
+function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),st=seqState(),sk=c.seqSkip||{},chs=chans().filter(k=>k!==3&&k<8),pts=M?M.positions.map((p,i)=>p?i:-1).filter(i=>i>=0):[];
  let far=false,inc=false,used=false;
  const rows=ok&&pts.length?chans().map(k=>{const ds=pts.map(i=>zDist(M.positions[i].ch[k])).filter(v=>v!=null);if(!ds.length)return'';const d0=zDist(M.positions[pts[0]]&&M.positions[pts[0]].ch[k]);
   const sub=k===3||k>=8,zw=sub?null:zWeights(k);if(d0!=null&&d0>8)far=true;if(zw&&zw.bad)inc=true;if(zw&&zw.w&&zw.min<1)used=true;
-  const pw=!on?'—':sub?'standard (bassi)':!zw?'standard':zw.bad?'standard (misure incoerenti)':zw.min>=1?'normale (da 3 m)':'fino a '+Math.round(zw.min*100)+' %';
+  const pw=sub?'standard (bassi)':!zw?'standard':zw.bad?'standard (misure incoerenti)':zw.min>=1?'normale (da 3 m)':'fino a '+Math.round(zw.min*100)+' %';
   return`<tr><td>${A.LBL[k]}</td><td class="n">${d0!=null?d0.toFixed(2)+' m':'—'}</td><td class="n">${ds.length>1?(Math.min(...ds).toFixed(2)+'–'+Math.max(...ds).toFixed(2)+' m'):''}</td><td class="n">${pw}</td></tr>`}).join(''):'';
- return`<details class="xp zbox"${c.zeroOpen?' open':''}><summary data-c="zopen">📐 Distanze reali delle casse (facoltativo)</summary>
-  <p class="note"><b>Come funziona:</b> 1) appoggia il microfono alla griglia di una cassa e premi «Misura lo zero» (serve una volta sola). 2) Rimetti il microfono al punto d'ascolto e misura come sempre. RoomCurve scrive a che distanza è ogni cassa, in metri.</p>
-  <p class="note"><b>Peso dei punti:</b> se la cassa è vicina (meno di 3 m), pochi centimetri cambiano molto il livello. Con l'opzione accesa i punti lontani dal punto 1 contano meno nella media di quella cassa (mai meno del 25 %), così la correzione non insegue differenze dovute solo alla vicinanza. Da 3 m in su, e per sub e bassi, non cambia nulla. Senza zero la calibrazione resta quella di sempre. Ritardi e regola «non peggiorare» non cambiano.</p>
-  <p class="note">Lo zero resta valido anche se chiudi RoomCurve o fermi la correzione: va rifatto solo se cambi scheda audio, collegamento o microfono. Precisione tipica ±10–20 cm. Casse con DSP interno possono risultare più lontane del vero, per il ritardo della loro elettronica: in quel caso il peso cambia meno (scelta prudente).</p>
-  <div class="row" style="align-items:center"><label>Cassa <select data-v="zch">${chs.map(k=>`<option value="${k}"${+(c.zeroCh??0)===k?' selected':''}>${A.LBL[k]} · ${NAMES[k]}</option>`).join('')}</select></label>
+ const mk=(n,done,skip,t)=>`<div class="seqst${done?' done':''}"><b>${done?'✓':n}</b> ${t}${skip&&!done?'':''}</div>`;
+ const nt=c.nullT&&c.nullT.fp===zfp()?c.nullT:null;
+ return`<div class="zbox seq"><h4>Prima dei punti: 3 passi</h4>
+  <div class="seqst${st.zero?' done':''}"><b>${st.zero?'✓':'1'}</b> <b>Zero</b>: appoggia il microfono alla griglia di una cassa e premi «Misura lo zero». Serve per le distanze reali e per pesare i punti vicini.
+   <div class="row" style="align-items:center"><label>Cassa <select data-v="zch">${chs.map(k=>`<option value="${k}"${+(c.zeroCh??0)===k?' selected':''}>${A.LBL[k]} · ${NAMES[k]}</option>`).join('')}</select></label>
    <label>Microfono dalla griglia <input type="number" min="0" max="20" step="1" value="${c.zeroCm??2}" data-v="zcm" style="width:70px"> cm</label>
-   <button data-c="zero"${busy?' disabled':''}>${zBusy?'Misuro…':'Misura lo zero'}</button>${z?'<button class="sm" data-c="zerox">Cancella lo zero</button>':''}</div>
-  <label class="chk"><input type="checkbox" data-v="zw"${on?' checked':''}> Usa le distanze per pesare i punti</label>
-  ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}
-  <p class="note">${!z?'Zero non ancora misurato: calibrazione classica.':ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo. Finché non lo rifai la calibrazione è quella classica.'}</p>
-  ${z&&z.clip&&ok?'<p class="note bad">Durante lo zero il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.</p>':''}
+   <button data-c="zero"${busy?' disabled':''}>${zBusy?'Misuro…':'Misura lo zero'}</button>${!ok&&!sk.zero?'<button class="sm" data-c="sqskip" data-k="zero">Salta</button>':''}${z?'<button class="sm" data-c="zerox">Cancella lo zero</button>':''}</div>
+   ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}<p class="note">${!z?(sk.zero?'Saltato: calibrazione classica, senza distanze.':'Zero non ancora misurato.'):ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo. Finché non lo rifai la calibrazione è quella classica.'}</p>
+   ${z&&z.clip&&ok?'<p class="note bad">Durante lo zero il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.</p>':''}</div>
+  ${st.lr?`<div class="seqst${st.center?' done':''}"><b>${st.center?'✓':'2'}</b> <b>Centraggio</b>: metti il microfono al punto d'ascolto, apri «🎯 Centra il microfono» e spostalo finché L e R arrivano insieme.
+   <div class="row"><button data-c="mccen"${busy?' disabled':''}>🎯 Centra il microfono</button>${!c.seqCen?'<button data-c="sqcen">Fatto: è centrato</button>':'<button class="sm" data-c="sqcenx">Rifai</button>'}${!c.seqCen&&!sk.center?'<button class="sm" data-c="sqskip" data-k="center">Salta</button>':''}</div></div>
+  <div class="seqst${st.null?' done':''}"><b>${st.null?'✓':'3'}</b> <b>Fase L/R (null test a 1 kHz)</b>: con il microfono centrato, RoomCurve suona un tono su L e R, memorizza il livello, inverte la fase di R e cerca il ritardo che dà il minimo. Così la voce resta al centro. Dura circa 15 s, resta in silenzio.
+   <div class="row"><button data-c="nullt"${busy?' disabled':''}>${nBusy?'Cerco il minimo…':nt?'Rifai il null test':'Fai il null test'}</button>${!nt&&!sk.null?'<button class="sm" data-c="sqskip" data-k="null">Salta</button>':''}${nt?'<button class="sm" data-c="nullx">Cancella</button>':''}</div>
+   ${nMsg?`<p class="note">${esc(nMsg)}</p>`:nt?`<p class="note">Null: ${Math.round(nt.depth)} dB, R ${fmtMs(nt.ms)}.</p>`:''}</div>`:''}
+  ${st.zero&&st.center&&st.null?'<p class="note">Fatto: ora misura i punti come sempre, per tutti i canali.</p>':'<p class="note">Completa i passi (o premi «Salta» se la tua scheda o il microfono non lo permettono): poi misuri i punti come sempre.</p>'}
   ${rows?`<table class="ztab"><thead><tr><th>Cassa</th><th class="n">Punto 1</th><th class="n">Tutti i punti</th><th class="n">Peso punti lontani</th></tr></thead><tbody>${rows}</tbody></table>`:ok&&pts.length?'<p class="note">Le misure fatte prima dello zero non hanno le distanze: misura di nuovo i punti (almeno il punto 1) per usarle.</p>':''}
   ${inc?'<p class="note bad">Per alcune casse le distanze tra i punti non tornano con lo spostamento del microfono (zero sbagliato o microfono mosso): lì il peso resta standard. Controlla e, se serve, rifai lo zero.</p>':''}
   ${far?'<p class="note">Una cassa risulta a più di 8 m: probabilmente ha un DSP o un ritardo interno. Il peso resta prudente (quasi standard).</p>':''}
-  ${on&&used?'<p class="note">Peso dalle distanze in uso: livelli e filtri sono calcolati con questi pesi.</p>':''}</details>`}
+  ${used?'<p class="note">Peso dalle distanze in uso: livelli e filtri sono calcolati con questi pesi.</p>':''}</div>`}
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 // sotto questo rapporto segnale/rumore il microfono non sente la cassa: la misura non si salva (stessa soglia di «non si sente» nel controllo dei collegamenti)
 const MIN_SNR=12,MIN_RISE=6;   // e il livello deve salire almeno di 6 dB sopra il silenzio mentre suona la cassa
@@ -509,7 +546,7 @@ function vChk(){const c=C(),ck=c.check&&c.check.lay===A.D.dsp.layout?c.check:nul
  vicino a una cassa pochi centimetri cambiano molto il livello: 20·log10(1+r/d). Rispetto a una distanza di riferimento di 3 m
  i punti lontani dal punto 1 contano meno, in proporzione (mai meno di ZMIN). Da 3 m in su, sub e bassi: nessun cambiamento. */
 const ZREF=3,ZMIN=0.25;
-function zWeights(k){const c=C();if(c.zeroW===false||!c.zero||!M||k===3||k>=8)return null;
+function zWeights(k){const c=C();if(!c.zero||!M||k===3||k>=8)return null;
  const a=ARR[arrBase(M.arr||c.arr)],pts=a&&a.pts,p1=M.positions[0];if(!pts||!p1||!p1.ch[k])return null;
  const d=zDist(p1.ch[k]);if(d==null||d<0.3)return null;
  const s=(r,x)=>20*Math.log10(1+r/x);let n=0,bad=0,min=1;
@@ -569,6 +606,9 @@ function compute(only){
  const soft=c.intensity==='soft',softBig=[];
  // centro L/R: differenze sotto 0,1 ms sono rumore della misura (3 cm), non un errore delle casse: L e R restano uguali
  if(c.linkLR!==false&&!c.lrSame&&arr[0]!=null&&arr[1]!=null&&Math.abs(delay[0]-delay[1])<0.1){const m=(delay[0]+delay[1])/2;delay[0]=delay[1]=m}
+ // null test a 1 kHz (passo 3): fissa R − L al ritardo che ha dato il minimo, con lo stesso centro; poi nessun ritardo negativo
+ const nt=c.nullT;if(nt&&nt.fp===zfp()&&arr[0]!=null&&arr[1]!=null&&chs.includes(0)&&chs.includes(1)&&Math.abs(nt.ms)<=5){const m=(delay[0]+delay[1])/2;delay[0]=m-nt.ms/2;delay[1]=m+nt.ms/2;
+  const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
  if(soft)for(const k of chs){if(k===3)continue;if(delay[k]>0.2){softBig.push({k,kind:'delay',v:Math.round(delay[k]*100)/100});if(!c.softFixBig)delay[k]=0}else delay[k]=0}
  // più subwoofer e bassi attivi: l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
@@ -1574,7 +1614,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    M=d.M;await saveM();for(const [k,v] of Object.entries(d.c||{}))c[k]=v;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
-  case'zero':c.zeroOpen=true;measureZero();return;
+  case'zero':c.zeroOpen=true;measureZero();return;case'nullt':nullTest();return;case'nullx':delete c.nullT;nMsg='';R=null;A.save();break;case'sqcen':c.seqCen=new Date().toISOString();A.save();break;case'sqcenx':delete c.seqCen;A.save();break;case'sqskip':c.seqSkip=Object.assign({},c.seqSkip,{[t.dataset.k]:true});A.save();break;
   case'zerox':delete c.zero;zMsg='';R=null;A.save();break;
   case'zopen':c.zeroOpen=!e.target.closest('details').open;A.save();return;
   case'allmeas':mzOpen();return;
@@ -1603,7 +1643,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'wint':c.intensity=t.dataset.v;A.save();R=null;msg='Ricalcolo…';render();return;
   case'softbig':c.softFixBig=!c.softFixBig;A.save();R=null;render();return;
   case'lrsame':c.lrSame=!c.lrSame;A.save();R=null;msg='Ricalcolo…';render();return;
-  case'meas':{const T=+c.timer||0;if(T&&!busy){busy=true;for(let s=T;s>0;s--){const m=$('#cMsg');if(m)m.textContent=`La misura parte tra ${s} s…`;await sleep(1000)}busy=false}measure(selPt!=null&&M&&M.positions[selPt]&&wz()?selPt:c.cur);return}
+  case'meas':{if(c.hasMic!==false&&!seqDone()){A.toast('Prima fai i 3 passi sopra (zero, centraggio, null test) o premi «Salta»');return}const T=+c.timer||0;if(T&&!busy){busy=true;for(let s=T;s>0;s--){const m=$('#cMsg');if(m)m.textContent=`La misura parte tra ${s} s…`;await sleep(1000)}busy=false}measure(selPt!=null&&M&&M.positions[selPt]&&wz()?selPt:c.cur);return}
   case'wout':{const d=((A.E&&A.E.devs)||[]).find(x=>x.id===t.dataset.id);A.D.eng.out=t.dataset.id;A.D.eng.outName=d?d.name:'';A.save();if(A.renderDevs)A.renderDevs();if(A.E&&A.E.running&&A.startEngine)A.startEngine();break}
   case'wmic':{const m=c.mics[0];closeMics();m.deviceId=t.dataset.id;m.label=t.dataset.l||'';A.save();break}
   case'worient':c.mics[0].orient=t.dataset.v;A.save();break;
@@ -1745,7 +1785,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'express':c.express=t.checked;A.save();return;
   case'mimo':c.art.mimo=t.checked;mimoKey='';R=null;break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
-  case'camout':if(A.camPick)A.camPick(t.value);render();return;case'zw':c.zeroW=t.checked;R=null;break;case'zch':c.zeroCh=+t.value;A.save();return;case'zcm':c.zeroCm=clamp(+t.value||0,0,20);A.save();return;
+  case'camout':if(A.camPick)A.camPick(t.value);render();return;case'zch':c.zeroCh=+t.value;A.save();return;case'zcm':c.zeroCm=clamp(+t.value||0,0,20);A.save();return;
   case'subo':c.subOffset=clamp(+t.value,0,15);break;case'basst':c.bassTrim=clamp(+t.value,-10,10);break;case'subn':c.subNudge=clamp(+t.value||0,-10,10);R=null;break;case'subf':c.subFlip=t.checked;R=null;break;
   case'art':c.art.on=t.checked;break;case'artmode':c.art.mode=t.value;c.artMsg=null;c.artStats=null;break;case'artst':c.art.stereo=t.checked;break;
   case'vbpt':vbPt=+t.value;return;

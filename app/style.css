@@ -933,3 +933,6 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .zbox{margin:10px 0;padding:8px 12px;border:1px solid var(--ln,#d8dde5);border-radius:10px}.zbox>summary{cursor:pointer;font-weight:600;font-size:14px}
 .zbox .row{gap:8px 14px;flex-wrap:wrap}.zbox label{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
 .ztab{border-collapse:collapse;font-size:13.5px;margin-top:6px}.ztab td,.ztab th{padding:3px 12px 3px 0;text-align:left}.ztab .n{text-align:right;font-variant-numeric:tabular-nums}
+.zbox.seq{margin-top:10px}.zbox.seq h4{margin:0 0 6px}
+.seqst{border-left:3px solid var(--line,#888);padding:4px 0 4px 8px;margin:6px 0}.seqst.done{border-left-color:var(--ok,#3a3);opacity:.85}
+.seqst>b:first-child{display:inline-block;min-width:1.4em}

@@ -931,7 +931,6 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     near(zd({ arr: 0.105 + 3 / 343, lz: 25, fp: 'A' }), 3, 0.01, 'zero: la latenza cambiata dopo il riavvio viene tolta');
     ok(zd({ arr: 0.12, lz: 20, fp: 'B' }) === null, 'zero: con altra scheda o microfono non mostra distanze');
     ok(mk(null)({ arr: 0.12, lz: 20, fp: 'A' }) === null && zd({ arr: 0.12, fp: 'A' }) === null, 'zero: senza zero o misure vecchie niente distanze');
-    ok(/<details class="xp zbox"/.test(CU) && /\$\{zeroBox\(\)\}/.test(CU), 'zero: riquadro solo in Esperto (.xp) dentro Misura');
     ok(!/c\.zero[^\n]{0,80}(gainDb|delayMs|lvl\()/.test(CU), 'zero: non tocca direttamente livelli e ritardi');
     // peso dei punti dalle distanze (opzione B): solo con zero valido, mai sotto il 25 %, niente per sub e da 3 m in su
     const zsrc = CU.match(/const ZREF=[\s\S]*?\nconst zwOf=[^\n]*/)[0], zd2 = CU.match(/function zDist\(e\)\{[^\n]*\}/)[0];
@@ -945,12 +944,22 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(run({ zero: Z, arr: 'chair' }, mm(3.5, 3.4, 3.6), 0).w.every(v => v === 1), 'peso: da 3 m in su nessun cambiamento');
     const w05 = run({ zero: Z, arr: 'chair' }, mm(0.4, 0.5, 0.45), 0); ok(w05.w[1] >= 0.25 - 1e-9 && w05.min >= 0.25 - 1e-9, 'peso: mai sotto il 25 %');
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1), 3) === null, 'peso: il sub resta standard');
-    ok(run({ zero: Z, arr: 'chair', zeroW: false }, mm(1, 1, 1), 0) === null, 'peso: opzione spenta = calibrazione classica');
     ok(run({ arr: 'chair' }, mm(1, 1, 1), 0) === null, 'peso: senza zero = calibrazione classica');
+    // sequenza standard (Mauro): zero → centraggio → null test 1 kHz, ognuno con «Salta» non bloccante; niente tendine facoltative
+    ok(!/<details class="xp zbox"/.test(CU) && /<div class="zbox seq">/.test(CU) && !/data-v="zw"/.test(CU), 'sequenza: riquadro sempre visibile, senza tendine né interruttore');
+    ok(/case'meas':\{if\(c\.hasMic!==false&&!seqDone\(\)\)/.test(CU) && /data-c="sqskip" data-k="zero"/.test(CU) && /data-k="center"/.test(CU) && /data-k="null"/.test(CU), 'sequenza: obbligatoria prima dei punti, con «Salta» per ogni passo');
+    { // Goertzel e null test: il minimo si cerca in ±0,5 ms attorno alla differenza d'arrivo
+      const gz = new Function(CU.match(/function goertzel\(x,fs,f\)\{[^\n]*\}/)[0] + ';return goertzel')();
+      const fs = 48000, x = new Float32Array(8192); for (let i = 0; i < x.length; i++) x[i] = 0.5 * Math.sin(2 * Math.PI * 1000 * i / fs);
+      near(gz(x, fs, 1000), 0.5, 0.02, 'null test: Goertzel legge l\'ampiezza a 1 kHz');
+      ok(gz(x, fs, 3000) < 0.02, 'null test: Goertzel ignora le altre frequenze');
+      ok(/const NT_F=1000,NT_RANGE=0\.5;/.test(CU) && /gR\.gain\.value=-g;/.test(CU), 'null test: 1 kHz, fase di R invertita, intervallo ridotto ±0,5 ms');
+      ok(/delay\[0\]=m-nt\.ms\/2;delay\[1\]=m\+nt\.ms\/2;/.test(CU) && /if\(mn<0\)for\(const k of chs\)delay\[k\]-=mn/.test(CU), 'null test: fissa R − L nei ritardi, mai ritardi negativi');
+      ok(/nt\.fp===zfp\(\)/.test(CU), 'null test: vale solo con la stessa scheda e lo stesso microfono');
+    }
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1, 'B'), 0) === null, 'peso: zero di un\'altra scheda o microfono = classica');
     const wb = run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0); ok(wb.bad && wb.w === null, 'peso: distanze incoerenti tra i punti = standard');
     ok(/W\.push\(\(i===0\?c\.firstWeight:1\)\*zwOf\(zw,i\)\)/.test(CU) && /function weightsFor\(k\)\{const zw=zWeights\(k\)/.test(CU), 'peso: usato nella media della correzione e dei livelli');
-    ok(/data-v="zw"/.test(CU) && /case'zw':c\.zeroW=t\.checked;R=null/.test(CU), 'peso: interruttore chiaro nel riquadro, ricalcola');
   }
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');

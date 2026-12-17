@@ -3,6 +3,19 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.0 — 2026-12-17
+- **Standard measurement sequence (with Mauro)**, mandatory before the points, each step with a non-blocking "Skip" (unusual cards,
+  non-UMIK mics, e.g. Zoom F8 on Linux): **1) zero** at the grille (real distances + point weighting), **2) microphone centring** at the
+  listening point (existing real-time L/R arrival tool), **3) 1 kHz null test on L/R**: tone on both → level stored → R polarity inverted
+  → live search of R's delay for the minimum within ±0.5 ms around the measured arrival difference (coarse 50 µs, fine 5 µs, Goertzel at
+  1 kHz). The result fixes R − L in the final delays (centre focus), keeps polarity normal, never makes delays negative, and is valid only
+  for the same card/connection/mic. The optional "Real distances" panel and the weighting switch are removed (weighting applies with a
+  valid zero).
+- Multichannel: same acquisition for all active channels; levels follow the home standard (all mains at the same reference, LFE/sub
+  handled separately — no fixed surround offset).
+- UI: per-speaker crossover "General (80)" → "Crossover frequency 80 Hz"; tooltip "To enable it, go to bass management".
+- EQ/FIR unchanged (waiting for Mauro's tests). Tests, EN/DE translations, update popup, manuals.
+
 ## 3.15.2 — 2026-12-17
 - **Fix #10 — Linux/macOS with CamillaDSP: no way to choose the output.** The Listening page (which holds Correction › output card) was
   in the menu only after a calibration had been saved, while the wizard's System step said "choose the card in the Correction page".
