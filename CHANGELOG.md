@@ -3,6 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.12.1 — 2026-12-17
+- Graphs clip their curves to the plot frame (Curve, classic Measure, All measurements): curves below the scale no longer run over the
+  axis labels and outside the box.
+- All measurements › Single: the chosen points are checked against the current measurements every time the window opens (after a new
+  import the old point selection could hide every curve: "Choose at least one channel and one point").
+- Wizard header: the "☰ Step N of 8" row is removed; "Step N of 8" is a small label above the title and "Advanced" is a button on the
+  right of the header. Manual screenshots updated.
+- "Don't make it worse" is a fixed rule (no switch), as in 3.12.0's final build.
+
 ## 3.12.0 — 2026-12-17
 - **All measurements** window (Measure and Curve steps): single curves overlaid by channel and point (like REW), averages
   before/after/target, and a Subwoofer view with each sub (SW1…SW4) averaged over the points, their raw complex sum, the aligned sum

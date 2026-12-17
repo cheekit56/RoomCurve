@@ -881,3 +881,8 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 #mzCv{width:100%;height:420px;display:block;margin-top:8px;background:var(--card,transparent);border-radius:8px}
 .mzleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-top:6px}.mzleg i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .wzallm{margin-top:8px}
+/* 3.12.1: intestazione del passo senza la riga ☰ */
+.wzhead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.wzhead .wzadv{display:inline-flex!important;flex:none;margin-top:4px}
+.wzeye{display:block;font-size:12.5px;color:var(--mu);letter-spacing:.02em;margin-bottom:2px}
+@media(max-height:680px){.wzhead{display:flex}.wzhead p{display:none}.wzhead h1{font-size:20px;margin:0}}

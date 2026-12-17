@@ -743,6 +743,7 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
  g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.font='11px IBM Plex Sans, sans-serif';g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.lineWidth=1;
  for(const f of [20,30,40,50,60,80,100,200,300,400,500,800,1000,2000,3000,4000,5000,8000,10000,20000]){const x=gx(f,w);g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();if([20,50,100,200,500,1000,2000,5000,10000,20000].includes(f)){g.textAlign='center';g.fillText(f>=1000?f/1000+'k':f,x,h-12)}}
  for(let d=ymin;d<=ymax;d+=5){const y=gy(d);g.beginPath();g.moveTo(46,y);g.lineTo(w-14,y);g.stroke();g.textAlign='right';g.fillText(d+' dB',42,y+4)}
+ g.save();g.beginPath();g.rect(39,5,w-46,h-26);g.clip();   // le curve restano dentro il riquadro del grafico
  const line=(arr,col,wd,dash)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash||[]);g.beginPath();arr.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])};
  if(view.spread)for(const k of ks){const s=R.ch[k].spread;if(!s)continue;g.fillStyle=COL[k]+'26';g.beginPath();s.hi.forEach((v,i)=>{v+=sh[k];const x=gx(GRID[i],w);i?g.lineTo(x,gy(v)):g.moveTo(x,gy(v))});for(let i=s.lo.length-1;i>=0;i--)g.lineTo(gx(GRID[i],w),gy(s.lo[i]+sh[k]));g.closePath();g.fill()}
  if(view.meas)for(const k of ks)line(S(R.ch[k].meas,k),COL[k]+'80',1.1);
@@ -753,6 +754,7 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
   line(GRID.map(f=>CAL.target(null,grp.pts,f)+off),'#ffcf5c',2.4,[8,5]);
   if(view.room&&selG!=='sub'){const P=roomProp(grp);line(GRID.map(f=>CAL.target(null,P.pts,f)+off),'#7cc4ff',2.2,[3,4])}
   grp.pts.forEach((p,i)=>{const x=gx(p.f,w),y=gy(p.db+off);g.fillStyle=drag&&drag.t==='pt'&&drag.i===i?'#fff':'#ffcf5c';g.beginPath();g.arc(x,y,6,0,7);g.fill();g.strokeStyle='#121418';g.lineWidth=2;g.stroke()})}
+ g.restore();
  // tende: le zone escluse dalla correzione
  if(view.curtain&&ks.length){const rg=R.ch[ks[0]].range,x1=gx(rg[0],w),x2=gx(rg[1],w);const SIM=document.body.classList.contains('simple');g.fillStyle=SIM?'rgba(120,130,145,.10)':'rgba(255,77,77,.13)';g.fillRect(46,12,x1-46,h-40);g.fillRect(x2,12,w-14-x2,h-40);if(SIM)return;
   g.strokeStyle='#ff6b6b';g.lineWidth=2;for(const x of [x1,x2]){g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillStyle='#ff6b6b';g.fillRect(x-5,h/2-16,10,32)}
@@ -815,8 +817,8 @@ function wzSide(){const c=C();if(!wz()||c.step==='geo')return'';const i=WZ.findI
  return`<nav class="wzsteps" aria-label="Passi della calibrazione"><ol>${WZ.map(([k,l],j)=>{const d=wzDone(k)&&k!==c.step;return`<li><button data-a="wzs" data-v="${k}" class="${k===c.step?'cur':''}${d?' done':''}" aria-current="${k===c.step?'step':'false'}"><i>${d?'✓':j+1}</i><span>${l}</span></button></li>`}).join('')}</ol></nav>`}
 window.RCWz={side:()=>{try{return wzSide()}catch(e){return''}},go:k=>{const b=document.createElement('button');b.dataset.c='step';b.dataset.s=k;b.hidden=true;const cv=document.getElementById('calView');if(!cv)return;cv.appendChild(b);b.click();b.remove()},refresh:()=>{if(location.hash==='#calibrazione')render()}};
 function wzBar(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step);
- return`<div class="wztop"><div class="wztools"><button class="wzic" data-c="classic" title="Avanzate: tutte le regolazioni" aria-label="Avanzate">☰</button></div><div class="wzstepn">Passo ${i+1} di ${WZ.length}</div></div>
- <div class="wzhead"><div><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
+ // 3.12.1: niente più riga «☰ Passo 1 di 8»: il numero del passo sta sopra il titolo, «Avanzate» è un pulsante a destra
+ return`<div class="wzhead"><div><small class="wzeye">Passo ${i+1} di ${WZ.length}</small><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div><button class="sm wzadv" data-c="classic" title="Tutte le regolazioni: incroci, bassi attivi, FIR/PEQ, REW, esportazioni">Avanzate</button></div>`}
 // pannello a sinistra (come una finestra a sé): nome, stato, calibrazioni salvate, pochi collegamenti
 function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on;
  const sl=c.slots.map((s,i)=>{const ok=s&&D.dsp.presets.some(p=>p.id===s.id);if(!ok)return'';const cur=D.dsp.cur===s.id;
@@ -993,7 +995,7 @@ function mzSubSum(ks){const L=[];for(const p of M.positions){if(!p)continue;cons
   L.push(GRID.map((_,j)=>{let re=0,im=0;es.forEach((e,q)=>{const g=Math.pow(10,off[q]/20);re+=e.re[j]*g;im+=e.im[j]*g});return 10*Math.log10(re*re+im*im+1e-24)}))}
  return mzAvg(L)}
 function mzOpen(){if(!M||!measured().length){A.toast('Prima misura o importa almeno un punto');return}
- const chs=mzChs();if(!MZ.ch||!MZ.ch.some(k=>chs.includes(k)))MZ.ch=chs.slice();if(!MZ.pt)MZ.pt=measured().slice();
+ const chs=mzChs(),ms=measured();MZ.ch=(MZ.ch||[]).filter(k=>chs.includes(k));if(!MZ.ch.length)MZ.ch=chs.slice();MZ.pt=(MZ.pt||[]).filter(i=>ms.includes(i));if(!MZ.pt.length)MZ.pt=ms.slice();
  let b=$('#mzBox');if(!b){b=document.createElement('div');b.id='mzBox';b.className='rewdlg mzdlg';document.body.appendChild(b)}b.hidden=false;mzPaint()}
 function mzPaint(){const b=$('#mzBox');if(!b||b.hidden)return;const chs=mzChs(),pts=measured(),subs=chs.filter(k=>k===3||k>=8),pn=i=>{const q=ARR[arrBase(C().arr)].pts[i];return`${i+1}`};
  const seg=(v,l)=>`<button class="${MZ.mode===v?'act':''}" data-mz="mode" data-v="${v}">${l}</button>`;
@@ -1021,7 +1023,9 @@ function mzDraw(){const cv=$('#mzCv');if(!cv)return;const dpr=window.devicePixel
  g.strokeStyle=dk?'rgba(255,255,255,.12)':'rgba(0,0,0,.09)';g.fillStyle=dk?'#aaa':'#667';g.font='11px system-ui';g.lineWidth=1;
  for(let v=bot;v<=top;v+=5){g.beginPath();g.moveTo(50,Y(v));g.lineTo(W-14,Y(v));g.stroke();if((v-bot)%10===0)g.fillText(v+' dB',4,Y(v)+4)}
  for(const f of [15,20,30,40,50,60,80,100,150,200,300,500,1000,2000,5000,10000,20000])if(f>=f0&&f<=f1){g.beginPath();g.moveTo(X(f),12);g.lineTo(X(f),H-28);g.stroke();g.fillText(f>=1000?f/1000+'k':String(f),X(f)-8,H-12)}
- for(const s of ser){g.save();g.globalAlpha=s.a;g.strokeStyle=s.c;g.lineWidth=s.w;if(s.dash)g.setLineDash(s.dash);g.beginPath();let st=false;for(const i of ix){const v=s.d[i];if(!isFinite(v))continue;const x=X(GRID[i]),y=Math.max(12,Math.min(H-28,Y(v)));st?g.lineTo(x,y):(g.moveTo(x,y),st=true)}g.stroke();g.restore()}
+ g.save();g.beginPath();g.rect(50,12,W-64,H-40);g.clip();
+ for(const s of ser){g.save();g.globalAlpha=s.a;g.strokeStyle=s.c;g.lineWidth=s.w;if(s.dash)g.setLineDash(s.dash);g.beginPath();let st=false;for(const i of ix){const v=s.d[i];if(!isFinite(v))continue;const x=X(GRID[i]),y=Y(v);st?g.lineTo(x,y):(g.moveTo(x,y),st=true)}g.stroke();g.restore()}
+ g.restore();
  const uniq=[];if(MZ.mode==='one'){for(const k of MZ.ch)uniq.push({c:MZCOL[k],l:mzName(k)+(MZ.pt.length>1?` · ${MZ.pt.length} punti`:'')})}else uniq.push(...ser.map(s=>({c:s.c,l:s.l,dash:!!s.dash})));
  $('#mzLeg').innerHTML=uniq.map(u=>`<span><i style="background:${u.c}${u.dash?';opacity:.6':''}"></i>${esc(u.l)}</span>`).join('');
  cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,f=f0*Math.pow(f1/f0,Math.max(0,Math.min(1,(x-50)/(W-64)))),i=GRID.reduce((b,gf,j)=>Math.abs(Math.log(gf/f))<Math.abs(Math.log(GRID[b]/f))?j:b,0);
@@ -1216,7 +1220,8 @@ function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions
  g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.font='11px IBM Plex Sans, sans-serif';
  for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){const x=gx(f,w);g.beginPath();g.moveTo(x,10);g.lineTo(x,h-24);g.stroke();g.textAlign='center';g.fillText(f>=1000?f/1000+'k':f,x,h-8)}
  for(let d=ymin;d<=ymax;d+=10){const y=gy(d);g.beginPath();g.moveTo(46,y);g.lineTo(w-14,y);g.stroke();g.textAlign='right';g.fillText(d+' dB',42,y+4)}
- for(const [k,m] of L){g.strokeStyle=COL[k];g.lineWidth=1.6;g.beginPath();m.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
+ g.save();g.beginPath();g.rect(46,10,w-60,h-34);g.clip();
+ for(const [k,m] of L){g.strokeStyle=COL[k];g.lineWidth=1.6;g.beginPath();m.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};g.restore()}
 
 function saveRow(){const c=C(),i=c.slots.findIndex(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id)&&A.D.dsp.cur===s.id),n=i>=0?i:Math.max(0,c.slots.findIndex(s=>!s));
  return`<div class="row" style="margin:0 0 12px;align-items:center"><button class="big" data-c="toslot" data-i="${n}">${i>=0?'Salva di nuovo e attiva (slot '+(n+1)+')':'Salva e attiva la correzione'}</button><span class="note" style="margin:0">Il voto cambia mentre provi curve diverse: salva quando ti piace.</span></div>${!(c.mics[0]&&c.mics[0].pts)?'<p class="warnline">⚠ Manca il file di calibrazione del microfono: puoi salvare lo stesso, ma la correzione non compensa il microfono. <button class="sm" data-c="step" data-s="mic">Caricalo</button></p>':''}`}
