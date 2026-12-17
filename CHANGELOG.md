@@ -3,6 +3,25 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.12.0 — 2026-12-17
+- **All measurements** window (Measure and Curve steps): single curves overlaid by channel and point (like REW), averages
+  before/after/target, and a Subwoofer view with each sub (SW1…SW4) averaged over the points, their raw complex sum, the aligned sum
+  before and after the correction and the target, 15–300 Hz zoom; smoothing 1/3…1/48 octave, values on hover.
+- **Reopen and edit** saved calibrations: measurements and settings are stored with the slot (`cal-<id>.json`) and can be reopened
+  in Curve without measuring again (calibrations saved before 3.12 have no stored measurements: a message says so).
+- **Don't make it worse** (fixed rule, no switch): a main channel whose 1/3-octave deviation from the target is already < 1 dB, or
+  that the correction would improve by less than 5%, is left untouched (identity FIR with the same latency, no PEQ; level and delay
+  still set). The Curve page lists those channels.
+- **REW .mdat**: decimated impulse responses (REW stores LF-only/sub sweeps at a lower rate, e.g. 1500 Hz) are now resampled to the
+  card rate with a windowed sinc and the right gain — the CP750 LFE was ~30 dB too high before. Channel guess picks the first name
+  present in the layout ("BL SL" → Ls in 5.1), dates like "Oct 16" or 16/10/2026 are no longer read as point numbers, sums ("L+R")
+  default to "don't import". After an import the wizard goes straight to Curve, one point is enough, no microphone warnings.
+- **Engine drift control**: the FIFO error is low-pass filtered (~0.3 s) and the integral is slow (2e-6 after a 4 s fast lock at
+  2e-5), with a stronger proportional term. Simulated with bursty 10 ms capture packets and drifts from 0 to ±1500 ppm: resampling
+  ratio wobble drops from ±600–900 ppm to ±40–60 ppm with the same FIFO margins.
+- **Listening status**: delay averaged over ~5 s (shown in 5 ms steps) and drift over ~8 s with category hysteresis; the two
+  explanation boxes keep a fixed height, so the page no longer moves.
+
 ## 3.11.1 — 2026-12-16
 - **REW .mdat import** (Measure step, and Advanced › Measure): a safe reader written from the public Java Object Serialization
   stream specification reads only data (class names are just text, no code is loaded or run; size and count limits; clear error on

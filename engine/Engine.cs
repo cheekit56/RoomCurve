@@ -35,7 +35,7 @@ public sealed class Engine : IDisposable
     public Action<Action> Post = a => Task.Run(a);   // dove eseguire Stop quando la scheda si ferma (il programma usa il suo thread STA)
     // misure
     readonly double[] inPeak = new double[8], outPeak = new double[8];
-    double ratioAdj = 0, integ = 0; bool primed;
+    double ratioAdj = 0, integ = 0, errF = 0; long pBlocks; bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
     double stereoMs = 0;
@@ -111,7 +111,7 @@ public sealed class Engine : IDisposable
         inCh = inFmt.Channels; inRate = inFmt.SampleRate; inMap = MapByMask(inFmt);
         lock (lk)
         {
-            fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0; rs = new SincResampler(inRate / outRate);
+            fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0; errF = 0; pBlocks = 0; rs = new SincResampler(inRate / outRate);
             target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
             graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
         }
@@ -274,12 +274,17 @@ public sealed class Engine : IDisposable
         if (!primed)
         {
             if (avail < target) { ZeroIn(); return; }
-            primed = true; integ = 0; fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
+            primed = true; integ = 0; errF = 0; pBlocks = 0; fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
         // regolatore PI sul riempimento della FIFO
+        // 3.12: la cattura arriva a pacchetti irregolari (10 ms e più): l'errore si filtra (~0,3 s) e la parte integrale è lenta,
+        // così la velocità non «insegue» i pacchetti (prima oscillava di ±0,1–0,2%). Nei primi 4 s l'integrale è più rapido per
+        // agganciare subito la differenza vera tra i due orologi. Simulato con pacchetti irregolari e derive da 0 a ±1500 ppm.
         double err = (avail - target) / (double)target;
-        integ = Math.Clamp(integ + err * 1e-4, -0.002, 0.002);
-        ratioAdj = Math.Clamp(err * 2e-4 + integ, -0.003, 0.003);
+        errF += 0.02 * (err - errF); pBlocks++;
+        double ki = pBlocks * Block < outRate * 4 ? 2e-5 : 2e-6;
+        integ = Math.Clamp(integ + errF * ki, -0.002, 0.002);
+        ratioAdj = Math.Clamp(errF * 2e-3 + integ, -0.003, 0.003);
         double r = baseRatio * (1 + ratioAdj);
         const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
         int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;

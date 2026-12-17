@@ -378,14 +378,28 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   }
 
   /* ---------- REW: misure da REW ---------- */
-  function guessCh(name) {
+  // canali possibili dal nome, in ordine di preferenza: si sceglie il primo che c'è nell'impianto
+  // (es. «BL SL» del CP750 è il surround sinistro in un 5.1, ma il posteriore in un 7.1 con «BL» e «SL» separati)
+  function guessChs(name) {
     const s = ' ' + name.toLowerCase().replace(/[_\-.()]/g, ' ') + ' ';
-    const sn = s.match(/\b(?:sw|sub|subwoofer|lfe)\s*([1-7])\b/); if (sn) return +sn[1] === 1 ? 3 : 6 + +sn[1];
-    const tests = [[3, /\b(sub|lfe|subwoofer)\b/], [6, /\b(lr|sbl|rear left|back left|posteriore sinistro|rl|bl)\b/], [7, /\b(rr|sbr|rear right|back right|posteriore destro|br)\b/], [4, /\b(ls|sl|surround left|surround sinistro|left surround)\b/], [5, /\b(rs|sr|surround right|surround destro|right surround)\b/], [2, /\b(c|center|centre|centrale|centro)\b/], [0, /\b(l|left|fl|sinistro|sx)\b/], [1, /\b(r|right|fr|destro|dx)\b/]];
-    for (const [k, re] of tests) if (re.test(s)) return k;
-    return 0;
+    if (/[a-z]\s*\+\s*[a-z]|\b(somma|sum|tutti|all)\b/.test(s)) return [-1]; // L+R, somme: non sono un canale
+    const sn = s.match(/\b(?:sw|sub|subwoofer|lfe)\s*([1-7])\b/); if (sn) return [+sn[1] === 1 ? 3 : 6 + +sn[1]];
+    const tests = [[3, /\b(sub|lfe|subwoofer)\b/], [4, /\b(ls|sl|lss|surround left|surround sinistro|left surround)\b/], [5, /\b(rs|sr|rss|surround right|surround destro|right surround)\b/],
+      [6, /\b(lrs|sbl|rear left|back left|posteriore sinistro|rl|bl)\b/], [7, /\b(rrs|sbr|rear right|back right|posteriore destro|br)\b/], [2, /\b(c|center|centre|centrale|centro)\b/], [0, /\b(l|left|fl|sinistro|sx)\b/], [1, /\b(r|right|fr|destro|dx)\b/]];
+    const out = []; for (const [k, re] of tests) if (re.test(s)) out.push(k);
+    if (out.includes(4) && out.includes(6)) out.push(...out.splice(out.indexOf(6), 1)); // «BL SL» → prima SL
+    if (out.includes(5) && out.includes(7)) out.push(...out.splice(out.indexOf(7), 1));
+    return out.length ? out : [0];
   }
-  function guessPt(name) { const m = name.match(/(?:p|pos|punto|point|mlp|#)\s*(\d+)/i) || name.match(/(\d+)(?!.*\d)/); return m ? Math.max(0, +m[1] - 1) : 0; }
+  function guessCh(name) { return guessChs(name)[0]; }
+  function pickCh(name, chs) { const c = guessChs(name); if (c[0] === -1) return -1; return c.find(k => chs.includes(k)) ?? chs[0]; }
+  // punto dal nome: P01, pos 3, punto 2, MLP… Le date («Oct 16», «16/10/2026») non sono punti
+  const MONTHS = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|gen|mag|giu|lug|ago|set|ott|dic)[a-z]*\.?\s*\d{1,2}\b|\b\d{1,2}\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|gen|mag|giu|lug|ago|set|ott|dic)[a-z]*\b|\b\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}\b|\b(19|20)\d\d\b|\b\d{1,2}:\d\d(:\d\d)?\b/gi;
+  function guessPt(name) {
+    const m = name.match(/(?:^|[^a-z])(?:p|pos|posizione|position|punto|point|pt|mlp|#)\s*(\d+)/i); if (m) return Math.max(0, +m[1] - 1);
+    const t = name.replace(MONTHS, ' ').replace(/\b(?:sw|sub)\s*\d\b/gi, ' '), n = t.match(/(\d+)(?!.*\d)/);
+    return n && +n[1] >= 1 && +n[1] <= 32 ? +n[1] - 1 : 0;
+  }
   function decodeRewIr(o) {
     const fs = Math.round(o.sampleRate || (o.sampleInterval ? 1 / o.sampleInterval : 48000)), ab = b64ToAb(o.data || '');
     const n = Math.floor(ab.byteLength / 4), v = new DataView(ab), pick = le => { const a = new Float32Array(n); let ok = true, mx = 0; for (let i = 0; i < n; i++) { const x = v.getFloat32(i * 4, le); if (!isFinite(x)) { ok = false; break; } a[i] = x; mx = Math.max(mx, Math.abs(x)); } return ok && mx > 0 && mx < 1e6 ? a : null; };
@@ -406,14 +420,14 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   function importDialog(items, opts) {
     const old = document.getElementById('rewDlg'); if (old) old.remove();
     const nPts = opts.points, nm = opts.pointName;
-    const chs = opts.chans.slice(), sel = items.map(it => guessCh(it.name));
+    const chs = opts.chans.slice();
     if (chs.includes(3)) for (const k of [8, 9, 10, 11, 12, 13]) if (!chs.includes(k)) chs.push(k);
-    for (let i = 0; i < sel.length; i++) if (!chs.includes(sel[i])) sel[i] = chs[0];
+    const sel = items.map(it => pickCh(it.name, chs));
     const d = document.createElement('div'); d.id = 'rewDlg'; d.className = 'rewdlg';
     d.innerHTML = `<div class="rewbox"><h3>Importa misure da REW</h3>${opts.info ? `<p class="note">${esc(opts.info)}</p>` : ''}
       <p class="note">Scegli per ogni misura il canale e il punto. Le misure importate sostituiscono quelle di RoomCurve (sono su un'altra scala di livello).</p>
       <div class="rewlist">${items.map((it, i) => `<div class="rewrow"><span title="${esc(it.name)}">${esc(it.name)}</span>
-        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${sel[i] === k ? ' selected' : ''}>${k >= 8 ? 'Sub ' + (k - 6) : k === 3 ? 'LFE · Sub 1' : LBL[k] + ' · ' + esc(NAMES[k])}</option>`).join('')}<option value="-1">Non importare</option></select>
+        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${sel[i] === k ? ' selected' : ''}>${k >= 8 ? 'Sub ' + (k - 6) : k === 3 ? 'LFE · Sub 1' : LBL[k] + ' · ' + esc(NAMES[k])}</option>`).join('')}<option value="-1"${sel[i] === -1 ? ' selected' : ''}>Non importare</option></select>
         <select data-rp="${i}">${Array.from({ length: nPts }, (_, p) => `<option value="${p}"${Math.min(nPts - 1, guessPt(it.name)) === p ? ' selected' : ''}>Punto ${p + 1} · ${esc(nm(p))}</option>`).join('')}</select></div>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="rewTime"${opts.timing ? ' checked' : ''}> Le misure di REW hanno un riferimento di tempo (loopback o acustico): usa i loro tempi per calcolare i ritardi</label>
       <label class="chk"><input type="checkbox" id="rewCal"> Applica il file di calibrazione del microfono 1 (lascialo spento se in REW era già applicato)</label>
@@ -437,6 +451,15 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     return items;
   }
   // .mdat di REW: lettura sicura dei soli dati (vedi jser.js); prende la risposta all'impulso di ogni misura
+  // ricampionamento con sinc a finestra (Blackman, 32 campioni), per portare un impulso decimato alla frequenza della scheda
+  function upsampleIr(x, f1, f2) {
+    const r = f1 / f2, n = Math.min(Math.round(x.length / r), 4 * 1048576), y = new Float32Array(n), H = 16, g = Math.min(1, 1 / r);
+    for (let j = 0; j < n; j++) { const t = j * r, i0 = Math.floor(t); let acc = 0;
+      for (let k = i0 - H + 1; k <= i0 + H; k++) { if (k < 0 || k >= x.length) continue; const u = t - k, w = 0.42 + 0.5 * Math.cos(Math.PI * u / H) + 0.08 * Math.cos(2 * Math.PI * u / H), z = Math.PI * u * g;
+        acc += x[k] * (Math.abs(u) < 1e-9 ? 1 : Math.sin(z) / z) * (Math.abs(u) < H ? w : 0); }
+      y[j] = acc * g * r; } // × r: un impulso ricampionato deve avere la stessa energia per secondo (stesso livello in dB)
+    return y;
+  }
   function mdatItems(buf) {
     const J = window.RCJser; if (!J) throw new Error('lettore .mdat mancante');
     let all; try { all = J.parse(buf); } catch (e) { throw new Error('file .mdat non leggibile (' + e.message + ')'); }
@@ -448,12 +471,16 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
       const name = String(m.shortDesc || m.sourceFileName || m.title || ('misura ' + (items.length + skipped.length + 1)));
       const d = m.irData, ir = d && d.ir, data = ir && ir.data;
       if (!(data instanceof Float32Array) || data.length < 256) { skipped.push(name); continue; }
+      // REW salva le misure dei sub «decimate»: meno campioni (T più lungo). La frequenza vera è 1/T, poi si riporta a quella della scheda
       const fs = Math.round(+m.sampleRate || (ir.T ? 1 / ir.T : 0)); if (!(fs >= 8000 && fs <= 384000)) { skipped.push(name); continue; }
+      const irFs = ir.T > 0 ? 1 / ir.T : fs; if (!(irFs >= 100 && irFs <= 400000)) { skipped.push(name); continue; }
       let mx = 0, ok = true; for (let i = 0; i < data.length; i++) { const v = data[i]; if (!isFinite(v)) { ok = false; break; } const a = Math.abs(v); if (a > mx) mx = a; }
       if (!ok || !(mx > 0)) { skipped.push(name); continue; }
       const inv = d.invertImpulse && d.invertImpulse.value === true;
-      const a = inv ? Float32Array.from(data, v => -v) : Float32Array.from(data);
-      items.push({ name, fs, ir: a, t0: (+ir.startTime || 0) + (+d.timingOffset || 0), usedRef: !!(d.usedTimingRef && d.usedTimingRef.value) });
+      let a = inv ? Float32Array.from(data, v => -v) : Float32Array.from(data);
+      if (Math.abs(irFs - fs) > 0.5) a = upsampleIr(a, irFs, fs);
+      const fmax = +d.endFreq > 0 && +d.endFreq < fs / 2 * 0.95 ? +d.endFreq : null;
+      items.push({ name, fs, ir: a, t0: (+ir.startTime || 0) + (+d.timingOffset || 0), usedRef: !!(d.usedTimingRef && d.usedTimingRef.value), fmax, splOffset: +d.splOffset || null });
     }
     if (!items.length) throw new Error('nel file .mdat non ci sono risposte all\'impulso');
     return { items, skipped, notes: notes.replace(/^Notes:/, ''), timing: /shared timing|timing reference|riferimento/i.test(notes) || items.some(x => x.usedRef) };
@@ -471,5 +498,5 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     return items;
   }
 
-  window.RCRew = { mdatItems, fromMdat, guessCh, guessPt, adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
+  window.RCRew = { mdatItems, fromMdat, guessCh, guessChs, pickCh, guessPt, upsampleIr, adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
 })();

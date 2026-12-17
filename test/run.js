@@ -901,3 +901,19 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   const AP = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
   ok(/function stabLat/.test(AP) && /ei\.__h!==eh/.test(AP), 'Stato: ritardo e deriva stabili, il riquadro si aggiorna solo quando cambia');
 }
+{
+  console.log('3.12: sub decimato di REW, nomi del CP750, non peggiorare, riapri, tutte le misure, regolatore della deriva');
+  const RW = window.RCRew, fs0 = 1500, fs1 = 48000, x = new Float32Array(4096); x[1500] = 1; for (let i = 1501; i < 1700; i++) x[i] = 0.6 * Math.exp(-(i - 1500) / 40) * Math.sin(2 * Math.PI * 60 * (i - 1500) / fs0);
+  const y = RW.upsampleIr(x, fs0, fs1), H = (a, f, fs) => { let re = 0, im = 0; for (let i = 0; i < a.length; i++) { const w = 2 * Math.PI * f * i / fs; re += a[i] * Math.cos(w); im -= a[i] * Math.sin(w); } return 20 * Math.log10(Math.hypot(re, im)); };
+  ok(y.length === 131072 && [30, 60, 100].every(f => Math.abs(H(x, f, fs0) - H(y, f, fs1)) < 0.3), 'sub di REW salvato «decimato» (1500 Hz): riportato a 48 kHz con lo stesso livello (prima risultava circa 30 dB più alto)');
+  const C6 = [0, 1, 2, 3, 4, 5], C8 = [0, 1, 2, 3, 4, 5, 6, 7];
+  ok(RW.pickCh('BL SL Oct 16', C6) === 4 && RW.pickCh('BR SR Oct 16', C6) === 5 && RW.pickCh('BL SL Oct 16', C8) === 4 && RW.pickCh('BL', C8) === 6, 'nomi del CP750: «BL SL» è il surround sinistro in 5.1 (prima finiva su L)');
+  ok(RW.pickCh('L+R L R Oct 16', C6) === -1 && RW.guessPt('L L Oct 16') === 0 && RW.guessPt('Misura 16/10/2026') === 0 && RW.guessPt('SW2_P07') === 6, 'L+R non si importa; le date («Oct 16») non diventano il punto 16');
+  const CU = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
+  ok(/if\(!isSub\)\{   \/\/ regola fissa/.test(CU) && !/data-c="noworse"/.test(CU) && /af>b\*0\.95\|\|b<1\.0/.test(CU) && /o\.kept=true/.test(CU), 'non peggiorare: un canale già a posto resta com\'è (solo livello e ritardo)');
+  ok(/'cal-'\+p\.id\+'\.json'/.test(CU) && /case'reopen'/.test(CU), 'calibrazioni salvate: misure e scelte conservate, si riaprono senza misurare');
+  ok(/function mzOpen/.test(CU) && /mode==='sub'/.test(CU) && /mzSubSum/.test(CU), 'tutte le misure: singole sovrapposte, medie prima/dopo/obiettivo, sub con zoom sui bassi');
+  ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
+  const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
+  ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');
+}
