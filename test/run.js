@@ -917,7 +917,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   { const RT = require('fs').readFileSync(require('path').join(__dirname, '../app/rta.js'), 'utf8'), AP3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8'), GE = require('fs').readFileSync(require('path').join(__dirname, '../app/geo.js'), 'utf8'), CM = require('fs').readFileSync(require('path').join(__dirname, '../app/calmath.js'), 'utf8');
     ok(/async function openStream/.test(RT) && /NotReadableError/.test(RT) && /RCCalMicsOff/.test(RT) && /data-r="retry"/.test(RT) && /tr\.onended/.test(RT), 'Analizzatore: microfono liberato, riprova, microfono sostituito se manca, messaggio chiaro, stop se staccato');
     ok(/id="shVer"/.test(AP3) && /'v'\+i\.version/.test(AP3) && !/v3\.\d+\.\d+<\/small>/.test(AP3), 'versione sotto il nome, letta dal programma (non scritta a mano)');
-    ok(/cal&&\['rta','Analizzatore'\]/.test(AP3), 'Analizzatore anche in Semplice');
+    ok(/\(cal\|\|camMode\(\)\)&&\['rta','Analizzatore'\]/.test(AP3), 'Analizzatore anche in Semplice');
     ok(/0\.6 \* 20 \* Math\.log10/.test(GE), 'senza microfono: calo di livello da stanza (~3,6 dB per raddoppio), non quello all\'aperto');
     ok(!/nearAdj/.test(CU) && /I livelli restano calcolati su tutti i punti/.test(CU), 'livelli in casa: nessun punto escluso per la distanza, nessuna compensazione doppia');
     ok(/if\(ms\.length&&PI\.length<3\)\{artFew=true/.test(CU) && /k >= 8 \? -20 : -5/.test(CM), 'bassi attivi: almeno 3 punti per le casse d\'appoggio; anticipo massimo 5 ms');
@@ -968,6 +968,18 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/Engine\.OutMapSelfTest\(Console\.WriteLine\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8')), 'test del motore in CI: mappe di uscita ASIO e sub');
   const AJ = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
   ok(/\['Mappa uscite',st\.outputMap\.map/.test(AJ) && /case'outmap':/.test(AJ), 'Stato: riga «Mappa uscite» aggiornata');
+  // issue #10: Linux/CamillaDSP, la pagina con la scelta della scheda non compariva prima della prima calibrazione
+  ok(/\(cal\|\|camMode\(\)\)&&\['motore','Ascolto'\]/.test(AJ), 'CamillaDSP: pagina Ascolto (Correzione) sempre nel menu, anche senza calibrazioni');
+  ok(/\(cal\|\|camMode\(\)\)&&\['rta','Analizzatore'\]/.test(AJ), 'CamillaDSP: anche l\'Analizzatore subito nel menu');
+  ok(/!savedSlots\(\)\.length&&\(v==='dsp'\|\|\(\(v==='motore'\|\|v==='rta'\)&&!camMode\(\)\)\)/.test(AJ), 'CamillaDSP: Ascolto e Analizzatore non rimandano alla Calibrazione senza slot');
+  ok(/function camOut\(\)/.test(CU) && /\$\{cam\?camOut\(\)/.test(CU) && /case'camout':if\(A\.camPick\)A\.camPick\(t\.value\)/.test(CU) && /camPick,get CAMDEV\(\)/.test(AJ), 'CamillaDSP: uscita scelta anche nel passo Impianto');
+  ok(/case'camdevs':[^\n]*__calRefresh/.test(AJ), 'CamillaDSP: l\'elenco delle schede aggiorna anche la procedura');
+  ok(/if\(!D\.cam\.playback\)\{toast\([^\n]*?\);ENG\(\{cmd:'devices'\}\);if\(curView\(\)!=='calibrazione'\)location\.hash='motore'/.test(AJ), 'CamillaDSP: «Avvia» senza uscita porta dove si sceglie');
+  const CE = require('fs').readFileSync(require('path').join(__dirname, '../app/camengine.js'), 'utf8');
+  ok(/call\('GetVersion'\)/.test(CE) && /parseInt\(v, 10\) !== 4/.test(CE) && /verOk = false;/.test(CE), 'CamillaDSP: versione 4 controllata (la 5 beta viene segnalata)');
+  ok(/camilladsp-linux-pulseaudio-amd64/.test(AJ) && /unknown variant `\?Pulse/.test(AJ), 'CamillaDSP Linux: si scarica la versione con PulseAudio; quella solo ALSA viene spiegata');
+  const CI = require('fs').readFileSync(require('path').join(__dirname, '../.github/workflows/ci.yml'), 'utf8');
+  ok(/camilladsp\/releases\/download\/v4\.1\.3\//.test(CI) && /releases\/tag\/v4\.1\.3/.test(AJ), 'CamillaDSP: la versione consigliata (4.1.3) è quella provata nei controlli automatici');
   { // selettore dei sub: con la correzione in corso usa la mappa vera dell'uscita, non l'ordine della scheda virtuale
     ok(/nOut=base\?base\.length:/.test(CU) && /ord=base\|\|window\.CinemaCamilla\.orderOf/.test(CU), 'sub: selettore basato sulla mappa di uscita del motore');
     const base = [0, 1, 2, 3, 6, 7, 4, 5], lay = [0, 1, 2, 3, 4, 5];   // ASIO 8 canali, impianto 5.1

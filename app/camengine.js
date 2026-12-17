@@ -16,7 +16,7 @@
       const to = setTimeout(() => { try { w.close(); } catch (e) {} rej(new Error('timeout')); }, 1500);
       w.onopen = () => { clearTimeout(to); ws = w; wsOpen = true; res(); };
       w.onerror = () => { clearTimeout(to); rej(new Error('websocket')); };
-      w.onclose = () => { if (ws === w) { ws = null; wsOpen = false; for (const k in pend) { pend[k].forEach(p => p.rej(new Error('chiuso'))); delete pend[k]; } } };
+      w.onclose = () => { if (ws === w) { ws = null; wsOpen = false; verOk = false; for (const k in pend) { pend[k].forEach(p => p.rej(new Error('chiuso'))); delete pend[k]; } } };
       w.onmessage = e => { let j; try { j = JSON.parse(e.data); } catch (err) { return; }
         const k = Object.keys(j)[0], q = pend[k]; if (!q || !q.length) return; const p = q.shift(); const r = j[k];
         if (r && r.result === 'Ok') p.res(r.value); else p.rej(new Error(typeof r.result === 'string' ? r.result : JSON.stringify(r.result))); };
@@ -28,14 +28,22 @@
     return new Promise((res, rej) => { (pend[name] = pend[name] || []).push({ res, rej }); ws.send(JSON.stringify(arg === undefined ? name : { [name]: arg }));
       setTimeout(() => { const q = pend[name]; const i = q ? q.findIndex(p => p.res === res) : -1; if (i >= 0) { q.splice(i, 1); rej(new Error('nessuna risposta da CamillaDSP')); } }, 5000); });
   }
+  // versione: RoomCurve è provato con CamillaDSP 4 (4.1.3 nei controlli automatici). La 5 (beta) cambia il protocollo websocket.
+  let verOk = false, camVer = '';
+  async function checkVer() {
+    if (verOk) return;
+    let v = ''; try { v = String(await call('GetVersion')); } catch (e) { throw new Error('questo camilladsp non risponde come la versione 4 (forse è la 5 beta): RoomCurve funziona con CamillaDSP 4 (4.0–4.1.x, consigliata 4.1.3)'); }
+    if (parseInt(v, 10) !== 4) throw new Error('versione ' + v + ' trovata: RoomCurve funziona con la versione 4 (4.0–4.1.x, consigliata 4.1.3). La 5 è ancora beta e cambia il protocollo.');
+    verOk = true; camVer = v;
+  }
   async function ensure() {
-    if (wsOpen) return true;
+    if (wsOpen) { await checkVer(); return true; }
     const s = S(), port = +s.port || 1234;
-    try { await connect(port); return true; } catch (e) {}
+    try { await connect(port); await checkVer(); return true; } catch (e) { if (wsOpen) throw e; }
     const exe = await X.camFind(s.path || '');
-    if (!exe) throw new Error('Non trovo il programma camilladsp: scaricalo da github.com/HEnquist/camilladsp (versione 4) e indicalo qui sotto');
+    if (!exe) throw new Error('Non trovo il programma camilladsp: scaricalo da github.com/HEnquist/camilladsp (versione 4.1.3; su Linux il file camilladsp-linux-pulseaudio-amd64) e indicalo in Ascolto › Correzione');
     if (!await X.camRunning()) await X.camStart(exe, port);
-    for (let i = 0; i < 25; i++) { await sleep(200); try { await connect(port); return true; } catch (e) {} }
+    for (let i = 0; i < 25; i++) { await sleep(200); try { await connect(port); } catch (e) { continue; } await checkVer(); return true; }
     throw new Error('CamillaDSP non risponde sulla porta ' + port);
   }
 

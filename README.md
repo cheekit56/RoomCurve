@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Version 3.15.1 — for everyone**: ASIO fix for multichannel cards with a stereo Windows output (all outputs used, output map shown), optional real speaker distances with automatic point weighting when speakers are close (one-off zero at the grille; without it the calibration is the classic one), microphone fix in the Analyzer, Analyzer in Simple mode, active bass made safer, home level logic, compact Advanced pages, all measurements like REW (single, averages, subs), reopen saved calibrations, don't-make-it-worse rule, REW .mdat import, "Do you have a microphone?" choice, limiter off by default, simpler DSP and Save pages, no truncated
+> 🆕 **Version 3.15.2 — for everyone**: Linux/Mac with CamillaDSP: output card choosable in the wizard and Listening page always available; CamillaDSP 4.1.3 recommended (4.x supported), ASIO fix for multichannel cards with a stereo Windows output (all outputs used, output map shown), optional real speaker distances with automatic point weighting when speakers are close (one-off zero at the grille; without it the calibration is the classic one), microphone fix in the Analyzer, Analyzer in Simple mode, active bass made safer, home level logic, compact Advanced pages, all measurements like REW (single, averages, subs), reopen saved calibrations, don't-make-it-worse rule, REW .mdat import, "Do you have a microphone?" choice, limiter off by default, simpler DSP and Save pages, no truncated
 > texts, delay and clock drift explained, short FIR export with chosen taps, much faster start. RoomCurve updates itself.
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
-> *Versione 3.15.1 per tutti: ASIO sistemato con le schede multicanale e l'uscita di Windows stereo (tutte le uscite usate, mappa delle uscite visibile), distanze reali delle casse facoltative con peso automatico dei punti quando le casse sono vicine (zero alla griglia una volta sola; senza zero la calibrazione è quella classica), microfono dell'Analizzatore sistemato, Analizzatore anche in Semplice, bassi attivi più sicuri, livelli pensati per la casa, pagine Avanzate compatte, tutte le misure come in REW (singole, medie, sub), riapri le calibrazioni salvate, regola «non peggiorare», import dei file .mdat di REW, scelta «Hai il microfono?», limitatore spento di serie, DSP e Salva più semplici, niente testi tagliati, ritardo e deriva spiegati, export di FIR corti con i taps scelti, avvio molto più veloce. Si aggiorna da sola.*
+> *Versione 3.15.2 per tutti: Linux/Mac con CamillaDSP: scheda d'uscita scelta anche nella procedura e pagina Ascolto sempre disponibile; CamillaDSP 4.1.3 consigliata (supportata la 4.x), ASIO sistemato con le schede multicanale e l'uscita di Windows stereo (tutte le uscite usate, mappa delle uscite visibile), distanze reali delle casse facoltative con peso automatico dei punti quando le casse sono vicine (zero alla griglia una volta sola; senza zero la calibrazione è quella classica), microfono dell'Analizzatore sistemato, Analizzatore anche in Semplice, bassi attivi più sicuri, livelli pensati per la casa, pagine Avanzate compatte, tutte le misure come in REW (singole, medie, sub), riapri le calibrazioni salvate, regola «non peggiorare», import dei file .mdat di REW, scelta «Hai il microfono?», limitatore spento di serie, DSP e Salva più semplici, niente testi tagliati, ritardo e deriva spiegati, export di FIR corti con i taps scelti, avvio molto più veloce. Si aggiorna da sola.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -84,15 +84,16 @@ and Windows virtual cables carry at most 8 channels.
 ## Requirements
 A multichannel sound card connected to your amp or processor and a USB measurement microphone (e.g. UMIK-1), plus:
 - **Windows 10/11 64-bit:** [VB-CABLE](https://vb-audio.com/Cable/) (free). Optional: CamillaDSP instead of the built-in engine.
-- **Linux:** PulseAudio or PipeWire (`pactl`) and [CamillaDSP 4](https://github.com/HEnquist/camilladsp/releases)
-  (`camilladsp-linux-pulseaudio-amd64`). RoomCurve creates the 8-channel virtual device "RoomCurve" by itself.
-- **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (`camilladsp-macos-…`).
+- **Linux:** PulseAudio or PipeWire (`pactl`) and [CamillaDSP 4](https://github.com/HEnquist/camilladsp/releases/tag/v4.1.3)
+  — versions 4.0–4.1.x work, **4.1.3 is tested and recommended**; 5.x (beta) is not supported yet. Download
+  `camilladsp-linux-pulseaudio-amd64` (or `-aarch64`): the plain `camilladsp-linux-amd64` has ALSA only. RoomCurve creates the 8-channel virtual device "RoomCurve" by itself.
+- **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (4.1.3 recommended, `camilladsp-macos-…`).
 
 ## Install
 From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage`, `RoomCurve-Linux.deb`, or `RoomCurve-Linux.rpm` (Linux; Fedora users can use the RPM to avoid the AppImage FUSE 2 dependency),
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
-On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
-pick the real sound card as output and press *Start the correction*.
+On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Listening › Correction),
+pick the real sound card as output (in the wizard's System step or in Listening › Correction) and press *Start the correction*.
 The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
@@ -152,7 +153,7 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 
 Installazione: scarica da [Releases](../../releases) il setup per Windows (poi leggi `LEGGIMI.txt`),
 l'AppImage, il .deb o il .rpm per Linux (su Fedora puoi usare il pacchetto RPM per evitare la dipendenza FUSE 2 dell'AppImage),
-il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` (versione 4)
+il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` versione 4 (dalla 4.0 alla 4.1.x, consigliata la 4.1.3; la 5 beta non è ancora supportata; su Linux il file `camilladsp-linux-pulseaudio-amd64`)
 nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 

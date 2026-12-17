@@ -3,6 +3,20 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.15.2 — 2026-12-17
+- **Fix #10 — Linux/macOS with CamillaDSP: no way to choose the output.** The Listening page (which holds Correction › output card) was
+  in the menu only after a calibration had been saved, while the wizard's System step said "choose the card in the Correction page".
+  The route also redirected Listening/Analyzer to Calibration while no slot was saved (the "no microphone" + save slot workaround
+  worked only because it creates a slot). Now Listening and Analyzer are always in the menu and reachable in CamillaDSP mode, the System step has its own **Output (real sound card)** selector
+  (filled from the device list, refreshed when the list arrives, with errors shown), and "Start the correction" without an output
+  refreshes the devices and opens the Listening page.
+- **CamillaDSP version**: RoomCurve requires CamillaDSP **4** (4.0–4.1.x); **4.1.3** is the version tested in CI and recommended.
+  The engine now checks `GetVersion` on connect: other major versions (5.x beta, which changes the websocket protocol, or ≤ 3) get a
+  clear message. Download links point to the v4.1.3 release.
+- **Linux download**: the app now suggests `camilladsp-linux-pulseaudio-amd64.tar.gz` (the plain `camilladsp-linux-amd64` is ALSA-only
+  and cannot use the RoomCurve PulseAudio/PipeWire virtual card); that case gets its own explanation. Missing `pactl` message now
+  shows the Fedora command too. README and manuals (IT/EN) state the supported version.
+
 ## 3.15.1 — 2026-12-17
 - **Fix #9 — ASIO inherited the stereo WASAPI output mapping** (e.g. TOPPING E8x8 Pre, Windows output Playback 1/2): the engine took
   channel count and map from the Windows endpoint and padded the extra ASIO outputs with −1, so only L/R played. Now, once the driver
