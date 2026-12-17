@@ -3,6 +3,30 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.13.0 — 2026-12-17
+- **Version** shown under the RoomCurve name (top left) and in Options › Configuration, read at run time from `app.getVersion()`
+  (package.json), never hard-coded.
+- **Analyzer microphone** ("Could not start audio source" = Chromium NotReadableError): before opening, the calibration microphone
+  streams are released; one retry after 400 ms; if the saved device id is gone the available/default microphone is used and the user
+  is told; errors become a persistent box naming the microphone and what to check (other programs, Windows exclusive control,
+  48 kHz, replug) with a Retry button; a disconnected microphone stops the analyzer cleanly (track `ended`).
+- **Analyzer in Simple mode** with the essential controls only (channels, noise level, microphone); path, SPL scale/reference,
+  target curves, averaging, memory, pink-noise calibration and slot level matching are Expert-only.
+- **Active bass**: supporting main speakers require ≥ 3 points measured with all of them and the sub (otherwise they are dropped and
+  a message explains why); their lead over the sub is limited to 5 ms (extra subs keep −20…30 ms) so the main sub is not delayed
+  away from its crossover alignment. Simple shows one line (seat-to-seat difference before → after); irregularity, EDT, MIMO,
+  per-speaker level/delay/polarity/high-pass and the bass check are in Expert ("Technical details"). Text fixes.
+- **Levels and distance (home, indoor only)**: levels stay the average of all measured points at the listening area (distance and
+  room reflections are already in the measurement, no double compensation, no point excluded for being near or far). Only an
+  informational warning when one point is > 9 dB louder than the median for a speaker. No-microphone mode (floor plan) now uses a
+  room-like drop of ~3.6 dB per doubling of distance instead of the free-field 6 dB.
+- **Curves and filters / Export (Advanced)**: side panels become an accordion (one open at a time; all closed at first in Expert),
+  curve tools in a collapsible section, compact header (score, save, slots on one row), the graph height fits the window.
+  Measured: no page scroll at 1366×768 and 1920×1080 in Simple; Expert Export fits, Expert Curves and filters fits with the panels
+  closed (opening a long panel may scroll).
+- Manuals: interface (version, Analyzer in Simple), Analyzer microphone errors, active bass prerequisites, home levels/distance,
+  Advanced accordion; screenshots regenerated.
+
 ## 3.12.2 — 2026-12-17
 - Active bass is now reachable in the wizard: Curve step, Subwoofer group (switch, which speakers help: front L/R or all, explanation,
   minimum-points hint, result box). Before it was only in Advanced › Bass management.

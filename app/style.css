@@ -889,3 +889,43 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .wzart{margin:10px 0;padding:10px 12px;border:1px solid var(--ln,#d8dde5);border-radius:10px;display:flex;flex-direction:column;gap:6px}
 .wzart .dim{display:flex;align-items:center;gap:8px;font-size:13.5px}
 .wzartl{display:flex!important;align-items:flex-start;gap:8px}.wzartl span{display:block;line-height:1.35}
+/* 3.13: versione discreta sotto il nome e in Opzioni */
+.shbn{display:flex;flex-direction:column;line-height:1.1}.shver{font-size:11px;color:var(--mu);font-weight:500;letter-spacing:.02em;margin-top:2px}
+.verline{font-size:13px;color:var(--mu);margin:6px 0 2px}
+.rterr{border:1px solid #e3a34a;background:rgba(227,163,74,.1);border-radius:10px;padding:10px 12px;margin:8px 0}.rterr p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}
+.artdet{margin:4px 0}.artdet summary{cursor:pointer;font-size:13px;color:var(--mu)}
+/* 3.13: pannelli a fisarmonica nella vista Avanzate (Curve e filtri, Esporta): uno aperto alla volta, niente pagina lunga */
+.panel.acc>h3{cursor:pointer;user-select:none;position:relative;padding-right:26px}
+.panel.acc>h3::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mu);transition:transform .15s}
+.panel.acc.closed>h3::after{transform:translateY(-50%) rotate(-90deg)}
+.panel.acc.closed>*:not(h3){display:none!important}
+.panel.acc.closed{padding-bottom:0}
+/* intestazione della vista Avanzate più compatta */
+#calView>.wzback2{margin-bottom:6px}
+#calView .sumline{margin:4px 0}
+#calView .tabbar{margin:6px 0}
+#calView .filg .fgraph{height:clamp(240px,calc(100vh - 330px),460px)}
+/* 3.13: intestazione di Curve e filtri su una riga, passi più bassi */
+#calView .filhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 6px}
+#calView .filhead .row{margin:0!important}#calView .filhead .row>.note{display:none}
+#calView .filhead .slots{margin:0}#calView .filhead .warnline{flex-basis:100%;margin:0;padding:6px 10px;font-size:13px}
+#calView nav.steps{margin:4px 0 8px}#calView nav.steps button{padding:6px 10px;min-height:0;font-size:14px}
+#calView .filg .fgraph{height:clamp(220px,calc(100vh - 360px),520px)}
+#calView .side2>.panel.acc.closed>h3{margin-bottom:0}
+.cvtools{margin:8px 0 0}.cvtools>summary{cursor:pointer;font-size:13.5px;color:var(--mu);padding:4px 0}.cvtools[open]>summary{margin-bottom:6px}
+.panel.acc{align-self:start}
+/* 3.13: Esporta e Curve e filtri entrano in uno schermo da 1366×768 */
+#calView .slotrow{padding:5px 0;min-height:0}#calView .slotrow button{padding:6px 14px;min-height:0}
+#calView .slotrow + .slotrow{border-top-width:1px}
+#calView .sumbox,#calView .sumcard{padding:10px 14px}
+#calView .filg .graphp>.note{font-size:12.5px;margin:4px 0 0}
+#calView .filg .graphp .leg{margin:4px 0 0}
+#calView .ftabs .tabbar button{padding:6px 12px}
+#calView .navb,#calView .navbtns{margin-top:8px}
+#calView .sumbox .score{width:76px;height:76px;font-size:26px;border-width:5px}
+#calView .sumbox h4{margin:0 0 4px}#calView .sumbox ul{margin:4px 0}
+#calView .side2{gap:8px!important}#calView .side2>.panel{margin:0!important}
+#calView .panel.acc.closed{padding-top:0;padding-bottom:0}
+#calView .panel.acc.closed>h3{border-bottom:0;padding-top:9px;padding-bottom:9px;margin-bottom:0}
+#calView .filg .fgraph{min-height:0}
+#calView .navb{margin-top:4px!important}

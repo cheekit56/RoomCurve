@@ -698,7 +698,9 @@
     for (let round = 0; round < 2; round++) for (const x of items) {
       const k = x.k, gmax = x.gmax ?? 0, gains = [-18, -15, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6].filter(g => g <= gmax).map(db => Math.pow(10, db / 20));
       let bk = best;
-      for (const g0 of gains) for (const inv of [1, -1]) for (let d = -20; d <= 30.001; d += 1) {
+      // 3.13: per le casse d'appoggio al massimo 5 ms prima del sub: un anticipo maggiore costringerebbe a ritardare il sub principale e
+      // sposterebbe il suo allineamento con le casse all'incrocio. I sub in più restano liberi (-20…30 ms).
+      for (const g0 of gains) for (const inv of [1, -1]) for (let d = k >= 8 ? -20 : -5; d <= 30.001; d += 1) {
         const set = { ...best.set, [k]: { g: g0 * inv, d } }, r = score(set);
         if (r.s > bk.s + 1e-9) bk = { set, ...r };
       }

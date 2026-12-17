@@ -104,6 +104,8 @@ async function openMics(){A.audio();const AC=A.AC;if(!AC)throw new Error('audio 
   const tr=stream.getAudioTracks()[0];if(tr&&!m.deviceId){m.deviceId=tr.getSettings().deviceId||'';m.label=tr.label}
   mics.push({i,stream,src,an,node})}
  return mics}
+// 3.13: l'Analizzatore chiede di liberare i microfoni della calibrazione prima di aprire il suo (solo se non si sta misurando)
+window.RCCalMicsOff=()=>{if(!busy)closeMics()};
 function closeMics(){for(const m of mics){m.stream.getTracks().forEach(t=>t.stop());try{m.src.disconnect();m.node.disconnect()}catch(e){}}mics=[]}
 function micLevel(m){const b=new Float32Array(m.an.fftSize);m.an.getFloatTimeDomainData(b);let s=0,p=0;for(const v of b){s+=v*v;p=Math.max(p,Math.abs(v))}return{rms:10*Math.log10(s/b.length+1e-20),peak:20*Math.log10(p+1e-10)}}
 function recordAll(){return mics.map(m=>{const chunks=[];let first=null;m.node.port.onmessage=e=>{if(first==null)first=e.data.f;chunks.push(e.data.d)};m.node.port.postMessage(true);
@@ -488,6 +490,12 @@ function compute(only){
  const avg={},sm={},cw={};for(const k of chs){const L=[],W=[];let MI=-1;M.positions.forEach((p,i)=>{if(p&&p.ch[k]){if(i===0)MI=L.length;L.push(k===3?p.ch[k].mag:fdwMag(p.ch[k],fs));W.push(i===0?c.firstWeight:1)}});
   // più punti: si corregge ciò che resta uguale tra i punti, non i picchi e i buchi che cambiano da un punto all'altro
   const ca=CAL.consistentAvg(L,W,MI);avg[k]=ca.avg;cw[k]=c.consistent===false||L.length<3?null:ca.sigma;sm[k]=CAL.smooth(avg[k],3)}
+ // 3.13 livelli in casa (1–3 m, solo ambienti chiusi): il livello di ogni cassa è la media di tutti i punti dove ascolti,
+ // quindi distanza e riflessioni della stanza sono già nella misura. Nessun punto viene tolto perché è vicino a una cassa
+ // (1–1,2 m in casa è normale) e non si aggiunge nessuna compensazione di distanza: si conterebbe due volte.
+ // Solo un avviso, senza cambiare niente, se un punto è più di 9 dB sopra gli altri: di solito il microfono quasi attaccato alla cassa.
+ const nearPts=[];for(const k of chs){if(k===3||k>=8)continue;const pl=[];M.positions.forEach((p,i)=>{if(p&&p.ch[k])pl.push({i,v:CAL.bandMean(CAL.smooth(fdwMag(p.ch[k],fs),3),500,2000)})});
+  if(pl.length<3)continue;const so=pl.map(x=>x.v).sort((a,b)=>a-b),med=so[so.length>>1];for(const x of pl)if(x.v-med>9)nearPts.push({k,i:x.i,db:Math.round((x.v-med)*10)/10})}
  const tg=k=>c.groups[c.same&&k!==3?'fr':cgOf(k)];
  const lvl=k=>{const t=GRID.map(f=>CAL.target(null,tg(k).pts,f)),d=sm[k].map((v,i)=>v-t[i]);return k===3?CAL.bandMean(d,35,80):CAL.bandMean(d,500,2000)};
  const mains=chs.filter(k=>k!==3),ref=mains.reduce((t,k)=>t+lvl(k),0)/Math.max(1,mains.length);
@@ -505,12 +513,14 @@ function compute(only){
  if(soft)for(const k of chs){if(k===3)continue;if(delay[k]>0.2){softBig.push({k,kind:'delay',v:Math.round(delay[k]*100)/100});if(!c.softFixBig)delay[k]=0}else delay[k]=0}
  // più subwoofer e bassi attivi: l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
- let art=null;const subPos=p=>p&&p.ch[3];
+ let art=null,artFew=false;const subPos=p=>p&&p.ch[3];
  if(chs.includes(3)&&A.D.dsp.layout!=='2.0'){
   const xs=extraSubs().filter(k=>M.positions.some(p=>p&&p.ch[k]));
   const ms=c.art&&c.art.on?(c.art.set==='all'?chs.filter(k=>k!==3):[0,1].filter(k=>chs.includes(k))):[];
   const items=[...xs.map(k=>({k,hp:0,gmax:6})),...ms.map(k=>({k,hp:+c.art.hp||40,gmax:0}))],ks=items.map(x=>x.k);
-  const PI=M.positions.map((p,i)=>subPos(p)&&ks.every(k=>p.ch[k])?i:-1).filter(i=>i>=0);
+  let PI=M.positions.map((p,i)=>subPos(p)&&ks.every(k=>p.ch[k])?i:-1).filter(i=>i>=0);
+  // 3.13: le casse d'appoggio solo con almeno 3 punti misurati (con meno il calcolo si adatta a un solo posto e può peggiorare gli altri)
+  if(ms.length&&PI.length<3){artFew=true;for(const k of ms){const j=items.findIndex(x=>x.k===k);if(j>=0)items.splice(j,1)}ks.length=0;ks.push(...items.map(x=>x.k));PI=M.positions.map((p,i)=>subPos(p)&&ks.every(k=>p.ch[k])?i:-1).filter(i=>i>=0)}
   const P=PI.map(i=>{const p=M.positions[i];return{w:i===0?c.firstWeight:1,sub:p.ch[3],it:Object.fromEntries(ks.map(k=>[k,p.ch[k]]))}});
   if(P.length&&items.length){art=CAL.bassSupport(P,{fs,xover:c.bm.on?c.bm.xover:90,items});art.subs=xs;
    if(art.sup.length){const L=[],W=[];art.comb={};
@@ -609,10 +619,11 @@ function compute(only){
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
   for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(x)} dB più alta delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla le impostazioni del processore o dell'amplificatore.`)}}
+ for(const x of nearPts)out.warn.push(`Punto ${x.i+1}: ${A.LBL[x.k]} si sente ${x.db} dB più forte che negli altri punti. Il microfono era forse quasi attaccato alla cassa: controlla quel punto e, se serve, rimisuralo. I livelli restano calcolati su tutti i punti.`);
  if(out.kept&&out.kept.length)out.warn.push(`Già a posto, lasciati come sono (solo livello e ritardo): ${out.kept.map(k=>A.LBL[k]).join(', ')}. La correzione li avrebbe migliorati troppo poco o li avrebbe peggiorati.`);
  for(const q of mixNotes)out.warn.push(q.st>0?`${A.LBL[q.k]}: fase mista con la correzione di fase dimezzata, per non avere pre-ringing (un pre-eco sui colpi dei bassi).`:`${A.LBL[q.k]}: qui la fase mista darebbe pre-ringing (un pre-eco sui colpi dei bassi): per questa cassa si usa la fase minima.`);
  for(const q of out.pol||[])out.warn.push(q.k2!=null?`${A.LBL[q.k]} e ${A.LBL[q.k2]}: hanno polarità opposta tra loro in ${q.opp} punti su ${q.n}. Una delle due potrebbe avere + e − invertiti: da verificare sui cavi della cassa o dell'amplificatore.`:`${A.LBL[q.k]}: rispetto a sinistra e destra ha la polarità opposta in ${q.opp} punti su ${q.n}. Da verificare sui cavi (+ e −); se è voluto, puoi invertirla in DSP.`);
- out.sub=sub;out.art=art;out.mode=c.mode;out.softBig=soft?softBig:null;return out}
+ out.sub=sub;out.art=art;out.artFew=artFew;out.mode=c.mode;out.softBig=soft?softBig:null;return out}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
 
 /* ---------- misure importate da REW ---------- */
@@ -992,6 +1003,23 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <h4 class="sub">Esporta per altri programmi</h4>${expTapsRow()}<div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button></div>
 </div>`}
 
+/* ---------- 3.13: Curve e filtri ed Esporta (Avanzate) senza scorrere: i pannelli laterali si aprono uno alla volta ---------- */
+const ACC={fil:null,esp:null};
+function accPanels(step){const box=step==='fil'?document.querySelector('#calView .side2'):document.querySelector('#calView .ovg2');if(!box)return;
+ const all=[...document.querySelectorAll(step==='fil'?'#calView .side2 > .panel':'#calView > .panel, #calView .ovg2 > .panel')].filter(p=>p.querySelector(':scope > h3'));
+ if(step==='fil'){const cv=document.getElementById('cfGraph'),gp=cv&&cv.closest('.panel');if(cv&&gp){const r=cv.getBoundingClientRect(),pr=gp.getBoundingClientRect(),below=pr.bottom-r.bottom,avail=innerHeight-(r.top+scrollY)-below-14;
+  cv.style.height=Math.max(190,Math.min(520,Math.round(avail)))+'px';
+  {const over=document.scrollingElement.scrollHeight-innerHeight;if(over>0)cv.style.height=Math.max(190,parseFloat(cv.style.height)-over-2)+'px'}requestAnimationFrame(()=>{try{drawFil()}catch(e){}})}}
+ if(all.length<2)return;const key=p=>p.querySelector(':scope > h3').textContent.trim();
+ // Semplice: aperto il primo pannello; Esperto (tanti pannelli): tutti chiusi finché non se ne apre uno, così la pagina sta in uno schermo
+ const simp=document.body.classList.contains('simple'),mk=step+(simp?'S':'E');
+ if(ACC[mk]===undefined)ACC[mk]=simp||step==='esp'?key(all.find(p=>!(simp&&p.classList.contains('adv')))||all[0]):'';
+ if(ACC[mk]&&!all.some(p=>key(p)===ACC[mk]))ACC[mk]='';ACC[step]=ACC[mk];
+ for(const p of all){p.classList.add('acc');const h=p.querySelector(':scope > h3');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',key(p)===ACC[step]);
+  p.classList.toggle('closed',key(p)!==ACC[step]);
+  h.onclick=()=>{ACC[step]=ACC[mk]=key(p)===ACC[step]?'':key(p);for(const q of all){const o=key(q)===ACC[step];q.classList.toggle('closed',!o);q.querySelector(':scope > h3').setAttribute('aria-expanded',o)}if(step==='fil')requestAnimationFrame(()=>{try{drawFil()}catch(e){}})};
+  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}}
+
 /* ---------- 3.12: tutte le misure, come in REW: curve singole sovrapposte (punti × canali) e medie prima/dopo ---------- */
 const MZ={mode:'one',sm:12,lo:false,ch:null,pt:null};
 const MZCOL={0:'#2f7fe0',1:'#e04848',2:'#e0a020',3:'#8e6ee0',4:'#1fa89a',5:'#e06ab8',6:'#5bb83a',7:'#f07c1a',8:'#8a5a2b',9:'#1aa3d9',10:'#c2309a',11:'#6b6b6b',12:'#9aa61a'};
@@ -1121,6 +1149,7 @@ async function render(){
  else if(c.step==='geo')body=window.RCGeo?window.RCGeo.html():'';else if(c.step==='imp')body=await vImp();else if(c.step==='mic')body=await vMic();else if(c.step==='vol')body=vVol();else if(c.step==='chk')body=vChk();else if(c.step==='dis')body=vDis();else if(c.step==='mis')body=vMis();else if(c.step==='fil')body=vFil();else body=vEsp();
  const g=A.guideOn();if(!W)$('#calView').innerHTML=c.step==='geo'?body:'<button class="sm wzback2" data-c="wizard">← Procedura guidata</button>'+(g?'':stepper())+body+navBtns(g);
  if(c.step==='geo'&&window.RCGeo)window.RCGeo.bind(geoRe);
+ if(!W&&(c.step==='fil'||c.step==='esp'))accPanels(c.step);
  if((W&&c.step==='mic'&&c.mics[0]&&c.mics[0].deviceId||['vol','chk','mis'].includes(c.step))&&!busy)openMics().catch(()=>{});
  if(c.step==="mis")requestAnimationFrame(drawMeas);
  if(c.step==="mis"||c.step==="dis")bindSeat();
@@ -1131,13 +1160,19 @@ function slotBar(){const c=C();return`<div class="slots">${c.slots.map((s,i)=>{c
 
 // quanti subwoofer e su quali uscite della scheda (il sub 1 è il canale LFE)
 // risultato di più sub / bassi attivi: prima e dopo, e che cosa fa ogni sorgente
-function artBox(){if(!R||!R.art)return'';const r=R.art,b=r.before,a=r.after;const nm=k=>k>=8?NAMES[k]:A.LBL[k];
- if(!r.sup.length)return`<p class="note">Con queste misure i bassi attivi non migliorano i bassi (differenza tra i posti ${b.sdSeats.toFixed(1)} dB${r.decay?', rimbombo '+Math.round(b.edt)+' ms':''}): restano spenti.</p>`;
- return`<p class="note"><b>Bassi su tutti i punti, prima → dopo:</b> differenza tra i posti ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB · irregolarità ${b.sdFreq.toFixed(1)} → ${a.sdFreq.toFixed(1)} dB${r.decay?` · rimbombo (EDT) ${Math.round(b.edt)} → ${Math.round(a.edt)} ms`:''}.</p>
+function artBox(){if(R&&R.artFew&&C().art.on)return`<p class="note bad">Bassi attivi in attesa: servono almeno 3 punti misurati con tutte le casse e il sub (ora ${measured().length}). Con meno punti il calcolo si adatterebbe a un solo posto.</p>`;
+ if(!R||!R.art)return'';const r=R.art,b=r.before,a=r.after;const nm=k=>k>=8?NAMES[k]:A.LBL[k];
+ if(!r.sup.length)return`<p class="note">Con queste misure le altre casse non migliorano i bassi: restano spente come aiuto (differenza tra i posti ${b.sdSeats.toFixed(1)} dB).</p>`;
+ // Semplice: una riga. Esperto (.xp): irregolarità, rimbombo (EDT), MIMO, livelli, ritardi e polarità di ogni cassa
+ return`<p class="note"><b>Bassi più uguali tra i posti:</b> ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB di differenza (meno è meglio).</p>
+  <details class="xp artdet"><summary>Dettagli tecnici</summary>
+  <p class="note">Irregolarità ${b.sdFreq.toFixed(1)} → ${a.sdFreq.toFixed(1)} dB${r.decay?` · rimbombo (EDT) ${Math.round(b.edt)} → ${Math.round(a.edt)} ms`:''}.</p>
   ${r.mimo?`<p class="note"><b>Filtri MIMO</b> (rispetto a solo livello e ritardo): differenza tra i posti ${r.mimo.before.sdSeats.toFixed(1)} → ${r.mimo.after.sdSeats.toFixed(1)} dB · irregolarità ${r.mimo.before.sdFreq.toFixed(1)} → ${r.mimo.after.sdFreq.toFixed(1)} dB · rimbombo ${Math.round(r.mimo.before.edt)} → ${Math.round(r.mimo.after.edt)} ms.</p>`:''}
-  <p class="note">${r.sup.map(x=>`${nm(x.ch)}: ${x.gainDb>0?'+':''}${x.gainDb} dB, ${x.delayMs} ms${x.inv?', polarità invertita':''}`).join(' · ')}${r.own?` · <span>Sub 1: +${r.own} ms</span>`:''}</p><canvas id="bassGraph" class="rtgraph" style="width:100%;height:240px" aria-label="Bassi su tutti i punti prima e dopo"></canvas>
-  <div class="row" style="align-items:center;margin:6px 0 0"><button data-c="vbass"${busy?' disabled':''}>Verifica i bassi</button><label class="chk" style="margin:0;white-space:nowrap">al punto <select data-v="vbpt">${(M?M.positions:[]).map((p,i)=>p?`<option value="${i}"${i===vbPt?' selected':''}>${i+1}${M.vbass&&M.vbass[i]?' ✓':''}</option>`:'').join('')}</select></label>${M&&M.vbass&&Object.keys(M.vbass).length?'<button class="sm" data-c="vbassx">Cancella le verifiche</button>':''}</div>
-  <p class="note">Dopo aver esportato in uno slot: metti il microfono su un punto e premi Verifica. Lo sweep passa dalla correzione e la linea blu mostra i bassi veri in quel punto, da confrontare con la previsione verde.</p>`}
+  <p class="note">${r.sup.map(x=>`${nm(x.ch)}: ${x.gainDb>0?'+':''}${x.gainDb} dB, ${x.delayMs} ms${x.inv?', polarità invertita':''}${x.hp?`, passa-alto ${x.hp} Hz`:''}`).join(' · ')}${r.own?` · <span>Sub 1: +${r.own} ms</span>`:''}</p>
+  <p class="note">Le casse d'appoggio non vengono mai alzate (solo abbassate), hanno un passa-alto di protezione e ricevono solo i bassi sotto l'incrocio.</p></details>
+  <canvas id="bassGraph" class="rtgraph" style="width:100%;height:240px" aria-label="Bassi su tutti i punti prima e dopo"></canvas>
+  <div class="row xp" style="align-items:center;margin:6px 0 0"><button data-c="vbass"${busy?' disabled':''}>Verifica i bassi</button><label class="chk" style="margin:0;white-space:nowrap">al punto <select data-v="vbpt">${(M?M.positions:[]).map((p,i)=>p?`<option value="${i}"${i===vbPt?' selected':''}>${i+1}${M.vbass&&M.vbass[i]?' ✓':''}</option>`:'').join('')}</select></label>${M&&M.vbass&&Object.keys(M.vbass).length?'<button class="sm" data-c="vbassx">Cancella le verifiche</button>':''}</div>
+  <p class="note xp">Dopo aver salvato in uno slot: metti il microfono su un punto e premi Verifica. Lo sweep passa dalla correzione e la linea blu mostra i bassi veri in quel punto, da confrontare con la previsione verde.</p>`}
 function subsPanel(mx){const c=C(),s=c.subs,nOut=Math.max(8,mx||8,16),ord=window.CinemaCamilla.orderOf('wav',Math.min(8,mx||8)),lay=A.chList();
  const used=j=>{const k=ord[j];return k!=null&&k>=0&&lay.includes(k)};
  const free=Array.from({length:nOut},(_,j)=>j).filter(j=>!used(j));
@@ -1240,7 +1275,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]);
  const cp=A.curPreset();
  const S=CAL.summary(R),tb=[['curve','1 · Curva e incroci'],['room','2 · Livelli, ritardi e consigli'],['check','3 · Prima e dopo']];
- return`<div class="sumline"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b> voto della stanza (calcolato) <button data-c="goesp" class="sm">dettagli</button></div>${saveRow()}${slotBar()}
+ return`<div class="filhead"><div class="sumline"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b> voto della stanza (calcolato) <button data-c="goesp" class="sm">dettagli</button></div>${saveRow()}${slotBar()}</div>
  <div class="ftabs ftab-${filTab}"><div class="tabbar" role="tablist">${tb.map(([k,l])=>`<button role="tab" aria-selected="${filTab===k}" class="${filTab===k?'act':''}" data-c="ftab" data-v="${k}">${l}</button>`).join('')}</div>
  <div class="filg"><div class="panel graphp"><h3>Curva obiettivo · ${esc(cgFind(selG).name)}<span class="tc" id="cfTip"></span></h3>
   <canvas id="cfGraph" class="fgraph" aria-label="Risposta misurata, obiettivo e risultato"></canvas>
@@ -1253,13 +1288,13 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <label class="chk"><input type="checkbox" data-v="perch"${c.perCh?' checked':''}> Una curva per ogni cassa (L e R separati)</label>
    <p class="note">Ogni cassa viene sempre misurata da sola e ha i suoi filtri nel DSP: sinistra e destra hanno già correzioni diverse. Il gruppo (es. L + R) decide solo la <b>curva obiettivo</b> da raggiungere. Con la casella qui sopra puoi dare una curva diversa anche a ogni cassa.</p></div>
   <div class="panel"><h3>Curva di riferimento</h3><select data-v="base">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}${(A.D.myCurves||[]).length?`<optgroup label="Le tue curve">${A.D.myCurves.map((m,i)=>`<option value="my:${i}">★ ${esc(m.name)}</option>`).join('')}</optgroup>`:''}</select>
-   <div class="row mycv" style="align-items:center"><input id="cvName" placeholder="nome della curva" maxlength="30" style="flex:1;min-width:120px"><button class="sm" data-c="cvsave">Salva la curva</button><button class="sm" data-c="cvimp">Importa</button><button class="sm" data-c="cvexp">Esporta</button></div>
+   <details class="cvtools"><summary>Strumenti della curva: salva, importa, annulla, forma</summary><div class="row mycv" style="align-items:center"><input id="cvName" placeholder="nome della curva" maxlength="30" style="flex:1;min-width:120px"><button class="sm" data-c="cvsave">Salva la curva</button><button class="sm" data-c="cvimp">Importa</button><button class="sm" data-c="cvexp">Esporta</button></div>
    ${(A.D.myCurves||[]).length?`<div class="mycl">${A.D.myCurves.map((m,i)=>`<span>★ ${esc(m.name)} <button class="sm x" data-c="cvdel" data-i="${i}" aria-label="Elimina ${esc(m.name)}">×</button></span>`).join('')}</div>`:''}
    <div class="row adv"><button class="sm" data-c="undo"${(undo[gKey()]||[]).length?'':' disabled'}>↶ Annulla</button><button class="sm" data-c="redo"${(redo[gKey()]||[]).length?'':' disabled'}>↷ Ripeti</button><button class="sm" data-c="treset">Ripristina</button></div><div class="row adv"><button class="sm" data-c="tgall">Applica a tutti i gruppi</button><button class="sm" data-c="chi" data-v="300">Solo bassi (≤300 Hz)</button><button class="sm" data-c="chi" data-v="500">Solo bassi (≤500 Hz)</button><button class="sm" data-c="chi" data-v="0">Tutta la gamma</button><button class="sm" data-c="cauto">Tende automatiche</button>${selG!=='sub'?'<button class="sm" data-c="tfit">Adatta i bassi al diffusore</button>':''}</div>
    <div class="f2c adv shapeb"><div><label class="lbl">Rinforzo bassi (dB sotto 100 Hz)</label><input type="number" min="0" max="10" step="0.5" value="${c.shape?c.shape.b:3}" id="shB"></div><div><label class="lbl">Inclinazione alti (dB/ottava sopra 1 kHz)</label><input type="number" min="-3" max="1" step="0.25" value="${c.shape?c.shape.t:-0.5}" id="shT"></div></div>
    <div class="row adv"><button class="sm" data-c="shape">Crea la curva con questi valori</button></div>
    <p class="note">La linea spessa segue la curva solo tra le tende rosse e può alzare al massimo di ${c.maxBoost} dB: fuori dalle tende, o dove la cassa non arriva, resta uguale alla misura. Con i bassi al sub, sotto l\'incrocio lavora la curva del gruppo Subwoofer.</p>
-   <p class="note"><b>Sopra gli 8 kHz la correzione è dolce</b>: lassù basta spostare il microfono di pochi centimetri per cambiare picchi e buchi, quindi segue solo l\'andamento generale (media su 1/3–1/2 ottava, il punto 1 pesa di più, conta il suono diretto della cassa e non le riflessioni), alza al massimo 3 dB e abbassa al massimo 6 dB. Così non insegue riflessioni di pochi millimetri e non affatica i tweeter.</p>${/^x/.test(grp.base)?'<p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi circa −3 dB per ottava. È il riferimento delle sale cinema oltre 125 m³, non un metodo per casa: in una stanza rende gli alti spenti. Prova «Musica», «Automatica» o «📐 Curva per la tua stanza».</p>':grp.base==='auto'?'<p class="note">Automatica: bassi come «Musica», alti che seguono la discesa naturale delle tue casse (media dei punti misurati).</p>':''}</div>
+   <p class="note"><b>Sopra gli 8 kHz la correzione è dolce</b>: lassù basta spostare il microfono di pochi centimetri per cambiare picchi e buchi, quindi segue solo l\'andamento generale (media su 1/3–1/2 ottava, il punto 1 pesa di più, conta il suono diretto della cassa e non le riflessioni), alza al massimo 3 dB e abbassa al massimo 6 dB. Così non insegue riflessioni di pochi millimetri e non affatica i tweeter.</p>${/^x/.test(grp.base)?'<p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi circa −3 dB per ottava. È il riferimento delle sale cinema oltre 125 m³, non un metodo per casa: in una stanza rende gli alti spenti. Prova «Musica», «Automatica» o «📐 Curva per la tua stanza».</p>':grp.base==='auto'?'<p class="note">Automatica: bassi come «Musica», alti che seguono la discesa naturale delle tue casse (media dei punti misurati).</p>':''}</div></details>
   <div class="panel"><h3>Gestione dei bassi</h3><label class="chk" style="margin-top:0"><input type="checkbox" data-v="bm"${c.bm.on?' checked':''}> Bassi dei diffusori al subwoofer</label>
    <label class="lbl">Incrocio generale (Hz)</label><select data-v="xo">${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option${f===c.bm.xover?' selected':''}>${f}</option>`).join('')}</select>
    ${c.bm.on?`<div class="adv"><label class="lbl">Incrocio di ogni gruppo</label><div class="xog">${liveGroups().filter(g=>g.id!=='sub').map(g=>{const v=(c.bmx||{})[g.id];const rc=R&&R.xoRec?R.xoRec[g.id]:null;return`<span>${esc(g.name)}${rc?`<small class="tc xrec"> · consigliato ${rc} Hz</small>`:''}</span><select data-bmx="${g.id}" aria-label="Incrocio ${esc(g.name)}"><option value="g"${v==null?' selected':''}>Generale (${c.bm.xover})</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${v===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${v==='large'?' selected':''}>Grande, nessun taglio</option></select>`}).join('')}</div>${R&&R.xoRec&&Object.keys(R.xoRec).length?`<div class="row"><button class="sm" data-c="xorec">Usa gli incroci consigliati</button><button class="sm" data-c="bmreset">Ripristina i valori calcolati</button></div>`:''}<p class="note">Casse piccole (es. surround) con incrocio più alto, casse grandi più basso o "Grande". Il consigliato è calcolato dalle tue misure: dove la cassa scende di 6 dB sotto i medi, più un margine.</p></div>`:''}
@@ -1269,7 +1304,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    ${R.sub?`<div class="adv"><label class="lbl">Ritocco del sub all'incrocio</label><div class="f2c"><div><label class="lbl" style="margin-top:0">Ritardo in più (ms)</label><input type="number" min="-10" max="10" step="0.25" value="${+c.subNudge||0}" data-v="subn"></div><div><label class="chk" style="margin-top:22px"><input type="checkbox" data-v="subf"${c.subFlip?' checked':''}> Inverti la fase del sub</label></div></div>
    <p class="note">Calcolato: ${(R.sub.auto||R.sub).delayMs.toFixed(2)} ms${(R.sub.auto||R.sub).invert?', fase invertita':''}. Ora: ${R.sub.delayMs.toFixed(2)} ms${R.sub.invert?', fase invertita':''}, rispetto al sinistro${R.ch[3]&&R.ch[0]?`: nel DSP il sub ha ${(R.ch[0].delay||0).toFixed(2)} + ${R.sub.delayMs.toFixed(2)} = ${(R.ch[3].delay||0).toFixed(2)} ms`:''}. Il grafico dei bassi e il voto si aggiornano subito: se il buco all'incrocio peggiora, torna a 0.</p></div>`:''}
    <label class="chk"><input type="checkbox" data-v="art"${c.art.on?' checked':''}> Bassi attivi: altre casse aiutano il sub</label>
-   ${c.art.on||extraSubs().length?`<label class="chk"><input type="checkbox" data-v="mimo"${c.art.mimo!==false?' checked':''}> Filtri MIMO dei bassi (un FIR per ogni cassa di supporto, calcolato su tutti i punti)</label>`:''}
+   ${c.art.on||extraSubs().length?`<label class="chk xp"><input type="checkbox" data-v="mimo"${c.art.mimo!==false?' checked':''}> Filtri MIMO dei bassi (un FIR per ogni cassa di supporto, calcolato su tutti i punti)</label>`:''}
    ${c.bm.on?artChBox():''}
    ${c.art.on?`<div class="f2c"><div><label class="lbl">Casse che aiutano il sub</label><select data-v="artset"><option value="front"${c.art.set==='front'?' selected':''}>Frontali L e R</option><option value="all"${c.art.set==='all'?' selected':''}>Tutte le casse</option></select></div><div><label class="lbl">Protezione (passa-alto)</label><select data-v="arthp">${[30,40,50,60].map(v=>`<option value="${v}"${(+c.art.hp||40)===v?' selected':''}>${v} Hz</option>`).join('')}</select></div></div>`:''}
    <p class="note">Il segnale del sub esce anche da altre casse, con livello, ritardo e polarità calcolati sulle misure di tutti i punti: le onde stazionarie della stanza si compensano, i bassi diventano più uguali tra i posti e il rimbombo dura meno. Serve misurare più punti, meglio se distanti (divano, letto, sala).</p>${artBox()}${R.sub?`<p class="note">Controllo dei bassi su ${measured().length} punti: sub ${R.sub.delayMs>=0?'ritardato':'anticipato'} di ${Math.abs(R.sub.delayMs).toFixed(1)} ms${R.sub.invert?', fase invertita':''}. All'incrocio la somma guadagna ${Math.max(0,R.sub.gainDb).toFixed(1)} dB e la differenza tra i posti passa da ${R.sub.spreadBefore.toFixed(1)} a ${R.sub.spreadDb.toFixed(1)} dB.</p>`:''}</div>

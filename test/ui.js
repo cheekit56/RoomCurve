@@ -298,6 +298,8 @@ function serve(meas) {
     ok(!(await pg.evaluate(() => /Dirac|Audyssey/.test(document.body.innerText))), 'nella calibrazione non compaiono nomi di altri prodotti');
     const sel = pg.locator('select[data-v="artmode"]');
     ok(await sel.count() === 1, 'c\'è la scelta «Come escono i bassi»');
+    // 3.13: i pannelli di Curve e filtri sono a fisarmonica: si apre quello con la scelta
+    await pg.evaluate(() => { const p = document.querySelector('select[data-v="artmode"]').closest('.panel.acc.closed'); if (p) p.querySelector('h3').click(); });
     if (await sel.count()) { await sel.selectOption('perch'); await pg.waitForTimeout(800); }
     ok(await pg.evaluate(() => document.body.innerText.includes('45 ms')), 'la nota avvisa del ritardo di circa 45 ms');
     await pg.locator('[data-c="toslot"]').first().click(); await pg.waitForTimeout(30000);

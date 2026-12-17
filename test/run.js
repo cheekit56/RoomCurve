@@ -914,6 +914,14 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/'cal-'\+p\.id\+'\.json'/.test(CU) && /case'reopen'/.test(CU), 'calibrazioni salvate: misure e scelte conservate, si riaprono senza misurare');
   ok(/function mzOpen/.test(CU) && /mode==='sub'/.test(CU) && /mzSubSum/.test(CU), 'tutte le misure: singole sovrapposte, medie prima/dopo/obiettivo, sub con zoom sui bassi');
   ok(/const avgOwn=\{\.\.\.avg\}/.test(CU) && /CAL\.smooth\(avgOwn\[k\]\|\|avg\[k\],12\)/.test(CU) && /data-c="lrsep"/.test(CU), 'L e R: nel grafico la misura vera di ognuna; scelta per correggerle separate');
+  { const RT = require('fs').readFileSync(require('path').join(__dirname, '../app/rta.js'), 'utf8'), AP3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8'), GE = require('fs').readFileSync(require('path').join(__dirname, '../app/geo.js'), 'utf8'), CM = require('fs').readFileSync(require('path').join(__dirname, '../app/calmath.js'), 'utf8');
+    ok(/async function openStream/.test(RT) && /NotReadableError/.test(RT) && /RCCalMicsOff/.test(RT) && /data-r="retry"/.test(RT) && /tr\.onended/.test(RT), 'Analizzatore: microfono liberato, riprova, microfono sostituito se manca, messaggio chiaro, stop se staccato');
+    ok(/id="shVer"/.test(AP3) && /'v'\+i\.version/.test(AP3) && !/v3\.\d+\.\d+<\/small>/.test(AP3), 'versione sotto il nome, letta dal programma (non scritta a mano)');
+    ok(/cal&&\['rta','Analizzatore'\]/.test(AP3), 'Analizzatore anche in Semplice');
+    ok(/0\.6 \* 20 \* Math\.log10/.test(GE), 'senza microfono: calo di livello da stanza (~3,6 dB per raddoppio), non quello all\'aperto');
+    ok(!/nearAdj/.test(CU) && /I livelli restano calcolati su tutti i punti/.test(CU), 'livelli in casa: nessun punto escluso per la distanza, nessuna compensazione doppia');
+    ok(/if\(ms\.length&&PI\.length<3\)\{artFew=true/.test(CU) && /k >= 8 \? -20 : -5/.test(CM), 'bassi attivi: almeno 3 punti per le casse d\'appoggio; anticipo massimo 5 ms');
+    ok(/function accPanels/.test(CU) && /class="filhead"/.test(CU) && /class="cvtools"/.test(CU), 'Curve e filtri ed Esporta: pannelli a fisarmonica, intestazione compatta'); }
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');

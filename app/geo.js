@@ -43,7 +43,9 @@
     const mains = chs.filter(k => k !== 3), dmax = Math.max(...chs.map(k => d[k]));
     const dmaxMain = Math.max(...mains.map(k => d[k]));
     const rows = chs.map(k => ({ k, d: d[k], delay: Math.round((dmax - d[k]) / SOUND * 1e5) / 100,
-      gain: k === 3 || !g.levels ? 0 : Math.round(20 * Math.log10(d[k] / dmaxMain) * 10) / 10,
+      // 3.13: in una stanza il livello cala meno dei 6 dB per raddoppio del campo libero (arriva anche il suono riflesso):
+      // circa 3,6 dB per raddoppio a 1–5 m. Con 6 dB le casse vicine venivano abbassate troppo.
+      gain: k === 3 || !g.levels ? 0 : Math.round(0.6 * 20 * Math.log10(d[k] / dmaxMain) * 10) / 10,
       ang: k === 3 ? null : angle(g.spk[k], s) }));
     const modes = CAL.roomModes(g.room.L, g.room.W, g.room.H, 200);
     const near = []; for (let i = 1; i < modes.length; i++) if (modes[i].f / modes[i - 1].f < 1.05) near.push([modes[i - 1], modes[i]]);

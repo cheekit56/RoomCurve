@@ -26,10 +26,29 @@ async function outCtx(){
 const calMic=()=>(C().mics||[])[0]||{};
 const micId=()=>calMic().deviceId||'';
 const calPts=()=>{const m=calMic();return m.pts||null};
+// 3.13: apertura del microfono sicura. «Could not start audio source» (NotReadableError) vuol dire che il sistema non ha dato
+// il microfono: spesso è ancora aperto dalla calibrazione o da un altro programma (REW, Zoom), oppure è stato staccato e riattaccato.
+// Si libera quello della calibrazione, si riprova una volta, e se il microfono salvato non c'è più si usa quello disponibile.
+const AOPT=id=>({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+async function openStream(){const id=micId(),lab=calMic().label||'';st.err=null;st.note=null;
+ if(window.RCCalMicsOff)try{window.RCCalMicsOff()}catch(e){}
+ let devs=[];try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput')}catch(e){}
+ const here=!id||devs.some(d=>d.deviceId===id);
+ if(!here&&devs.length){st.note=`Il microfono scelto${lab?' «'+lab+'»':''} non è collegato: uso quello disponibile. Ricollegalo o sceglilo qui sotto.`}
+ const tryOpen=async useId=>navigator.mediaDevices.getUserMedia(AOPT(useId));
+ try{return await tryOpen(here?id:'')}catch(e1){
+  if(e1&&(e1.name==='NotReadableError'||e1.name==='AbortError'||/could not start/i.test(e1.message||''))){await new Promise(r=>setTimeout(r,400));try{return await tryOpen(here?id:'')}catch(e2){throw micErr(e2,lab)}}
+  if(e1&&(e1.name==='OverconstrainedError'||e1.name==='NotFoundError')&&id){try{const s2=await tryOpen('');st.note=`Il microfono scelto${lab?' «'+lab+'»':''} non risponde: uso quello predefinito.`;return s2}catch(e2){throw micErr(e2,lab)}}
+  throw micErr(e1,lab)}}
+function micErr(e,lab){const n=e&&e.name||'',m=String(e&&e.message||e||''),who=lab?`«${lab}»`:'di misura',err=new Error(m);
+ if(n==='NotAllowedError'||/permission|not allowed/i.test(m))err.ui=`Il sistema non lascia usare il microfono ${who}. Su Windows: Impostazioni › Privacy e sicurezza › Microfono › attiva «Consenti alle app desktop di accedere al microfono». Su Mac: Impostazioni di Sistema › Privacy e sicurezza › Microfono › RoomCurve.`;
+ else if(n==='NotFoundError'||n==='OverconstrainedError')err.ui=`Non trovo il microfono ${who}: collegalo e sceglilo qui sotto.`;
+ else err.ui=`Non riesco ad aprire il microfono ${who}. Di solito è usato da un altro programma (REW, Zoom, Teams…) oppure Windows lo tiene in modo esclusivo. Chiudi gli altri programmi e riprova. Se succede ancora: in Windows, Impostazioni audio › il microfono › Proprietà › Avanzate, togli «Consenti alle applicazioni di assumere il controllo esclusivo» e scegli 48000 Hz; oppure stacca e riattacca il microfono.`;
+ err.raw=m;return err}
 async function micOn(ctx){
  if(st.an&&st.an.context===ctx&&st.stream&&st.stream.active)return;micOff();
- const m={deviceId:micId()};
- st.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:m.deviceId?{exact:m.deviceId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+ st.stream=await openStream();
+ const tr=st.stream.getAudioTracks()[0];if(tr)tr.onended=()=>{if(st.on){stop();st.err='Il microfono è stato scollegato. Ricollegalo e premi di nuovo un canale.';render()}};
  st.mic=ctx.createMediaStreamSource(st.stream);st.an=ctx.createAnalyser();st.an.fftSize=32768;st.an.smoothingTimeConstant=0;st.mic.connect(st.an)}
 function micOff(){if(st.stream)st.stream.getTracks().forEach(t=>t.stop());try{st.mic&&st.mic.disconnect()}catch(e){}st.stream=null;st.an=null;st.mic=null}
 function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}if(A.E&&A.E.testSig){A.E.testSig=false;A.applyDSP()}}
@@ -45,7 +64,7 @@ async function start(ch){
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
    const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
- }catch(e){A.toast('RTA: '+e.message);stop()}}
+ }catch(e){stop();st.err=e.ui||('Analizzatore: '+e.message);render();A.toast(st.err.length>90?'Analizzatore: microfono non disponibile, leggi il messaggio':st.err)}}
 async function noiseFloor(){
  if(st.noiseRun)return;st.noiseRun=true;render();
  try{const was=st.on,ch=st.ch;noiseOff();const ctx=await outCtx();await ctx.resume();await micOn(ctx);
@@ -54,7 +73,7 @@ async function noiseFloor(){
   st.noise=st.bars?st.bars.slice():null;st.avg=saveAvg;st.acc=null;
   if(was&&ch!=null)await start(ch);else if(!was)stop();
   A.toast('Rumore di fondo misurato');
- }catch(e){A.toast('RTA: '+e.message)}finally{st.noiseRun=false;render()}}
+ }catch(e){st.err=e.ui||('Analizzatore: '+e.message);A.toast('Analizzatore: microfono non disponibile')}finally{st.noiseRun=false;render()}}
 function stop(){noiseOff();st.base=null;st.noSig=false;clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
 
 /* misura: potenza per banda da 1/3 d'ottava, con correzione del microfono */
@@ -218,16 +237,17 @@ function pinkPanel(){const p=A.curPreset(),E=A.E||{},has=p.ch.some(x=>x.geq&&x.g
 function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E=A.E||{};
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
+  ${st.err?`<div class="rterr" role="alert"><b>Microfono non disponibile</b><p>${esc(st.err)}</p><button class="sm" data-r="retry">Riprova</button></div>`:''}${st.note?`<p class="note">${esc(st.note)}</p>`:''}
   <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p>
   <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (${st.scale==='abs'?'ferma a '+st.refSpl+' dB SPL':'allineata a 1 kHz'})</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
   ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
  <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
-  <label class="lbl" style="margin-top:0">Percorso</label><select data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
+  <label class="lbl xp" style="margin-top:0">Percorso</label><select class="xp" data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
   ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Correzione, altrimenti il rumore non arriva alle casse.</p>':''}
   <label class="lbl">Livello del rumore</label><div class="row" style="margin:0"><input type="range" min="-40" max="-6" step="1" value="${st.level}" data-r="level"><output class="tc" id="rtL">${st.level} dBFS</output></div>
   <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p>${(()=>{const pr=A.curPreset(),bm=pr&&pr.bm&&pr.bm.on&&A.D.dsp.layout!=='2.0'&&!pr.noSub;return bm&&st.path!=='direct'?`<p class="note">Gestione dei bassi attiva: sotto l'incrocio (${pr.bm.xover} Hz) il rumore di una cassa esce dal subwoofer, come al cinema. Se il sub è spento o lontano dal microfono i bassi sembrano tagliati: per vedere la cassa da sola a banda intera scegli «Diretto alla scheda».</p>`:''})()}</div>
  <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
-  <label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
+  <div class="xp"><label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
   ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}
   <label class="lbl">Curva obiettivo</label><select data-r="tgt">${[['cal','Quella della calibrazione'],...Object.entries(CAL.TARGETS).map(([k,v])=>[k,v.name]),['custom','Personalizzata (punti trascinati)']].map(([k,n])=>`<option value="${k}"${st.tgt===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
   <p class="note">Trascina i punti gialli sul grafico per cambiare la curva (diventa "Personalizzata") · doppio clic per aggiungere o togliere un punto.${st.tgt==='custom'?' <button class="sm" data-r="treset">Ripristina dalla curva X</button>':''}</p>
@@ -235,11 +255,11 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <label class="lbl">Media</label><select data-r="avg"><option value="fast"${st.avg==='fast'?' selected':''}>Veloce</option><option value="slow"${st.avg==='slow'?' selected':''}>Lenta</option><option value="inf"${st.avg==='inf'?' selected':''}>Continua (finché non riparti)</option></select>
   <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
   <div class="row"><button class="sm" data-r="noise"${st.noiseRun?' disabled':''}>${st.noiseRun?'Ascolto il silenzio…':'Misura il rumore di fondo'}</button>${st.noise?'<button class="sm" data-r="noisex">Togli</button>':''}</div>
-  <div class="row"><button class="sm" data-r="mem">Memorizza</button>${st.mem?'<button class="sm" data-r="memx">Cancella memoria</button>':''}<button class="sm" data-r="reset">Azzera media</button></div></div>
+  <div class="row"><button class="sm" data-r="mem">Memorizza</button>${st.mem?'<button class="sm" data-r="memx">Cancella memoria</button>':''}<button class="sm" data-r="reset">Azzera media</button></div></div></div>
  <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'— scegli il microfono di misura —')}</option></select><p class="note" id="rtMicNote"></p>
   <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
-  <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
-  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}${slotMatchPanel()}`;
+  <div class="xp"><label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl"></div>
+  <p class="note xp">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div><div class="xp">${pinkPanel()}${slotMatchPanel()}</div>`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
  const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>— scegli il microfono di misura —</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('');
@@ -250,6 +270,7 @@ window.__slotMatch=slotMatch;window.__SM=SM;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
  if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}
  else if(a==='stop')stop();
+ else if(a==='retry'){st.err=null;start(st.ch)}
  else if(a==='mem'){if(st.rel){st.mem=st.rel.slice();A.toast('Curva memorizzata')}render()}
  else if(a==='memx'){st.mem=null;render()}
  else if(a==='reset'){st.acc=null;st.peak=null}
