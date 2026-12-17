@@ -914,6 +914,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(/'cal-'\+p\.id\+'\.json'/.test(CU) && /case'reopen'/.test(CU), 'calibrazioni salvate: misure e scelte conservate, si riaprono senza misurare');
   ok(/function mzOpen/.test(CU) && /mode==='sub'/.test(CU) && /mzSubSum/.test(CU), 'tutte le misure: singole sovrapposte, medie prima/dopo/obiettivo, sub con zoom sui bassi');
   ok(/const avgOwn=\{\.\.\.avg\}/.test(CU) && /CAL\.smooth\(avgOwn\[k\]\|\|avg\[k\],12\)/.test(CU) && /data-c="lrsep"/.test(CU), 'L e R: nel grafico la misura vera di ognuna; scelta per correggerle separate');
+  ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
   ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');

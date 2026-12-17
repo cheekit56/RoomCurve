@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.12.2 — 2026-12-17
+- Active bass is now reachable in the wizard: Curve step, Subwoofer group (switch, which speakers help: front L/R or all, explanation,
+  minimum-points hint, result box). Before it was only in Advanced › Bass management.
+- Manual (IT/EN): new "Advanced: all the settings" section listing what the Advanced view contains (bass management, active bass and
+  MIMO filters, several subs, correction type/intensity/limits, curve tools, measurement import and checks) and how to get back.
+
 ## 3.12.1 — 2026-12-17
 - Graphs clip their curves to the plot frame (Curve, classic Measure, All measurements): curves below the scale no longer run over the
   axis labels and outside the box.

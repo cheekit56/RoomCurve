@@ -16,10 +16,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Version 3.12.1 — for everyone**: all measurements like REW (single, averages, subs), reopen saved calibrations, don't-make-it-worse rule, REW .mdat import, "Do you have a microphone?" choice, limiter off by default, simpler DSP and Save pages, no truncated
+> 🆕 **Version 3.12.2 — for everyone**: all measurements like REW (single, averages, subs), reopen saved calibrations, don't-make-it-worse rule, REW .mdat import, "Do you have a microphone?" choice, limiter off by default, simpler DSP and Save pages, no truncated
 > texts, delay and clock drift explained, short FIR export with chosen taps, much faster start. RoomCurve updates itself.
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
-> *Versione 3.12.1 per tutti: tutte le misure come in REW (singole, medie, sub), riapri le calibrazioni salvate, regola «non peggiorare», import dei file .mdat di REW, scelta «Hai il microfono?», limitatore spento di serie, DSP e Salva più semplici, niente testi tagliati, ritardo e deriva spiegati, export di FIR corti con i taps scelti, avvio molto più veloce. Si aggiorna da sola.*
+> *Versione 3.12.2 per tutti: tutte le misure come in REW (singole, medie, sub), riapri le calibrazioni salvate, regola «non peggiorare», import dei file .mdat di REW, scelta «Hai il microfono?», limitatore spento di serie, DSP e Salva più semplici, niente testi tagliati, ritardo e deriva spiegati, export di FIR corti con i taps scelti, avvio molto più veloce. Si aggiorna da sola.*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
