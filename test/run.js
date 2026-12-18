@@ -238,6 +238,16 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   const P2 = [0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, k === 4 ? -1 : 1, [])) }])) }));
   const pol = CAL.polarityCheck(P2, [0, 1, 2, 3, 4, 5], fs);
   ok(pol.length === 1 && pol[0].k === 4 && pol[0].k2 === 5, 'polarità: coppia Ls/Rs con polarità opposta trovata ' + JSON.stringify(pol));
+  { // strato B: C verso L+R e surround verso il fronte (dalle misure dei punti)
+    const mkP = sg => [0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5, 6, 7].map(k => [k, { ir: CAL.irEnc(mk(4, sg[k] || 1, [])) }])) }));
+    const f1 = CAL.frontPhase(mkP({}), [0, 1, 2, 3, 4, 5, 6, 7], fs), c1 = f1.find(q => q.k === 2);
+    ok(c1 && c1.n === 3 && !c1.inv && !c1.apply && Math.abs(c1.delta) < 0.03, 'strato B: centrale già in fase con L+R → nessun ritocco ' + JSON.stringify(c1));
+    const f2 = CAL.frontPhase(mkP({ 2: -1, 4: -1 }), [0, 1, 2, 3, 4, 5, 6, 7], fs);
+    ok(f2.find(q => q.k === 2).inv && !f2.find(q => q.k === 2).apply, 'strato B: centrale con polarità opposta → avviso, nessun ritocco del ritardo');
+    ok(f2.find(q => q.k === 4).inv && !f2.find(q => q.k === 5).inv, 'strato B: surround con polarità opposta al fronte trovato (solo quello)');
+    ok(CAL.frontPhase(mkP({}), [0, 2, 4], fs).length === 0, 'strato B: senza L e R non fa nulla');
+    ok(f1.every(q => q.k !== 3), 'strato B: i sub non sono mai nel null/fase a 1 kHz');
+  }
   {
     // centrale diverso dalle frontali (woofer più piccolo, crossover diverso) ma collegato giusto: nessun falso allarme; invertito: trovato
     const ctr = sg => { const h = mk(4, sg, []), o = new Float32Array(h.length); for (let i = 0; i < h.length; i++) o[i] = 0.6 * h[i] + 0.4 * (h[i - 12] || 0); return o; };
@@ -956,6 +966,10 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
       ok(/const NT_F=1000,NT_RANGE=0\.5;/.test(CU) && /gR\.gain\.value=-g;/.test(CU), 'null test: 1 kHz, fase di R invertita, intervallo ridotto ±0,5 ms');
       ok(/delay\[0\]=m-nt\.ms\/2;delay\[1\]=m\+nt\.ms\/2;/.test(CU) && /if\(mn<0\)for\(const k of chs\)delay\[k\]-=mn/.test(CU), 'null test: fissa R − L nei ritardi, mai ritardi negativi');
       ok(/nt\.fp===zfp\(\)/.test(CU), 'null test: vale solo con la stessa scheda e lo stesso microfono');
+      ok(/q&&q\.apply&&!phs\[2\]\)\{delay\[2\]\+=q\.delta/.test(CU) && /if\(\(c\.phSkip\|\|\{\}\)\.C\)sub=\{\.\.\.sub,delayMs:0,invert:false\}/.test(CU), 'strati B e C: C ritoccato solo se applicabile, sub saltabili');
+      ok(/case'squnskip':if\(c\.seqSkip\)delete c\.seqSkip\[t\.dataset\.k\]/.test(CU) && /stopLevel\(\);msg='';zMsg='';nMsg='';/.test(CU) && /if\(c\.seqSkip\)delete c\.seqSkip\.zero;c\.zero=/.test(CU), 'sequenza: «Salta» si annulla in modo pulito, niente testi residui');
+      ok(/Fino a 7\.1 \+ 6 sub \(SW1–SW6\)\. Atmos e canali in altezza non sono supportati\./.test(CU), 'perimetro: Atmos/altezza esclusi in modo esplicito');
+      ok(/riferimento di base del fronte/.test(CU) && /data-k="center">Riprendi questo passo/.test(CU), 'Zero: riferimento di base del fronte, vale per tutti i canali');
     }
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1, 'B'), 0) === null, 'peso: zero di un\'altra scheda o microfono = classica');
     const wb = run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0); ok(wb.bad && wb.w === null, 'peso: distanze incoerenti tra i punti = standard');

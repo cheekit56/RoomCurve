@@ -3,6 +3,21 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.1 — 2026-12-18
+- **Layered phase for stereo and multichannel** (up to 7.1 + SW1–SW6; Atmos/height explicitly not supported in UI, tooltips and help):
+  - **Zero** = the front's base reference (L by default), done once for all channels and subs.
+  - **Layer A, front L/R**: 1 kHz null test unchanged (±0.5 ms, shallow-minimum warning).
+  - **Layer B, C/surrounds/rears** (from the point IRs, `CAL.frontPhase`): centre aligned to the L+R average in 300–3000 Hz
+    (residual delay beyond the arrival, applied only within ±1 ms and with normal polarity); surrounds/rears checked in 200–2000 Hz
+    (polarity vote ≥ 70 % of points, residual delay tolerance 2 ms for room reflections) → warnings only, delays unchanged.
+  - **Layer C, subs/bass management**: no 1 kHz null test; existing multi-sub coherence (support/MIMO) then sub/LFE group alignment to
+    the front in the crossover band, shown with its result.
+  - Per-channel and per-layer "Skip"; "Resume this step" clears skip flags and leftover messages; messages are reset when changing
+    wizard step; completing a step clears its skip.
+- Labels: explicit separation front L/R · centre/surrounds/rears · subs and bass management; "Crossover frequency … Hz" with the
+  bass-management tooltip confirmed (IT/EN/DE).
+- EQ/FIR logic unchanged. Tests for layer B (aligned centre, inverted centre/surround, no L/R, subs excluded), skip/reset, Atmos scope.
+
 ## 3.16.0 — 2026-12-17
 - **Standard measurement sequence (with Mauro)**, mandatory before the points, each step with a non-blocking "Skip" (unusual cards,
   non-UMIK mics, e.g. Zoom F8 on Linux): **1) zero** at the grille (real distances + point weighting), **2) microphone centring** at the

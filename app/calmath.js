@@ -760,6 +760,45 @@
     for (let L = -maxLag; L <= maxLag; L++) { let s = 0, ea = 0, eb = 0; for (let i = 0; i < a.length; i++) { const j = i + L; if (j < 0 || j >= b.length) continue; s += a[i] * b[j]; ea += a[i] * a[i]; eb += b[j] * b[j]; } const c = s / Math.sqrt(ea * eb + 1e-30); if (Math.abs(c) > Math.abs(best)) best = c; }
     return best;
   }
+  /* ---------- strato B (7.1 rispetto al fronte): C allineato alla media L+R nella zona voce/incrocio (300–3000 Hz),
+     surround e posteriori solo verificati (polarità e ritardo residuo) nella banda 200–2000 Hz, con tolleranza per le
+     riflessioni. Le finestre partono dall'arrivo di ogni canale: il risultato è il ritardo residuo oltre all'arrivo. */
+  function bandSegF(irB64, fs, lo, hi, ms, pre) {
+    const ir = irDec(irB64), o = onset(ir, fs).onset;
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; y[i] = q; } return y; };
+    const h = DSP.biquadCoefs('highpass', lo, DSP.BW_DB, 0, fs), l = DSP.biquadCoefs('lowpass', hi, DSP.BW_DB, 0, fs);
+    const n = Math.min(ir.length, o + Math.round(fs * 0.03)); const y = run(l, run(h, Float64Array.from(ir.subarray(0, n))));
+    const a = Math.max(0, o - Math.round(fs * pre / 1000));
+    return y.subarray(a, Math.min(y.length, a + Math.round(fs * ms / 1000)));
+  }
+  function corrLag(a, b, maxLag) {
+    let best = 0, bl = 0;
+    for (let L = -maxLag; L <= maxLag; L++) { let s = 0, ea = 0, eb = 0; for (let i = 0; i < a.length; i++) { const j = i + L; if (j < 0 || j >= b.length) continue; s += a[i] * b[j]; ea += a[i] * a[i]; eb += b[j] * b[j]; } const c = s / Math.sqrt(ea * eb + 1e-30); if (Math.abs(c) > Math.abs(best)) { best = c; bl = L; } }
+    return { c: best, lag: bl };
+  }
+  // positions: punti misurati; chans: canali presenti. Ritorna per ogni canale 2, 4–7: {k, n, delta (ms da aggiungere al ritardo),
+  // inv (polarità opposta al fronte nella maggioranza dei punti), apply (solo C, entro tolleranza)}
+  function frontPhase(positions, chans, fs) {
+    const has = k => chans.includes(k), out = [];
+    if (!has(0) || !has(1)) return out;
+    const med = v => { const s = [...v].sort((x, y) => x - y); return s[s.length >> 1]; };
+    for (const k of [2, 4, 5, 6, 7]) {
+      if (!has(k)) continue;
+      const C = k === 2, lo = C ? 300 : 200, hi = C ? 3000 : 2000, tol = C ? 1 : 2, maxLag = Math.round(fs * tol / 1000), ds = [];
+      let n = 0, opp = 0;
+      for (const p of positions) {
+        if (!p || !p.ch[k] || !p.ch[0] || !p.ch[1] || !p.ch[k].ir || !p.ch[0].ir || !p.ch[1].ir) continue;
+        const a = bandSegF(p.ch[k].ir, fs, lo, hi, 5, tol), l = bandSegF(p.ch[0].ir, fs, lo, hi, 5, tol), r = bandSegF(p.ch[1].ir, fs, lo, hi, 5, tol);
+        const m = Math.min(l.length, r.length), f = new Float64Array(m); for (let i = 0; i < m; i++) f[i] = 0.5 * (l[i] + r[i]);
+        const q = corrLag(a, f, maxLag); if (Math.abs(q.c) < (C ? 0.4 : 0.3)) continue;
+        n++; if (q.c < 0) opp++; ds.push(q.lag / fs * 1000);
+      }
+      if (!n) { out.push({ k, n: 0 }); continue; }
+      const delta = med(ds), inv = opp / n >= 0.7;
+      out.push({ k, n, delta: Math.round(delta * 1000) / 1000, inv, apply: C && !inv && Math.abs(delta) >= 0.02 && Math.abs(delta) <= tol, far: Math.abs(delta) > tol * 0.9 });
+    }
+    return out;
+  }
   function polarityCheck(positions, chans, fs) {
     const has = k => chans.includes(k), out = [], lag = Math.round(fs * 0.0005);
     const vote = (k1, k2) => { let n = 0, opp = 0; for (const p of positions) { if (!p || !p.ch[k1] || !p.ch[k2] || !p.ch[k1].ir || !p.ch[k2].ir) continue; const c = segCorr(bandSeg(p.ch[k1].ir, fs), bandSeg(p.ch[k2].ir, fs), lag); if (Math.abs(c) < 0.4) continue; n++; if (c < 0) opp++; } return { n, opp }; };
@@ -1318,7 +1357,7 @@
     return out;
   }
 
-  const api = { shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

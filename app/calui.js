@@ -235,7 +235,7 @@ async function measureZero(){const c=C(),k=+(c.zeroCh??0),dcm=Math.max(0,Math.mi
   // con il microfono attaccato alla cassa il livello è molto più alto: 12 dB in meno del volume di prova
   const r=await arrOf(k,-12);if(!r){zMsg='Annullato';return}
   if(!r.ok){zMsg=`Il microfono non sente ${NAMES[k]}: controlla che la cassa suoni e che il microfono sia attaccato alla griglia, poi riprova.`;return}
-  c.zero={arr:r.arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:r.pk>0.98};R=null;A.save();
+  if(c.seqSkip)delete c.seqSkip.zero;c.zero={arr:r.arr-dcm/100/343,lz:latSnap(),fp:zfp(),ch:k,cm:dcm,date:new Date().toISOString(),clip:r.pk>0.98};R=null;A.save();
   zMsg=r.pk>0.98?'Zero salvato, ma il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.':'Zero salvato. Ora rimetti il microfono al punto d\'ascolto e centralo (passo 2).';
  }catch(e){zMsg=errMsg(e);A.ev('err','Zero: '+e.message)}finally{zBusy=false;busy=false;A.measureEnd();render()}}
 /* ---------- null test a 1 kHz sulla coppia anteriore (L/R) ----------
@@ -259,10 +259,20 @@ async function nullTest(){const c=C();if(busy||nBusy||camOff())return;nBusy=busy
   let best={t:t0,v:Infinity};
   for(let t=t0-NT_RANGE;t<=t0+NT_RANGE+1e-9;t+=0.05){if(cancel)throw new Error('annullato');const v=await at(t);if(v<best.v)best={t,v}}
   const c0=best.t;for(let t=c0-0.05;t<=c0+0.05+1e-9;t+=0.005){if(cancel)throw new Error('annullato');const v=await at(t);if(v<best.v)best={t,v}}
-  const depth=ref-best.v;c.nullT={ms:Math.round(best.t*1000)/1000,depth:Math.round(depth*10)/10,fp:zfp(),date:new Date().toISOString()};R=null;A.save();
+  const depth=ref-best.v;if(c.seqSkip)delete c.seqSkip.null;c.nullT={ms:Math.round(best.t*1000)/1000,depth:Math.round(depth*10)/10,fp:zfp(),date:new Date().toISOString()};R=null;A.save();
   nMsg=depth<10?`Null trovato con R ${fmtMs(best.t)}, ma poco profondo (${Math.round(depth)} dB): microfono non centrato o stanza molto riflettente. Puoi ricentrare e rifarlo.`:`Null trovato: ${Math.round(depth)} dB più basso con R ${fmtMs(best.t)}. Il fuoco centrale usa questo ritardo.`;
  }catch(e){nMsg=/annullato/.test(e.message)?'Annullato':errMsg(e)}finally{try{osc&&osc.stop();[osc,dL,dR,gL,gR].forEach(n=>n&&n.disconnect())}catch(e){}nBusy=false;busy=false;A.measureEnd();render()}}
 function fmtMs(t){return(t>=0?'in ritardo di ':'in anticipo di ')+Math.abs(t).toFixed(3).replace('.',',')+' ms'}
+// strati B (canali 7.1 rispetto al fronte) e C (sub, nella banda di crossover): si calcolano dalle misure dei punti
+function layerBC(){const c=C(),ks=chans(),ph=c.phSkip||{},B=ks.filter(k=>k===2||(k>=4&&k<8)),xs=extraSubs(),hasSub=ks.includes(3);if(!B.length&&!hasSub)return'';
+ const fr=R&&R.front||[],sb=(k,on)=>`<button class="sm" data-c="phskip" data-k="${k}">${on?'Riprendi':'Salta'}</button>`;
+ const rowB=k=>{const q=fr.find(x=>x.k===k),sk=ph[k]||ph.B;const st=sk?'saltato':!R?'si calcola dopo le misure dei punti':!q||!q.n?'non verificabile (misure poco chiare)':q.inv?'⚠ polarità opposta al fronte':k===2?(q.apply?`ritardo ritoccato di ${q.delta>0?'+':''}${q.delta.toFixed(2).replace('.',',')} ms`:'già allineato'):q.far?`⚠ ${Math.abs(q.delta).toFixed(1).replace('.',',')} ms fuori dal previsto`:'ok';
+  return`<tr><td>${A.LBL[k]}</td><td>${k===2?'fase/ritardo verso L+R (300–3000 Hz)':'polarità e ritardo verso il fronte (200–2000 Hz)'}</td><td>${st}</td><td>${ph.B?'':sb(k,ph[k])}</td></tr>`};
+ const s3=R&&R.ch&&R.ch[3];
+ return`${B.length?`<div class="seqst"><b>B</b> <b>Centrale, surround e posteriori rispetto al fronte</b> (microfono al punto d'ascolto, dalle misure dei punti): il centrale si allinea alla media di L e R nella zona della voce; surround e posteriori vengono controllati (polarità e ritardo), con tolleranza per le riflessioni della stanza. Livelli: tutte le casse principali allo stesso livello. ${sb('B',ph.B)}
+   <table class="ztab"><tbody>${B.map(rowB).join('')}</tbody></table></div>`:''}
+  ${hasSub?`<div class="seqst"><b>C</b> <b>Sub e bass management</b> (${1+xs.length} sub: ${['SW1',...xs.map(k=>'SW'+(k-6))].join(', ')}): niente null test a 1 kHz. Prima i sub si accordano tra loro, poi il gruppo sub/LFE si allinea alle casse nella banda di incrocio. ${sb('C',ph.C)}
+   <p class="note">${ph.C?'Saltato: sub senza ritardo né inversione automatici.':s3?`Sub: ritardo ${String(s3.delay).replace('.',',')} ms${s3.inv?', polarità invertita':''}.`:'Si calcola dopo le misure dei punti.'}</p></div>`:''}`}
 // sequenza standard: 1 zero, 2 centraggio, 3 null test; ogni passo ha un «Salta» che non blocca (schede non standard, microfoni non UMIK)
 function seqState(){const c=C(),sk=c.seqSkip||{},lr=chans().includes(0)&&chans().includes(1),f=zfp();
  return{zero:!!(c.zero&&c.zero.fp===f)||!!sk.zero,center:!lr||!!c.seqCen||!!sk.center,null:!lr||!!(c.nullT&&c.nullT.fp===f)||!!sk.null,lr}}
@@ -276,17 +286,18 @@ function zeroBox(){const c=C(),z=c.zero,ok=z&&z.fp===zfp(),st=seqState(),sk=c.se
  const mk=(n,done,skip,t)=>`<div class="seqst${done?' done':''}"><b>${done?'✓':n}</b> ${t}${skip&&!done?'':''}</div>`;
  const nt=c.nullT&&c.nullT.fp===zfp()?c.nullT:null;
  return`<div class="zbox seq"><h4>Prima dei punti: 3 passi</h4>
-  <div class="seqst${st.zero?' done':''}"><b>${st.zero?'✓':'1'}</b> <b>Zero</b>: appoggia il microfono alla griglia di una cassa e premi «Misura lo zero». Serve per le distanze reali e per pesare i punti vicini.
+  <div class="seqst${st.zero?' done':''}"><b>${st.zero?'✓':'1'}</b> <b>Zero, riferimento di base del fronte</b>: appoggia il microfono alla griglia di L (predefinito) e premi «Misura lo zero». Si fa una volta sola e vale per tutti i canali e i sub: non va ripetuto cassa per cassa. Serve per le distanze reali e per pesare i punti vicini.
    <div class="row" style="align-items:center"><label>Cassa <select data-v="zch">${chs.map(k=>`<option value="${k}"${+(c.zeroCh??0)===k?' selected':''}>${A.LBL[k]} · ${NAMES[k]}</option>`).join('')}</select></label>
    <label>Microfono dalla griglia <input type="number" min="0" max="20" step="1" value="${c.zeroCm??2}" data-v="zcm" style="width:70px"> cm</label>
    <button data-c="zero"${busy?' disabled':''}>${zBusy?'Misuro…':'Misura lo zero'}</button>${!ok&&!sk.zero?'<button class="sm" data-c="sqskip" data-k="zero">Salta</button>':''}${z?'<button class="sm" data-c="zerox">Cancella lo zero</button>':''}</div>
-   ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}<p class="note">${!z?(sk.zero?'Saltato: calibrazione classica, senza distanze.':'Zero non ancora misurato.'):ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo. Finché non lo rifai la calibrazione è quella classica.'}</p>
+   ${zMsg?`<p class="note">${esc(zMsg)}</p>`:''}<p class="note">${!z?(sk.zero?'Saltato: calibrazione classica, senza distanze. <button class="sm" data-c="squnskip" data-k="zero">Riprendi questo passo</button>':'Zero non ancora misurato.'):ok?`Zero misurato su ${A.LBL[z.ch]} il ${new Date(z.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'))}.`:'Lo zero è stato misurato con un\'altra scheda, collegamento o microfono: rifallo. Finché non lo rifai la calibrazione è quella classica.'}</p>
    ${z&&z.clip&&ok?'<p class="note bad">Durante lo zero il microfono era saturato: se le distanze sembrano strane abbassa il volume e rifallo.</p>':''}</div>
   ${st.lr?`<div class="seqst${st.center?' done':''}"><b>${st.center?'✓':'2'}</b> <b>Centraggio</b>: metti il microfono al punto d'ascolto, apri «🎯 Centra il microfono» e spostalo finché L e R arrivano insieme.
-   <div class="row"><button data-c="mccen"${busy?' disabled':''}>🎯 Centra il microfono</button>${!c.seqCen?'<button data-c="sqcen">Fatto: è centrato</button>':'<button class="sm" data-c="sqcenx">Rifai</button>'}${!c.seqCen&&!sk.center?'<button class="sm" data-c="sqskip" data-k="center">Salta</button>':''}</div></div>
-  <div class="seqst${st.null?' done':''}"><b>${st.null?'✓':'3'}</b> <b>Fase L/R (null test a 1 kHz)</b>: con il microfono centrato, RoomCurve suona un tono su L e R, memorizza il livello, inverte la fase di R e cerca il ritardo che dà il minimo. Così la voce resta al centro. Dura circa 15 s, resta in silenzio.
-   <div class="row"><button data-c="nullt"${busy?' disabled':''}>${nBusy?'Cerco il minimo…':nt?'Rifai il null test':'Fai il null test'}</button>${!nt&&!sk.null?'<button class="sm" data-c="sqskip" data-k="null">Salta</button>':''}${nt?'<button class="sm" data-c="nullx">Cancella</button>':''}</div>
-   ${nMsg?`<p class="note">${esc(nMsg)}</p>`:nt?`<p class="note">Null: ${Math.round(nt.depth)} dB, R ${fmtMs(nt.ms)}.</p>`:''}</div>`:''}
+   <div class="row"><button data-c="mccen"${busy?' disabled':''}>🎯 Centra il microfono</button>${!c.seqCen?'<button data-c="sqcen">Fatto: è centrato</button>':'<button class="sm" data-c="sqcenx">Rifai</button>'}${!c.seqCen&&!sk.center?'<button class="sm" data-c="sqskip" data-k="center">Salta</button>':''}${!c.seqCen&&sk.center?'<button class="sm" data-c="squnskip" data-k="center">Riprendi questo passo</button>':''}</div>${!c.seqCen&&sk.center?'<p class="note">Saltato: il microfono resta dove l\'hai messo.</p>':''}</div>
+  <div class="seqst${st.null?' done':''}"><b>${st.null?'✓':'3'}</b> <b>Fronte L/R: fase (null test a 1 kHz)</b>: con il microfono centrato, RoomCurve suona un tono su L e R, memorizza il livello, inverte la fase di R e cerca il ritardo che dà il minimo. Così la voce resta al centro. Dura circa 15 s, resta in silenzio.
+   <div class="row"><button data-c="nullt"${busy?' disabled':''}>${nBusy?'Cerco il minimo…':nt?'Rifai il null test':'Fai il null test'}</button>${!nt&&!sk.null?'<button class="sm" data-c="sqskip" data-k="null">Salta</button>':''}${!nt&&sk.null?'<button class="sm" data-c="squnskip" data-k="null">Riprendi questo passo</button>':''}${nt?'<button class="sm" data-c="nullx">Cancella</button>':''}</div>
+   ${nMsg?`<p class="note">${esc(nMsg)}</p>`:nt?`<p class="note">Null: ${Math.round(nt.depth)} dB, R ${fmtMs(nt.ms)}.</p>`:sk.null?'<p class="note">Saltato: L e R restano allineati solo sugli arrivi.</p>':''}</div>`:''}
+  ${layerBC()}
   ${st.zero&&st.center&&st.null?'<p class="note">Fatto: ora misura i punti come sempre, per tutti i canali.</p>':'<p class="note">Completa i passi (o premi «Salta» se la tua scheda o il microfono non lo permettono): poi misuri i punti come sempre.</p>'}
   ${rows?`<table class="ztab"><thead><tr><th>Cassa</th><th class="n">Punto 1</th><th class="n">Tutti i punti</th><th class="n">Peso punti lontani</th></tr></thead><tbody>${rows}</tbody></table>`:ok&&pts.length?'<p class="note">Le misure fatte prima dello zero non hanno le distanze: misura di nuovo i punti (almeno il punto 1) per usarle.</p>':''}
   ${inc?'<p class="note bad">Per alcune casse le distanze tra i punti non tornano con lo spostamento del microfono (zero sbagliato o microfono mosso): lì il peso resta standard. Controlla e, se serve, rifai lo zero.</p>':''}
@@ -609,6 +620,10 @@ function compute(only){
  // null test a 1 kHz (passo 3): fissa R − L al ritardo che ha dato il minimo, con lo stesso centro; poi nessun ritardo negativo
  const nt=c.nullT;if(nt&&nt.fp===zfp()&&arr[0]!=null&&arr[1]!=null&&chs.includes(0)&&chs.includes(1)&&Math.abs(nt.ms)<=5){const m=(delay[0]+delay[1])/2;delay[0]=m-nt.ms/2;delay[1]=m+nt.ms/2;
   const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
+ // strato B (solo multicanale): C allineato alla media L+R nella zona voce; surround/posteriori solo verificati (vedi avvisi)
+ let front=[];const phs=c.phSkip||{};
+ if(!phs.B&&M&&(chs.includes(2)||chs.some(k=>k>=4&&k<8))){try{front=CAL.frontPhase(M.positions,chs,M.fs||48000)}catch(e){front=[]}
+  const q=front.find(x=>x.k===2);if(q&&q.apply&&!phs[2]){delay[2]+=q.delta;const mn2=Math.min(...chs.map(k=>delay[k]));if(mn2<0)for(const k of chs)delay[k]-=mn2}}
  if(soft)for(const k of chs){if(k===3)continue;if(delay[k]>0.2){softBig.push({k,kind:'delay',v:Math.round(delay[k]*100)/100});if(!c.softFixBig)delay[k]=0}else delay[k]=0}
  // più subwoofer e bassi attivi: l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
@@ -644,6 +659,7 @@ function compute(only){
   if(+c.subNudge||c.subFlip){sub={...sub,auto:{delayMs:sub.delayMs,invert:sub.invert},delayMs:sub.delayMs+(+c.subNudge||0),invert:c.subFlip?!sub.invert:sub.invert}}
   // con «Delicata» e l'incrocio fatto da un altro apparecchio, anche il sub resta com'è (salvo differenze grandi)
   if(soft&&!c.bm.on&&!(+c.subNudge||c.subFlip)){const bigS=Math.abs(sub.delayMs)>0.5||sub.invert;if(bigS)softBig.push({k:3,kind:'sub',v:sub.delayMs,inv:sub.invert});if(!bigS||!c.softFixBig)sub={...sub,delayMs:0,invert:false}}
+  if((c.phSkip||{}).C)sub={...sub,delayMs:0,invert:false};
   delay[3]=(delay[0]||0)+sub.delayMs;const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
  // livelli L/R: sotto 0,5 dB di differenza la misura non basta a dire quale è più forte: stesso livello per tutte e due
  const lvlAdj={};if(c.linkLR!==false&&chs.includes(0)&&chs.includes(1)){const a=lvl(0),b=lvl(1);if(Math.abs(a-b)<0.5)lvlAdj[0]=lvlAdj[1]=(a+b)/2}
@@ -713,6 +729,9 @@ function compute(only){
    if(best){out.xoRec[gk]=best.x;out.xoWhy[gk]=best.r}}}
  // polarità: una cassa con il segno opposto alle altre in quasi tutti i punti
  try{out.pol=CAL.polarityCheck(M.positions,chs,fs)}catch(e){out.pol=[]}
+ out.front=front;for(const q of front){if(!q.n||phs[q.k])continue;
+  if(q.inv)out.warn.push(`${A.LBL[q.k]}: polarità opposta al fronte (L+R) in quasi tutti i punti. Controlla i cavi + e − di questa cassa.`);
+  else if(q.k!==2&&q.far)out.warn.push(`${A.LBL[q.k]}: rispetto al fronte arriva ${Math.abs(q.delta).toFixed(1).replace('.',',')} ms ${q.delta>0?'prima':'dopo'} del previsto: controlla distanza o ritardi interni (DSP).`)}
  // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
  out.warn=[];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
@@ -975,7 +994,7 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
   ${cam?camOut()
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Cerco le schede audio… Se non compaiono, premi <button class="sm" data-a="dev-ref">Aggiorna</button></p>`}
   ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-a="vbcable">Installa VB-CABLE</button></p>':''}
-  <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div></div>
+  <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}"${l==='7.1'?' title="7.1 senza canali in altezza: Atmos non è supportato"':''}>${l}</button>`).join('')}</div><p class="note lay71" title="Atmos e canali in altezza (es. 7.1.4) non sono supportati">Fino a 7.1 + 6 sub (SW1–SW6). Atmos e canali in altezza non sono supportati.</p></div>
   ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}
   ${roomFields()}</div>`}
 // dati della stanza per la curva calcolata: tutti facoltativi, vuoto = «Non so»
@@ -1301,7 +1320,7 @@ async function vImp(){const c=C(),D=A.D;A.audio();const AC=A.AC,all=A.chList();
  const mx=virt?(vd?vd.ch:0):(AC?AC.destination.maxChannelCount:0),rate=virt?(vd&&vd.rate):(AC&&AC.sampleRate);
  return`${wayCards()}<div class="ovg2"><div class="panel"><h3>Impianto</h3>
   <dl class="kv"><dt>Uscita delle misure</dt><dd>${virt?esc((vd&&vd.name)||D.eng.inName||'scheda virtuale')+' → DSP in passante → '+esc(D.eng.outName||''):esc(D.eng.outName||'— scegli l\'uscita in Correzione')}</dd><dt>Canali</dt><dd class="${mx&&mx<all.length?'bad':''}">${mx||'—'}</dd><dt>Frequenza</dt><dd>${rate?rate+' Hz':'—'}</dd></dl>
-  <label class="lbl">Impianto</label><div class="row" style="margin:0">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div>
+  <label class="lbl">Impianto</label><div class="row" style="margin:0">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}"${l==='7.1'?' title="7.1 senza canali in altezza: Atmos non è supportato"':''}>${l}</button>`).join('')}</div><p class="note lay71" title="Atmos e canali in altezza (es. 7.1.4) non sono supportati">Fino a 7.1 + 6 sub (SW1–SW6). Atmos e canali in altezza non sono supportati.</p>
   <label class="lbl">Diffusori da misurare</label><div class="chks">${all.map(k=>`<label class="chk" style="margin:0"><input type="checkbox" data-ex="${k}"${c.excl.includes(k)?'':' checked'}> ${NAMES[k]}</label>`).join('')}</div>
   ${mx&&mx<all.length?(virt?`<p class="note bad">La scheda virtuale è impostata a ${mx} canali: mettila in ${D.dsp.layout} dalle impostazioni audio di Windows (Guida).</p>`:`<p class="note bad">L'uscita ha solo ${mx} canali: imposta la scheda audio in ${D.dsp.layout} dalle impostazioni audio di Windows (Guida).</p>`):''}
   <p class="note">${virt?'Le misure passano dalla scheda virtuale e il DSP le manda alla scheda vera senza correzione.':`Le misure escono direttamente sulla scheda vera (${esc(D.eng.outName||'scheda audio')}) senza correzione.`} L'amplificatore deve stare a un volume fisso, quello che userai sempre.</p></div>${all.includes(3)?subsPanel(mx):''}
@@ -1614,11 +1633,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    M=d.M;await saveM();for(const [k,v] of Object.entries(d.c||{}))c[k]=v;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
-  case'zero':c.zeroOpen=true;measureZero();return;case'nullt':nullTest();return;case'nullx':delete c.nullT;nMsg='';R=null;A.save();break;case'sqcen':c.seqCen=new Date().toISOString();A.save();break;case'sqcenx':delete c.seqCen;A.save();break;case'sqskip':c.seqSkip=Object.assign({},c.seqSkip,{[t.dataset.k]:true});A.save();break;
+  case'zero':c.zeroOpen=true;measureZero();return;case'nullt':nullTest();return;case'nullx':delete c.nullT;nMsg='';R=null;A.save();break;case'sqcen':if(c.seqSkip)delete c.seqSkip.center;c.seqCen=new Date().toISOString();A.save();break;case'sqcenx':delete c.seqCen;A.save();break;case'sqskip':c.seqSkip=Object.assign({},c.seqSkip,{[t.dataset.k]:true});if(t.dataset.k==='zero')zMsg='';if(t.dataset.k==='null')nMsg='';A.save();break;case'squnskip':if(c.seqSkip)delete c.seqSkip[t.dataset.k];zMsg=t.dataset.k==='zero'?'':zMsg;nMsg=t.dataset.k==='null'?'':nMsg;A.save();break;case'phskip':{const k=t.dataset.k;c.phSkip=Object.assign({},c.phSkip);if(c.phSkip[k])delete c.phSkip[k];else c.phSkip[k]=true;R=null;A.save();break}
   case'zerox':delete c.zero;zMsg='';R=null;A.save();break;
   case'zopen':c.zeroOpen=!e.target.closest('details').open;A.save();return;
   case'allmeas':mzOpen();return;
-  case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';selPt=null;c.seen[c.step]=true;if(c.step==='geo'&&t.dataset.s!=='geo')c.hasMic=true;c.step=t.dataset.s;A.save();if(!['mic','vol','mis','chk'].includes(c.step))closeMics();break;
+  case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';zMsg='';nMsg='';selPt=null;c.seen[c.step]=true;if(c.step==='geo'&&t.dataset.s!=='geo')c.hasMic=true;c.step=t.dataset.s;A.save();if(!['mic','vol','mis','chk'].includes(c.step))closeMics();break;
   case'chk':runCheck(+t.dataset.v);render();return;
   case'finish':if(c.express){expressFinish();return}stopLevel();msg='';c.seen[c.step]=true;c.step='fil';A.save();break;
   case'chkskip':skipCheck2();break;
