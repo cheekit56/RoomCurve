@@ -46,6 +46,7 @@ jobs:
   prova:
     needs: genera
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -78,16 +79,24 @@ jobs:
           $U = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
           function Arp { Get-ChildItem $U -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -like 'RoomCurve*') { [pscustomobject]@{ Key = $_.PSChildName; Hive = $_.PSPath.Split('::')[-1].Split('\')[0]; DisplayName = $p.DisplayName; Publisher = $p.Publisher; DisplayVersion = $p.DisplayVersion; Quiet = $p.QuietUninstallString; Uninst = $p.UninstallString } } } }
           # finestre aperte da processi nuovi durante un comando (installazione «senza finestre»)
-          function Watch([scriptblock]$cmd) {
+          function Watch([string]$wargs) {
             $before = @(Get-Process | ForEach-Object Id); $seen = @{}
-            $job = Start-Job -ScriptBlock $cmd
-            while ($job.State -eq 'Running') { Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }; Start-Sleep -Milliseconds 300 }
-            $out = Receive-Job $job; Remove-Job $job; return @{ out = ($out -join "`n"); win = @($seen.Keys) }
+            $wg = (Get-Command winget).Source
+            $p = Start-Process $wg -ArgumentList $wargs -PassThru -NoNewWindow -RedirectStandardOutput wg.out -RedirectStandardError wg.err
+            $t0 = Get-Date
+            while (-not $p.HasExited) {
+              Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }
+              if (((Get-Date) - $t0).TotalMinutes -gt 10) { $p.Kill(); break }
+              Start-Sleep -Milliseconds 300
+            }
+            $p.WaitForExit(); $code = $p.ExitCode
+            $out = ((Get-Content wg.out -Raw -ErrorAction SilentlyContinue) + (Get-Content wg.err -Raw -ErrorAction SilentlyContinue))
+            return @{ out = "$out`nEXIT=$code"; win = @($seen.Keys) }
           }
           if (Arp) { throw "Windows non pulito: RoomCurve è già installato" }
 
           # 1) installazione silenziosa con winget dalla scheda
-          $r = Watch ([scriptblock]::Create("winget install --manifest '$env:M' --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $r = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
           $r.out
           Note ($r.out -match 'EXIT=0') "installazione silenziosa con winget riuscita"
           Note ($r.win.Count -eq 0) ("nessuna finestra durante l'installazione" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
@@ -104,11 +113,11 @@ jobs:
             Note ($e.Hive -eq 'HKEY_CURRENT_USER') "installazione per singolo utente (registro $($e.Hive))"
             Note ([bool]$e.Quiet) "disinstallazione silenziosa dichiarata: $($e.Quiet)"
           }
-          $l = winget list --name RoomCurve --disable-interactivity 2>&1 | Out-String; $l
+          $l = winget list --name RoomCurve --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $l
           Note ($l -match 'RoomCurve') "winget riconosce il programma installato"
 
           # 2) disinstallazione silenziosa con winget
-          $r = Watch ([scriptblock]::Create("winget uninstall --manifest '$env:M' --silent --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $r = Watch "uninstall --manifest `"$env:M`" --silent --accept-source-agreements --disable-interactivity"
           $r.out
           for ($i = 0; $i -lt 60 -and (Arp); $i++) { Start-Sleep 1 }
           Note ($r.out -match 'EXIT=0') "disinstallazione silenziosa con winget riuscita"
@@ -123,8 +132,8 @@ jobs:
           Start-Process .\old.exe -ArgumentList '/S','/currentuser' -Wait
           for ($i = 0; $i -lt 90 -and -not (Arp); $i++) { Start-Sleep 1 }
           $o = @(Arp); Note ($o.Count -eq 1) "installata la versione precedente $prev ($($o.DisplayVersion))"
-          $u = winget list --name RoomCurve --disable-interactivity 2>&1 | Out-String; $u
-          $r = Watch ([scriptblock]::Create("winget install --manifest '$env:M' --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $u = winget list --name RoomCurve --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $u
+          $r = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
           $r.out
           Note ($r.out -match 'EXIT=0') "aggiornamento con winget riuscito"
           $n = @(Arp); $n | Format-List | Out-String | Write-Host
