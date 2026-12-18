@@ -46,7 +46,7 @@ jobs:
   prova:
     needs: genera
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -62,6 +62,7 @@ jobs:
           }
           winget --version
           winget settings --enable LocalManifestFiles
+          winget source disable msstore --disable-interactivity 2>$null; $global:LASTEXITCODE = 0
           winget validate --manifest "${{ needs.genera.outputs.dir }}"
           if ($LASTEXITCODE -ne 0) { throw "scheda non valida" }
       - name: Prova completa (installazione, App installate, disinstallazione, aggiornamento)
@@ -79,14 +80,14 @@ jobs:
           $U = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
           function Arp { Get-ChildItem $U -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -like 'RoomCurve*') { [pscustomobject]@{ Key = $_.PSChildName; Hive = $_.PSPath.Split('::')[-1].Split('\')[0]; DisplayName = $p.DisplayName; Publisher = $p.Publisher; DisplayVersion = $p.DisplayVersion; Quiet = $p.QuietUninstallString; Uninst = $p.UninstallString } } } }
           # finestre aperte da processi nuovi durante un comando (installazione «senza finestre»)
-          function Watch([string]$wargs, [int]$maxMin = 10) {
+          function Watch([string]$wargs, [int]$maxMin = 5) {
             $before = @(Get-Process | ForEach-Object Id); $seen = @{}
             $wg = (Get-Command winget).Source
             $p = Start-Process $wg -ArgumentList $wargs -PassThru -NoNewWindow -RedirectStandardOutput wg.out -RedirectStandardError wg.err
             $t0 = Get-Date
             while (-not $p.HasExited) {
               Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id -and $_.ProcessName -notin 'winget','WindowsTerminal','conhost','OpenConsole' } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }
-              if (((Get-Date) - $t0).TotalMinutes -gt $maxMin) { $p.Kill(); break }
+              if (((Get-Date) - $t0).TotalMinutes -gt $maxMin) { Write-Host 'TEMPO MASSIMO: chiudo winget e i suoi processi'; taskkill /PID $p.Id /T /F 2>$null | Out-Null; break }
               Start-Sleep -Milliseconds 300
             }
             $p.WaitForExit(); $code = $p.ExitCode
@@ -126,7 +127,7 @@ jobs:
             Note ($e.Hive -eq 'HKEY_CURRENT_USER') "installazione per singolo utente (registro $($e.Hive))"
             Note ([bool]$e.Quiet) "disinstallazione silenziosa dichiarata: $($e.Quiet)"
           }
-          $l = winget list --name RoomCurve --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $l
+          $l = winget list --name RoomCurve --source winget --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $l
           Note ($l -match 'RoomCurve') "winget riconosce il programma installato"
 
           # 2) disinstallazione silenziosa con winget
@@ -142,10 +143,10 @@ jobs:
           # 3) aggiornamento: versione stabile precedente installata, poi winget con la scheda nuova
           $prev = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=30" -q "[.[]|select(.prerelease==false and .draft==false and .tag_name!=`"$env:TAG`")|select(any(.assets[];.name==`"RoomCurve-Windows.exe`"))][0].tag_name"
           gh release download $prev -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -O old.exe
-          Start-Process .\old.exe -ArgumentList '/S','/currentuser' -Wait
+          $old = Start-Process .\old.exe -ArgumentList '/S','/currentuser' -PassThru; if (-not $old.WaitForExit(300000)) { Write-Host 'TEMPO MASSIMO: chiudo old.exe e i suoi processi'; taskkill /PID $old.Id /T /F 2>$null | Out-Null }
           for ($i = 0; $i -lt 90 -and -not (Arp); $i++) { Start-Sleep 1 }
           $o = @(Arp); Note ($o.Count -eq 1) "installata la versione precedente $prev ($($o.DisplayVersion))"
-          $u = winget list --name RoomCurve --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $u
+          $u = winget list --name RoomCurve --source winget --accept-source-agreements --disable-interactivity 2>&1 | Out-String; $u
           $r = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
           $r.out
           Note ($r.out -match 'EXIT=0') "aggiornamento con winget riuscito"
