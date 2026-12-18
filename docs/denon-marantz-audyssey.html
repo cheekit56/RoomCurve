@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denon / Marantz Audyssey target curve with RoomCurve (.ady, in testing)</title>
+<meta name="description" content="RoomCurve can write its measured target curve into a copy of a Denon/Marantz Audyssey MultEQ .ady file (in testing), or correct live from a PC. What it does, what it does not change, and how to test safely.">
+<meta property="og:title" content="Denon / Marantz Audyssey target curve with RoomCurve (.ady, in testing)">
+<meta property="og:description" content="RoomCurve can write its measured target curve into a copy of a Denon/Marantz Audyssey MultEQ .ady file (in testing), or correct live from a PC. What it does, what it does not change, and how to test safely.">
+<meta property="og:image" content="https://orlandinialle12.github.io/RoomCurve/img/poster.jpg">
+<meta property="og:type" content="article">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0f1115;color:#e8ecf1;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:28px 22px 60px}a{color:#9ccaf5}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.15}h2{margin-top:36px}
+.btn{display:inline-block;background:#d9a441;color:#1a1205;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:10px;margin:8px 8px 8px 0}
+.note{background:#171b21;border:1px solid #2b323c;border-radius:12px;padding:16px 18px}
+small,footer{color:#98a2ae}hr{border:0;border-top:1px solid #2b323c;margin:44px 0}
+</style>
+</head>
+<body><div class="wrap">
+<p><a href="./">← RoomCurve</a></p>
+<h1>Denon / Marantz and Audyssey: RoomCurve target curve (.ady)</h1>
+<p>Many Denon and Marantz owners ask for a better target curve than the Audyssey defaults. RoomCurve measures your room from a PC with a calibrated microphone and calculates a target curve for your room (or lets you draw your own). It can then, <b>in testing</b>, write that target curve into a <b>copy</b> of your Audyssey MultEQ <code>.ady</code> file.</p>
+<h2>What the .ady export does — and does not do</h2>
+<ul>
+<li>It writes <b>only the target curve</b> into a copy of the file.</li>
+<li>Levels, distances, crossovers and the Audyssey filters themselves are <b>not</b> changed.</li>
+<li>Keep your original file as a backup and load the copy in the MultEQ app, then send it to the receiver as usual.</li>
+<li>This feature is <b>in trial</b> and still being validated on real Denon/Marantz receivers. Testers with a USB measurement microphone (UMIK-1/2, Dayton UMM-6) are welcome on Discord or the Facebook group. The small Audyssey microphone alone is not enough for RoomCurve measurements.</li>
+</ul>
+<h2>The other way: correct live from the PC</h2>
+<p>If films and music come from a PC, RoomCurve can correct everything live (up to 7.1 + 6 subs, mixed-phase FIR) and you switch the receiver's own correction off on that input. Atmos bitstreams still go to the receiver untouched — RoomCurve does not correct height channels.</p>
+<hr>
+<h1>Denon / Marantz e Audyssey: curva target con RoomCurve (.ady)</h1>
+<p>RoomCurve misura la stanza da un PC con un microfono calibrato e calcola una curva target per la tua stanza (o la disegni tu). Poi può, <b>in prova</b>, scrivere quella curva in una <b>copia</b> del file Audyssey MultEQ <code>.ady</code> del tuo Denon o Marantz.</p>
+<ul>
+<li>Scrive <b>solo la curva target</b>, in una copia del file.</li>
+<li>Livelli, distanze, incroci e filtri Audyssey <b>non</b> vengono cambiati.</li>
+<li>Tieni l'originale come copia di sicurezza, carica la copia nell'app MultEQ e inviala all'amplificatore.</li>
+<li>Funzione <b>in prova</b>, in validazione su amplificatori veri: tester con microfono USB calibrato benvenuti su Discord o nel gruppo Facebook.</li>
+</ul>
+<p>In alternativa, se film e musica arrivano dal PC, RoomCurve corregge tutto dal vivo (fino a 7.1 + 6 sub) e spegni la correzione dell'amplificatore su quell'ingresso. Niente canali Atmos/altezza.</p>
+<p><a class="btn" href="https://github.com/orlandinialle12/RoomCurve/releases/latest">Download RoomCurve (free)</a>
+<a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a> · <a href="https://discord.gg/nB8nzaXsCv">Discord</a> · <a href="https://www.facebook.com/groups/1474232074906003">Facebook group</a> · <a href="https://ko-fi.com/roomcurve">Ko-fi</a></p>
+<footer>RoomCurve is free and open source (GPL-3.0), by Alessandro Orlandini and Mauro Ottonello. Windows, macOS and Linux, 2.0 to 7.1 with up to 6 subwoofers. No Atmos/height channels.</footer>
+</div></body></html>

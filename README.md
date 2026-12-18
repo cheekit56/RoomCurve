@@ -5,7 +5,7 @@ Created by Alessandro Orlandini and Mauro Ottonello.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
 <p align="center"><img src="docs/img/en-nuovo-curva.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-nuovo-microfono.jpg" width="49%" alt="New guided interface: microphone step"></p>
-<p align="center"><sub>Version 3.9.6. Left: curve step, before (thin) and after (thick) against the target, with the room score. Right: microphone step.</sub></p>
+<p align="center"><sub>Guided interface. Left: curve step, before (thin) and after (thick) against the target, with the room score. Right: microphone step.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -53,7 +53,8 @@ require the FUSE 2 compatibility library needed by the AppImage.
   (one or more mics, e.g. UMIK-1 with its calibration file)
 - Draggable target curves: Music (default), In-home listening, Automatic (follows your speakers' treble), flat, cinema X-curve or your own; quick bass boost / treble tilt and correction range (bass only or full range)
 - Bass decay (waterfall) view, sub delay/polarity fine-tuning at the crossover, re-measure a single speaker
-- Correction with parametric EQ, minimum-phase FIR or mixed-phase FIR (also fixes bass timing)
+- Correction with parametric EQ, minimum-phase, mixed-phase (also fixes bass timing) or linear-phase FIR
+- Guided calibration before measuring: zero at the speaker grille, microphone centring at the seat, 1 kHz L/R null test for the centre focus — every step can be skipped (unusual cards/mics)
 - Automatic levels and delays for each speaker
 - Bass management with a crossover for each speaker, plus subwoofer delay and polarity
   optimised over all measured seats
@@ -71,14 +72,15 @@ require the FUSE 2 compatibility library needed by the AppImage.
 - Native low-latency audio engine on Windows (C#): output in WASAPI exclusive mode (default, bypasses the Windows mixer), ASIO, or WASAPI shared; on Linux and macOS the sound runs through [CamillaDSP](https://github.com/HEnquist/camilladsp), driven by RoomCurve
 - English and Italian interface; checks GitHub for new versions at startup
 - REW link: send measurements to REW, import measurements from REW (open REW or WAV files)
-- Export filters for other programs: FIR WAV (JRiver, Roon, HQPlayer), Equalizer APO, CamillaDSP, REW PEQ, miniDSP biquads
+- Export filters for other programs: multi-rate FIR WAV 44.1–192 kHz (JRiver, Roon, HQPlayer), Equalizer APO, CamillaDSP, REW PEQ, miniDSP biquads, SigmaStudio (ADAU); import PEQ .txt (REW/Topping/AutoEq) and REW .mdat measurements
+- Audyssey .ady target-curve export for Denon/Marantz **in testing**: writes only the target curve into a copy of the MultEQ file (levels, distances and Audyssey filters unchanged; keep a backup)
 - If VB-CABLE is missing, the installer can download it from the official VB-Audio site
 - Target curve for each speaker, one graph with all speakers (before / after), recommended crossovers from your measurements
 - Verification measurement through the correction, to compare the real result with the calculated one
 - Editable target curve in the RTA (drag the points)
 - Detects a missing or broken VB-CABLE (code 10) and offers to reinstall it
 
-**Not supported:** Dolby Atmos. Atmos leaves the PC as a bitstream and is decoded by the AVR,
+**Not supported:** Dolby Atmos / height channels (max 7.1 + 6 subwoofers). Atmos leaves the PC as a bitstream and is decoded by the AVR,
 and Windows virtual cables carry at most 8 channels.
 
 ## Requirements
@@ -133,7 +135,10 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Bassi, alti e dialoghi per profilo, profilo automatico Film/Musica, sincronia per VLC da copiare, test delle vibrazioni
 - Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
 - Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
-- Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
+- Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima, mista o lineare
+- Calibrazione guidata prima delle misure: zero alla griglia, centraggio del microfono, null test L/R a 1 kHz (ogni passo saltabile)
+- Export FIR WAV a più frequenze (44.1–192 kHz), Equalizer APO, CamillaDSP, REW PEQ, miniDSP, SigmaStudio; import PEQ .txt e misure .mdat di REW
+- Export della curva target in file Audyssey .ady per Denon/Marantz **in prova**: scrive solo la curva in una copia del file (livelli, distanze e filtri Audyssey invariati; tieni una copia di sicurezza)
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava, vista 3D dei punti, 4 slot rinominabili con confronto ⇄ immediato
 - Curve Musica (predefinita), Da ascolto in casa, Automatica, piatta, curva X o la tua; decadimento dei bassi e ritocco del sub all'incrocio
@@ -164,4 +169,4 @@ RoomCurve is an independent project, not affiliated with any audio company.
 
 ## Code signing
 
-Windows releases are currently unsigned. RoomCurve applied to the SignPath Foundation open-source program; the application was not approved yet, and the project will reapply once it is better known. See the [code signing policy](CODE_SIGNING_POLICY.md).
+Windows releases are currently unsigned. RoomCurve applied to the SignPath Foundation open-source program; the application was turned down in December 2026 because the project is not well known enough yet (not for quality reasons); the project will reapply once it is better known. Until then Windows may show a security warning on first install. See the [code signing policy](CODE_SIGNING_POLICY.md).

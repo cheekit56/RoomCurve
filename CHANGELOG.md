@@ -9,7 +9,8 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - Wizard › System: the subwoofer selector now offers 1–6 subs (SW1–SW6), matching the advanced panel, the engine (S2..S6) and the
   "up to 7.1 + 6 subs" note; before it stopped at 4.  Manual screenshots updated.
 - winget: manifest for `AlessandroOrlandini.RoomCurve` and the "Scheda winget" workflow, which on every stable release generates the
-  updated manifest and tests it on a clean Windows runner (artifact to review; no pull request, nothing sent to Microsoft).
+  updated manifest and tests it on a clean Windows runner. The 3.16.2 manifest was then submitted to Microsoft
+  (microsoft/winget-pkgs pull request #510335) and is under review; RoomCurve is not in the winget catalogue yet.
 
 ## 3.16.1 — 2026-12-18
 - **Layered phase for stereo and multichannel** (up to 7.1 + SW1–SW6; Atmos/height explicitly not supported in UI, tooltips and help):

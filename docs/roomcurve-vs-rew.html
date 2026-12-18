@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoomCurve vs REW: guided correction or measurement toolbox?</title>
+<meta name="description" content="REW is a measurement toolbox; RoomCurve is a guided room-correction program that measures, calculates PEQ/FIR and corrects live. They also work together: .mdat and PEQ import/export.">
+<meta property="og:title" content="RoomCurve vs REW: guided correction or measurement toolbox?">
+<meta property="og:description" content="REW is a measurement toolbox; RoomCurve is a guided room-correction program that measures, calculates PEQ/FIR and corrects live. They also work together: .mdat and PEQ import/export.">
+<meta property="og:image" content="https://orlandinialle12.github.io/RoomCurve/img/poster.jpg">
+<meta property="og:type" content="article">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0f1115;color:#e8ecf1;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:28px 22px 60px}a{color:#9ccaf5}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.15}h2{margin-top:36px}
+.btn{display:inline-block;background:#d9a441;color:#1a1205;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:10px;margin:8px 8px 8px 0}
+.note{background:#171b21;border:1px solid #2b323c;border-radius:12px;padding:16px 18px}
+small,footer{color:#98a2ae}hr{border:0;border-top:1px solid #2b323c;margin:44px 0}
+</style>
+</head>
+<body><div class="wrap">
+<p><a href="./">← RoomCurve</a></p>
+<h1>RoomCurve vs REW</h1>
+<p>They are not really rivals. <b>REW (Room EQ Wizard)</b> is a deep measurement and analysis toolbox: you measure, study graphs, design filters and load them into other software yourself. <b>RoomCurve</b> is a guided correction program: it walks you through calibration, calculates the correction (PEQ or minimum/mixed/linear-phase FIR) and applies it live to all PC audio, with before/after at the same loudness.</p>
+<h2>Choose RoomCurve if…</h2>
+<ul>
+<li>You want a result in about 20 minutes without learning filter design first.</li>
+<li>You want multi-point measurement, sub alignment over all seats, levels/delays/crossovers and a room score explained in plain words.</li>
+<li>You want the correction running live on Windows/macOS/Linux, up to 7.1 + 6 subwoofers.</li>
+</ul>
+<h2>Choose REW if…</h2>
+<ul>
+<li>You want full manual control and deep analysis of every measurement.</li>
+<li>You design filters for hardware RoomCurve does not drive directly.</li>
+</ul>
+<h2>Use both</h2>
+<p>RoomCurve imports REW <code>.mdat</code> measurements and PEQ <code>.txt</code> filters, and exports PEQ/FIR for other tools. Measure in REW, correct with RoomCurve — or verify RoomCurve's result in REW. RoomCurve also has its own all-measurements view (single points, averages, subs, smoothing) for checking the work.</p>
+<hr>
+<h1>RoomCurve o REW?</h1>
+<p>Non sono veri rivali. <b>REW</b> è una cassetta degli attrezzi per misurare e analizzare: misuri, studi i grafici e carichi i filtri da solo. <b>RoomCurve</b> è un programma di correzione guidato: ti accompagna nella calibrazione, calcola la correzione (EQ o FIR a fase minima/mista/lineare) e la applica dal vivo a tutto l'audio del PC.</p>
+<ul>
+<li>RoomCurve se vuoi un risultato in circa 20 minuti, misure multipunto, allineamento dei sub su tutti i posti e correzione live fino a 7.1 + 6 sub.</li>
+<li>REW se vuoi il controllo manuale totale e l'analisi profonda.</li>
+<li>Insieme: RoomCurve importa misure <code>.mdat</code> e filtri PEQ <code>.txt</code> di REW, ed esporta PEQ/FIR per altri programmi.</li>
+</ul>
+<p><a class="btn" href="https://github.com/orlandinialle12/RoomCurve/releases/latest">Download RoomCurve (free)</a>
+<a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a> · <a href="https://discord.gg/nB8nzaXsCv">Discord</a> · <a href="https://www.facebook.com/groups/1474232074906003">Facebook group</a> · <a href="https://ko-fi.com/roomcurve">Ko-fi</a></p>
+<footer>RoomCurve is free and open source (GPL-3.0), by Alessandro Orlandini and Mauro Ottonello. Windows, macOS and Linux, 2.0 to 7.1 with up to 6 subwoofers. No Atmos/height channels.</footer>
+</div></body></html>

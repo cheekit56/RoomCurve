@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Dirac alternative for PC home theaters — RoomCurve</title>
+<meta name="description" content="RoomCurve is a free, open-source room correction program for PC home theaters, hi-fi and studios: multi-point measurement, PEQ and mixed-phase FIR, up to 7.1 + 6 subwoofers. An honest comparison with Dirac Live.">
+<meta property="og:title" content="Free Dirac alternative for PC home theaters — RoomCurve">
+<meta property="og:description" content="RoomCurve is a free, open-source room correction program for PC home theaters, hi-fi and studios: multi-point measurement, PEQ and mixed-phase FIR, up to 7.1 + 6 subwoofers. An honest comparison with Dirac Live.">
+<meta property="og:image" content="https://orlandinialle12.github.io/RoomCurve/img/poster.jpg">
+<meta property="og:type" content="article">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0f1115;color:#e8ecf1;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:28px 22px 60px}a{color:#9ccaf5}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.15}h2{margin-top:36px}
+.btn{display:inline-block;background:#d9a441;color:#1a1205;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:10px;margin:8px 8px 8px 0}
+.note{background:#171b21;border:1px solid #2b323c;border-radius:12px;padding:16px 18px}
+small,footer{color:#98a2ae}hr{border:0;border-top:1px solid #2b323c;margin:44px 0}
+</style>
+</head>
+<body><div class="wrap">
+<p><a href="./">← RoomCurve</a></p>
+<h1>A free alternative to Dirac Live, on your PC</h1>
+<p>If your source is a PC, you may not need a paid room-correction licence in the receiver. <b>RoomCurve</b> measures your room with a microphone (for example a miniDSP UMIK-1 with its calibration file) at several points around your seat and corrects every speaker in real time, for all PC audio: films, music, YouTube, games.</p>
+<h2>What it does</h2>
+<ul>
+<li>Guided calibration: zero at the speaker grille, microphone centring, 1 kHz left/right null test for the centre focus (each step can be skipped), then multi-point measurements (up to 17 points).</li>
+<li>Parametric EQ, minimum-phase, mixed-phase (also fixes bass timing/phase) or linear-phase FIR, built inside RoomCurve.</li>
+<li>Levels, delays and crossovers per speaker; up to 6 subwoofers optimised together, sub delay/polarity aligned over all seats.</li>
+<li>Target curves: Music, in-home listening, automatic, flat, cinema X-curve, a curve calculated from your room, or your own.</li>
+<li>Exports if you prefer another player: multi-rate FIR WAV (44.1–192 kHz) for Roon/JRiver/HQPlayer, Equalizer APO, CamillaDSP, miniDSP, SigmaStudio.</li>
+<li>Windows (VB-CABLE, free, installed separately or by the installer), macOS and Linux (CamillaDSP 4).</li>
+</ul>
+<h2>Honest limits vs Dirac</h2>
+<div class="note"><p>RoomCurve corrects up to <b>7.1 plus 6 subwoofers</b>. It does <b>not</b> correct Atmos/height channels: an Atmos bitstream is decoded by the receiver, and Windows virtual cables carry at most 8 channels. There is no equivalent of Dirac ART. It runs on the PC, so sources that bypass the PC (a Blu-ray player straight into the AVR) are not corrected. Dirac remains a mature, supported product inside many receivers; RoomCurve is a young free project — try it, measure before/after, and keep it only if it sounds better in your room.</p></div>
+<hr>
+<h1>Alternativa gratuita a Dirac, sul PC</h1>
+<p>Se la sorgente è un PC, forse non ti serve una licenza a pagamento nell'amplificatore. <b>RoomCurve</b> misura la stanza con un microfono (per esempio un miniDSP UMIK-1 con il suo file di calibrazione) in più punti intorno al posto d'ascolto e corregge ogni cassa in tempo reale, per tutto l'audio del PC: film, musica, YouTube, giochi.</p>
+<ul>
+<li>Calibrazione guidata: zero alla griglia, centraggio del microfono, null test sinistra/destra a 1 kHz (passi saltabili), poi misure multipunto fino a 17 punti.</li>
+<li>EQ parametrico, FIR a fase minima, mista (corregge anche il tempo dei bassi) o lineare, creati dentro RoomCurve.</li>
+<li>Livelli, ritardi e incroci per ogni cassa; fino a 6 subwoofer ottimizzati insieme.</li>
+<li>Export FIR WAV a più frequenze, Equalizer APO, CamillaDSP, miniDSP, SigmaStudio.</li>
+</ul>
+<div class="note"><p>Limiti onesti: massimo <b>7.1 + 6 sub</b>, niente canali Atmos/altezza, niente equivalente di Dirac ART, e corregge solo ciò che passa dal PC. È gratuito e open source: provalo e confronta prima/dopo.</p></div>
+<p><a class="btn" href="https://github.com/orlandinialle12/RoomCurve/releases/latest">Download RoomCurve (free)</a>
+<a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a> · <a href="https://discord.gg/nB8nzaXsCv">Discord</a> · <a href="https://www.facebook.com/groups/1474232074906003">Facebook group</a> · <a href="https://ko-fi.com/roomcurve">Ko-fi</a></p>
+<footer>RoomCurve is free and open source (GPL-3.0), by Alessandro Orlandini and Mauro Ottonello. Windows, macOS and Linux, 2.0 to 7.1 with up to 6 subwoofers. No Atmos/height channels.</footer>
+</div></body></html>
