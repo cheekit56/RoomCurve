@@ -111,14 +111,20 @@ jobs:
           # 0) SmartScreen: con l'installer non firmato Windows può fermarsi su «PC protetto da Windows». Si registra il risultato,
           #    poi SOLO su questa macchina di prova si spegne SmartScreen per controllare il resto (sul PC degli utenti resta acceso).
           $r0 = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity" 3
-          $ss = (@($r0.win) -join ';') -match 'SmartScreen'
-          if ($ss) { $script:rep += "⚠️ SmartScreen: su Windows pulito l'installazione con winget si ferma su «PC protetto da Windows» (installer non firmato, senza reputazione). Il resto della prova è fatto con SmartScreen spento solo su questa macchina." }
+          $ss = (@($r0.win) -join ';') -match 'SmartScreen|Security Warning'
+          if ($ss) { $script:rep += "⚠️ Avviso di sicurezza: su Windows pulito l'installazione con winget si ferma su una finestra di Windows ($((@($r0.win) -join '; '))): l'installer non è firmato. Il resto della prova è fatto con l'avviso spento solo su questa macchina." }
           else { Note ($r0.out -match 'EXIT=0') "nessun blocco SmartScreen, installazione riuscita al primo colpo" }
           Get-Process smartscreen,CHXSmartScreen -ErrorAction SilentlyContinue | Stop-Process -Force
           foreach ($e in @(Arp)) { if ($e.Quiet) { cmd /c $e.Quiet } ; Start-Sleep 15 }
           New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Force | Out-Null
           Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' EnableSmartScreen 0 -Type DWord
           Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' SmartScreenEnabled 'Off'
+          # file scaricati non segnati «da Internet» (niente «Open File - Security Warning»), solo su questa macchina di prova
+          New-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Attachments' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Attachments' SaveZoneInformation 1 -Type DWord
+          New-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Associations' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Associations' LowRiskFileTypes '.exe' -Type String
+          Get-Process winget -ErrorAction SilentlyContinue | Stop-Process -Force
           if (Arp) { throw "non sono riuscito a pulire dopo la prova di SmartScreen" }
 
           # 1) installazione silenziosa con winget dalla scheda
