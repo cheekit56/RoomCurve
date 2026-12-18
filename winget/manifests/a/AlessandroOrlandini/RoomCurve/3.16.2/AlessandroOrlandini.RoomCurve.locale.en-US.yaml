@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 PackageLocale: en-US
 PackageIdentifier: AlessandroOrlandini.RoomCurve
-PackageVersion: 3.16.1
+PackageVersion: 3.16.2
 Publisher: "RoomCurve contributors"
 PublisherUrl: https://github.com/orlandinialle12
 PublisherSupportUrl: https://github.com/orlandinialle12/RoomCurve/issues
@@ -10,7 +10,7 @@ PackageName: RoomCurve
 PackageUrl: https://github.com/orlandinialle12/RoomCurve
 License: GPL-3.0-or-later
 LicenseUrl: https://github.com/orlandinialle12/RoomCurve/blob/main/LICENSE.txt
-ReleaseNotesUrl: https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.16.1
+ReleaseNotesUrl: https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.16.2
 Copyright: Copyright (c) RoomCurve contributors
 ShortDescription: Room correction for PC audio with measured, multi-point calibration (levels, delays, EQ).
 Description: |-

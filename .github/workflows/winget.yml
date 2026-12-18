@@ -80,14 +80,26 @@ jobs:
           $U = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
           function Arp { Get-ChildItem $U -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -like 'RoomCurve*') { [pscustomobject]@{ Key = $_.PSChildName; Hive = $_.PSPath.Split('::')[-1].Split('\')[0]; DisplayName = $p.DisplayName; Publisher = $p.Publisher; DisplayVersion = $p.DisplayVersion; Quiet = $p.QuietUninstallString; Uninst = $p.UninstallString } } } }
           # finestre aperte da processi nuovi durante un comando (installazione «senza finestre»)
+          New-Item -ItemType Directory diag -Force | Out-Null; $script:nd = 1
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          # diagnosi al tempo massimo: processi figli di winget (con finestre), tutte le finestre aperte, foto dello schermo
+          function Diag([string]$n) {
+            $all = Get-CimInstance Win32_Process
+            function Kids($id, $lvl) { foreach ($c in ($all | Where-Object ParentProcessId -eq $id)) { ('  ' * $lvl) + "$($c.ProcessId) $($c.Name) :: $($c.CommandLine)"; Kids $c.ProcessId ($lvl + 1) } }
+            $w = Get-Process winget -ErrorAction SilentlyContinue
+            $t = @("== processi sotto winget =="); foreach ($x in $w) { $t += "$($x.Id) winget"; $t += Kids $x.Id 1 }
+            $t += "== finestre aperte =="; $t += Get-Process | Where-Object MainWindowHandle -ne 0 | ForEach-Object { "$($_.Id) $($_.ProcessName) :: $($_.MainWindowTitle)" }
+            $t | Out-File "diag\$n.txt" -Encoding utf8; $t | Write-Host
+            try { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("diag\$n.png"); $g.Dispose(); $bmp.Dispose() } catch { "foto non riuscita: $_" | Write-Host }
+          }
           function Watch([string]$wargs, [int]$maxMin = 5) {
             $before = @(Get-Process | ForEach-Object Id); $seen = @{}
             $wg = (Get-Command winget).Source
-            $p = Start-Process $wg -ArgumentList $wargs -PassThru -NoNewWindow -RedirectStandardOutput wg.out -RedirectStandardError wg.err
+            $p = Start-Process $wg -ArgumentList "$wargs --verbose-logs" -PassThru -NoNewWindow -RedirectStandardOutput wg.out -RedirectStandardError wg.err
             $t0 = Get-Date
             while (-not $p.HasExited) {
               Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id -and $_.ProcessName -notin 'winget','WindowsTerminal','conhost','OpenConsole' } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }
-              if (((Get-Date) - $t0).TotalMinutes -gt $maxMin) { Write-Host 'TEMPO MASSIMO: chiudo winget e i suoi processi'; taskkill /PID $p.Id /T /F 2>$null | Out-Null; break }
+              if (((Get-Date) - $t0).TotalMinutes -gt $maxMin) { Write-Host 'TEMPO MASSIMO: chiudo winget e i suoi processi'; Diag "blocco-$($script:nd)"; $script:nd++; taskkill /PID $p.Id /T /F 2>$null | Out-Null; break }
               Start-Sleep -Milliseconds 300
             }
             $p.WaitForExit(); $code = $p.ExitCode
@@ -154,12 +166,16 @@ jobs:
           Note ($n.Count -eq 1 -and $n[0].DisplayVersion -eq $v) "dopo l'aggiornamento: una sola voce, versione $($n.DisplayVersion -join ', ')"
           Note ($r.win.Count -eq 0) ("nessuna finestra durante l'aggiornamento" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
 
+          Copy-Item "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\*.log" diag -ErrorAction SilentlyContinue
           "## Prova winget $env:TAG su Windows pulito`n" + ($rep -join "`n") | Out-File -Encoding utf8 rapporto.md
           Get-Content rapporto.md | Add-Content $env:GITHUB_STEP_SUMMARY
+          Copy-Item "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\*.log" diag -ErrorAction SilentlyContinue
           if ($bad) { throw "$bad controlli non riusciti (vedi rapporto)" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: winget-prova-${{ needs.genera.outputs.tag }}
-          path: rapporto.md
+          path: |
+            rapporto.md
+            diag
           if-no-files-found: ignore

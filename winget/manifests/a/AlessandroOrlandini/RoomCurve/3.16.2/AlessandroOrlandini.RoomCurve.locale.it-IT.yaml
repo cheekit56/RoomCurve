@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
 PackageLocale: it-IT
 PackageIdentifier: AlessandroOrlandini.RoomCurve
-PackageVersion: 3.16.1
+PackageVersion: 3.16.2
 Publisher: "RoomCurve contributors"
 PublisherUrl: https://github.com/orlandinialle12
 PublisherSupportUrl: https://github.com/orlandinialle12/RoomCurve/issues
@@ -10,7 +10,7 @@ PackageName: RoomCurve
 PackageUrl: https://github.com/orlandinialle12/RoomCurve
 License: GPL-3.0-or-later
 LicenseUrl: https://github.com/orlandinialle12/RoomCurve/blob/main/LICENSE.txt
-ReleaseNotesUrl: https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.16.1
+ReleaseNotesUrl: https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.16.2
 ShortDescription: Correzione acustica dell'audio del PC con calibrazione misurata in più punti (livelli, ritardi, EQ).
 Description: |-
   RoomCurve corregge il suono del PC nella tua stanza, dallo stereo al 7.1 con fino a 6 subwoofer.
