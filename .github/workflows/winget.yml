@@ -79,14 +79,14 @@ jobs:
           $U = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
           function Arp { Get-ChildItem $U -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -like 'RoomCurve*') { [pscustomobject]@{ Key = $_.PSChildName; Hive = $_.PSPath.Split('::')[-1].Split('\')[0]; DisplayName = $p.DisplayName; Publisher = $p.Publisher; DisplayVersion = $p.DisplayVersion; Quiet = $p.QuietUninstallString; Uninst = $p.UninstallString } } } }
           # finestre aperte da processi nuovi durante un comando (installazione «senza finestre»)
-          function Watch([string]$wargs) {
+          function Watch([string]$wargs, [int]$maxMin = 10) {
             $before = @(Get-Process | ForEach-Object Id); $seen = @{}
             $wg = (Get-Command winget).Source
             $p = Start-Process $wg -ArgumentList $wargs -PassThru -NoNewWindow -RedirectStandardOutput wg.out -RedirectStandardError wg.err
             $t0 = Get-Date
             while (-not $p.HasExited) {
-              Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }
-              if (((Get-Date) - $t0).TotalMinutes -gt 10) { $p.Kill(); break }
+              Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id -and $_.ProcessName -notin 'winget','WindowsTerminal','conhost','OpenConsole' } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }
+              if (((Get-Date) - $t0).TotalMinutes -gt $maxMin) { $p.Kill(); break }
               Start-Sleep -Milliseconds 300
             }
             $p.WaitForExit(); $code = $p.ExitCode
@@ -95,11 +95,24 @@ jobs:
           }
           if (Arp) { throw "Windows non pulito: RoomCurve è già installato" }
 
+          # 0) SmartScreen: con l'installer non firmato Windows può fermarsi su «PC protetto da Windows». Si registra il risultato,
+          #    poi SOLO su questa macchina di prova si spegne SmartScreen per controllare il resto (sul PC degli utenti resta acceso).
+          $r0 = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity" 3
+          $ss = (@($r0.win) -join ';') -match 'SmartScreen'
+          if ($ss) { $script:rep += "⚠️ SmartScreen: su Windows pulito l'installazione con winget si ferma su «PC protetto da Windows» (installer non firmato, senza reputazione). Il resto della prova è fatto con SmartScreen spento solo su questa macchina." }
+          else { Note ($r0.out -match 'EXIT=0') "nessun blocco SmartScreen, installazione riuscita al primo colpo" }
+          Get-Process smartscreen,CHXSmartScreen -ErrorAction SilentlyContinue | Stop-Process -Force
+          foreach ($e in @(Arp)) { if ($e.Quiet) { cmd /c $e.Quiet } ; Start-Sleep 15 }
+          New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' EnableSmartScreen 0 -Type DWord
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' SmartScreenEnabled 'Off'
+          if (Arp) { throw "non sono riuscito a pulire dopo la prova di SmartScreen" }
+
           # 1) installazione silenziosa con winget dalla scheda
           $r = Watch "install --manifest `"$env:M`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
           $r.out
           Note ($r.out -match 'EXIT=0') "installazione silenziosa con winget riuscita"
-          Note ($r.win.Count -eq 0) ("nessuna finestra durante l'installazione" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
+          Note ($r.win.Count -eq 0) ("nessuna finestra dell'installer durante l'installazione" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
           Note (-not (Get-Process RoomCurve -ErrorAction SilentlyContinue)) "il programma non parte da solo dopo l'installazione"
           Note (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") "installato per l'utente in %LOCALAPPDATA%\Programs\RoomCurve"
           $a = @(Arp); $a | Format-List | Out-String | Write-Host
