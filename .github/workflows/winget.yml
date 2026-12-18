@@ -1,0 +1,142 @@
+# Scheda winget: a ogni versione stabile genera la scheda aggiornata e la prova su Windows pulito.
+# Il risultato è un file da rivedere (artefatto «winget-vX.Y.Z»): NON apre pull request e NON invia niente a Microsoft.
+name: Scheda winget
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versione (es. v3.16.1)'
+        required: true
+permissions:
+  contents: read
+jobs:
+  genera:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.g.outputs.tag }}
+      dir: ${{ steps.g.outputs.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aspetta l'installer di Windows e genera la scheda
+        id: g
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -e
+          # l'installer viene aggiunto alla release dal workflow di compilazione: aspetta fino a 90 minuti
+          for i in $(seq 1 180); do
+            DIG=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" -q '.assets[]|select(.name=="RoomCurve-Windows.exe")|.digest' || true)
+            [ -n "$DIG" ] && break; sleep 30
+          done
+          [ -n "$DIG" ] || { echo "RoomCurve-Windows.exe non trovato nella release $TAG"; exit 1; }
+          DATE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" -q '.published_at[0:10]')
+          DIR=$(python3 winget/genera.py --version "$TAG" --sha256 "$DIG" --date "$DATE" --out winget-out)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"; echo "dir=${DIR#$PWD/}" >> "$GITHUB_OUTPUT"
+          echo "### Scheda winget $TAG (da rivedere, non inviata)" >> "$GITHUB_STEP_SUMMARY"
+          for f in "$DIR"/*.yaml; do echo; echo "#### $(basename "$f")"; echo '```yaml'; cat "$f"; echo '```'; done >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-${{ steps.g.outputs.tag }}
+          path: winget-out
+
+  prova:
+    needs: genera
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: winget-${{ needs.genera.outputs.tag }}
+          path: winget-out
+      - name: winget pronto e scheda valida
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
+            Repair-WinGetPackageManager -AllUsers -Latest
+          }
+          winget --version
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest "${{ needs.genera.outputs.dir }}"
+          if ($LASTEXITCODE -ne 0) { throw "scheda non valida" }
+      - name: Prova completa (installazione, App installate, disinstallazione, aggiornamento)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          M: ${{ needs.genera.outputs.dir }}
+          TAG: ${{ needs.genera.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = $env:TAG.TrimStart('v'); $rep = @(); $bad = 0
+          function Note($ok, $t) { $script:rep += ($(if ($ok) { '✅ ' } else { '❌ ' }) + $t); if (-not $ok) { $script:bad++ } ; Write-Host ($(if ($ok) { 'OK  ' } else { 'NO  ' }) + $t) }
+          $inst = Get-Content "$env:M\AlessandroOrlandini.RoomCurve.installer.yaml" -Raw
+          $exp = @{ name = ([regex]'DisplayName: "([^"]+)"').Match($inst).Groups[1].Value; pub = ([regex]'Publisher: "([^"]+)"').Match($inst).Groups[1].Value; pc = ([regex]'ProductCode: "([^"]+)"').Match($inst).Groups[1].Value }
+          $U = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          function Arp { Get-ChildItem $U -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -like 'RoomCurve*') { [pscustomobject]@{ Key = $_.PSChildName; Hive = $_.PSPath.Split('::')[-1].Split('\')[0]; DisplayName = $p.DisplayName; Publisher = $p.Publisher; DisplayVersion = $p.DisplayVersion; Quiet = $p.QuietUninstallString; Uninst = $p.UninstallString } } } }
+          # finestre aperte da processi nuovi durante un comando (installazione «senza finestre»)
+          function Watch([scriptblock]$cmd) {
+            $before = @(Get-Process | ForEach-Object Id); $seen = @{}
+            $job = Start-Job -ScriptBlock $cmd
+            while ($job.State -eq 'Running') { Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $before -notcontains $_.Id } | ForEach-Object { $seen["$($_.ProcessName): $($_.MainWindowTitle)"] = 1 }; Start-Sleep -Milliseconds 300 }
+            $out = Receive-Job $job; Remove-Job $job; return @{ out = ($out -join "`n"); win = @($seen.Keys) }
+          }
+          if (Arp) { throw "Windows non pulito: RoomCurve è già installato" }
+
+          # 1) installazione silenziosa con winget dalla scheda
+          $r = Watch ([scriptblock]::Create("winget install --manifest '$env:M' --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $r.out
+          Note ($r.out -match 'EXIT=0') "installazione silenziosa con winget riuscita"
+          Note ($r.win.Count -eq 0) ("nessuna finestra durante l'installazione" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
+          Note (-not (Get-Process RoomCurve -ErrorAction SilentlyContinue)) "il programma non parte da solo dopo l'installazione"
+          Note (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") "installato per l'utente in %LOCALAPPDATA%\Programs\RoomCurve"
+          $a = @(Arp); $a | Format-List | Out-String | Write-Host
+          Note ($a.Count -eq 1) "una sola voce in App installate ($($a.Count))"
+          if ($a.Count) {
+            $e = $a[0]
+            Note ($e.DisplayName -eq $exp.name) "nome in App installate: «$($e.DisplayName)» (scheda: «$($exp.name)»)"
+            Note ($e.Publisher -eq $exp.pub) "editore: «$($e.Publisher)» (scheda: «$($exp.pub)»)"
+            Note ($e.DisplayVersion -eq $v) "versione: «$($e.DisplayVersion)» (attesa $v)"
+            Note ($e.Key.Trim('{','}') -eq $exp.pc) "codice prodotto (chiave di registro): «$($e.Key)» (scheda: «$($exp.pc)»)"
+            Note ($e.Hive -eq 'HKEY_CURRENT_USER') "installazione per singolo utente (registro $($e.Hive))"
+            Note ([bool]$e.Quiet) "disinstallazione silenziosa dichiarata: $($e.Quiet)"
+          }
+          $l = winget list --name RoomCurve --disable-interactivity 2>&1 | Out-String; $l
+          Note ($l -match 'RoomCurve') "winget riconosce il programma installato"
+
+          # 2) disinstallazione silenziosa con winget
+          $r = Watch ([scriptblock]::Create("winget uninstall --manifest '$env:M' --silent --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $r.out
+          for ($i = 0; $i -lt 60 -and (Arp); $i++) { Start-Sleep 1 }
+          Note ($r.out -match 'EXIT=0') "disinstallazione silenziosa con winget riuscita"
+          Note ($r.win.Count -eq 0) ("nessuna finestra durante la disinstallazione" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
+          Note (-not (Arp)) "voce tolta da App installate"
+          for ($i = 0; $i -lt 30 -and (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe"); $i++) { Start-Sleep 1 }
+          Note (-not (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe")) "file del programma tolti"
+
+          # 3) aggiornamento: versione stabile precedente installata, poi winget con la scheda nuova
+          $prev = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=30" -q "[.[]|select(.prerelease==false and .draft==false and .tag_name!=`"$env:TAG`")|select(any(.assets[];.name==`"RoomCurve-Windows.exe`"))][0].tag_name"
+          gh release download $prev -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -O old.exe
+          Start-Process .\old.exe -ArgumentList '/S','/currentuser' -Wait
+          for ($i = 0; $i -lt 90 -and -not (Arp); $i++) { Start-Sleep 1 }
+          $o = @(Arp); Note ($o.Count -eq 1) "installata la versione precedente $prev ($($o.DisplayVersion))"
+          $u = winget list --name RoomCurve --disable-interactivity 2>&1 | Out-String; $u
+          $r = Watch ([scriptblock]::Create("winget install --manifest '$env:M' --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1; `"EXIT=`$LASTEXITCODE`""))
+          $r.out
+          Note ($r.out -match 'EXIT=0') "aggiornamento con winget riuscito"
+          $n = @(Arp); $n | Format-List | Out-String | Write-Host
+          Note ($n.Count -eq 1 -and $n[0].DisplayVersion -eq $v) "dopo l'aggiornamento: una sola voce, versione $($n.DisplayVersion -join ', ')"
+          Note ($r.win.Count -eq 0) ("nessuna finestra durante l'aggiornamento" + $(if ($r.win.Count) { ': ' + ($r.win -join '; ') } else { '' }))
+
+          "## Prova winget $env:TAG su Windows pulito`n" + ($rep -join "`n") | Out-File -Encoding utf8 rapporto.md
+          Get-Content rapporto.md | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($bad) { throw "$bad controlli non riusciti (vedi rapporto)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winget-prova-${{ needs.genera.outputs.tag }}
+          path: rapporto.md
+          if-no-files-found: ignore

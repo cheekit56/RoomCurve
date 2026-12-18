@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageLocale: en-US
+PackageIdentifier: AlessandroOrlandini.RoomCurve
+PackageVersion: 3.16.1
+Publisher: "RoomCurve contributors"
+PublisherUrl: https://github.com/orlandinialle12
+PublisherSupportUrl: https://github.com/orlandinialle12/RoomCurve/issues
+Author: Alessandro Orlandini, Mauro Ottonello
+PackageName: RoomCurve
+PackageUrl: https://github.com/orlandinialle12/RoomCurve
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/orlandinialle12/RoomCurve/blob/main/LICENSE.txt
+ReleaseNotesUrl: https://github.com/orlandinialle12/RoomCurve/releases/tag/v3.16.1
+Copyright: Copyright (c) RoomCurve contributors
+ShortDescription: Room correction for PC audio with measured, multi-point calibration (levels, delays, EQ).
+Description: |-
+  RoomCurve corrects the sound of your PC in your room, from stereo up to 7.1 with up to 6 subwoofers.
+  With a measurement microphone (e.g. UMIK-1) it guides you through the measurements at several listening points and
+  calculates levels, delays, phase and equalization (parametric EQ or FIR), with an X-curve or room-based target.
+  The correction runs live on all the PC audio. Free and open source. Atmos/height channels are not supported.
+Moniker: roomcurve
+Tags:
+- audio
+- room-correction
+- equalizer
+- eq
+- fir
+- calibration
+- home-theater
+- surround
+- subwoofer
+- measurement
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
