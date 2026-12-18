@@ -3,6 +3,14 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.2 — 2026-12-18
+- **Fix: Curve page did not open** (3.16.1) when layer B produced a surround/rear warning: the warnings were pushed to `out.warn`
+  before it was created (`TypeError … reading 'push'`, seen in the user's log). They are now collected and added after; regression test.
+- Wizard › System: the subwoofer selector now offers 1–6 subs (SW1–SW6), matching the advanced panel, the engine (S2..S6) and the
+  "up to 7.1 + 6 subs" note; before it stopped at 4.  Manual screenshots updated.
+- winget: manifest for `AlessandroOrlandini.RoomCurve` and the "Scheda winget" workflow, which on every stable release generates the
+  updated manifest and tests it on a clean Windows runner (artifact to review; no pull request, nothing sent to Microsoft).
+
 ## 3.16.1 — 2026-12-18
 - **Layered phase for stereo and multichannel** (up to 7.1 + SW1–SW6; Atmos/height explicitly not supported in UI, tooltips and help):
   - **Zero** = the front's base reference (L by default), done once for all channels and subs.

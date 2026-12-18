@@ -729,11 +729,11 @@ function compute(only){
    if(best){out.xoRec[gk]=best.x;out.xoWhy[gk]=best.r}}}
  // polarità: una cassa con il segno opposto alle altre in quasi tutti i punti
  try{out.pol=CAL.polarityCheck(M.positions,chs,fs)}catch(e){out.pol=[]}
- out.front=front;for(const q of front){if(!q.n||phs[q.k])continue;
-  if(q.inv)out.warn.push(`${A.LBL[q.k]}: polarità opposta al fronte (L+R) in quasi tutti i punti. Controlla i cavi + e − di questa cassa.`);
-  else if(q.k!==2&&q.far)out.warn.push(`${A.LBL[q.k]}: rispetto al fronte arriva ${Math.abs(q.delta).toFixed(1).replace('.',',')} ms ${q.delta>0?'prima':'dopo'} del previsto: controlla distanza o ritardi interni (DSP).`)}
+ out.front=front;const frontWarn=[];for(const q of front){if(!q.n||phs[q.k])continue;
+  if(q.inv)frontWarn.push(`${A.LBL[q.k]}: polarità opposta al fronte (L+R) in quasi tutti i punti. Controlla i cavi + e − di questa cassa.`);
+  else if(q.k!==2&&q.far)frontWarn.push(`${A.LBL[q.k]}: rispetto al fronte arriva ${Math.abs(q.delta).toFixed(1).replace('.',',')} ms ${q.delta>0?'prima':'dopo'} del previsto: controlla distanza o ritardi interni (DSP).`)}
  // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
- out.warn=[];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
+ out.warn=[...frontWarn];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
   for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(x)} dB più alta delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla le impostazioni del processore o dell'amplificatore.`)}}
@@ -995,7 +995,7 @@ async function wImp(){const D=A.D,cam=A.camMode&&A.camMode(),devs=((A.E&&A.E.dev
    :devs.length?`<div class="wzcards">${devs.slice(0,8).map(card).join('')}</div>`:`<p class="wzline">Cerco le schede audio… Se non compaiono, premi <button class="sm" data-a="dev-ref">Aggiorna</button></p>`}
   ${!cam&&A.PLAT==='win32'&&(A.E&&A.E.devs||[]).length&&!hasCable?'<p class="wzline bad">Manca VB-CABLE, la scheda virtuale: senza, l\'audio dei programmi non passa da RoomCurve. <button class="sm" data-a="vbcable">Installa VB-CABLE</button></p>':''}
   <div class="wzcfg"><div><h2>Impianto</h2><div class="wzseg">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}"${l==='7.1'?' title="7.1 senza canali in altezza: Atmos non è supportato"':''}>${l}</button>`).join('')}</div><p class="note lay71" title="Atmos e canali in altezza (es. 7.1.4) non sono supportati">Fino a 7.1 + 6 sub (SW1–SW6). Atmos e canali in altezza non sono supportati.</p></div>
-  ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}
+  ${hasSub?`<div><h2>Subwoofer</h2><div class="wzseg">${[1,2,3,4,5,6].map(n=>`<button data-c="subn" data-v="${n}" class="${sn===n?'act':''}">${n}</button>`).join('')}</div></div>`:''}</div>${hasSub&&sn>1?'<p class="wzline">Con più sub, le loro uscite si scelgono in Avanzate.</p>':''}
   ${roomFields()}</div>`}
 // dati della stanza per la curva calcolata: tutti facoltativi, vuoto = «Non so»
 function roomFields(){const d=C().room||{},num=(k,l,v)=>`<label class="dim">${l} <input type="number" min="0.3" max="60" step="0.1" value="${v||''}" data-v="${k}" placeholder="m" inputmode="decimal"></label>`;
