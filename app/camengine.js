@@ -69,7 +69,7 @@
     }
     return k => names[k] ? firCache[names[k]] : null;
   }
-  // filtri MIMO dei bassi sulle casse di supporto e sui sub in più
+  // filtri dei bassi coordinati dei bassi sulle casse di supporto e sui sub in più
   async function supFirPaths(c) {
     const need = [], names = {};
     (c.Sup || []).forEach(x => { if (!x || !x.Fir) return; const n = 'mimo-' + x.Ch + '-' + hash(x.Fir) + '.wav'; names[x.Ch] = n; if (!firCache[n]) need.push({ x, n }); });

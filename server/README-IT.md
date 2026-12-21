@@ -26,8 +26,9 @@ Il microfono per misurare resta collegato al mini PC.
 Comandi esatti nella guida inglese, uguali per tutti.
 
 ## Docker Compose
-`docker-compose.yml` è una base per utenti esperti: rete host e accesso
-a `/dev/snd`. Docker su Raspberry Pi e schede USB multicanale va provato
+`docker-compose.yml` e `Dockerfile` (CamillaDSP 4 incluso) sono una base
+per utenti esperti: rete host e accesso a `/dev/snd`:
+`docker compose -f server/docker-compose.yml up --build`. Docker su Raspberry Pi e schede USB multicanale va provato
 sul campo; systemd è la strada consigliata per la prima prova.
 
 ## Limiti onesti

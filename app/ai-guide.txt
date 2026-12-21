@@ -370,15 +370,15 @@ c'è nei passi:
    Gestione dei bassi: bassi dei diffusori al subwoofer, incrocio generale e per gruppo, livello
    LFE (+10 = standard dei film), bassi reindirizzati, ritocco del sub all'incrocio (ritardo in più,
    fase invertita).
-   Bassi attivi: il segnale del sub esce anche da altre casse (solo le frontali L e R, oppure tutte),
+   Bassi coordinati: il segnale del sub esce anche da altre casse (solo le frontali L e R, oppure tutte),
    con livello, ritardo e polarità calcolati sulle misure di tutti i punti. I bassi diventano più uguali
    tra i posti e il rimbombo dura meno. Servono almeno 3 punti, meglio se distanti: con meno
    punti le casse d'appoggio restano spente. In Semplice si vede una riga (quanto i bassi
-   diventano più uguali tra i posti); rimbombo (EDT), filtri MIMO, livelli, ritardi e polarità di ogni
+   diventano più uguali tra i posti); rimbombo (EDT), filtri dei bassi coordinati, livelli, ritardi e polarità di ogni
    cassa sono in Esperto, in «Dettagli tecnici». Le casse d'appoggio non vengono mai alzate,
    hanno un passa-alto di protezione e possono anticipare il sub al massimo di 5 ms. Si trova
-   anche nel passo Curva, gruppo Subwoofer. Con più sub o con i bassi attivi ci sono anche i
-   Filtri MIMO dei bassi (un FIR per ogni cassa di supporto) e i bassi per canale.
+   anche nel passo Curva, gruppo Subwoofer. Con più sub o con i bassi coordinati ci sono anche i
+   Filtri dei bassi coordinati (un FIR per ogni cassa di supporto) e i bassi per canale.
    Più subwoofer: quanti sub ci sono e su quali uscite sono collegati.
    Correzione: tipo (FIR a fase mista, minima, lineare o EQ parametrica), intensità, aumento e
    taglio massimi, fino a che frequenza correggere la fase e ritardo aggiunto.
@@ -427,8 +427,8 @@ dB/ottava. Ripristina la calibrazione torna ai valori calcolati. In alto si vede
 della calibrazione è attiva (per esempio FIR a fase mista): per cambiare tipo torna al passo FIR
 della calibrazione.
 Limitatore sull'uscita: spento di serie, anche nelle calibrazioni nuove e negli slot già salvati. Se
-interviene spesso schiaccia la musica e toglie dinamica. Dalla saturazione protegge già il
-margine automatico, che abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti
+interviene spesso schiaccia la musica e toglie dinamica. Il margine automatico, spento di serie,
+abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti
 distorsione sui picchi.
 
 
@@ -880,15 +880,15 @@ time with a click on the title, so the page fits one screen. Besides what is in 
    Bass management: speakers' bass to the subwoofer, general and per-group crossover, LFE
    level (+10 = film standard), redirected bass, sub touch-up at the crossover (extra delay,
    inverted phase).
-   Active bass: the sub signal also comes out of other speakers (only front L and R, or all), with
+   Coordinated bass: the sub signal also comes out of other speakers (only front L and R, or all), with
    level, delay and polarity calculated on the measurements of all the points. The bass
    becomes more even between seats and the boom lasts less. You need at least 3 points,
    better far apart: with fewer points the supporting speakers stay off. In Simple you see one
-   line (how much more even the bass becomes between seats); boom (EDT), MIMO filters,
+   line (how much more even the bass becomes between seats); boom (EDT), Coordinated bass filters,
    level, delay and polarity of each speaker are in Expert, under “Technical details”. Supporting
    speakers are never boosted, have a protective high-pass and can lead the sub by at most 5
-   ms. It is also in the Curve step, Subwoofer group. With several subs or with active bass there
-   are also the bass MIMO filters (one FIR per supporting speaker) and per-channel bass.
+   ms. It is also in the Curve step, Subwoofer group. With several subs or with coordinated bass there
+   are also the bass Coordinated bass filters (one FIR per supporting speaker) and per-channel bass.
    Several subwoofers: how many subs there are and which outputs they are connected to.
    Correction: type (mixed, minimum or linear phase FIR, or parametric EQ), intensity,
    maximum boost and cut, up to which frequency the phase is corrected and added delay.
@@ -903,7 +903,7 @@ The everyday page: active slot, Before/After, volume and mute. Below: the audio 
    Listening profile: Movies (the sound of the calibration), Music (its own bass and treble),
    Night (quieter explosions, louder dialogue). Automatic: Movies for multichannel audio, Music
    for stereo. Each profile has adjustable bass, treble and dialogue.
-   Stereo content: keep it in stereo or upmix it to 5.1.
+   Stereo content: keep it in stereo or use All Channels (stereo on every speaker at the same level; not true 5.1).
    Fuller sound at low volume: raises bass and treble a little when you turn the volume down.
    Added delay: RoomCurve shows it in parts, for example “115 ms in total = 94 ms audio path
    (virtual card, engine and output) + 21 ms mixed-phase FIR filter”. The FIR is only one part:
@@ -931,8 +931,8 @@ with Linkwitz-Riley 24 dB/octave filters. Restore the calibration goes back to t
 values. At the top you see which calibration correction is active (for example mixed-phase FIR):
 to change type go back to the FIR step of the calibration.
 Output limiter: off by default, also in new calibrations and in slots already saved. If it acts often
-it squashes the music and takes away dynamics. The automatic headroom already protects
-from clipping, lowering the volume by as much as EQ and levels raise it. Turn it on only if you
+it squashes the music and takes away dynamics. Automatic headroom, off by default,
+lowers the volume by as much as EQ and levels raise it. Turn it on only if you
 hear distortion on peaks.
 
 

@@ -30,8 +30,9 @@ browser control on automatically. Stable port and secret code are saved in
 do not forward router ports.
 
 ## Docker Compose
-`docker-compose.yml` is an expert starting point with host networking and
-`/dev/snd` access. Multichannel USB audio in Docker must be field-tested;
+`docker-compose.yml` plus `Dockerfile` (CamillaDSP 4 included) are an
+expert starting point with host networking and `/dev/snd` access:
+`docker compose -f server/docker-compose.yml up --build`. Multichannel USB audio in Docker must be field-tested;
 systemd is recommended for the first trial.
 
 ## Honest limits

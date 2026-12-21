@@ -116,7 +116,7 @@
         pipeline.push({ type: 'Mixer', name: 'rc_art_somma' });
         chN = NA;
       }
-      // 4b) bassi attivi e sub in più: l'uscita del sub (già corretta) esce anche da altre casse o da altri sub,
+      // 4b) bassi coordinati e sub in più: l'uscita del sub (già corretta) esce anche da altre casse o da altri sub,
       //     con livello, ritardo e polarità propri (i sub in più sono i canali interni 8..12)
       const sup = (cfg.Sup || []).filter(x => (x.Ch < used || x.Ch >= 8) && x.Ch !== 3 && x.Gain);
       if (sup.length) {

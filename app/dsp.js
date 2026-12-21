@@ -15,7 +15,7 @@
       id: Math.random().toString(36).slice(2, 9), name: name || 'Predefinito',
       ch: Array.from({ length: CH }, defChannel),
       bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120, lfeTrim: 10 },
-      limiter: { on: false, ceil: -1, auto: true }, // limitatore spento di serie (3.11: schiacciava la dinamica); auto: margine automatico contro la saturazione (vedi headroomDb)
+      limiter: { on: false, ceil: -1, auto: false }, // limitatore e margine automatico spenti di serie per i nuovi profili; le scelte già salvate restano
       night: false, dialog: 0, upmix: 'off', listen: null
     };
   }
@@ -23,8 +23,10 @@
     const d = defPreset(p && p.name);
     const o = { ...d, ...(p || {}) };
     o.bm = { ...d.bm, ...((p && p.bm) || {}) };
-    o.limiter = { ...d.limiter, ...((p && p.limiter) || {}) };
+    o.limiter = { ...d.limiter, ...((p && p.limiter) || {}) }; if (p && p.limiter && p.limiter.auto === undefined) o.limiter.auto = true; // vecchio profilo salvato: il margine era acceso di serie, non cambiarlo
     o.listen = p && p.listen ? JSON.parse(JSON.stringify(p.listen)) : null;
+    o.bassCoord = p && p.bassCoord ? JSON.parse(JSON.stringify(p.bassCoord)) : null;
+    o.calChoice = p && p.calChoice ? JSON.parse(JSON.stringify(p.calChoice)) : null;
     o.ch = Array.from({ length: CH }, (_, k) => ({ ...defChannel(), ...(((p && p.ch) || [])[k] || {}) }));
     o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1, ...(f.tone ? { tone: true } : {}) })) : [];
       c.geq = c.geq && Array.isArray(c.geq.b) ? { q: +c.geq.q || 3, b: c.geq.b.filter(x => Array.isArray(x) && x.length === 2).map(([f, g]) => [+f, +g]) } : null; });
@@ -157,7 +159,7 @@
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
   function subsOf(p) { const s = p && p.subs; if (!s || !(s.n > 1)) return []; return (s.list || []).slice(0, s.n - 1).map((x, j) => ({ ch: 8 + j, out: +x.out, gainDb: +x.gainDb || 0, delayMs: +x.delayMs || 0, inv: !!x.inv })).filter(x => x.out >= 0); }
-  // filtri MIMO dei bassi: salvati con i FIR del preset all'indice 16 + canale (casse di supporto 0..7, sub in più 8..12)
+  // filtri dei bassi coordinati dei bassi: salvati con i FIR del preset all'indice 16 + canale (casse di supporto 0..7, sub in più 8..12)
   const supFir = (o, k, p) => (p && p.bassMimo && o.firB64 && o.firB64[16 + k]) || null;
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
@@ -251,7 +253,7 @@
   }
   function headroomDb(p, o) {
     p = normPreset(p); o = o || {};
-    if (p.limiter && p.limiter.auto === false) return 0;
+    if (!p.limiter || p.limiter.auto !== true) return 0;
     const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
     let top = 0;
     for (const k of CL) {
@@ -300,7 +302,7 @@
      - FIR a fase minima (parte subito, come quelli della calibrazione «FIR»): si rifà a fase minima dalla stessa risposta in
        ampiezza alla nuova frequenza, così resta senza ritardo e senza pre-ringing (con un semplice ricampionamento il suo inizio
        verrebbe tagliato e perderebbe fino a 2,5 dB).
-     - FIR che partono più tardi (fase mista, bassi MIMO): ricampionamento a sinc, che conserva anche la fase e il ritardo. */
+     - FIR che partono più tardi (fase mista, bassi coordinati): ricampionamento a sinc, che conserva anche la fase e il ritardo. */
   const firRsCache = new WeakMap();
   function resampleFir(h, fs1, fs2) {
     if (!h || !fs1 || !fs2 || fs1 === fs2) return h;

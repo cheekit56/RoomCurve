@@ -156,7 +156,7 @@ check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa',
   ok(srcOf(6).length === 1 && srcOf(6)[0].gain === 1 && srcOf(7).length === 1 && srcOf(7)[0].gain === 1,
      'CamillaDSP riempimento: posteriori a 0 dB dai surround');
   // margine automatico: picco del centrale All Channels coperto
-  const prH = DSP.defPreset(); prH.upmix = 'auto';
+  const prH = DSP.defPreset(); prH.upmix = 'auto'; prH.limiter.auto = true;
   ok(DSP.headroomDb(prH, { layout: '5.1', fs: fsr }) === 2, 'margine: picco centrale All Channels +1,5 dB coperto (2 dB a passi di 0,5)');
   const prH2 = DSP.defPreset(); prH2.upmix = 'off';
   ok(DSP.headroomDb(prH2, { layout: '5.1', fs: fsr }) === 0, 'margine: All Channels spento, nessun abbassamento'); }
@@ -368,13 +368,13 @@ console.log('3.6.7: alti (sopra 8 kHz), finestra FDW, aumenti larghi, margine an
   ok(rip(fd) < rip(long) / 3, `FDW: in alto il pettine della riflessione si riduce (da ${rip(long).toFixed(1)} a ${rip(fd).toFixed(1)} dB)`);
   ok(Math.abs(CAL.fdwTime(100) - 300) < 1e-9 && Math.abs(CAL.fdwTime(10000) - 2) < 1e-9 && Math.abs(CAL.fdwTime(3000) - 8 / 3) < 0.01, 'FDW: 300 ms sotto 200 Hz, 8 cicli da 3 kHz, minimo 2 ms');
   // margine anti-saturazione
-  const pr = DSP.defPreset(); pr.ch[0].gain = 2; pr.ch[0].peq = [{ type: 'peaking', f: 60, g: 3, q: 2 }];
+  const pr = DSP.defPreset(); pr.limiter.auto = true; pr.ch[0].gain = 2; pr.ch[0].peq = [{ type: 'peaking', f: 60, g: 3, q: 2 }];
   near(DSP.headroomDb(pr, { layout: '5.1', fs }), 5, 0.01, 'margine: +2 dB di livello e +3 dB di EQ = volume giù di 5 dB');
   pr.limiter.auto = false; ok(DSP.headroomDb(pr, { layout: '5.1', fs }) === 0, 'margine: spento = nessun abbassamento');
   const pr2 = DSP.defPreset(); pr2.ch[1].gain = -3; ok(DSP.headroomDb(pr2, { layout: '5.1', fs }) === 0, 'margine: solo tagli = nessun abbassamento');
   const pr3 = DSP.defPreset(); pr3.ch[3].gain = 10; ok(DSP.headroomDb(pr3, { layout: '5.1', fs }) === 0, 'margine: il sub a +10 dB non abbassa le altre casse');
-  const pr4 = DSP.defPreset(); pr4.ch[0].gain = 12; ok(DSP.headroomDb(pr4, { layout: '5.1', fs }) === 6, 'margine: mai più di 6 dB');
-  const h = new Float32Array(256); h[0] = 1.5; near(DSP.headroomDb(DSP.defPreset(), { layout: '2.0', fs, fir: [h] }), 4, 0.01, 'margine: conta anche il FIR (×1,5 = +3,5 dB, arrotondato in su a 4)');
+  const pr4 = DSP.defPreset(); pr4.limiter.auto = true; pr4.ch[0].gain = 12; ok(DSP.headroomDb(pr4, { layout: '5.1', fs }) === 6, 'margine: mai più di 6 dB');
+  const h = new Float32Array(256); h[0] = 1.5; near(DSP.headroomDb(Object.assign(DSP.defPreset(),{limiter:{on:false,ceil:-1,auto:true}}), { layout: '2.0', fs, fir: [h] }), 4, 0.01, 'margine: conta anche il FIR (×1,5 = +3,5 dB, arrotondato in su a 4)');
 }
 
 console.log('3.7.0 bassi per canale (come Dirac ART)');
@@ -502,7 +502,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   console.log('Preset .roomcurve tra PC');
   const PR = require('../app/preset.js');
   const A = { profile: 'film', loud: true, eng: { kind: 'wasapi', out: 'scheda-A', outName: 'Scheda A' }, cam: { path: 'x', rate: 48000 },
-    dsp: { layout: '5.1', cur: 'p2', presets: [{ id: 'p1', name: 'Uno', ch: [1], bassMimo: true, bassSup: [{ ch: 0 }], upmix: 'auto', listen: { profile: 'music', vol: -12, balance: 2, tone: { music: { b: 4, t: 0, d: 0 } } } }, { id: 'p2', name: 'Due', ch: [2], bassMimo: false, bassSup: [], upmix: 'off', listen: { profile: 'film', vol: -20, balance: -1, tone: { film: { b: 0, t: 0, d: 0 } } } }] },
+    dsp: { layout: '5.1', cur: 'p2', presets: [{ id: 'p1', name: 'Uno', ch: [1], bassMimo: true, bassSup: [{ ch: 0 }], bassCoord: { on: true, set: 'front', hp: 40, mimo: true, mode: 'sum' }, calChoice: { target: 'music', mode: 'mix', art: { on: true } }, upmix: 'auto', listen: { profile: 'music', vol: -12, balance: 2, tone: { music: { b: 4, t: 0, d: 0 } } } }, { id: 'p2', name: 'Due', ch: [2], bassMimo: false, bassSup: [], bassCoord: { on: false, set: 'front', hp: 40, mimo: true, mode: 'sum' }, calChoice: { target: 'flat', mode: 'peq', art: { on: false } }, upmix: 'off', listen: { profile: 'film', vol: -20, balance: -1, tone: { film: { b: 0, t: 0, d: 0 } } } }] },
     calib: { art: { on: true, mimo: true, set: 'front', hp: 40 }, target: 'xs', custom: [{ f: 20, db: 3 }], maxBoost: 2, limit: 500, slots: [{ id: 'p1' }, { id: 'p2' }], mics: [{ deviceId: 'mic-A' }], mic: 'cal-A.txt', step: 'fil', seen: { imp: true } } };
   const B = { profile: 'musica', loud: false, eng: { kind: 'asio', out: 'scheda-B', outName: 'Scheda B' }, cam: { path: 'y', rate: 96000 },
     dsp: { layout: '2.0', cur: 'q', presets: [{ id: 'p1', name: 'Vecchio', ch: [9] }, { id: 'q', name: 'Mio', ch: [3] }] },
@@ -515,7 +515,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(r.D.eng.out === 'scheda-B' && r.D.cam.rate === 96000 && r.D.calib.mics[0].deviceId === 'mic-B' && r.D.calib.mic === 'cal-B.txt' && r.D.calib.step === 'imp', 'importando restano scheda audio, motore, microfono e passo di chi importa');
   ok(r.D.dsp.presets.length === 3 && r.D.dsp.presets.find(p => p.id === 'p1').name === 'Uno' && r.D.dsp.presets.some(p => p.id === 'q'), 'preset: stesso id sostituito, i propri mantenuti');
   ok(r.D.calib.target === 'xs' && r.D.calib.limit === 500 && r.D.calib.slots.length === 2 && r.D.dsp.layout === '5.1' && r.D.dsp.cur === 'p2' && r.D.profile === 'film', 'curva obiettivo, impostazioni, slot e profilo arrivano uguali');
-  ok(r.D.calib.art.on && r.D.calib.art.mimo && r.D.dsp.presets.find(p=>p.id==='p1').bassMimo && !r.D.dsp.presets.find(p=>p.id==='p2').bassMimo && r.D.dsp.presets.find(p=>p.id==='p1').listen.vol===-12 && r.D.dsp.presets.find(p=>p.id==='p2').listen.vol===-20, 'slot indipendenti: MIMO, All Channels e ascolto restano separati anche in export/import');
+  ok(r.D.dsp.presets.find(p=>p.id==='p1').bassCoord.on && !r.D.dsp.presets.find(p=>p.id==='p2').bassCoord.on && r.D.dsp.presets.find(p=>p.id==='p1').calChoice.target==='music' && r.D.dsp.presets.find(p=>p.id==='p2').calChoice.target==='flat' && r.D.dsp.presets.find(p=>p.id==='p1').bassMimo && !r.D.dsp.presets.find(p=>p.id==='p2').bassMimo && r.D.dsp.presets.find(p=>p.id==='p1').listen.vol===-12 && r.D.dsp.presets.find(p=>p.id==='p2').listen.vol===-20, 'slot indipendenti: MIMO, All Channels e ascolto restano separati anche in export/import');
   ok(r.M === undefined && PR.apply(B, P, { withMeasures: true }).M.punti.length === 3, 'le misure si importano solo se richiesto');
   ok(B.dsp.presets.length === 2 && B.eng.out === 'scheda-B', 'la configurazione originale non viene toccata finché non si conferma');
   let bad = 0; for (const t of ['{', '{"type":"roomcurve-project"}', '{"type":"roomcurve-preset"}']) try { PR.parse(t); } catch (e) { bad++; }
@@ -921,10 +921,10 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   console.log('3.11: limitatore spento, FIR corti, uscite virtuali, guida Audyssey e Raspberry');
   const D4 = require('../app/dsp.js'), C4 = require('../app/calmath.js'), G = C4.GRID, fs = 48000, rd = f => require('fs').readFileSync(require('path').join(__dirname, '../app/' + f), 'utf8');
   const p0 = D4.defaultPreset ? D4.defaultPreset() : null;
-  ok(/limiter: \{ on: false/.test(rd('dsp.js')), 'limitatore spento di serie nei preset nuovi');
+  ok(/limiter: \{ on: false, ceil: -1, auto: false/.test(rd('dsp.js')), 'limitatore e margine automatico spenti di serie nei preset nuovi');
   ok(D4.engineConfig({ ...preset, limiter: { ceil: -1 } }, { layout: '5.1', fs }).LimOn === false && D4.engineConfig({ ...preset, limiter: { on: true, ceil: -1 } }, { layout: '5.1', fs }).LimOn === true, 'il motore accende il limitatore solo se scelto apposta');
   ok(/LimOn \{ get; set; \} = false|LimOn = false|bool LimOn;/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Dsp.cs'), 'utf8')), 'motore: limitatore spento se manca il campo');
-  ok(/limOff311/.test(rd('app.js')) && /p\.limiter=\{\.\.\.p\.limiter,on:false\}/.test(rd('calui.js')), 'aggiornamento: limitatore spento anche negli slot esistenti e nelle calibrazioni nuove');
+  ok(/limOff311/.test(rd('app.js')) && /p\.limiter=\{\.\.\.p\.limiter,on:false,auto:false\}/.test(rd('calui.js')), 'aggiornamento: limitatore spento negli slot esistenti; limitatore e margine spenti nelle calibrazioni nuove');
   const corr = G.map(f => f > 180 && f < 400 ? -6 * Math.exp(-Math.pow(Math.log2(f / 270) * 3, 2)) : 0);
   const h = C4.shortFir(corr, fs, 1023);
   const H = f => { let a = 0, b = 0; const w = 2 * Math.PI * f / fs; for (let n = 0; n < h.length; n++) { a += h[n] * Math.cos(w * n); b -= h[n] * Math.sin(w * n); } return 20 * Math.log10(Math.hypot(a, b)); };

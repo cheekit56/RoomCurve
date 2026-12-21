@@ -33,17 +33,17 @@ function drawGraph(cv,series,o={}){
 window.__graph=drawGraph;
 
 /* ---------- vista ---------- */
-// sub in più e bassi attivi del preset: li calcola la calibrazione, qui si vedono e si possono ritoccare
+// sub in più e bassi coordinati del preset: li calcola la calibrazione, qui si vedono e si possono ritoccare
 const SUBN=['Sub 2','Sub 3','Sub 4','Sub 5','Sub 6'];
 function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.bassSup||[];if(!subs.length&&!sup.length)return'';
  const row=(lab,o,kind,i)=>`<tr><td><b>${lab}</b>${o.out!=null?` <small>uscita ${o.out+1}</small>`:''}${o.hp?` <small>passa-alto ${o.hp} Hz</small>`:''}</td>
   <td><input type="number" step="0.5" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
   <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
   <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
- return`<div class="panel"><h3>Sub in più e bassi attivi</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
+ return`<div class="panel"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
   ${subs.map((o,i)=>row(SUBN[i],o,'sub',i)).join('')}${sup.map((o,i)=>row(A.LBL[o.ch]+' (supporto)',o,'sup',i)).join('')}</tbody></table>
   <div class="f3"><div><label class="lbl" for="subOwn">Ritardo proprio del sub 1 (ms)</label><input id="subOwn" type="number" step="0.1" min="0" max="50" value="${+p.subOwn||0}"></div></div>
-  <p class="note">Valori calcolati dalla calibrazione (Calibra › Curve e filtri). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi attivi</button></div>':''}</div>`}
+  <p class="note">Valori calcolati dalla calibrazione (Calibra › Curve e filtri). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
@@ -90,11 +90,11 @@ ${subsPanel(p)}
  <div class="panel"><h3>Ascolto in casa</h3>
  <p class="note" style="margin-top:0">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
- <div><label class="lbl" for="hmU">Stereo su ${A.D.dsp.layout}</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
+ <div><label class="lbl" for="hmU">All Channels</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
  <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore sull'uscita (spento di serie)</label>
- <p class="note full">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Dalla saturazione protegge già il margine automatico qui sotto (abbassa il volume quanto alzano EQ e livelli). Accendilo solo se senti distorsione sui picchi.</p>
- <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.limiter.auto!==false?' checked':''}>Margine automatico contro la saturazione</label>
+ <p class="note full">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p>
+ <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
  <p class="note" id="hrNote">${hrText(p)}</p></div></div>`;
  renderPeq();requestAnimationFrame(graph);
 }
@@ -120,7 +120,7 @@ function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(d
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
- else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.artch=k.artch||null;if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
+ else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
  else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);delPreset='';A.setPreset(D.dsp.presets[0].id);commit()}
@@ -131,7 +131,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
    if(!P.filters.length){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)');return}
    peqImportBox(P,r.name||'',(k,usePre)=>{p.ch[k].peq=P.filters.slice(0,20);if(usePre&&P.preamp!=null)p.ch[k].gain=Math.max(-30,Math.min(12,P.preamp));commit();
     A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)});return}
-  try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;q.bassMimo=false;q.bassSup=[];q.artch=null;D.dsp.presets.push(q);A.setPreset(q.id);commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
+  try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;q.bassMimo=false;q.bassSup=[];q.artch=null;q.calChoice=null;q.bassCoord={on:false,set:'front',hp:40,mimo:true,mode:'sum',stereo:false,sides:{}};D.dsp.presets.push(q);A.setPreset(q.id);commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
  else if(a==='fir-off'){p.useFir=false;commit()}
  else if(a==='sel'){sel=+t.dataset.k}
  else if(a==='noise'){const k=+t.dataset.k;document.querySelector(`[data-a="tch"][data-i="${k}"]`)?.click();return}
@@ -139,7 +139,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  else if(a==='f-del'){p.ch[sel].peq.splice(+t.dataset.i,1);commit()}
  else if(a==='f-clear'){p.ch[sel].peq=[];commit()}
  else if(a==='geq-del'){p.ch[sel].geq=null;commit()}
- else if(a==='sup-off'){p.bassSup=[];commit()}
+ else if(a==='sup-off'){p.bassSup=[];p.bassMimo=false;if(p.bassCoord)p.bassCoord.on=false;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);commit()}
  else if(a==='f-copy'){const src=JSON.stringify(p.ch[sel].peq);p.ch.forEach((c,k)=>{if(k!==3&&k!==sel)c.peq=JSON.parse(src)});commit();A.toast('EQ copiata su tutti i canali principali')}
  else if(a==='f-rew'){const r=await A.X.openText(['txt']);if(!r)return;const P=DSP.parsePEQ(r.text);
   if(!P.filters.length){A.toast(P.skipped.length?'Nessun filtro supportato nel file: tipi non supportati '+[...new Set(P.skipped.map(x=>x.type))].join(', '):'Nessun filtro trovato nel file');return}

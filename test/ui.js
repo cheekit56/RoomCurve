@@ -401,14 +401,22 @@ function serve(meas) {
       location.hash = '#rta'; await w(800);
       const det = document.querySelector('#rtaView details.zdet'); if (det) det.open = true; await w(100);
       const panel = /Pareggia il livello degli slot/.test(document.getElementById('rtaView')?.innerText || '');
-      D.profSlotOn=false;a.bassMimo=true;a.upmix='auto';b.bassMimo=false;b.upmix='off';A.setPreset(a.id);D.profile='music';D.vol=-12;D.balance=2;D.tone.music={b:4,t:0,d:0};A.save();A.setPreset(b.id);D.profile='film';D.vol=-20;D.balance=-1;A.save();for(let i=0;i<3;i++){A.setPreset(a.id);A.setPreset(b.id)}A.setPreset(a.id);const backA={vol:D.vol,balance:D.balance,profile:D.profile,tone:D.tone.music.b,mimo:a.bassMimo,upmix:a.upmix};A.setPreset(b.id);const backB={vol:D.vol,balance:D.balance,profile:D.profile,mimo:b.bassMimo,upmix:b.upmix};
-      return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id, backA, backB };
+      D.profSlotOn=false;a.calib={mode:'mix',target:'music'};b.calib={mode:'peq',target:'flat'};a.useFir=true;b.useFir=false;a.ch[0].gain=-2;a.ch[0].delay=3;a.ch[0].peq=[{on:true,type:'peaking',f:100,g:-3,q:1}];b.ch[0].gain=1;b.ch[0].delay=7;b.ch[0].peq=[];
+      a.bassMimo=true;a.bassSup=[{ch:0,gainDb:-6,delayMs:2,inv:false}];a.bassCoord={on:true,set:'front',hp:40,mimo:true,mode:'sum',stereo:false,sides:{}};a.calChoice={target:'music',mode:'mix',art:a.bassCoord};
+      b.bassMimo=false;b.bassSup=[];b.bassCoord={on:false,set:'front',hp:40,mimo:true,mode:'sum',stereo:false,sides:{}};b.calChoice={target:'flat',mode:'peq',art:b.bassCoord};
+      a.upmix='auto';b.upmix='off';D.calib.target='flat';D.calib.mode='peq';delete D.calib.groups;D.calib.art={...b.bassCoord};A.setPreset(a.id);D.profile='music';D.vol=-12;D.balance=2;D.mute=true;D.loud=true;D.tone={film:{b:1,t:0,d:0},music:{b:4,t:2,d:0},night:{b:0,t:0,d:5}};D.calib.art.on=true;A.syncCalChoice();A.save();
+      A.setPreset(b.id);const firstB={art:D.calib.art.on,target:D.calib.target,mode:D.calib.mode};D.profile='film';D.vol=-20;D.balance=-1;D.mute=false;D.loud=false;D.tone={film:{b:-2,t:1,d:3},music:{b:0,t:0,d:0},night:{b:0,t:0,d:3}};A.save();
+      const seq=[];for(let i=0;i<3;i++){A.setPreset(a.id);seq.push(D.calib.art.on);A.setPreset(b.id);seq.push(D.calib.art.on)}A.setPreset(a.id);
+      const backA={vol:D.vol,balance:D.balance,profile:D.profile,tone:D.tone.music.b,mute:D.mute,loud:D.loud,art:D.calib.art.on,target:D.calib.target,mode:D.calib.mode,mimo:a.bassMimo,upmix:a.upmix,gain:a.ch[0].gain,delay:a.ch[0].delay,peq:a.ch[0].peq.length,fir:a.useFir};
+      A.setPreset(b.id);const backB={vol:D.vol,balance:D.balance,profile:D.profile,tone:D.tone.film.b,mute:D.mute,loud:D.loud,art:D.calib.art.on,target:D.calib.target,mode:D.calib.mode,mimo:b.bassMimo,upmix:b.upmix,gain:b.ch[0].gain,delay:b.ch[0].delay,peq:b.ch[0].peq.length,fir:b.useFir};
+      return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id, firstB, seq, backA, backB };
     });
     ok(r.hasBox, 'casella «Ogni profilo ricorda il suo slot» presente con 2 slot');
     ok(r.afterFilm === r.ida && r.afterMusic === r.idb, 'cambiando profilo si passa allo slot legato (' + r.afterFilm + ', ' + r.afterMusic + ')');
     ok(r.trimA === -2 && r.trimB === 1.5 && r.trimOff === 0, 'ritocco di livello dello slot applicato solo con «Dopo» (' + [r.trimA, r.trimB, r.trimOff] + ')');
     ok(r.panel, 'pagina RTA: riquadro «Pareggia il livello degli slot»');
-    ok(r.backA.vol===-12&&r.backA.balance===2&&r.backA.profile==='music'&&r.backA.tone===4&&r.backA.mimo&&r.backA.upmix==='auto'&&r.backB.vol===-20&&r.backB.balance===-1&&r.backB.profile==='film'&&!r.backB.mimo&&r.backB.upmix==='off', 'slot indipendenti: MIMO, All Channels, profilo, toni, volume e bilanciamento non si mescolano');
+    ok(!r.firstB.art&&r.firstB.target==='flat'&&r.firstB.mode==='peq'&&JSON.stringify(r.seq)==='[true,false,true,false,true,false]', '2 profili pronti: Bassi coordinati acceso nel primo, spento nel secondo, avanti/indietro 3 volte ' + JSON.stringify({firstB:r.firstB,seq:r.seq}));
+    ok(r.backA.vol===-12&&r.backA.balance===2&&r.backA.profile==='music'&&r.backA.tone===4&&r.backA.mute&&r.backA.loud&&r.backA.art&&r.backA.target==='music'&&r.backA.mode==='mix'&&r.backA.mimo&&r.backA.upmix==='auto'&&r.backA.gain===-2&&r.backA.delay===3&&r.backA.peq===1&&r.backA.fir&&r.backB.vol===-20&&r.backB.balance===-1&&r.backB.profile==='film'&&r.backB.tone===-2&&!r.backB.mute&&!r.backB.loud&&!r.backB.art&&r.backB.target==='flat'&&r.backB.mode==='peq'&&!r.backB.mimo&&r.backB.upmix==='off'&&r.backB.gain===1&&r.backB.delay===7&&r.backB.peq===0&&!r.backB.fir, 'ogni profilo resta suo: Bassi coordinati, All Channels, Film/Musica/Notte, toni, volume, bilanciamento, muto, loudness, curva, FIR/PEQ, livelli e ritardi ' + JSON.stringify({backA:r.backA,backB:r.backB}));
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

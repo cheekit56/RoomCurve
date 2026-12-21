@@ -645,7 +645,7 @@
     return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd, alt: bestRaw !== best ? { delayMs: bestRaw.d, invert: bestRaw.inv, lossDb: Math.round((top - best.s) * 100) / 100 } : null };
   }
 
-  /* ---------- bassi attivi e più subwoofer ----------
+  /* ---------- bassi coordinati e più subwoofer ----------
      L'uscita del sub principale (già corretta) esce anche da altre sorgenti: sub in più e, se scelto, altre casse
      (con un passa-alto di protezione). Per ognuna si cercano livello, ritardo e polarità che rendono i bassi
      uguali tra i posti, senza buchi, e con un rimbombo più corto (decadimento misurato sulle risposte all'impulso).
@@ -816,7 +816,7 @@
     return out;
   }
 
-  /* ---------- bassi MIMO (punto 6): parte dalla soluzione "livello + ritardo + polarità" delle casse di supporto e la
+  /* ---------- bassi coordinati (punto 6): parte dalla soluzione "livello + ritardo + polarità" delle casse di supporto e la
      trasforma in un filtro FIR per ogni cassa di supporto, calcolato insieme su tutti i punti (minimi quadrati, frequenza
      per frequenza): l'obiettivo in ogni punto è la stessa risposta liscia, con lo stesso tempo di arrivo e senza la coda
      delle risonanze della stanza. Un termine di regolarizzazione tiene i filtri vicini alla soluzione di partenza e un limite
@@ -902,7 +902,7 @@
       for (let n = 0; n < N; n++) { let w = 1; if (n > N - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (N - fo)) / fo); h[n] = re[n] * w; }
       fir[sups[k].ch] = h; Hk.push(h);
     }
-    // 6) risposta complessa su tutta la griglia (per l'EQ del sub): partenza + effetto dei filtri MIMO dove cambiano
+    // 6) risposta complessa su tutta la griglia (per l'EQ del sub): partenza + effetto dei filtri dei bassi coordinati dove cambiano
     const hpH = sups.map(s => s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null);
     const comb = pos.map(p => { const c0 = withSupport(p.sub, sups.map(s => ({ ...s, h: p.it[s.ch] })), fs, own), re = c0.re.slice(), im = c0.im.slice();
       for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; if (f > fTop) break;
@@ -932,7 +932,7 @@
     return out;
   }
   // risposte all'impulso dei bassi in ogni punto (sottocampionate): sub (passa-basso, ritardo proprio) + casse di supporto
-  // (livello/ritardo oppure FIR). Servono per il rimbombo (EDT) e per l'obiettivo dei filtri MIMO.
+  // (livello/ritardo oppure FIR). Servono per il rimbombo (EDT) e per l'obiettivo dei filtri dei bassi coordinati.
   function bassIRs(pos, sups, own, fs, xo, firs) {
     if (!pos.every(p => p.sub.ir && sups.every(s => p.it[s.ch] && p.it[s.ch].ir))) return null;
     const DEC = 32, fsd = fs / DEC, Ld = Math.round(0.6 * fsd);

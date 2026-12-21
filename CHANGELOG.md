@@ -3,9 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.10 — 2026-12-21
+- **Bassi coordinati**: nuovo nome dei bassi coordinati; le altre casse aiutano il sub a togliere il rimbombo della stanza.
+- Ogni profilo resta suo: Bassi coordinati, All Channels, Film/Musica/Notte, toni, volume, bilanciamento, muto, loudness, curva, FIR/PEQ, livelli e ritardi non si attivano negli altri profili cambiando avanti/indietro.
+- Vecchi profili conservati e riconosciuti dai filtri salvati; backup/export per slot.
+- DSP › Ascolto in casa: «All Channels» al posto di «Stereo su 5.1»; limitatore e margine automatico spenti di serie nei nuovi profili, scelte salvate intatte.
+
 ## 3.16.9 — 2026-12-21
-- **Profili e slot indipendenti**: tutto diviso tra i profili. Ogni slot ricorda misure, bassi attivi/MIMO, curva, All Channels, profilo Film/Musica/Notte, toni, volume, bilanciamento, muto e loudness. Uno slot con bassi attivi e uno senza, nessuna contaminazione cambiando profilo.
-- Riaprendo uno slot si caricano solo le sue scelte/misure; risalvare non fa sparire il MIMO. Backup/export per slot; conferma prima di sovrascrivere uno slot diverso da quello riaperto.
+- **Profili e slot indipendenti**: tutto diviso tra i profili. Ogni slot ricorda misure, bassi coordinati, curva, All Channels, profilo Film/Musica/Notte, toni, volume, bilanciamento, muto e loudness. Uno slot con bassi coordinati e uno senza, nessuna contaminazione cambiando profilo.
+- Riaprendo uno slot si caricano solo le sue scelte/misure; risalvare non fa sparire i bassi coordinati. Backup/export per slot; conferma prima di sovrascrivere uno slot diverso da quello riaperto.
 - Profili vecchi conservati; solo scheda, microfono e impianto fisico restano comuni.
 
 ## 3.16.8 — 2026-12-21

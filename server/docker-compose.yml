@@ -2,6 +2,9 @@
 # Host networking is needed for home-network browser control and audio.
 services:
   roomcurve-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
     image: roomcurve-server:local
     container_name: roomcurve-server
     restart: unless-stopped
