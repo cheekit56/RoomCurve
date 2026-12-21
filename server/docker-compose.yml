@@ -1,0 +1,16 @@
+# RoomCurve Server - expert starting point, field-test required.
+# Host networking is needed for home-network browser control and audio.
+services:
+  roomcurve-server:
+    image: roomcurve-server:local
+    container_name: roomcurve-server
+    restart: unless-stopped
+    network_mode: host
+    devices:
+      - /dev/snd:/dev/snd
+    environment:
+      - ROOMCURVE_SERVER=1
+    volumes:
+      - roomcurve-data:/home/roomcurve/.config/RoomCurve
+volumes:
+  roomcurve-data:

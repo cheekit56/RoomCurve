@@ -3,6 +3,11 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.8 — 2026-12-21
+- **RoomCurve Server**: pacchetto separato (`server/`) per mini PC/Raspberry Pi Linux sempre acceso e senza schermo: avvio automatico systemd, controllo completo da browser sulla rete di casa con codice segreto, porta/codice stabili salvati sul server, Docker Compose come base per esperti. Grazie a George per l'idea.
+- Programma normale intatto: senza `ROOMCURVE_SERVER=1`, desktop Windows/Mac/Linux identico alla 3.16.7.
+- Da provare sul campo: schede USB 5.1/7.1 su mini PC/Raspberry Pi; prima prova a volume basso, solo rete di casa.
+
 ## 3.16.7 — 2026-12-21
 - Controllo completo da browser al posto del Telecomando dal telefono: spento di serie, QR/link con codice segreto, solo rete di casa, interfaccia completa sincronizzata; microfono sul PC. Grazie a George per l'idea.
 - All Channels sistemato meglio: frontali/surround/posteriori 0 dB, centrale voce +1,5 dB / stereo largo −1,5 dB, film 5.1 riempie posteriori 7.1, auto anche Mac/Linux CamillaDSP, LFE senza sub su tutte le casse, margine anti-saturazione −2 dB.

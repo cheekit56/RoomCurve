@@ -1,0 +1,41 @@
+# RoomCurve Server (headless)
+
+Separate package for an always-on Linux mini PC or Raspberry Pi.
+The normal RoomCurve desktop app for Windows, Mac and Linux is unchanged.
+
+RoomCurve runs on the mini PC with no monitor. From a phone or another PC
+on the same home network, open the browser and control all of RoomCurve.
+The measurement microphone stays connected to the mini PC.
+
+## Requirements
+- Updated Linux, home network, USB audio device.
+- RoomCurve for Linux and CamillaDSP 4 installed.
+- True 6 output channels for 5.1, true 8 for 7.1.
+- First test at low volume.
+
+## systemd (recommended first test)
+```bash
+mkdir -p ~/.config/systemd/user
+cp roomcurve-server.service ~/.config/systemd/user/
+# edit ExecStart if RoomCurve is not at /usr/bin/roomcurve
+systemctl --user daemon-reload
+systemctl --user enable --now roomcurve-server.service
+loginctl enable-linger "$USER"
+journalctl --user -u roomcurve-server.service -f
+```
+No monitor is needed, not even the first time: `ROOMCURVE_SERVER=1` turns
+browser control on automatically. Stable port and secret code are saved in
+`~/.config/RoomCurve/server.json`; open
+`http://MINI-PC-ADDRESS:8780/?k=CODE` from your phone. Home network only;
+do not forward router ports.
+
+## Docker Compose
+`docker-compose.yml` is an expert starting point with host networking and
+`/dev/snd` access. Multichannel USB audio in Docker must be field-tested;
+systemd is recommended for the first trial.
+
+## Honest limits
+- USB 5.1/7.1 devices must be verified on the real model: channel count,
+  order and sample rate differ.
+- Measurement microphone stays on the server.
+- Unplug/reconnect recovery from 3.16.7/3.16.8 must be verified on the server.

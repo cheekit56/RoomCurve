@@ -19,7 +19,17 @@ let win = null, tray = null, eng = null, engBuf = '', quitting = false, engWante
 const userDir = () => app.getPath('userData');
 const cfgFile = () => path.join(userDir(), 'config.json');
 const today = () => new Date().toISOString().slice(0, 10);
-let hidden = process.argv.includes('--nascosto');   // avvio con Windows: solo l'icona nella barra
+const SERVER = /^(1|true|yes)$/i.test(process.env.ROOMCURVE_SERVER || '');   // RoomCurve Server: senza schermo, controllo da browser sempre acceso
+let hidden = SERVER || process.argv.includes('--nascosto');   // avvio con Windows: solo l'icona nella barra
+function serverCfg() {
+  const f = path.join(userDir(), 'server.json'); let c = {};
+  try { c = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) {}
+  const port = Math.min(65535, Math.max(1024, +process.env.ROOMCURVE_SERVER_PORT || +c.port || 8780));
+  let key = String(process.env.ROOMCURVE_SERVER_KEY || c.key || '');
+  if (key.length < 8) key = require('crypto').randomBytes(9).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
+  try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ port, key }), { mode: 0o600 }); } catch (e) {}
+  return { port, key };
+}
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 function log(line) {
   try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), new Date().toISOString() + ' ' + line + '\r\n'); } catch (e) {}
@@ -118,7 +128,7 @@ app.whenReady().then(() => {
   if (!hidden && takeHiddenFlag()) { hidden = true; log('[avvio] dopo l\'aggiornamento riparto nascosto, come all\'avvio con Windows'); }
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
-  createWindow(); createTray(); startEngine();
+  createWindow(); if (!SERVER) createTray(); startEngine(); if (SERVER) log('[server] RoomCurve Server: controllo da browser automatico, porta ' + serverCfg().port + ' (codice in server.json, solo rete di casa)');
   if (failed) setTimeout(() => offerManualUpdate(failed), 2500);
 });
 // un secondo avvio «nascosto» (es. avvio con Windows mentre RoomCurve è già aperto dopo un aggiornamento) non apre la finestra
@@ -252,7 +262,7 @@ ipcMain.handle('app-info', () => {
     : process.platform === 'linux' && (fs.existsSync('/var/lib/rpm') || fs.existsSync('/usr/lib/sysimage/rpm'))
       ? 'rpm'
       : 'deb';
-  return { version: app.getVersion(), prova: PROVA, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
+  return { version: app.getVersion(), prova: PROVA, server: SERVER ? serverCfg() : null, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
 });
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });

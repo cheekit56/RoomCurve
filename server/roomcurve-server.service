@@ -1,0 +1,16 @@
+[Unit]
+Description=RoomCurve Server (headless, browser control)
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# RoomCurve is an Electron app: Xvfb provides a virtual display.
+# Adjust the RoomCurve path if needed.
+ExecStart=/usr/bin/xvfb-run -a /usr/bin/roomcurve
+Restart=on-failure
+RestartSec=5
+Environment=ROOMCURVE_SERVER=1
+
+[Install]
+WantedBy=default.target
