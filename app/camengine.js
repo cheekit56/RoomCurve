@@ -4,7 +4,8 @@
    CamillaDSP engine adapter: same commands and events as the Windows engine. */
 (function () {
   const X = window.cabina, CC = window.CinemaCamilla;
-  let ws = null, wsOpen = false, cfg = null, running = false, want = false, vol = { db: 0, mute: false }, listeners = [], pend = {}, poll = null, slow = null, st = null, firCache = {};
+  let ws = null, wsOpen = false, cfg = null, running = false, want = false, vol = { db: 0, mute: false }, listeners = [], pend = {}, poll = null, slow = null, st = null, firCache = {}, stuckN = 0, lastHeal = 0;
+  let det = { stereoMs: 0, fillMs: 0, mode: 'native' };   // All Channels automatico (come il motore Windows)
   const S = () => (window.__app && window.__app.D && window.__app.D.cam) || {};
   const emit = m => listeners.forEach(f => { try { f(m); } catch (e) {} });
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -91,9 +92,12 @@
     return (j, s) => names[j + '_' + s] ? firCache[names[j + '_' + s]] : null;
   }
   async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.supFirPath = await supFirPaths(c); o.artFirPath = await artFirPaths(c); return CC.build(c, o); }
+  // con All Channels automatico la matrice la sceglie il rilevamento: stereo -> MatUp, 5.1 su 7.1 -> MatFill, film nativo -> passante
+  const effCfg = () => cfg && cfg.Upmix === 'auto' && !cfg.Bypass ? { ...cfg, Upmix: det.mode === 'stereo' ? 'on' : det.mode === 'fill' ? 'fill' : 'off' } : cfg;
+  const upActive = () => !!cfg && !cfg.Bypass && (cfg.Upmix === 'on' || (cfg.Upmix === 'auto' && det.mode !== 'native'));
   async function upload() {
     if (!cfg || !want) return;
-    const conf = await makeConfig(cfg);
+    const conf = await makeConfig(effCfg());
     await call('SetConfigJson', JSON.stringify(conf));
     if (!running) { running = true; status(); startPoll(); }
     await volume();
@@ -119,10 +123,23 @@
         const inp = new Array(8).fill(0), outp = new Array(8).fill(0);
         (a || []).forEach((v, i) => { const k = io[i]; if (k >= 0 && k < 8) inp[k] = lin(v); });
         (b || []).forEach((v, i) => { const k = oo[i]; if (k >= 0 && k < 8) outp[k] = lin(v); });
-        emit({ ev: 'meters', inp, outp, latencyMs: lat, adj: state || '—', under: clip, up: false });
+        // All Channels automatico: dai picchi d'ingresso, come Windows; al cambio si ricarica la matrice
+        if (cfg && cfg.Upmix === 'auto' && !cfg.Bypass) { const before = det.mode;
+          CC.detectAllChannels(det, inp, 100, cfg.Layout >= 8 ? 8 : 6);
+          if (det.mode !== before) { emit({ ev: 'upmix', active: det.mode !== 'native' }); upload().catch(() => {}); } }
+        emit({ ev: 'meters', inp, outp, latencyMs: lat, adj: state || '—', under: clip, up: upActive() });
       } catch (e) {}
     }, 100);
-    slow = setInterval(async () => { if (!wsOpen) return; try { state = await call('GetState'); clip = await call('GetClippedSamples'); } catch (e) {} }, 1000);
+    slow = setInterval(async () => {
+      // scheda scollegata/ricollegata: CamillaDSP può restare vivo ma fermo, o perdere il websocket.
+      // Se la correzione deve suonare, ricarica la stessa configurazione (volume/muto salvati compresi).
+      if (!wsOpen) { if (want && Date.now() - lastHeal > 5000) { lastHeal = Date.now(); try { await ensure(); await upload(); } catch (e) {} } return; }
+      try { state = await call('GetState'); clip = await call('GetClippedSamples');
+        stuckN = want && state && !/running/i.test(String(state)) ? stuckN + 1 : 0;
+        const stuck = window.RCReconnect ? RCReconnect.camillaStuck(state, stuckN) : stuckN >= 3;
+        if (stuck && Date.now() - lastHeal > 5000) { lastHeal = Date.now(); stuckN = 0; await upload(); }
+      } catch (e) {}
+    }, 1000);
   }
   function stopPoll() { clearInterval(poll); clearInterval(slow); poll = slow = null; }
 
@@ -147,14 +164,14 @@
     try {
       switch (o.cmd) {
         case 'devices': await devices(); emit({ ev: 'ready' }); break;
-        case 'config': cfg = o.cfg; if (running) await upload(); break;
+        case 'config': cfg = o.cfg; if (!cfg || cfg.Upmix !== 'auto') det = { stereoMs: 0, fillMs: 0, mode: 'native' }; if (running) await upload(); break;
         case 'volume': vol = { db: o.db || 0, mute: !!o.mute }; await volume(); break;
         case 'start': {
           want = true; const s = S();
           if (s.backend === 'Pulse' && (!s.capture || s.capture === 'roomcurve.monitor')) { const r = await X.pulseVirtual(s.makeDefault !== false); if (!r.ok) throw new Error('Non riesco a creare la scheda virtuale RoomCurve: ' + r.msg); }
           await ensure(); await upload(); break;
         }
-        case 'stop': want = false; running = false; stopPoll(); try { await call('Stop'); } catch (e) {} status(); break;
+        case 'stop': want = false; running = false; stuckN = 0; det = { stereoMs: 0, fillMs: 0, mode: 'native' }; stopPoll(); try { await call('Stop'); } catch (e) {} status(); break;
         case 'quit': want = false; running = false; stopPoll(); await X.camStop(); break;
       }
       return true;

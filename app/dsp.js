@@ -134,18 +134,25 @@
       // riduzione a stereo (come i lettori: centrale e surround a -3 dB sui due lati), poi tutto a -3 dB per non saturare
       const pass = I(), g = Math.SQRT1_2; pass[0][0] = g; pass[1][1] = g; pass[0][2] = pass[1][2] = g * g; pass[0][4] = pass[1][5] = g * g; pass[0][6] = pass[1][7] = g * 0.5;
       if (lay === '2.1') pass[3][3] = 1; else { pass[0][3] = pass[1][3] = g * 0.5; }
-      const up = I(); up[0][0] = 1; up[1][1] = 1; if (lay === '2.1') up[3][3] = 1; return { pass, up };
+      const up = I(); up[0][0] = 1; up[1][1] = 1; if (lay === '2.1') up[3][3] = 1; return { pass, up, fill: pass };
     }
     const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
     if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
     // All Channels (Alessandro 2026-12-21): non è un vero 5.1, lo stereo suona su tutte le casse allo stesso livello.
-    // L va a L, Ls, Lr; R va a R, Rs, Rr; il centrale prende la media (L+R)/2, così la voce al centro (L=R) suona
-    // al centrale esattamente come ai frontali. Ogni canale resta al massimo al livello d'ingresso: niente saturazione nuova.
+    // L va a L, Ls, Lr; R va a R, Rs, Rr, tutti a 0 dB. Il centrale prende 0,595*(L+R): con (L+R)/2 la voce mono
+    // era uguale ai frontali ma lo stereo largo (scorrelato) stava 3 dB sotto; con (L+R)/radice(2) lo stereo largo
+    // era uguale ma la voce stava 3 dB sopra e saturava. 0,595 divide l'errore: voce +1,5 dB, stereo largo -1,5 dB
+    // (misurato con segnali di prova); il picco possibile +1,5 dB lo copre il margine automatico (headroomDb).
     // Il sub resta fuori: riceve i bassi dalla gestione dei bassi, come ora. Stessa matrice su Windows, Mac e Linux.
     const up = I();
-    up[0][0] = 1; up[1][1] = 1; up[2][0] = up[2][1] = 0.5; up[4][0] = 1; up[5][1] = 1;
+    up[0][0] = 1; up[1][1] = 1; up[2][0] = up[2][1] = 0.595; up[4][0] = 1; up[5][1] = 1;
     if (n7) { up[6][0] = 1; up[7][1] = 1; }
-    return { pass, up };
+    // film 5.1 su impianto 7.1: i canali nativi restano com'erano a 0 dB e i posteriori, che sarebbero muti,
+    // ricevono i surround del loro lato allo stesso livello (All Channels anche per il 5.1, non solo stereo)
+    const fill = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) fill[k][k] = 1;
+    if (n7) { fill[6][6] = 0; fill[7][7] = 0; fill[6][4] = 1; fill[7][5] = 1; }
+    else { fill[4][6] = Math.SQRT1_2; fill[5][7] = Math.SQRT1_2; }
+    return { pass, up, fill };
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
   function subsOf(p) { const s = p && p.subs; if (!s || !(s.n > 1)) return []; return (s.list || []).slice(0, s.n - 1).map((x, j) => ({ ch: 8 + j, out: +x.out, gainDb: +x.gainDb || 0, delayMs: +x.delayMs || 0, inv: !!x.inv })).filter(x => x.out >= 0); }
@@ -154,12 +161,13 @@
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
-    const { pass, up } = matrices(n7, lay, p.upStyle || 'full');
+    const { pass, up, fill } = matrices(n7, lay, p.upStyle || 'full');
     // senza subwoofer: il canale LFE (+10 dB come da standard) va a tutte le casse, divise in modo che la somma in stanza resti giusta,
     // e le casse restano a gamma intera (niente gestione dei bassi)
     const noSub = !!p.noSub && CL.includes(3);
     if (noSub) { const M = CL.filter(k => k !== 3), sc = lay.startsWith('2') ? Math.SQRT1_2 : 1, g = sc * Math.pow(10, (10 - 20 * Math.log10(M.length)) / 20);
-      for (const k of M) pass[k][3] = g; for (let j = 0; j < 8; j++) pass[3][j] = 0; }
+      // l'LFE va a tutte le casse in ogni matrice: prima con All Channels acceso spariva del tutto senza sub
+      for (const Mx of [pass, up, fill]) { for (const k of M) Mx[k][3] = g; for (let j = 0; j < 8; j++) Mx[3][j] = 0; } }
     const anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo), coef = (t, f, q, g) => biquadCoefs(t, f, q, g || 0, fs);
     const ch = p.ch.map((c, k) => {
       let g = Math.pow(10, (c.gain + (k === 2 ? (p.dialog || 0) : 0)) / 20) * (c.inv ? -1 : 1);
@@ -174,7 +182,7 @@
     if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
     const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
       Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
-    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
+    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
       ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
@@ -249,7 +257,8 @@
       // solo le casse principali: il sub spesso ha un livello alto voluto dalla curva (+10 dB) e il suo limitatore basta;
       // contarlo abbasserebbe di 10 dB tutte le altre casse
       const c = p.ch[k]; if (k === 3 || !c || c.mute || (anySolo && !c.solo)) continue;
-      const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
+      // All Channels: il centrale somma 0,595*L+0,595*R, picco possibile +1,5 dB sopra l'ingresso: il margine lo copre
+      const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) + ((p.upmix === 'auto' || p.upmix === 'on') && CL.length >= 6 ? 20 * Math.log10(1.19) : 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
       for (let i = 0; i < HR_F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
     }
     return Math.min(HR_MAX, Math.ceil(top * 2) / 2);

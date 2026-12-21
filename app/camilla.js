@@ -32,9 +32,9 @@
     const addF = (name, f, chs) => { filters[name] = f; pipeline.push({ type: 'Filter', channels: chs, names: [name] }); };
     // canali interni: 8, oppure 13 se ci sono sub in più (S2..S6 = 8..12)
     const NI = (cfg.Sup || []).some(x => x.Ch >= 8) ? 13 : 8; let chN = 8, artSum = null;
-    const upOn = !cfg.Bypass && cfg.Upmix === 'on';
-    // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, oppure upmix)
-    const M = cfg.Bypass ? null : (upOn ? cfg.MatUp : cfg.MatPass);
+    const upOn = !cfg.Bypass && (cfg.Upmix === 'on' || cfg.Upmix === 'fill');
+    // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, All Channels stereo o riempimento 5.1->7.1)
+    const M = cfg.Bypass ? null : (cfg.Upmix === 'on' ? cfg.MatUp : cfg.Upmix === 'fill' ? (cfg.MatFill || cfg.MatPass) : cfg.MatPass);
     const map = [];
     for (let k = 0; k < 8; k++) {
       const src = [];
@@ -202,7 +202,23 @@
     win: { capture: { type: 'Wasapi', device: 'CABLE Output (VB-Audio Virtual Cable)' }, playback: { type: 'Wasapi', device: '' }, inOrder: 'wav', outOrder: 'wav' }
   };
 
-  const api = { build, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC };
+  /* Rilevamento All Channels automatico, stessa logica del motore Windows (Engine.cs DetectStereo):
+     ingresso solo stereo da 2 s -> 'stereo' (matrice All Channels); film 5.1 su impianto 7.1 (posteriori muti
+     da 2 s) -> 'fill' (posteriori = surround, stesso livello); altrimenti 'native' (canali com'erano).
+     inp: picchi lineari [L R C LFE Ls Rs Lr Rr]; layoutCh: 6 o 8. Restituisce il modo e aggiorna state. */
+  function detectAllChannels(state, inp, dtMs, layoutCh) {
+    const front = Math.max(inp[0] || 0, inp[1] || 0);
+    const mid = Math.max(inp[2] || 0, inp[3] || 0, inp[4] || 0, inp[5] || 0);
+    const rear = Math.max(inp[6] || 0, inp[7] || 0);
+    if (mid >= 1e-4 || rear >= 1e-4) state.stereoMs = 0;
+    else if (front > 0.003 && mid < 1e-5 && rear < 1e-5) state.stereoMs = (state.stereoMs || 0) + dtMs;
+    if (rear >= 1e-4) state.fillMs = 0;
+    else if (layoutCh >= 8 && mid >= 1e-4 && rear < 1e-5) state.fillMs = (state.fillMs || 0) + dtMs;
+    state.mode = state.stereoMs >= 2000 ? 'stereo' : state.fillMs >= 2000 ? 'fill' : 'native';
+    return state.mode;
+  }
+
+  const api = { build, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC, detectAllChannels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCamilla = api;
 })(typeof window !== 'undefined' ? window : globalThis);
