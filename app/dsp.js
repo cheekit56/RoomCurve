@@ -138,12 +138,13 @@
     }
     const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
     if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
-    // matrice fissa (CamillaDSP su Linux/Mac; il motore di Windows usa l'estrazione adattiva, vedi engine/Dsp.cs Upmixer)
-    // voce: il centrale prende L+R e i frontali perdono metà della parte comune (voce davanti a -6 dB, centrale +7,6 dB sopra)
-    // ambienza: L-R con la stessa polarità nei due surround (mai in controfase), poi ritardi diversi a sinistra e a destra
-    const up = I(), cen = upStyle !== 'amb', amb = upStyle !== 'center';
-    if (cen) { up[0][0] = up[1][1] = 0.75; up[0][1] = up[1][0] = -0.25; up[2][0] = up[2][1] = 0.6; } else { up[0][0] = up[1][1] = 1; }
-    if (amb) { up[4][0] = up[5][0] = .65; up[4][1] = up[5][1] = -.65; if (n7) { up[6][0] = up[7][0] = .45; up[6][1] = up[7][1] = -.45; } }   // ambienza presente: con L/R scorrelati i surround stanno circa 1 dB sotto i frontali
+    // All Channels (Alessandro 2026-12-21): non è un vero 5.1, lo stereo suona su tutte le casse allo stesso livello.
+    // L va a L, Ls, Lr; R va a R, Rs, Rr; il centrale prende la media (L+R)/2, così la voce al centro (L=R) suona
+    // al centrale esattamente come ai frontali. Ogni canale resta al massimo al livello d'ingresso: niente saturazione nuova.
+    // Il sub resta fuori: riceve i bassi dalla gestione dei bassi, come ora. Stessa matrice su Windows, Mac e Linux.
+    const up = I();
+    up[0][0] = 1; up[1][1] = 1; up[2][0] = up[2][1] = 0.5; up[4][0] = 1; up[5][1] = 1;
+    if (n7) { up[6][0] = 1; up[7][1] = 1; }
     return { pass, up };
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
@@ -173,8 +174,8 @@
     if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
     const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
       Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
-    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: !!(lay === '5.1' || lay === '7.1'), UpPost: [coef('highpass', 90, BW_DB, 0), coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12, UpDelayMs: [0, 0, 0, 0, 12, 17, 20, 25],
-      BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
+    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
+      ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
         .map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)], Fir: supFir(o, x.ch) }

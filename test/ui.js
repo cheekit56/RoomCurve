@@ -83,13 +83,13 @@ function serve(meas) {
     await pg.close();
     const en = await open('en');
     const txt = await en.pg.evaluate(() => document.body.innerText);
-    ok(/Upmix to 5\.1/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti');
+    ok(/All Channels/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti, All Channels resta All Channels');
     ok(await en.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Before: signal passed through (DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
     await en.pg.close();
     const de = await open('de');
     const deText = await de.pg.evaluate(() => document.body.innerText);
-    ok(/Auf 5\.1 hochmischen/.test(deText), 'in tedesco i pulsanti dello stereo sono tradotti');
+    ok(/All Channels/.test(deText), 'in tedesco All Channels resta All Channels');
     ok(await de.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Vorher: Audiosignal im Bypass (DSP aus)', 'il messaggio di bypass è tradotto in tedesco');
     ok(!/Ich sehe die virtuelles Audiogerät/.test(deText), 'il messaggio VB-CABLE ha una formulazione tedesca corretta');
     ok(await de.pg.evaluate(() => window.RC_tr('schermo')) === 'Leinwand', 'in tedesco «schermo» viene tradotto come «Leinwand»');
@@ -139,20 +139,13 @@ function serve(meas) {
     for (const prof of ['film', 'music', 'night']) {
       await pg.click(`.top [data-a="prof"][data-v="${prof}"]`).catch(() => pg.evaluate(p => { window.__app.D.profile = p; window.__app.applyDSP(); }, prof));
       await pg.click('#upAuto'); await settle(pg);
-      let cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'auto', `profilo ${prof}: «Converti in 5.1» arriva al motore (Upmix=${cfg && cfg.Upmix})`);
+      let cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'auto', `profilo ${prof}: «All Channels» arriva al motore (Upmix=${cfg && cfg.Upmix})`);
       await pg.click('#upOff'); await settle(pg);
       cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'off', `profilo ${prof}: «Lascia in stereo» arriva al motore`);
     }
     await pg.click('#upAuto'); await settle(pg);
-    ok(await pg.locator('#upStyleRow').isVisible(), 'con «Converti in 5.1» compaiono gli stili');
-    await pg.click('[data-a="ups"][data-v="amb"]'); await settle(pg);
-    let cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] === 0 && cfg.MatUp[2][1] === 0 && cfg.MatUp[4][0] !== 0, 'stile «Solo ambienza»: niente al centrale, ambienza ai surround');
-    ok(cfg.UpStyle === 'amb' && cfg.UpAdaptive === true && Math.sign(cfg.MatUp[4][0]) === Math.sign(cfg.MatUp[5][0]), 'ambienza: stile al motore, estrazione adattiva, surround con la stessa polarità');
-    await pg.click('[data-a="ups"][data-v="center"]'); await settle(pg);
-    cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] > 0 && cfg.MatUp[4][0] === 0, 'stile «Solo voce al centrale»: centrale sì, surround no');
-    ok(cfg.UpStyle === 'center' && cfg.MatUp[0][0] < 1 && cfg.MatUp[0][1] < 0, 'voce al centrale: stile al motore, e la voce si toglie anche da L e R');
+    let cfg2 = await lastCfg(pg); ok(cfg2.MatUp[4][0] === 1 && cfg2.MatUp[5][1] === 1 && cfg2.MatUp[2][0] === 0.5 && cfg2.UpAdaptive === false, 'All Channels: surround allo stesso livello dei frontali, centrale media, niente adattivo');
     await pg.click('#upOff'); await settle(pg);
-    ok(!(await pg.locator('#upStyleRow').isVisible()), 'con «Lascia in stereo» gli stili spariscono');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

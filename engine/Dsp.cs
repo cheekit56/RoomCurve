@@ -244,46 +244,31 @@ public sealed class Upmixer
         }
         for (int k = 0; k < 8; k++) { Array.Copy(acc[k], 0, outQ[k], 0, H); Array.Copy(acc[k], H, acc[k], 0, H); Array.Clear(acc[k], H, H); }
     }
-    // autoverifica (RoomCurveEngine.exe --test-upmix): dove finiscono voce al centro, suono tutto a sinistra e ambienza
+    // All Channels (Alessandro 2026-12-21): non è un vero 5.1, lo stereo suona su tutte le casse allo stesso livello.
+    // Matrice identica a app/dsp.js: L->L,Ls,Lr; R->R,Rs,Rr; centrale=(L+R)/2; sub fuori (gestione bassi).
+    public static double[][] AllChannelsMatrix(bool n7)
+    {
+        var m = new double[8][]; for (int k = 0; k < 8; k++) m[k] = new double[8];
+        m[0][0] = 1; m[1][1] = 1; m[2][0] = m[2][1] = 0.5; m[4][0] = 1; m[5][1] = 1;
+        if (n7) { m[6][0] = 1; m[7][1] = 1; }
+        return m;
+    }
+    // autoverifica (RoomCurveEngine.exe --test-upmix): livelli All Channels tutti uguali
     public static bool SelfTest(Action<string> say)
     {
-        const double fs = 48000; const int B = 480, len = 48000 * 3; bool ok = true;
-        var rnd = new Random(7);
-        double[] Band(int seed) { var r = new Random(seed); var x = new double[len]; double a = 0, b = 0; for (int i = 0; i < len; i++) { double w = r.NextDouble() * 2 - 1; a = 0.9 * a + w; b = 0.6 * b + a * 0.1; x[i] = a * 0.1 - b; } return x; }
-        (double[] o, double corr45) Run(string style, double[] L, double[] R)
-        {
-            var u = new Upmixer(fs, style, false, B); var e = new double[8]; double c45 = 0, n4 = 0, n5 = 0;
-            var bl = new double[B]; var br = new double[B];
-            for (int s0 = 0; s0 + B <= len; s0 += B)
-            {
-                Array.Copy(L, s0, bl, 0, B); Array.Copy(R, s0, br, 0, B); u.Process(bl, br, B);
-                if (s0 < 48000) continue;   // primo secondo: le stime si assestano
-                for (int k = 0; k < 8; k++) for (int i = 0; i < B; i++) e[k] += u.Out[k][i] * u.Out[k][i];
-                for (int i = 0; i < B; i++) { c45 += u.Out[4][i] * u.Out[5][i]; n4 += u.Out[4][i] * u.Out[4][i]; n5 += u.Out[5][i] * u.Out[5][i]; }
-            }
-            double ref0 = 0; for (int i = 48000; i < len; i++) ref0 += (L[i] * L[i] + R[i] * R[i]) / 2;
-            var db = new double[8]; for (int k = 0; k < 8; k++) db[k] = 10 * Math.Log10(e[k] / ref0 + 1e-12);
-            return (db, c45 / Math.Sqrt(n4 * n5 + 1e-30));
-        }
+        bool ok = true;
         void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
-        string F(double[] d) => $"L {d[0]:0.0} R {d[1]:0.0} C {d[2]:0.0} SL {d[4]:0.0} SR {d[5]:0.0} dB";
-        var v = Band(1); var z = new double[len]; var a1 = Band(2); var a2 = Band(3);
-        var (c1, _) = Run("center", v, v); say("voce al centro, stile center: " + F(c1));
-        Check(c1[2] > c1[0] + 15 && c1[2] > c1[1] + 15, "la voce esce dal centrale, almeno 15 dB sopra L e R");
-        Check(c1[4] < -60 && c1[5] < -60, "stile center: niente ai surround");
-        var (c2, _) = Run("full", v, z); say("suono tutto a sinistra, stile full: " + F(c2));
-        Check(c2[0] > 2.0 && c2[2] < c2[0] - 15 && c2[1] < c2[0] - 15 && c2[4] < c2[0] - 25, "un suono tutto a sinistra resta a sinistra (non va al centrale né ai surround)");
-        var (c3, k3) = Run("amb", a1, a2); say($"ambienza (L e R scorrelati), stile amb: {F(c3)}, correlazione SL/SR {k3:0.00}");
-        Check(c3[4] > -6 && c3[5] > -6, "l'ambienza arriva ai surround");
-        Check(k3 > -0.2, "i due surround non sono in controfase");
-        Check(c3[2] < -60, "stile amb: niente al centrale");
-        var (c4, _) = Run("amb", v, v); say("voce al centro, stile amb: " + F(c4));
-        Check(c4[4] < c4[0] - 15, "la voce non finisce nei surround");
-        var mL = new double[len]; var mR = new double[len];
-        for (int i = 0; i < len; i++) { mL[i] = v[i] + 0.5 * a1[i]; mR[i] = v[i] + 0.5 * a2[i]; }   // musica vera: parte comune + ambienza (coerenza circa 0,8)
-        var (c5, _) = Run("full", mL, mR); say("musica vera (comune + ambienza), stile full: " + F(c5));
-        Check(c5[4] > c5[0] - 8 && c5[5] > c5[1] - 8, "con la musica vera i surround si sentono: entro 8 dB dai frontali");
-        Check(c5[4] <= c5[0] + 1 && c5[5] <= c5[1] + 1, "i surround non superano i frontali (niente saturazione nuova)");
+        foreach (bool n7 in new[] { false, true })
+        {
+            var m = AllChannelsMatrix(n7);
+            double Db(double g) => 20 * Math.Log10(Math.Abs(g) + 1e-12);
+            say($"All Channels {(n7 ? "7.1" : "5.1")}: L {Db(m[0][0]):0.0} R {Db(m[1][1]):0.0} C(voce) {Db(m[2][0] + m[2][1]):0.0} SL {Db(m[4][0]):0.0} SR {Db(m[5][1]):0.0}" + (n7 ? $" BL {Db(m[6][0]):0.0} BR {Db(m[7][1]):0.0}" : "") + " dB");
+            Check(m[0][0] == 1 && m[1][1] == 1 && m[4][0] == 1 && m[5][1] == 1 && (!n7 || (m[6][0] == 1 && m[7][1] == 1)), "frontali, surround e posteriori tutti a 0 dB, stesso livello");
+            Check(m[2][0] + m[2][1] == 1, "voce al centro (L=R): centrale a 0 dB come i frontali");
+            Check(m[3][0] == 0 && m[3][1] == 0, "sub fuori da All Channels: riceve i bassi dalla gestione dei bassi");
+            double maxRow = 0; for (int k = 0; k < 8; k++) { double sum = 0; for (int j = 0; j < 8; j++) sum += Math.Abs(m[k][j]); maxRow = Math.Max(maxRow, sum); }
+            Check(maxRow <= 1, "nessun canale sopra il livello d'ingresso: niente saturazione nuova");
+        }
         return ok;
     }
 }

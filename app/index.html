@@ -35,7 +35,7 @@
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
   </div>
   <div class="panel"><h3>Livelli</h3>
-    <h3 class="sp" style="margin-top:0">Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div>
+    <h3 class="sp" style="margin-top:0">Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h3><div class="met" data-met="in"></div>
     <h3 class="sp">Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
@@ -49,8 +49,8 @@
   <div class="panel"><h3>Suono</h3>
     <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
     <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
-    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
-    <div class="row adv" id="upStyleRow" style="margin:6px 0 0"><button class="sm" data-a="ups" data-v="full">Voce al centrale + ambienza</button><button class="sm" data-a="ups" data-v="center">Solo voce al centrale</button><button class="sm" data-a="ups" data-v="amb">Solo ambienza nei surround</button></div>
+    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button></div>
+    <p class="note" style="margin:6px 0 0">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
     <div class="row adv" style="margin-top:10px"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
     <h3 class="sp">Test delle vibrazioni</h3>
     <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>

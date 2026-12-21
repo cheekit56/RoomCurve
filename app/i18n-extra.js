@@ -132,6 +132,7 @@ window.RC_I18N_EN_EXTRA={
   "Preparo i filtri…":"Preparing filters…"
 };
 Object.assign(window.RC_I18N_DE, {
+"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"Mit CamillaDSP erkennt \"All Channels\" Filme, die schon in 5.1 sind, nicht von selbst: Stereo bleibt Stereo.",
   "Prima: segnale passante (DSP spento)":"Vorher: Audiosignal im Bypass (DSP aus)",
   "DSP attivo e spento ora si distinguono davvero":"DSP-Ein/Aus arbeitet jetzt wie erwartet",
   ": attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).":": Bei „Ein“ werden die Filter des ausgewählten Slots angewendet; bei „Aus“ wird das Audiosignal ohne EQ, Upmix, Frequenzweichen oder andere DSP-Verarbeitung durchgeschleift (Lautstärke und Signalrouting bleiben erhalten).",
@@ -269,6 +270,8 @@ Object.assign(window.RC_I18N_DE, {
 });
 
 Object.assign(window.RC_I18N_EN_EXTRA, {
+"All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.":"All Channels: stereo plays on every speaker at the same level. It is not true 5.1.",
+"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"With CamillaDSP, \"All Channels\" does not detect films already in 5.1 by itself: stereo audio stays stereo.",
 "Sinottico":"Synoptic",
 "Bilanciamento":"Balance",
 "centro":"centre",
@@ -304,6 +307,7 @@ Object.assign(window.RC_I18N_EN_EXTRA, {
 });
 
 Object.assign(window.RC_I18N_DE, {
+"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"Mit CamillaDSP erkennt \"All Channels\" Filme, die schon in 5.1 sind, nicht von selbst: Stereo bleibt Stereo.",
 "Sinottico":"Synoptik","Bilanciamento":"Balance","centro":"Mitte",
 "Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione.":"Balance: verschiebt den Klang nach links oder rechts, indem die andere Seite abgesenkt wird. 0 = Mitte, wie kalibriert.",
 "Livelli":"Pegel","La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.":"Die rote Anzeige über einem Balken ist die Übersteuerung: Leuchtet sie, hat der Kanal das Maximum erreicht. Antippen zum Löschen.",

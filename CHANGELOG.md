@@ -3,6 +3,16 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.6 — 2026-12-21
+- **All Channels** replaces “Upmix to 5.1”: it was not true 5.1, so stereo now plays on every speaker at the
+  same level — fronts, surrounds and rears at 0 dB, centre voice at 0 dB (centre = (L+R)/2), subwoofer still
+  fed by bass management. No channel exceeds the input level, so no new clipping. Same matrix on Windows,
+  macOS and Linux; saved “upmix on/auto” settings keep working.
+- **Optional on-screen volume** by cheekit56 (pull request #12): “Show volume on screen” in Options › Listening,
+  off by default; keyboard volume/mute keys work while RoomCurve sits in the tray, with a small dB bar that
+  turns red on mute. Also fixes a 0 dB maximum-volume ceiling being replaced by +12.
+- Credits: Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56.
+
 ## 3.16.5 — 2026-12-21
 - **Clear path in the menu**: 1 · Input (cards and outputs) → 2 · Calibration (measure, save and activate) →
   3 · Synoptic (fine-tune listening). Analyser, DSP (Expert) and Options are below as extra features.

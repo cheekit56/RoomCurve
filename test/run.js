@@ -121,10 +121,11 @@ ok(conf51.mixers.rc_uscita.mapping.find(m => m.dest === 6).sources[0].channel ==
 
 const cfg71 = DSP.engineConfig({ ...preset, upmix: 'on', night: true }, { layout: '7.1', fs: fsr });
 check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa', device: 'hw:Loopback,1,0', channels: 8 }, playback: { type: 'Alsa', device: 'hw:0,0', channels: 8 }, inOrder: 'alsa', outOrder: 'alsa' }));
-{ const up = DSP.engineConfig({ ...preset, upmix: 'on' }, { layout: '5.1', fs: fsr }).MatUp;
-  const rms = Math.hypot(up[4][0], up[4][1]);   // L/R scorrelati, stesso livello: livello surround rispetto ai frontali
-  ok(rms > 0.85 && rms < 1.0, 'upmix stereo->5.1: surround presenti, circa 1 dB sotto i frontali con ambienza scorrelata (' + (20 * Math.log10(rms)).toFixed(1) + ' dB)');
-  ok(up[4][0] === -up[4][1] && up[5][0] === -up[5][1], 'upmix: la voce al centro (L=R) non finisce nei surround'); }
+{ const c5 = DSP.engineConfig({ ...preset, upmix: 'on' }, { layout: '5.1', fs: fsr }), up = c5.MatUp;
+  ok(up[0][0] === 1 && up[1][1] === 1 && up[4][0] === 1 && up[5][1] === 1 && up[2][0] === 0.5 && up[2][1] === 0.5, 'All Channels 5.1: frontali e surround a 0 dB, centrale media (L+R)/2, voce al centro uguale ai frontali');
+  ok(c5.UpAdaptive === false && c5.UpPost.length === 0 && c5.UpDelayMs.every(d => d === 0), 'All Channels: niente estrazione adattiva, filtri o ritardi sui surround');
+  const up7 = DSP.engineConfig({ ...preset, upmix: 'auto' }, { layout: '7.1', fs: fsr }).MatUp;
+  ok(up7[6][0] === 1 && up7[7][1] === 1, 'All Channels 7.1: anche i posteriori allo stesso livello; vecchio valore salvato auto continua a funzionare'); }
 const cfgOff = DSP.engineConfig(preset, { layout: '5.1', fs: fsr, dspOn: false });
 const ccOff = CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } });
 ok(cfgOff.Bypass, 'DSP spento imposta il bypass');
