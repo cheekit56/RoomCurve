@@ -13,7 +13,7 @@ const STUB = `<script>
 window.__cmds=[];window.__blobs={};window.__aiCalls=[];
 window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
- loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
+ loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:window.__wz?'simple':'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
  clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
@@ -63,7 +63,7 @@ function serve(meas) {
   const open = async (lang, wzOn) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
     if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
-    else await pg.addInitScript(() => { window.__startView = 'motore'; window.__noWzBoot = true; });
+    else await pg.addInitScript(() => { window.__startView = 'sinottico'; window.__noWzBoot = true; });
     pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
@@ -224,12 +224,12 @@ function serve(meas) {
     const hon = await pg.evaluate(() => { const R = window.__calR(); return Object.values(R.ch).every(r => !r.corr || r.pred.every((v, i) => Math.abs(v - (r.meas[i] + r.corr[i])) < 1e-9)); });
     ok(hon, 'voto onesto: il «dopo» è la stessa misura del «prima» più la correzione (stessa lisciatura)');
     await pg.evaluate(() => { window.__app.D.calib.classic = false; window.__calGo('esp'); window.__calRefresh && window.__calRefresh(); }); await pg.waitForTimeout(1500);
-    const ex = await pg.evaluate(() => ['[data-c="expfilt"]', '[data-a="pr-exp"]', '[data-c="expady"]'].map(q => !!document.querySelector('.wzexp ' + q)));
+    const ex = await pg.evaluate(() => ['[data-c="expfilt"]', '[data-a="pr-exp"]', '[data-c="expady"]'].map(q => !!document.querySelector('#v-calibrazione ' + q)));
     ok(ex.every(Boolean), 'in «Salva e attiva» ci sono le esportazioni (filtri, preset, Audyssey): ' + ex.join());
-    if (ex[2]) { await pg.locator('.wzexp [data-c="expady"]').click(); await pg.waitForTimeout(400); }
+    if (ex[2]) { await pg.evaluate(() => document.querySelector('#v-calibrazione [data-c="expady"]').click()); await pg.waitForTimeout(400); }
     ok(await pg.evaluate(() => !document.getElementById('modal').hidden && !!document.querySelector('#mbox [data-a="ady-go"]')), 'Audyssey: prima compare l\'avviso della copia di sicurezza');
     await pg.evaluate(() => { document.querySelector('#mbox [data-a="news-ok"]').click(); });
-    if (ex[1]) { await pg.locator('.wzexp [data-a="pr-exp"]').click(); await pg.waitForTimeout(400); }
+    if (ex[1]) { await pg.evaluate(() => document.querySelector('#v-calibrazione [data-a="pr-exp"]').click()); await pg.waitForTimeout(400); }
     ok(await pg.evaluate(() => !!document.querySelector('#mbox [data-a="pr-exp-go"]') && !!document.getElementById('prM')), 'preset: finestra con la scelta delle misure');
     ok(errs.length === 0, 'nessun errore nella calibrazione: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
@@ -314,6 +314,7 @@ function serve(meas) {
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#rta'; }); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => { const d = document.querySelector('#v-rta details.zdet'); if (d) d.open = true; });
     const cb = pg.locator('input[data-r="pkmmm"]');
     ok(await cb.count() === 1, 'c\'è la scelta «Microfono in movimento»');
     if (await cb.count()) { await cb.check(); await pg.waitForTimeout(500); }
@@ -361,6 +362,7 @@ function serve(meas) {
       click('[data-a="prof"][data-v="music"]'); await w(300); const afterMusic = D.dsp.cur, trimB = A.slotTrim();
       D.dsp.on = false; const trimOff = A.slotTrim(); D.dsp.on = true;
       location.hash = '#rta'; await w(800);
+      const det = document.querySelector('#rtaView details.zdet'); if (det) det.open = true; await w(100);
       const panel = /Pareggia il livello degli slot/.test(document.getElementById('rtaView')?.innerText || '');
       return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id };
     });
@@ -451,7 +453,7 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('5w) Procedura guidata: 8 passi (con FIR), passi in verticale a sinistra, Avanti, Avanzate, nessun IA, Ricomincia da capo');
+  console.log('5w) Procedura guidata: 7 passi (senza FIR), passi in verticale a sinistra, Avanti, niente Avanzate, nessun IA, Ricomincia da capo');
   {
     const { pg, errs } = await open('it', true);
     await pg.setViewportSize({ width: 1280, height: 800 });
@@ -462,28 +464,28 @@ function serve(meas) {
       out.wzon = document.body.classList.contains('wzon');
       out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.side.shell #shNav') && location.hash === '#calibrazione';
       const seen = [];
-      for (let i = 0; i < 7; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.shsteps .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
-        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','fir','esp'][i + 1]); } else nx.click(); await w(500); }
+      for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.shsteps .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
+        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
       out.seen = seen;
       window.__calGo('mis'); await w(400); out.misBlocked = document.querySelector('.wznext').disabled;
       out.timer = !!document.querySelector('[data-v="wtimer"]');
       document.querySelector('[data-c="mccen"]').click(); await w(300); const mb = document.querySelector('#mcBox');
       out.mc = !!mb && !mb.hidden && !!mb.querySelector('#mcMeter') && !!mb.querySelector('[data-mc="go"]');
       mb.querySelector('[data-mc="close"]').click(); await w(150); out.mcClosed = mb.hidden;
-      document.querySelector('[data-c="classic"]').click(); await w(400); out.classic = !!document.querySelector('[data-c="wizard"]') && !document.querySelector('.shsteps ol');
-      document.querySelector('[data-c="wizard"]').click(); await w(400); out.back = !!document.querySelector('.shsteps ol');
+      out.classic = ![...document.querySelectorAll('button')].some(b => b.offsetParent && /Avanzate/.test(b.textContent));
+      out.back = !!document.querySelector('.shsteps ol');
       location.hash = '#impostazioni'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
       out.noAI = !document.querySelector('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText);
       location.hash = '#impostazioni'; await w(300); out.reset = !!document.querySelector('[data-a="cfg-reset"]');
-      out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText);
+      out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText) && /Stefano Barucchi/.test(document.querySelector('#v-impostazioni').innerText) && /cheekit56/.test(document.querySelector('#v-impostazioni').innerText);
       return out;
     });
-    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|FIR|Salva e attiva' && r.wzon, 'procedura guidata: 8 passi in verticale a sinistra (' + r.bar.join(', ') + ')');
+    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: 7 passi in verticale a sinistra (' + r.bar.join(', ') + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
     ok(r.shell, 'all\'avvio si apre la procedura guidata a tutto schermo con il pannello a sinistra');
     ok(r.mc && r.mcClosed, 'Misura: «Centra il microfono» apre e chiude il pannello');
-    ok(r.about, 'Opzioni > Informazioni: creato da Alessandro Orlandini e Mauro Ottonello');
-    ok(r.classic && r.back, 'Avanzate apre la vista completa e si torna alla procedura guidata');
+    ok(r.about, 'Opzioni > Informazioni: crediti Alessandro, Mauro, Stefano Barucchi, cheekit56');
+    ok(r.classic && r.back, 'niente finestre Avanzate nella procedura, passi a sinistra presenti');
     ok(r.wzoff, 'fuori da Calibra la pagina torna normale');
     ok(r.noAI, 'assistente IA tolto dall\'interfaccia');
     ok(r.reset, 'Opzioni: c\'è «Ricomincia da capo»');

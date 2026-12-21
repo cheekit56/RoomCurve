@@ -957,3 +957,123 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .leg i.ln.thin{border-top:2px dashed #9fb4c8}
 .leg i.ln.thick{border-top:4px solid #3fcf8e}
 .zok{background:rgba(63,207,142,.14);border:1px solid #3fcf8e;border-radius:10px;padding:10px 12px;font-weight:600}
+/* Navigazione calibrazione sempre visibile: passi cliccabili e Indietro (fix 2026-12-21) */
+.wzsteps{width:100%}
+.wzsteps ol{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.wzsteps button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,.14);color:inherit;font-size:15px;cursor:pointer}
+.wzsteps button i{font-style:normal;min-width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.25);font-size:13px}
+.wzsteps button.cur{background:var(--blue,#2f7fd0);color:#fff;font-weight:700}
+.wzsteps button.done i{background:#3fcf8e;color:#0b2e1f}
+.wzsteps-top ol{flex-direction:row;flex-wrap:wrap}
+.wzsteps-top li{flex:1 1 auto}
+.wzsteps-top button{background:var(--p);border-color:var(--ln);color:var(--ink);justify-content:center;padding:8px 6px;font-size:14px}
+.wzsteps-top button.cur{background:var(--blue,#2f7fd0);color:#fff}
+.wzbacktop{min-height:44px;padding:0 18px;border-radius:24px;font-weight:600;white-space:nowrap}
+.wzhead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+
+/* 3.16.5: percorso Input -> Calibrazione -> Sinottico, extra sotto; Misura senza scroll (Mauro) */
+.shnav .shx{display:block;margin:12px 14px 4px}
+.zbox.seq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px;margin:0 0 10px;padding:8px 12px}
+.zbox.seq>h4{grid-column:1/-1;margin:0;font-size:14px}
+.zbox.seq>.seqst{margin:0;padding:4px 0 4px 8px;font-size:13.5px;line-height:1.35}
+.zbox.seq>.note,.zbox.seq>.zdet{grid-column:1/-1;margin:0}
+.zbox.seq .row{margin:6px 0 0;gap:6px}
+.zbox.seq button{min-height:38px;padding:0 12px}
+.zbox.seq select,.zbox.seq input{min-height:38px}
+.zdet>summary{cursor:pointer;color:var(--mu);font-size:13px;padding:2px 0}
+.zok{margin:6px 0 0;padding:6px 8px;font-size:13px}
+@media(max-width:1100px){.zbox.seq{grid-template-columns:minmax(0,1fr)}}
+/* Misura Semplice in una schermata da 900px */
+.wzleft svg{max-height:190px}
+.wzright .mgraph{height:190px}
+.wzleft,.wzright{padding:10px 12px}
+.wzmis{gap:10px 14px}
+.ptchips button{min-height:36px}
+.wznextpt{margin:6px 0}
+.wzimp{margin:6px 0 0}
+.wzact button{min-height:44px}
+.miclive{margin-top:6px}
+/* Misura Esperto compatta */
+.misg .seatp svg{max-height:200px}
+.misg .graphp .mgraph{height:200px}
+.mbtns{margin-top:8px;gap:6px}
+.mbtns button{min-height:40px}
+/* pagine compattate: Sinottico, Analizzatore, DSP, Opzioni, Input */
+.panel{padding:0 14px 10px}
+.panel h3{margin:0 -14px 8px;padding:9px 14px}
+.ovg2{gap:10px}
+#v-sinottico .met{height:78px}
+.bigvol output{font-size:28px}
+.bigvol button{min-width:44px;min-height:44px}
+#volRange{height:26px}
+.tone{margin:2px 0}
+.tones .tone{gap:8px}
+.syntab td{padding:2px 8px 2px 0}
+.syntab input{min-height:36px}
+.note{margin:6px 0}
+.chk{margin:6px 0}
+.lbl{margin:8px 0 4px}
+.rtgraph{height:300px!important}
+#v-rta .panel{margin-top:10px!important}
+#v-rta .ovg{gap:10px;margin-top:10px!important}
+.dsct td{padding:2px 6px}
+.dsct input,.dsct select{min-height:36px}
+#v-dsp .panel{margin-bottom:10px}
+.rcsign{padding:8px 14px;margin-bottom:10px}
+.keys dd,.keys dt{padding:2px 0}
+.shnav .shx{grid-column:1/-1;margin:8px 4px 2px;font-size:11px}
+.wz-mis .zbox.seq{font-size:13px}
+.wz-mis .zbox.seq>.seqst{font-size:13px}
+.wz-mis .wzleft svg{max-height:145px}
+.wz-mis .wzright .mgraph{height:145px}
+.wz-mis .wzleft .row button,.wz-mis .seatview button{min-height:34px;padding:0 10px}
+.wzsteps-top button{padding:6px 6px}
+.wzhead h1{margin:0}
+#calView:has(.misg) .zbox.seq>.seqst{font-size:13px}
+#calView:has(.misg) .misg .seatp svg{max-height:150px}
+#calView:has(.misg) .misg .graphp .mgraph{height:150px}
+#calView:has(.misg) .panel h3{padding:7px 14px}
+.zbox.seq select{max-width:150px}
+.zbox.seq label{font-size:13px}
+.wz-mis .svb{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto}
+.wz-mis .svb button{min-height:32px;padding:0 8px;font-size:12.5px;white-space:nowrap}
+.wz-mis .ptchips{display:flex;flex-wrap:nowrap;gap:4px}
+.wz-mis .ptchips button{min-width:36px;padding:0 6px}
+.wz-mis .wzimp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.wz-mis .wzimp button{min-height:34px;padding:0 10px}
+.wz-mis .wzleft svg{max-height:130px}
+.wz-mis .wzright .mgraph{height:130px}
+.wz{gap:6px}
+.wzshell .wz{padding:10px 18px}
+.wz-mis .wzimp{font-size:13px}
+.zbox.seq .seqst .row{display:flex;flex-wrap:wrap;gap:5px}
+.zbox.seq select{max-width:132px}
+.wzhead p{font-size:15px}
+.wznav{padding:6px}
+.wz-mis .wzleft svg{max-height:118px}
+.wz-mis .wzright .mgraph{height:118px}
+.wz-mis .wzimp{margin:0}
+.wzact{gap:8px}
+.wz-mis .wzimp button{min-height:38px}
+.zbox.seq{padding:6px 10px}
+.wzact button{min-height:42px}
+#calView:has(.misg) .misg .seatp svg{max-height:118px}
+#calView:has(.misg) .misg .graphp .mgraph{height:118px}
+.mbtns button{min-height:36px;padding:0 10px}
+.misg{gap:10px}
+.wztimer .big,.wztimer select{min-height:44px}
+.mbtns .zdet{flex-basis:100%}
+.misg .seatp svg{display:block;margin:0 auto;max-width:72%}
+.misg .next{font-size:15px;margin:6px 0}
+#v-rta .zdet{margin-top:10px}
+#v-rta .zdet>summary{font-size:14px;font-weight:600}
+.rtgraph{height:260px!important}
+@media(min-width:1200px){
+ #v-impostazioni .ovg2{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #v-sinottico .met{height:64px}
+}
+#v-dsp .dsct input[type=number]{width:76px}
+.eqgraph,canvas.eq{height:240px!important}
+#v-sinottico .panel .note{font-size:13px}
+#v-sinottico button{min-height:40px}
+.tones{margin-top:4px}

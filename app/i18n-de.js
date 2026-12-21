@@ -19,4 +19,6 @@ window.RC_I18N_DE={"Volume":"Lautstärke","Windows non lascia modificare l'audio
 "Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, unter Mitwirkung von cheekit56",
 "RoomCurve è stato creato da":"RoomCurve wurde erstellt von",
 "con la collaborazione di":"unter Mitwirkung von"
+,
+"Funzioni aggiuntive":"Zusatzfunktionen","2 · Calibrazione":"2 · Kalibrierung","3 · Sinottico":"3 · Übersicht","Passo successivo":"Nächster Schritt","2 · Vai alla Calibrazione":"2 · Zur Kalibrierung","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Vor den Punkten: 3 Vorbereitungen, von der Kalibrierung genutzt (überspringbar)","Importa / esporta misure":"Messungen importieren / exportieren","Misure REW:":"REW-Messungen:"
 };

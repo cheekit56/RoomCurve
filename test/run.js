@@ -121,6 +121,10 @@ ok(conf51.mixers.rc_uscita.mapping.find(m => m.dest === 6).sources[0].channel ==
 
 const cfg71 = DSP.engineConfig({ ...preset, upmix: 'on', night: true }, { layout: '7.1', fs: fsr });
 check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa', device: 'hw:Loopback,1,0', channels: 8 }, playback: { type: 'Alsa', device: 'hw:0,0', channels: 8 }, inOrder: 'alsa', outOrder: 'alsa' }));
+{ const up = DSP.engineConfig({ ...preset, upmix: 'on' }, { layout: '5.1', fs: fsr }).MatUp;
+  const rms = Math.hypot(up[4][0], up[4][1]);   // L/R scorrelati, stesso livello: livello surround rispetto ai frontali
+  ok(rms > 0.85 && rms < 1.0, 'upmix stereo->5.1: surround presenti, circa 1 dB sotto i frontali con ambienza scorrelata (' + (20 * Math.log10(rms)).toFixed(1) + ' dB)');
+  ok(up[4][0] === -up[4][1] && up[5][0] === -up[5][1], 'upmix: la voce al centro (L=R) non finisce nei surround'); }
 const cfgOff = DSP.engineConfig(preset, { layout: '5.1', fs: fsr, dspOn: false });
 const ccOff = CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } });
 ok(cfgOff.Bypass, 'DSP spento imposta il bypass');
@@ -981,7 +985,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
       { const i = CU.indexOf('out.front=front'), j = CU.indexOf('out.warn=[...frontWarn]');
         ok(i > 0 && j > i && !/out\.warn\.push/.test(CU.slice(i, j)), 'Curva: gli avvisi dello strato B non usano la lista prima che esista (pagina Curva bloccata nella 3.16.1)'); }
       ok(/<h2>Subwoofer<\/h2><div class="wzseg">\$\{\[1,2,3,4,5,6\]\.map/.test(CU), 'Impianto: si possono scegliere da 1 a 6 sub (SW1–SW6), come nel pannello avanzato');
-      ok(/riferimento di base del fronte/.test(CU) && /data-k="center">Riprendi questo passo/.test(CU), 'Zero: riferimento di base del fronte, vale per tutti i canali');
+      ok(/distanze reali/.test(CU) && /3 preparazioni, usate dalla calibrazione/.test(CU) && /data-k="center">Riprendi questo passo/.test(CU), 'Zero: distanze reali, preparazioni usate dalla calibrazione');
     }
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1, 'B'), 0) === null, 'peso: zero di un\'altra scheda o microfono = classica');
     const wb = run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0); ok(wb.bad && wb.w === null, 'peso: distanze incoerenti tra i punti = standard');
@@ -1010,9 +1014,9 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   const IH = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
   ok(/id="asioMapPanel"/.test(IH) && !/class="panel adv" id="asioMapPanel"/.test(IH) && /surround sinistro su Uscita 5/.test(IH), 'ASIO: scelta uscite nella pagina Input, visibile anche in Semplice');
   // issue #10: Linux/CamillaDSP, la pagina con la scelta della scheda non compariva prima della prima calibrazione
-  ok(/\(cal\|\|camMode\(\)\)&&\['sinottico','Sinottico'\]/.test(AJ) && /\(cal\|\|camMode\(\)\)&&\['motore','Input'\]/.test(AJ), 'CamillaDSP: pagine Sinottico e Input sempre nel menu, anche senza calibrazioni');
+  ok(/\(cal\|\|camMode\(\)\)&&\['sinottico','3 · Sinottico'\]/.test(AJ) && /\['motore','1 · Input'\]/.test(AJ) && /\['calibrazione','2 · Calibrazione'\]/.test(AJ), 'Percorso: menu 1 Input, 2 Calibrazione, 3 Sinottico, extra sotto');
   ok(/\(cal\|\|camMode\(\)\)&&\['rta','Analizzatore'\]/.test(AJ), 'CamillaDSP: anche l\'Analizzatore subito nel menu');
-  ok(/!savedSlots\(\)\.length&&\(v==='dsp'\|\|\(\(v==='motore'\|\|v==='sinottico'\|\|v==='rta'\)&&!camMode\(\)\)\)/.test(AJ), 'CamillaDSP: Sinottico, Input e Analizzatore non rimandano alla Calibrazione senza slot');
+  ok(/!savedSlots\(\)\.length&&\(v==='dsp'\|\|\(\(v==='sinottico'\|\|v==='rta'\)&&!camMode\(\)\)\)/.test(AJ), 'Input sempre raggiungibile (primo passo); Sinottico/Analizzatore senza slot rimandano a Input');
   ok(/function camOut\(\)/.test(CU) && /\$\{cam\?camOut\(\)/.test(CU) && /case'camout':if\(A\.camPick\)A\.camPick\(t\.value\)/.test(CU) && /camPick,get CAMDEV\(\)/.test(AJ), 'CamillaDSP: uscita scelta anche nel passo Impianto');
   ok(/case'camdevs':[^\n]*__calRefresh/.test(AJ), 'CamillaDSP: l\'elenco delle schede aggiorna anche la procedura');
   ok(/if\(!D\.cam\.playback\)\{toast\([^\n]*?\);ENG\(\{cmd:'devices'\}\);if\(curView\(\)!=='calibrazione'\)location\.hash='motore'/.test(AJ), 'CamillaDSP: «Avvia» senza uscita porta dove si sceglie');
@@ -1029,4 +1033,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
     const vin6 = CC.orderOf('wav', 6), freeOld = [0, 1, 2, 3, 4, 5, 6, 7].map(j => { const k = vin6[j]; return k != null && k >= 0 && lay.includes(k) ? -1 : j }).filter(j => j >= 0);
     ok(JSON.stringify(freeOld) !== JSON.stringify(free), 'sub: con ingresso virtuale a 6 canali il vecchio calcolo dava uscite diverse (conflitto corretto)');
   }
+  // navigazione calibrazione: Indietro/Avanti e passi cliccabili sempre, anche in Esperto (fix 2026-12-21)
+  ok(/Torna a \$\{STEPS\[i-1\]\[1\]\}/.test(CU) && /Vai a \$\{STEPS\[i\+1\]\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU), 'calibrazione: Indietro, Avanti e Ricomincia in ogni passo');
+  ok(/\+stepper\(\)\+body\+navBtns\(\)/.test(CU) && !/g\?'':stepper/.test(CU), 'calibrazione: passi cliccabili sempre visibili nella vista completa/Esperto');
+  ok(/const L=wz\(\)\?WZ:STEPS/.test(CU) && /wzsteps-top/.test(CU) && /wzbacktop/.test(CU), 'calibrazione: passi cliccabili a sinistra e in alto, Indietro anche in alto');
 }

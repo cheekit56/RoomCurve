@@ -3,6 +3,26 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.5 — 2026-12-21
+- **Clear path in the menu**: 1 · Input (cards and outputs) → 2 · Calibration (measure, save and activate) →
+  3 · Synoptic (fine-tune listening). Analyser, DSP (Expert) and Options are below as extra features.
+  First run opens on Input; with a saved calibration it opens on the Synoptic page.
+- **Calibration navigation restored as Mauro wanted**: steps on the left always visible and clickable in Simple
+  and Expert, steps clickable at the top too, “Back to… / Go to…” at the bottom of every step, “Start over”,
+  back never blocked.
+- **Measure without scrolling in Simple mode** (1360×900): the 3 preparations (Zero, microphone centring,
+  L/R null test) sit before the points in three columns, each explained in one line — Zero feeds the real
+  speaker distances and point weighting, centring puts the microphone in the true centre, the null test
+  result sets the L/R delays — with a clear “Skip”. Distance/alignment details are in a collapsible box.
+  Expert Measure, Synoptic, Analyser, DSP and Options compacted (pink-noise calibration and slot matching
+  are now collapsible extra features in the Analyser).
+- **Stereo → 5.1 upmix: surrounds fixed**. With real music (coherence ≈0.8) the surrounds sat about 9 dB
+  below the fronts and were barely heard; now about 3–4 dB below — ambience present, not intrusive,
+  centre voice kept out of the surrounds, surrounds never above the fronts (no new clipping). Fixed matrix
+  on Mac/Linux likewise (about 3 dB → about 1 dB below the fronts with uncorrelated ambience).
+- Fixed new-label translations (English/German were swapped), Guide reachable from Options.
+- Bypass unchanged: correction/FIR off passes flat, with the Before/After level matching left as it was.
+
 ## 3.16.4 — 2026-12-21
 - **New Synoptic page** that stays open after calibration: large volume with mute, balance, Film/Music/Night profiles with
   bass/treble/dialogue tones, input/output meters with saturation warning, per-speaker level and delay adjustable by hand with

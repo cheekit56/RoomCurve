@@ -70,7 +70,7 @@ function render(){
  <p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></div>
 
  <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
- <p class="note" style="margin-top:0">Tratteggiata chiara: curva misurata. Verde spessa: dopo la correzione. Blu punteggiata: correzione applicata. Gialla tratteggiata: obiettivo.</p><div class="fig" style="min-height:260px"><canvas id="dsGraph"></canvas></div>
+ <p class="note" style="margin-top:0">Tratteggiata chiara: curva misurata. Verde spessa: dopo la correzione. Blu punteggiata: correzione applicata. Gialla tratteggiata: obiettivo.</p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
  <div id="dsPeq"></div>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
 

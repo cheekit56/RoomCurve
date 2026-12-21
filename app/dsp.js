@@ -143,7 +143,7 @@
     // ambienza: L-R con la stessa polarità nei due surround (mai in controfase), poi ritardi diversi a sinistra e a destra
     const up = I(), cen = upStyle !== 'amb', amb = upStyle !== 'center';
     if (cen) { up[0][0] = up[1][1] = 0.75; up[0][1] = up[1][0] = -0.25; up[2][0] = up[2][1] = 0.6; } else { up[0][0] = up[1][1] = 1; }
-    if (amb) { up[4][0] = up[5][0] = .5; up[4][1] = up[5][1] = -.5; if (n7) { up[6][0] = up[7][0] = .35; up[6][1] = up[7][1] = -.35; } }
+    if (amb) { up[4][0] = up[5][0] = .65; up[4][1] = up[5][1] = -.65; if (n7) { up[6][0] = up[7][0] = .45; up[6][1] = up[7][1] = -.45; } }   // ambienza presente: con L/R scorrelati i surround stanno circa 1 dB sotto i frontali
     return { pass, up };
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]

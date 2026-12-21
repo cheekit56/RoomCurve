@@ -178,7 +178,7 @@ public sealed class Upmixer
     readonly double[][] sr = new double[8][], si = new double[8][];   // spettri delle 8 uscite (metà positiva)
     readonly bool cen, amb, n7; readonly int kLo; int pos;
     public readonly double[][] Out = new double[8][];
-    public const double CenterGain = 1.41421356, SideAmb = 0.8, BackAmb = 0.55, Lambda = 0.7;
+    public const double CenterGain = 1.41421356, SideAmb = 1.0, BackAmb = 0.7, Lambda = 0.7;   // ambienza presente: con coerenza 0,8 (musica vera) i surround stanno circa 3,5 dB sotto i frontali, non 9
     public Upmixer(double fs, string style, bool n7, int block)
     {
         cen = style != "amb"; amb = style != "center"; this.n7 = n7;
@@ -216,7 +216,7 @@ public sealed class Upmixer
             if (b >= kLo)
             {
                 if (cen) { w = psi * psi; w *= w; }                                       // solo le sorgenti davvero al centro
-                if (amb) g = Math.Sqrt(Math.Max(0, 1 - coh)) * (2 * Math.Sqrt(pll[b] * prr[b]) / sum);   // ambienza: suono diverso ma presente in tutti e due i lati
+                if (amb) g = Math.Pow(Math.Max(0, 1 - coh), 0.25) * (2 * Math.Sqrt(pll[b] * prr[b]) / sum);   // ambienza: radice quarta, così anche con coerenza alta (musica vera) i surround si sentono; voce (coerenza 1) resta fuori
             }
             wc[b] = 0.6 * wc[b] + 0.4 * w; ga[b] = 0.6 * ga[b] + 0.4 * g; w = wc[b]; g = ga[b];
             double cr = w * (lr + rr) * 0.5, ci = w * (li + ri) * 0.5;                    // la parte al centro
@@ -279,6 +279,11 @@ public sealed class Upmixer
         Check(c3[2] < -60, "stile amb: niente al centrale");
         var (c4, _) = Run("amb", v, v); say("voce al centro, stile amb: " + F(c4));
         Check(c4[4] < c4[0] - 15, "la voce non finisce nei surround");
+        var mL = new double[len]; var mR = new double[len];
+        for (int i = 0; i < len; i++) { mL[i] = v[i] + 0.5 * a1[i]; mR[i] = v[i] + 0.5 * a2[i]; }   // musica vera: parte comune + ambienza (coerenza circa 0,8)
+        var (c5, _) = Run("full", mL, mR); say("musica vera (comune + ambienza), stile full: " + F(c5));
+        Check(c5[4] > c5[0] - 8 && c5[5] > c5[1] - 8, "con la musica vera i surround si sentono: entro 8 dB dai frontali");
+        Check(c5[4] <= c5[0] + 1 && c5[5] <= c5[1] + 1, "i surround non superano i frontali (niente saturazione nuova)");
         return ok;
     }
 }

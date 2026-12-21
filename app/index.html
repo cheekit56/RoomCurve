@@ -96,6 +96,7 @@
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
     <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP. Serve a controllare che ogni cassa suoni dal posto giusto.</p>
   </div>
+  <div class="panel"><h3>Passo successivo</h3><p class="note" style="margin-top:0">Schede e uscite a posto? Vai alla calibrazione: misura la stanza, salva e attiva. Poi il Sinottico serve ad affinare l'ascolto.</p><div class="row" style="margin:0"><a href="#calibrazione"><button class="big">2 · Vai alla Calibrazione</button></a></div></div>
   <div class="panel" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
   </div>
 </div></section>
@@ -128,7 +129,7 @@
   <div class="panel"><h3>Interfaccia</h3>
     <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
-    <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP, RTA e regolazioni a mano.</p>
+    <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.</p>
     <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
   </div>
   <div class="panel"><h3>Avvio</h3>
@@ -138,7 +139,7 @@
   </div>
   <div class="panel"><h3>Chiedere aiuto</h3>
     <p class="note xp" style="margin-top:0">Se qualcosa non va, prepara un unico file con impostazioni, misure e registro e allegalo alla segnalazione su GitHub. Non contiene dati personali: solo i nomi delle schede audio e del microfono.</p>
-    <div class="row"><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
+    <div class="row"><a href="#guida"><button>Guida passo passo</button></a><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
   </div>
   <div class="panel"><h3>Configurazione</h3>
     <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="pr-exp">Esporta preset RoomCurve</button><button data-a="pr-imp">Importa preset RoomCurve</button><button class="xp" data-a="logs">Apri registro</button><button class="xp" data-a="cfg-bk">Ripristina una copia di sicurezza</button><button class="warn" data-a="cfg-reset" title="Azzera impostazioni, calibrazioni e misure; prima ne salva una copia">Ricomincia da capo</button></div>

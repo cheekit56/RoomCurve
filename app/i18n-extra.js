@@ -266,6 +266,9 @@ Object.assign(window.RC_I18N_DE, {
   "Esporta SigmaStudio…":"Für SigmaStudio exportieren…",
   "Filtri SigmaStudio esportati in":"SigmaStudio-Filter exportiert nach",
   "Preparo i filtri…":"Filter werden vorbereitet…",
+});
+
+Object.assign(window.RC_I18N_EN_EXTRA, {
 "Sinottico":"Synoptic",
 "Bilanciamento":"Balance",
 "centro":"centre",
@@ -298,4 +301,46 @@ Object.assign(window.RC_I18N_DE, {
 "Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Created by Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56",
 "RoomCurve è stato creato da":"RoomCurve was created by",
 "con la collaborazione di":"with contributions from"
+});
+
+Object.assign(window.RC_I18N_DE, {
+"Sinottico":"Synoptik","Bilanciamento":"Balance","centro":"Mitte",
+"Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione.":"Balance: verschiebt den Klang nach links oder rechts, indem die andere Seite abgesenkt wird. 0 = Mitte, wie kalibriert.",
+"Livelli":"Pegel","La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.":"Die rote Anzeige über einem Balken ist die Übersteuerung: Leuchtet sie, hat der Kanal das Maximum erreicht. Antippen zum Löschen.",
+"Canali: livello e ritardo":"Kanäle: Pegel und Verzögerung",
+"Valori dello slot attivo. Correggili a mano, poi premi «Sovrascrivi lo slot» per salvarli nel banco di memoria.":"Werte des aktiven Slots. Von Hand korrigieren, dann „Slot überschreiben“ drücken, um sie in der Speicherbank zu sichern.",
+"Sovrascrivi lo slot":"Slot überschreiben","Ripristina i valori dello slot":"Slotwerte wiederherstellen",
+"Slot sovrascritto: livelli e ritardi salvati":"Slot überschrieben: Pegel und Verzögerungen gespeichert",
+"Cassa":"Lautsprecher","Livello dB":"Pegel dB","Ritardo ms":"Verzögerung ms",
+"Analizzatore":"Analysator","Apri l'Analizzatore":"Analysator öffnen",
+"Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.":"Rosa Rauschen und Terzband-Balken, mit Kanalzyklus und Kohärenzprüfung.",
+"Prova canali · rumore rosa −20 dBFS":"Kanaltest · Rosa Rauschen −20 dBFS",
+"La prova esce direttamente sulla scheda vera, passando dal DSP. Serve a controllare che ogni cassa suoni dal posto giusto.":"Der Test geht direkt zur echten Soundkarte, durch den DSP. Er prüft, ob jeder Lautsprecher aus der richtigen Position spielt.",
+"Scegli la curva e confronta prima e dopo. La correzione è FIR a fase mista.":"Kurve wählen und Vorher/Nachher vergleichen. Die Korrektur ist FIR mit gemischter Phase.",
+"✓ Zero calibrato: conferma salvata":"✓ Null kalibriert: Bestätigung gespeichert",
+"Curva misurata (prima)":"Gemessene Kurve (vorher)","Dopo la correzione":"Nach der Korrektur","Correzione applicata":"Angewandte Korrektur",
+"Tratteggiata chiara: curva misurata. Verde spessa: dopo la correzione. Blu punteggiata: correzione applicata. Gialla tratteggiata: obiettivo.":"Hell gestrichelt: gemessene Kurve. Dick grün: nach der Korrektur. Blau gepunktet: angewandte Korrektur. Gelb gestrichelt: Ziel.",
+"Per cambiare tipo di correzione usa la modalità Esperto in Calibrazione (in Semplice è FIR a fase mista).":"Zum Ändern der Korrekturart den Expertenmodus in der Kalibrierung verwenden (im einfachen Modus FIR mit gemischter Phase).",
+"Ciclo rumore rosa su tutti i canali":"Rosa-Rauschen-Zyklus auf allen Kanälen","Ferma il ciclo":"Zyklus stoppen",
+"Il ciclo suona 4 secondi per canale e alla fine dice la coerenza di ciascuno: quanto il microfono sente il segnale di prova rispetto ai rumori della stanza.":"Der Zyklus spielt 4 Sekunden pro Kanal und nennt am Ende die Kohärenz jedes Kanals: wie stark das Mikrofon das Testsignal gegenüber Raumgeräuschen hört.",
+"Coerenza: accendi il rumore rosa su un canale per misurarla.":"Kohärenz: Rosa Rauschen auf einem Kanal einschalten, um sie zu messen.",
+"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, mit Beiträgen von cheekit56",
+"RoomCurve è stato creato da":"RoomCurve wurde erstellt von","con la collaborazione di":"mit Beiträgen von",
+"Uscite ASIO: quale cassa su quale uscita":"ASIO-Ausgänge: welcher Lautsprecher auf welchem Ausgang",
+"Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.":"Standardmäßig nutzt RoomCurve die übliche Reihenfolge: L 1, R 2, C 3, Sub 4, hinten 5-6, Surround 7-8. Sind an deiner Karte nur einige Ausgänge angeschlossen (z. B. 3 Paare: 1-2, 3-4, 5-6), lege hier jeden Lautsprecher auf den richtigen Ausgang: bei 5.1 mit 3 Paaren Surround links auf Ausgang 5 und Surround rechts auf Ausgang 6. Dann mit dem Kanaltest unten prüfen.",
+"Torna all'ordine standard":"Zur Standardreihenfolge zurück","Non collegata":"Nicht angeschlossen",
+"Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.":"Einfach: nur das Wesentliche. Experte: auch DSP und manuelle Einstellungen.",
+"Guida passo passo":"Schritt-für-Schritt-Anleitung","Test delle vibrazioni":"Klappertest",
+"Volume di riferimento (come al cinema)":"Referenzpegel (wie im Kino)"
+});
+Object.assign(window.RC_I18N_EN_EXTRA, {
+"Analizzatore":"Analyser",
+"Uscite ASIO: quale cassa su quale uscita":"ASIO outputs: which speaker on which output",
+"Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.":"By default RoomCurve uses the standard order: L 1, R 2, C 3, sub 4, rears 5-6, surrounds 7-8. If your card has only some outputs connected (for example 3 pairs: 1-2, 3-4, 5-6), put each speaker on the right output here: for 5.1 with 3 pairs, left surround on Output 5 and right surround on Output 6. Then check with the Channel test below.",
+"Torna all'ordine standard":"Back to standard order","Non collegata":"Not connected",
+"Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.":"Simple: only the essentials. Expert: also DSP and manual settings.",
+"Guida passo passo":"Step-by-step guide","Test delle vibrazioni":"Vibration test",
+"Volume di riferimento (come al cinema)":"Reference volume (like at the cinema)"
+,
+"Funzioni aggiuntive":"Extra features","1 · Input":"1 · Input","2 · Calibrazione":"2 · Calibration","3 · Sinottico":"3 · Synoptic","Passo successivo":"Next step","2 · Vai alla Calibrazione":"2 · Go to Calibration","Schede e uscite a posto? Vai alla calibrazione: misura la stanza, salva e attiva. Poi il Sinottico serve ad affinare l'ascolto.":"Cards and outputs set? Go to calibration: measure the room, save and activate. Then the Synoptic page is for fine-tuning listening.","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Before the points: 3 preparations, used by the calibration (you can skip them)","Dettagli: distanze, centrale/surround e sub (controlli automatici dalle misure)":"Details: distances, centre/surrounds and sub (automatic checks from the measurements)","Importa / esporta misure":"Import / export measurements","Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot":"Extra features: pink-noise calibration and slot matching","Misure REW:":"REW measurements:"
 });
