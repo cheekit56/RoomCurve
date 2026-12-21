@@ -176,7 +176,7 @@ ipcMain.handle('open-mdat', async () => {
   return { name: path.basename(f), data: new Uint8Array(fs.readFileSync(f)) };
 });
 ipcMain.handle('save-bundle', async (e, b) => {
-  const r = await dialog.showOpenDialog(win, { title: T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: (b && typeof b.title === 'string' && b.title) || T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return null;
   let dir = path.join(r.filePaths[0], String(b.folder || 'RoomCurve').replace(/[<>:"/\\|?*]/g, '-')), i = 2;
   while (fs.existsSync(dir)) dir = path.join(r.filePaths[0], String(b.folder).replace(/[<>:"/\\|?*]/g, '-') + ' (' + (i++) + ')');

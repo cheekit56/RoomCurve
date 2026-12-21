@@ -498,5 +498,79 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     return items;
   }
 
-  window.RCRew = { mdatItems, fromMdat, guessCh, guessChs, pickCh, guessPt, upsampleIr, adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
+  /* ---------- REW: prima e dopo la correzione, in file (non serve l'API di REW) ---------- */
+  // PRIMA e DOPO vengono dalla Misura di verifica: punto 1, senza e poi con la correzione, stesso microfono e stesso volume
+  // percepito (come il pulsante «Audio senza/con correzione»). La cartella 3 ha le misure dei punti, tutte senza correzione.
+  // I .txt hanno già il file di calibrazione del microfono (come i grafici di RoomCurve), i .wav no.
+  const BA = {
+    it: { B: 'PRIMA', A: 'DOPO', C: 'Calibrazione', avg: 'media', wo: 'senza correzione', w: 'con la correzione', pt: 'punto', f3: 'Misure della calibrazione - senza correzione', dir: 'RoomCurve per REW - prima e dopo', hz: 'frequenza Hz, livello dB' },
+    en: { B: 'BEFORE', A: 'AFTER', C: 'Calibration', avg: 'average', wo: 'without correction', w: 'with correction', pt: 'point', f3: 'Calibration measurements - without correction', dir: 'RoomCurve for REW - before and after', hz: 'frequency Hz, level dB' },
+    de: { B: 'VORHER', A: 'NACHHER', C: 'Kalibrierung', avg: 'Mittelwert', wo: 'ohne Korrektur', w: 'mit Korrektur', pt: 'Punkt', f3: 'Kalibrierungsmessungen - ohne Korrektur', dir: 'RoomCurve für REW - vorher und nachher', hz: 'Frequenz Hz, Pegel dB' }
+  };
+  function beforeAfterFiles(M, R, info) {
+    info = info || {}; const CL = window.CinemaCal || CAL, G = CL.GRID, fs = M && M.fs || 48000, T = BA[info.lang] || BA.it, files = [];
+    const lb = k => (info.lbl && info.lbl[k]) || LBL[k] || ('CH' + k), p2 = n => String(n).padStart(2, '0'), day = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    const date = info.date || day(new Date()); // data e ora del computer, non UTC
+    const txt = (title, mag) => '* RoomCurve - ' + title + '\n* ' + T.hz + '\n' + G.map((f, i) => f.toFixed(2) + ' ' + (+mag[i]).toFixed(2)).join('\n') + '\n';
+    const wav = h => abToB64(wavEncode([h], fs));
+    const V = M && M.verify, out = { files, nVer: 0, nIr: 0, nPts: 0, nAvg: 0, verDate: V && V.date || null };
+    if (V && V.ch && V.before) {
+      const d1 = `1 ${T.B} - ${T.wo} (${T.pt} 1)`, d2 = `2 ${T.A} - ${T.w} (${T.pt} 1)`;
+      for (const k of Object.keys(V.ch).map(Number).sort((a, b) => a - b)) {
+        const b = V.before[k], a = V.ch[k]; if (!a || !b || !a.mag || !b.mag) continue;
+        const nb = `${T.B} P1 ${lb(k)}`, na = `${T.A} P1 ${lb(k)}`;
+        files.push({ name: `${d1}/${nb}.txt`, text: txt(`${nb} (${T.wo})`, b.mag) });
+        files.push({ name: `${d2}/${na}.txt`, text: txt(`${na} (${T.w})`, a.mag) });
+        if (a.ir && b.ir) { files.push({ name: `${d1}/${nb}.wav`, b64: wav(CL.irDec(b.ir)) }); files.push({ name: `${d2}/${na}.wav`, b64: wav(CL.irDec(a.ir)) }); out.nIr++; }
+        out.nVer++;
+      }
+    }
+    const d3 = `3 ${T.f3}`;
+    (M && M.positions || []).forEach((p, i) => {
+      if (!p || !p.ch) return; const arrs = Object.values(p.ch).filter(e => e && e.ir).map(e => e.arr || 0); if (!arrs.length) return; const a0 = Math.min(...arrs);
+      // le casse dello stesso punto tengono i tempi di arrivo relativi, come con «Invia a REW»
+      for (const k of Object.keys(p.ch).map(Number).sort((a, b) => a - b)) {
+        const e = p.ch[k]; if (!e || !e.ir) continue; const ir = CL.irDec(e.ir), sh = Math.max(0, Math.round(((e.arr || 0) - a0) * fs)), h = new Float32Array(sh + ir.length); h.set(ir, sh);
+        files.push({ name: `${d3}/${T.C} P${i + 1} ${lb(k)}.wav`, b64: wav(h) }); out.nPts++;
+      }
+    });
+    if (R && R.ch) for (const k of Object.keys(R.ch).map(Number).sort((a, b) => a - b)) {
+      const r = R.ch[k]; if (!r || !r.meas) continue; const n = `${T.C} ${T.avg} ${lb(k)}`;
+      files.push({ name: `${d3}/${n}.txt`, text: txt(`${n} (${T.wo})`, r.meas) }); out.nAvg++;
+    }
+    const vt = V && V.date ? new Date(V.date) : null, vd = vt && isFinite(vt) ? day(vt) + ' ' + p2(vt.getHours()) + ':' + p2(vt.getMinutes()) : null;
+    const it = [`RoomCurve - PRIMA E DOPO LA CORREZIONE, PER REW (${date})`, info.slot ? `Calibrazione: ${info.slot}` : '', vd ? `Misura di verifica: ${vd}` : 'Misura di verifica: non ancora fatta', '',
+      'PRIMA = senza correzione. DOPO = con la correzione.',
+      'Cartelle 1 e 2: vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra. PRIMA e DOPO sono allo stesso volume percepito, come quando passi da «Audio senza correzione» ad «Audio con correzione».',
+      'Cartella 3: le misure fatte per calcolare la correzione, tutte senza correzione (una per punto e per cassa), più la media dei punti di ogni cassa.', '',
+      'Come aprirle in REW:',
+      '- .txt (risposta in frequenza): File › Import › Import frequency response. Hanno già il file di calibrazione del microfono e gli stessi livelli dei grafici di RoomCurve: sono quelli da sovrapporre per confrontare prima e dopo.',
+      '- .wav (risposta all\'impulso): File › Import › Import impulse response. Sono come le ha registrate il microfono, senza il file di calibrazione: servono per fase, decadimento e waterfall.',
+      '- In REW il nome della misura è il nome del file, per esempio «PRIMA P1 L» e «DOPO P1 L».'];
+    const en = [`RoomCurve - BEFORE AND AFTER CORRECTION, FOR REW (${date})`, info.slot ? `Calibration: ${info.slot}` : '', vd ? `Verification measurement: ${vd}` : 'Verification measurement: not done yet', '',
+      'BEFORE = without correction. AFTER = with correction.',
+      'Folders 1 and 2: from the "Verification measurement", at the same point (point 1) with the same microphone, one right after the other. BEFORE and AFTER are at the same perceived loudness, as when you switch between "Audio without correction" and "Audio with correction".',
+      'Folder 3: the measurements used to calculate the correction, all without correction (one per point and per speaker), plus the average of the points for each speaker.', '',
+      'Opening them in REW:',
+      '- .txt (frequency response): File › Import › Import frequency response. They already include the microphone calibration file and the same levels as the RoomCurve graphs: overlay these to compare before and after.',
+      '- .wav (impulse response): File › Import › Import impulse response. As recorded by the microphone, without the calibration file: for phase, decay and waterfall.',
+      '- In REW the measurement name is the file name, for example "BEFORE P1 L" and "AFTER P1 L".'];
+    if (!out.nVer) {
+      it.push('', 'Manca il DOPO: salva e attiva la calibrazione, avvia l\'audio con la correzione, metti il microfono sul punto 1 e premi «Misura di verifica» (Esperto › Calibrazione › Curve e filtri, riquadro «Tutte le casse»). Poi esporta di nuovo.');
+      en.push('', 'AFTER is missing: save and activate the calibration, start the audio with correction, put the microphone on point 1 and press "Verification measurement" (Expert › Calibration › Curves and filters, "All speakers" box). Then export again.');
+    } else if (out.nIr < out.nVer) {
+      it.push('', 'La Misura di verifica è stata fatta con una versione precedente: per PRIMA e DOPO ci sono solo i .txt. Rifalla per avere anche i .wav.');
+      en.push('', 'The verification measurement was made with an earlier version: BEFORE and AFTER have only the .txt files. Repeat it to get the .wav files too.');
+    }
+    files.push({ name: 'LEGGIMI - README.txt', text: it.filter((l, i) => l || i > 2).join('\n') + '\n\n----------\n\n' + en.filter((l, i) => l || i > 2).join('\n') + '\n' });
+    out.folder = T.dir + ' ' + date;
+    return out;
+  }
+  async function exportBeforeAfter(M, R, info) {
+    const r = beforeAfterFiles(M, R, info);
+    const dir = await X().saveBundle({ folder: r.folder, title: (info && info.title) || undefined, files: r.files.map(f => f.text != null ? { name: f.name, text: f.text.replace(/\r?\n/g, '\r\n') } : f) });
+    return dir ? Object.assign({ dir }, r, { files: undefined }) : null;
+  }
+
+  window.RCRew = { mdatItems, fromMdat, guessCh, guessChs, pickCh, guessPt, upsampleIr, adyApply, makeZip, crc32, roonZip, resampleFir, peqGeneric, targetCurveText, wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, beforeAfterFiles, exportBeforeAfter, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
 })();

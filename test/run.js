@@ -733,6 +733,45 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   catch (e) { overflow = /SigmaStudio L sezione 1 b0/.test(e.message); }
   ok(overflow, 'coefficiente fuori range rifiutato con canale, sezione e coefficiente nel messaggio');
 
+  console.log('Esporta per REW (prima e dopo)');
+  {
+    const CLx = require('../app/calmath.js'); global.window.CinemaCal = CLx; const G = CLx.GRID, fsx = 48000;
+    const imp = (n, at, amp) => { const a = new Float32Array(n); a[at] = amp; return CLx.irEnc(a); };
+    const b64ab = b64 => { const u = Buffer.from(b64, 'base64'); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); };
+    const pk = h => { let m = 0; for (let i = 1; i < h.length; i++) if (Math.abs(h[i]) > Math.abs(h[m])) m = i; return m; };
+    const Mx = { fs: fsx, positions: [{ ch: { 0: { ir: imp(200, 10, 0.5), arr: 0.010 }, 1: { ir: imp(200, 10, 0.4), arr: 0.012 } } }, null, { ch: { 0: { ir: imp(200, 10, 0.3), arr: 0.02 } } }],
+      verify: { date: '2026-12-22T09:30:00.000Z', ch: { 0: { mag: G.map(() => 1), ir: imp(300, 20, 0.9) }, 1: { mag: G.map(() => 1.5), ir: imp(300, 20, 0.8) } }, before: { 0: { mag: G.map(() => -2), ir: imp(300, 20, 0.7) }, 1: { mag: G.map(() => -2.5), ir: imp(300, 20, 0.6) } } } };
+    const Rx = { ch: { 0: { meas: G.map(() => 0.5) }, 1: { meas: G.map(() => 0.25) } } };
+    const r = REW.beforeAfterFiles(Mx, Rx, { lang: 'it', lbl: ['L', 'R'], slot: 'Slot 1 · Film', date: '2026-12-22' }), F = n => r.files.find(f => f.name === n);
+    const d1 = '1 PRIMA - senza correzione (punto 1)/', d2 = '2 DOPO - con la correzione (punto 1)/', d3 = '3 Misure della calibrazione - senza correzione/';
+    ok(F(d1 + 'PRIMA P1 L.txt') && F(d2 + 'DOPO P1 L.txt') && F(d1 + 'PRIMA P1 R.wav') && F(d2 + 'DOPO P1 R.wav') && r.nVer === 2 && r.nIr === 2, 'REW prima/dopo: cartelle e file PRIMA e DOPO al punto 1, in .txt e .wav');
+    const lp = F(d1 + 'PRIMA P1 L.txt').text.trim().split('\n'), la = F(d2 + 'DOPO P1 R.txt').text.trim().split('\n');
+    ok(lp.length === G.length + 2 && lp[0].startsWith('* RoomCurve - PRIMA P1 L') && lp[2] === '20.00 -2.00' && la[2] === '20.00 1.50', 'REW prima/dopo: .txt con frequenza e livello della Misura di verifica (' + lp[2] + ' / ' + la[2] + ')');
+    const wP = REW.wavDecode(b64ab(F(d1 + 'PRIMA P1 L.wav').b64)), wA = REW.wavDecode(b64ab(F(d2 + 'DOPO P1 L.wav').b64));
+    ok(wP.fs === fsx && wP.chs.length === 1 && pk(wP.chs[0]) === 20 && Math.abs(wP.chs[0][20] - 0.7) < 1e-6 && Math.abs(wA.chs[0][20] - 0.9) < 1e-6, 'REW prima/dopo: .wav con la risposta all\'impulso salvata, alla stessa scala');
+    const cL = REW.wavDecode(b64ab(F(d3 + 'Calibrazione P1 L.wav').b64)), cR = REW.wavDecode(b64ab(F(d3 + 'Calibrazione P1 R.wav').b64));
+    ok(pk(cL.chs[0]) === 10 && pk(cR.chs[0]) === 10 + 96 && F(d3 + 'Calibrazione P3 L.wav') && !r.files.some(f => /P2 /.test(f.name)) && r.nPts === 3, 'REW prima/dopo: misure dei punti in .wav con i tempi di arrivo relativi, punti vuoti saltati');
+    ok(F(d3 + 'Calibrazione media L.txt').text.trim().split('\n')[2] === '20.00 0.50' && r.nAvg === 2, 'REW prima/dopo: media dei punti di ogni cassa in .txt');
+    const rd = F('LEGGIMI - README.txt').text;
+    ok(/PRIMA = senza correzione\. DOPO = con la correzione\./.test(rd) && /BEFORE = without correction/.test(rd) && /Slot 1 · Film/.test(rd) && rd.includes((d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))(new Date('2026-12-22T09:30:00.000Z'))) && /Import frequency response/.test(rd) && /Import impulse response/.test(rd) && !/Manca il DOPO/.test(rd), 'REW prima/dopo: LEGGIMI in italiano e inglese, con slot, data della verifica e come aprirli in REW');
+    const r0 = REW.beforeAfterFiles({ fs: fsx, positions: Mx.positions }, Rx, { lang: 'it', date: '2026-12-22' });
+    ok(r0.nVer === 0 && !r0.files.some(f => /PRIMA|DOPO/.test(f.name.split('/')[0])) && r0.nPts === 3 && /Manca il DOPO/.test(r0.files.find(f => /LEGGIMI/.test(f.name)).text), 'REW prima/dopo: senza Misura di verifica esporta le misure senza correzione e spiega come avere il dopo');
+    const old = JSON.parse(JSON.stringify(Mx)); for (const k in old.verify.ch) { delete old.verify.ch[k].ir; delete old.verify.before[k].ir; }
+    const r1 = REW.beforeAfterFiles(old, Rx, { lang: 'it', date: '2026-12-22' });
+    ok(r1.nVer === 2 && r1.nIr === 0 && !r1.files.some(f => /^[12] .*\.wav$/.test(f.name)) && /versione precedente/.test(r1.files.find(f => /LEGGIMI/.test(f.name)).text), 'REW prima/dopo: verifica di una versione precedente, solo .txt e avviso di rifarla');
+    const re = REW.beforeAfterFiles(Mx, Rx, { lang: 'en', lbl: ['L', 'R'], date: '2026-12-22' }), rde = REW.beforeAfterFiles(Mx, Rx, { lang: 'de', lbl: ['L', 'R'], date: '2026-12-22' });
+    ok(re.files.some(f => f.name === '1 BEFORE - without correction (point 1)/BEFORE P1 L.txt') && re.files.some(f => f.name === '2 AFTER - with correction (point 1)/AFTER P1 L.wav') && rde.files.some(f => /^2 NACHHER - mit Korrektur \(Punkt 1\)\/NACHHER P1 L\.txt$/.test(f.name)), 'REW prima/dopo: nomi in inglese e tedesco');
+    const nb = saved.length; global.window.cabina.saveBundle = async b => { saved.push(b); return 'cartella test'; };
+    const ex = await REW.exportBeforeAfter(Mx, Rx, { lang: 'it', lbl: ['L', 'R'], date: '2026-12-22', title: 'Scegli dove salvare le misure per REW' }), sb = saved[nb];
+    ok(ex && ex.dir === 'cartella test' && ex.nVer === 2 && sb.folder === 'RoomCurve per REW - prima e dopo 2026-12-22' && sb.title === 'Scegli dove salvare le misure per REW' && sb.files.find(f => /PRIMA P1 L\.txt$/.test(f.name)).text.includes('\r\n') && sb.files.find(f => /PRIMA P1 L\.wav$/.test(f.name)).b64, 'REW prima/dopo: salvataggio in una cartella sola, testi con a capo di Windows');
+    global.window.cabina.saveBundle = async () => null;
+    ok(await REW.exportBeforeAfter(Mx, Rx, { lang: 'it' }) === null, 'REW prima/dopo: annullando la scelta della cartella non succede niente');
+    const CU = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), MJ = require('fs').readFileSync(require('path').join(__dirname, '../main.js'), 'utf8');
+    const vsrc = CU.slice(CU.indexOf('async function verify(){'), CU.indexOf('M.verify=v;'));
+    ok(/ir:CAL\.irEnc\(Float32Array\.from\(ir\.slice\(ia,ia\+Math\.round\(fs\*IR_MS\/1000\)\),v=>v\*gv\)\)/.test(vsrc) && /A\.D\.dsp\.on=false;await A\.applyDSP\(\)/.test(vsrc) && /pass\('senza correzione'\)/.test(vsrc) && /pass\('con la correzione'\)/.test(vsrc), 'Misura di verifica: salva anche la risposta all\'impulso, prima e dopo, con la stessa procedura di prima');
+    ok((CU.match(/data-c="rewba"/g) || []).length === 2 && /case'rewba':/.test(CU) && /title: \(b && typeof b\.title === 'string' && b\.title\) \|\| T\('Scegli dove salvare i filtri'/.test(MJ), 'Esporta per REW (prima e dopo): pulsante in Misura e accanto alla Misura di verifica; finestra cartella col titolo giusto, filtri invariati');
+  }
+
   console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');
   {
     const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
