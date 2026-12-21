@@ -3,6 +3,13 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.13 — 2026-12-21
+- **Uscita digitale codificata AC3 / E-AC-3** (sperimentale, solo Windows, Esperto › Input › «Uscita digitale codificata»): il 5.1 corretto viene codificato con FFmpeg (AC3 640 kbit/s, E-AC-3 1024 kbit/s) e mandato come IEC 61937 in WASAPI esclusivo (AC3: 2 canali 16 bit 48 kHz, ottica o HDMI; E-AC-3: 192 kHz, solo HDMI). Per gli amplificatori che accettano solo audio compresso. Spenta di serie; il percorso PCM (esclusivo, ASIO, condiviso) non cambia. Le misure passano dallo stesso percorso.
+- Ritardo aggiunto circa 100–150 ms (codifica ~45 ms, riserva ~40 ms, uscita ~30 ms, più la decodifica dell'amplificatore), contato nel ritardo da dare al lettore video. Solo 5.1, niente 7.1 né Atmos.
+- FFmpeg 6.1.2 ridotto (LGPL 2.1+, solo pcm_f32le, ac3, eac3, spdif), compilato da `build/ffmpeg-ac3.sh`; note in THIRD-PARTY.txt e FFmpeg-LICENSE.txt. Nessun logo o marchio Dolby nel programma.
+- Autotest del motore `--test-bitstream` nei controlli di GitHub (pacchetti IEC 61937, tipo, cadenza, ritardo).
+- Linux e Mac non ancora: su Linux manca un orologio comune tra cattura e uscita digitale, su Mac serve codice nativo e l'E-AC-3 verso l'HDMI non è aperto alle altre app.
+
 ## 3.16.12 — 2026-12-21
 - **Audio con o senza correzione**: stato «Audio attivo con correzione» / «Audio attivo senza correzione» / «Audio fermo» con il tasto per passare dall'uno all'altro; prima della calibrazione «Correzione non ancora fatta» e «Audio con correzione» spento. In Input «Avvia l'audio» (o «Avvia l'audio con correzione» se c'è una calibrazione) e «Ferma l'audio».
 - **Audio senza correzione = piatto**: passaggio diretto del motore (solo volume, allineato per il confronto), verificato sulla configurazione mandata al motore.

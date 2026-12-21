@@ -78,7 +78,7 @@ public sealed class Bitstream : IDisposable
     public volatile string LastErr = "";
     public Action<string> OnDead;
     // codifica: una trama più i 256 campioni di anticipo del codificatore; riserva; il resto lo aggiunge l'amplificatore (decodifica)
-    public double LatencyMs => 1792 * 1000.0 / 48000 + prime / (double)(Mult * 48);
+    public double LatencyMs => 45 + prime / (double)(Mult * 48);   // 45 ms: codifica in tempo reale misurata dall'autotest su Windows (FFmpeg 6.1.2: media 45, da 22 a 72)
 
     public Bitstream(string ffmpeg, string codec)
     {
