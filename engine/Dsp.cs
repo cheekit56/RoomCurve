@@ -245,11 +245,12 @@ public sealed class Upmixer
         for (int k = 0; k < 8; k++) { Array.Copy(acc[k], 0, outQ[k], 0, H); Array.Copy(acc[k], H, acc[k], 0, H); Array.Clear(acc[k], H, H); }
     }
     // All Channels (Alessandro 2026-12-21): non è un vero 5.1, lo stereo suona su tutte le casse allo stesso livello.
-    // Matrice identica a app/dsp.js: L->L,Ls,Lr; R->R,Rs,Rr; centrale=(L+R)/2; sub fuori (gestione bassi).
+    // Matrice identica a app/dsp.js: L->L,Ls,Lr; R->R,Rs,Rr a 0 dB; centrale=0,595*(L+R) (voce mono +1,5 dB,
+    // stereo largo scorrelato -1,5 dB: con /2 era 0/-3, con /radice(2) +3/0); sub fuori (gestione bassi).
     public static double[][] AllChannelsMatrix(bool n7)
     {
         var m = new double[8][]; for (int k = 0; k < 8; k++) m[k] = new double[8];
-        m[0][0] = 1; m[1][1] = 1; m[2][0] = m[2][1] = 0.5; m[4][0] = 1; m[5][1] = 1;
+        m[0][0] = 1; m[1][1] = 1; m[2][0] = m[2][1] = 0.595; m[4][0] = 1; m[5][1] = 1;
         if (n7) { m[6][0] = 1; m[7][1] = 1; }
         return m;
     }
@@ -264,10 +265,10 @@ public sealed class Upmixer
             double Db(double g) => 20 * Math.Log10(Math.Abs(g) + 1e-12);
             say($"All Channels {(n7 ? "7.1" : "5.1")}: L {Db(m[0][0]):0.0} R {Db(m[1][1]):0.0} C(voce) {Db(m[2][0] + m[2][1]):0.0} SL {Db(m[4][0]):0.0} SR {Db(m[5][1]):0.0}" + (n7 ? $" BL {Db(m[6][0]):0.0} BR {Db(m[7][1]):0.0}" : "") + " dB");
             Check(m[0][0] == 1 && m[1][1] == 1 && m[4][0] == 1 && m[5][1] == 1 && (!n7 || (m[6][0] == 1 && m[7][1] == 1)), "frontali, surround e posteriori tutti a 0 dB, stesso livello");
-            Check(m[2][0] + m[2][1] == 1, "voce al centro (L=R): centrale a 0 dB come i frontali");
+            Check(Math.Abs(Db(m[2][0] + m[2][1]) - 1.5) < 0.1, "voce al centro (L=R): centrale +1,5 dB, stereo largo -1,5 dB (errore diviso, non -3)");
             Check(m[3][0] == 0 && m[3][1] == 0, "sub fuori da All Channels: riceve i bassi dalla gestione dei bassi");
             double maxRow = 0; for (int k = 0; k < 8; k++) { double sum = 0; for (int j = 0; j < 8; j++) sum += Math.Abs(m[k][j]); maxRow = Math.Max(maxRow, sum); }
-            Check(maxRow <= 1, "nessun canale sopra il livello d'ingresso: niente saturazione nuova");
+            Check(maxRow <= 1.19, "picco massimo +1,5 dB sul centrale, coperto dal margine automatico");
         }
         return ok;
     }
@@ -278,7 +279,8 @@ public sealed class GraphConfig
     public bool Bypass { get; set; }
     public string Upmix { get; set; } = "auto";          // off | on | auto
     public double[][] MatPass { get; set; }              // [uscita][ingresso] 8x8
-    public double[][] MatUp { get; set; }                // matrice quando l'upmix è attivo
+    public double[][] MatUp { get; set; }                // matrice All Channels per lo stereo
+    public double[][] MatFill { get; set; }              // matrice film 5.1 su 7.1: posteriori = surround, stesso livello
     public double[][] UpPost { get; set; }               // filtro dei surround creati dall'upmix (biquad)
     public double UpPostDelayMs { get; set; } = 12;
     public double[] UpDelayMs { get; set; }               // ritardo di ogni surround creato dall'upmix (diverso a destra e a sinistra)
@@ -410,7 +412,7 @@ public sealed class Graph
     public const int IN = 8, CH = 13;   // ingresso: 8 canali; uscita: 8 canali RoomCurve + 5 sub in più (S2..S6, canali 8..12)
     public readonly int B; readonly double fs;
     readonly GraphConfig cfg;
-    readonly double[][] mp, mu;
+    readonly double[][] mp, mu, mf;
     readonly double[][] work = new double[CH][], tmp = new double[CH][];
     readonly Chain[] upPost = new Chain[CH]; readonly DelayLine[] upDelay = new DelayLine[CH];
     readonly Chain[] bmHp = new Chain[CH], bmLp = new Chain[CH]; readonly bool[] large = new bool[CH]; readonly Chain bmLfe; readonly double[] bass;
@@ -421,7 +423,14 @@ public sealed class Graph
     readonly double[] gain = new double[CH];
     readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly PartConvolver[] supFir = new PartConvolver[CH]; readonly double[] subOut; bool anySup; DelayLine subOwn;
     static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 };   // prima il sub: le casse di supporto ne usano l'uscita
-    public bool UpActive;
+    public bool UpActive;   // All Channels attivo (stereo oppure riempimento 5.1->7.1)
+    public bool UpFill;     // true: matrice di riempimento, false: matrice stereo
+    public void SetUpMode(bool active, bool fill)
+    {
+        if (active == UpActive && (!active || fill == UpFill)) return;
+        if (!active) { UpActive = false; return; }   // spegnimento graduale: upMix scende da 1, matrice invariata
+        UpActive = true; UpFill = fill; upMix = 0;   // accensione/cambio graduale ~40 ms, mai di colpo
+    }
     public double Master = 1;
     double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
     readonly double[][] workU = new double[CH][];
@@ -433,7 +442,7 @@ public sealed class Graph
     {
         cfg = c; this.fs = fs; B = block;
         for (int k = 0; k < CH; k++) { work[k] = new double[B]; tmp[k] = new double[B]; workU[k] = new double[B]; }
-        mp = Fix(c.MatPass); mu = Fix(c.MatUp ?? c.MatPass);
+        mp = Fix(c.MatPass); mu = Fix(c.MatUp ?? c.MatPass); mf = Fix(c.MatFill ?? c.MatPass);
         if (c.UpAdaptive && c.Layout >= 6) upx = new Upmixer(fs, c.UpStyle ?? "full", c.Layout == 8, B);
         for (int k = 0; k < CH; k++)
         {
@@ -500,7 +509,8 @@ public sealed class Graph
         {
             var w = work[k]; Array.Clear(w, 0, n);
             if (k >= used) continue;
-            var m = (blend || upT == 0) ? mp : mu;
+            var mt = UpFill ? mf : mu;
+            var m = (blend || upT == 0) ? mp : mt;
             if (upx != null && !blend && upT == 1) { if (k < 8) Array.Copy(upx.Out[k], w, n); }
             else for (int j = 0; j < IN; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
             if (!blend && upT == 1 && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
@@ -508,7 +518,7 @@ public sealed class Graph
             {
                 var wu = workU[k]; Array.Clear(wu, 0, n);
                 if (upx != null) { if (k < 8) Array.Copy(upx.Out[k], wu, n); }
-                else for (int j = 0; j < IN; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
+                else for (int j = 0; j < IN; j++) { double g = mt[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
                 if (k >= 4) { upDelay[k].Process(wu, n); upPost[k].Process(wu, n); }
                 double u = u0;
                 for (int i = 0; i < n; i++) { u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); w[i] = w[i] * (1 - u) + wu[i] * u; }

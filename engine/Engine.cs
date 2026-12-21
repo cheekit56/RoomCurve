@@ -79,7 +79,7 @@ public sealed class Engine : IDisposable
     double ratioAdj = 0, integ = 0, errF = 0; long pBlocks; bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
-    double stereoMs = 0;
+    double stereoMs = 0, fillMs = 0;
     long underruns;
     // passaggi senza scatti: dissolvenza quando la sorgente si ferma o riparte, e tra un grafo e il nuovo
     const int Fade = 192;                     // ~4 ms
@@ -136,11 +136,41 @@ public sealed class Engine : IDisposable
         return map;
     }
 
-    public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null)
+    public string CurrentInId => inDev?.ID;
+    public string CurrentOutId => outDev?.ID;
+    // stessa scheda anche se Windows le ha dato un nuovo ID dopo il ricollegamento:
+    // prima per ID attivo, altrimenti per nome esatto solo se è unico (mai scegliere a caso)
+    static MMDevice Resolve(MMDeviceEnumerator en, string id, string name)
+    {
+        var active = en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
+        var byId = active.FirstOrDefault(d => d.ID == id);
+        if (byId != null) return byId;
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            var byName = active.Where(d => string.Equals(d.FriendlyName?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (byName.Count == 1) return byName[0];
+        }
+        throw new Exception("Scheda audio non collegata" + (string.IsNullOrWhiteSpace(name) ? "" : ": " + name) + " (dispositivo cambiato)");
+    }
+    // la scheda scelta è ancora presente e attiva? (il driver ASIO a volte non segnala lo scollegamento:
+    // il motore resterebbe «attivo» ma muto, e la ripresa automatica non partirebbe mai)
+    public static bool DevicesPresent(string inId, string outId, string inName, string outName, string mode, string asioName)
+    {
+        try
+        {
+            var en = new MMDeviceEnumerator();
+            Resolve(en, inId, inName); Resolve(en, outId, outName);
+            if (mode == "asio" && !string.IsNullOrEmpty(asioName) && Array.IndexOf(AsioOut.GetDriverNames(), asioName) < 0) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null, string inName = null, string outName = null, bool strictAsio = false)
     {
         Stop();
         var en = new MMDeviceEnumerator();
-        inDev = en.GetDevice(inId); outDev = en.GetDevice(outId);
+        inDev = Resolve(en, inId, inName); outDev = Resolve(en, outId, outName);
         if (inDev.ID == outDev.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
         var outFmt = outDev.AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
@@ -164,6 +194,9 @@ public sealed class Engine : IDisposable
             try { OpenAsio(asioName, asioMap); }
             catch (Exception ex)
             {
+                // nella ripresa automatica niente ripiego WASAPI: partirebbe sulla strada sbagliata
+                // e non tornerebbe più in ASIO quando la scheda ricompare; meglio riprovare tra 3 s
+                if (strictAsio) { CloseOut(); throw; }
                 CloseOut(); warn = "ASIO non disponibile (" + ex.Message + "): uso WASAPI esclusivo"; mode = "exclusive";
                 outCh = outFmt.Channels; outBase = MapByMask(outFmt); outMap = EffMap(Config);   // di nuovo la mappa dell'endpoint di Windows
             }
@@ -182,8 +215,8 @@ public sealed class Engine : IDisposable
         emit(new
         {
             ev = "status", running = true,
-            input = new { name = inDev.FriendlyName, ch = inCh, rate = inRate },
-            output = new { name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
+            input = new { id = inDev.ID, name = inDev.FriendlyName, ch = inCh, rate = inRate },
+            output = new { id = outDev.ID, name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
             map = inMap, inputMap = inMap,
             outputBase = outBase,   // uscita della scheda -> canale interno (0-7 L R C LFE SL SR BL BR, -1 libera), senza i sub in più
             outputMap = outMap      // mappa effettiva, con i sub in più (8 = Sub 2, 9 = Sub 3…)
@@ -281,6 +314,7 @@ public sealed class Engine : IDisposable
         lock (lk)
         {
             g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
+            g.UpFill = c.Upmix == "auto" && graph != null && graph.UpFill;
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
             Config = c; graph = g; if (outBase.Length > 0) outMap = EffMap(c);
         }
@@ -378,17 +412,32 @@ public sealed class Engine : IDisposable
         }
     }
 
-    // Rileva se l'ingresso è solo stereo (per l'upmix automatico)
+    // Rileva il tipo d'ingresso per All Channels automatico (stessa logica di app/camilla.js detectAllChannels):
+    // solo stereo da 2 s -> matrice stereo su tutte le casse; film 5.1 su impianto 7.1 (posteriori muti da 2 s)
+    // -> posteriori = surround allo stesso livello; altrimenti canali nativi com'erano.
     void DetectStereo()
     {
         if (Config == null || Config.Upmix != "auto" || graph == null) return;
-        double front = 0, rest = 0;
-        for (int i = 0; i < Block; i++) { front = Math.Max(front, Math.Max(Math.Abs(blkIn[0][i]), Math.Abs(blkIn[1][i]))); for (int k = 2; k < 8; k++) rest = Math.Max(rest, Math.Abs(blkIn[k][i])); }
+        double front = 0, mid = 0, rear = 0;
+        for (int i = 0; i < Block; i++)
+        {
+            front = Math.Max(front, Math.Max(Math.Abs(blkIn[0][i]), Math.Abs(blkIn[1][i])));
+            for (int k = 2; k < 6; k++) mid = Math.Max(mid, Math.Abs(blkIn[k][i]));
+            rear = Math.Max(rear, Math.Max(Math.Abs(blkIn[6][i]), Math.Abs(blkIn[7][i])));
+        }
         double ms = Block * 1000.0 / outRate;
         // stereo solo se gli altri canali sono silenzio digitale: i surround di un film 5.1 possono essere molto bassi ma non zero
-        if (front > 0.003 && rest < 1e-5) stereoMs += ms; else if (rest >= 1e-4) stereoMs = 0;
-        bool up = stereoMs >= 2000;
-        if (up != graph.UpActive) { graph.UpActive = up; emit(new { ev = "upmix", active = up }); }
+        if (mid >= 1e-4 || rear >= 1e-4) stereoMs = 0;
+        else if (front > 0.003 && mid < 1e-5 && rear < 1e-5) stereoMs += ms;
+        if (rear >= 1e-4) fillMs = 0;
+        else if (Config.Layout >= 8 && mid >= 1e-4 && rear < 1e-5) fillMs += ms;
+        bool stereo = stereoMs >= 2000, fill = !stereo && fillMs >= 2000;
+        if ((stereo || fill) != graph.UpActive || fill != graph.UpFill)
+        {
+            bool was = graph.UpActive;
+            graph.SetUpMode(stereo || fill, fill);
+            if (was != graph.UpActive) emit(new { ev = "upmix", active = graph.UpActive });
+        }
     }
 
     readonly Queue<double[]> outQ = new();   // blocchi interleaved pronti

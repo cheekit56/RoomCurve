@@ -132,7 +132,7 @@ window.RC_I18N_EN_EXTRA={
   "Preparo i filtri…":"Preparing filters…"
 };
 Object.assign(window.RC_I18N_DE, {
-"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"Mit CamillaDSP erkennt \"All Channels\" Filme, die schon in 5.1 sind, nicht von selbst: Stereo bleibt Stereo.",
+"Con CamillaDSP \"All Channels\" riconosce da solo lo stereo e i film 5.1 su impianto 7.1, come su Windows.":"Mit CamillaDSP erkennt \"All Channels\" Stereo und 5.1-Filme auf einer 7.1-Anlage von selbst, wie unter Windows.",
   "Prima: segnale passante (DSP spento)":"Vorher: Audiosignal im Bypass (DSP aus)",
   "DSP attivo e spento ora si distinguono davvero":"DSP-Ein/Aus arbeitet jetzt wie erwartet",
   ": attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).":": Bei „Ein“ werden die Filter des ausgewählten Slots angewendet; bei „Aus“ wird das Audiosignal ohne EQ, Upmix, Frequenzweichen oder andere DSP-Verarbeitung durchgeschleift (Lautstärke und Signalrouting bleiben erhalten).",
@@ -271,7 +271,7 @@ Object.assign(window.RC_I18N_DE, {
 
 Object.assign(window.RC_I18N_EN_EXTRA, {
 "All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.":"All Channels: stereo plays on every speaker at the same level. It is not true 5.1.",
-"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"With CamillaDSP, \"All Channels\" does not detect films already in 5.1 by itself: stereo audio stays stereo.",
+"Con CamillaDSP \"All Channels\" riconosce da solo lo stereo e i film 5.1 su impianto 7.1, come su Windows.":"With CamillaDSP, \"All Channels\" detects stereo and 5.1 films on a 7.1 system by itself, just like on Windows.",
 "Sinottico":"Synoptic",
 "Bilanciamento":"Balance",
 "centro":"centre",
@@ -307,7 +307,7 @@ Object.assign(window.RC_I18N_EN_EXTRA, {
 });
 
 Object.assign(window.RC_I18N_DE, {
-"Con CamillaDSP \"All Channels\" non riconosce da solo i film già in 5.1: l'audio stereo resta in stereo.":"Mit CamillaDSP erkennt \"All Channels\" Filme, die schon in 5.1 sind, nicht von selbst: Stereo bleibt Stereo.",
+"Con CamillaDSP \"All Channels\" riconosce da solo lo stereo e i film 5.1 su impianto 7.1, come su Windows.":"Mit CamillaDSP erkennt \"All Channels\" Stereo und 5.1-Filme auf einer 7.1-Anlage von selbst, wie unter Windows.",
 "Sinottico":"Synoptik","Bilanciamento":"Balance","centro":"Mitte",
 "Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione.":"Balance: verschiebt den Klang nach links oder rechts, indem die andere Seite abgesenkt wird. 0 = Mitte, wie kalibriert.",
 "Livelli":"Pegel","La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.":"Die rote Anzeige über einem Balken ist die Übersteuerung: Leuchtet sie, hat der Kanal das Maximum erreicht. Antippen zum Löschen.",
@@ -346,5 +346,13 @@ Object.assign(window.RC_I18N_EN_EXTRA, {
 "Guida passo passo":"Step-by-step guide","Test delle vibrazioni":"Vibration test",
 "Volume di riferimento (come al cinema)":"Reference volume (like at the cinema)"
 ,
-"Funzioni aggiuntive":"Extra features","1 · Input":"1 · Input","2 · Calibrazione":"2 · Calibration","3 · Sinottico":"3 · Synoptic","Passo successivo":"Next step","2 · Vai alla Calibrazione":"2 · Go to Calibration","Schede e uscite a posto? Vai alla calibrazione: misura la stanza, salva e attiva. Poi il Sinottico serve ad affinare l'ascolto.":"Cards and outputs set? Go to calibration: measure the room, save and activate. Then the Synoptic page is for fine-tuning listening.","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Before the points: 3 preparations, used by the calibration (you can skip them)","Dettagli: distanze, centrale/surround e sub (controlli automatici dalle misure)":"Details: distances, centre/surrounds and sub (automatic checks from the measurements)","Importa / esporta misure":"Import / export measurements","Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot":"Extra features: pink-noise calibration and slot matching","Misure REW:":"REW measurements:"
+"Funzioni aggiuntive":"Extra features","1 · Input":"1 · Input","2 · Calibrazione":"2 · Calibration","3 · Sinottico":"3 · Synoptic","Passo successivo":"Next step","2 · Vai alla Calibrazione":"2 · Go to Calibration","Schede e uscite a posto? Vai alla calibrazione: misura la stanza, salva e attiva. Poi il Sinottico serve ad affinare l'ascolto.":"Cards and outputs set? Go to calibration: measure the room, save and activate. Then the Synoptic page is for fine-tuning listening.","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Before the points: 3 preparations, used by the calibration (you can skip them)","Dettagli: distanze, centrale/surround e sub (controlli automatici dalle misure)":"Details: distances, centre/surrounds and sub (automatic checks from the measurements)","Importa / esporta misure":"Import / export measurements","Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot":"Extra features: pink-noise calibration and slot matching","Misure REW:":"REW measurements:",
+"Controllo completo da browser":"Full browser control",
+"Controlla tutto RoomCurve dal browser del telefono o di un altro PC":"Control all of RoomCurve from your phone or another PC browser",
+"Telefono o altro PC e RoomCurve sulla stessa rete Wi-Fi. Vedi e comandi la stessa interfaccia: Input, Calibrazione, Sinottico e funzioni aggiuntive. Il microfono per misurare resta collegato al PC.":"Phone or another PC and RoomCurve on the same Wi-Fi network. You see and control the same interface: Input, Calibration, Overview and extra features. The measurement microphone stays connected to the PC.",
+"Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».":"Your phone must be on the same Wi-Fi network as the PC. Open the link in the browser and add it to the Home screen. The link contains a secret code: without it the page does not answer. The first time, Windows may ask to allow network access: choose “Private networks”.",
+"Controllo da browser non avviato:":"Browser control did not start:",
+"Inquadra il codice con la fotocamera del telefono, oppure apri nel browser:":"Scan the code with your phone camera, or open it in the browser:",
+"Nuovo codice: riapri il link nel browser":"New code: open the link in the browser again",
+"Controllo da browser attivo.":"Browser control is on."
 });

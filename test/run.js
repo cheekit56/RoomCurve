@@ -122,10 +122,44 @@ ok(conf51.mixers.rc_uscita.mapping.find(m => m.dest === 6).sources[0].channel ==
 const cfg71 = DSP.engineConfig({ ...preset, upmix: 'on', night: true }, { layout: '7.1', fs: fsr });
 check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa', device: 'hw:Loopback,1,0', channels: 8 }, playback: { type: 'Alsa', device: 'hw:0,0', channels: 8 }, inOrder: 'alsa', outOrder: 'alsa' }));
 { const c5 = DSP.engineConfig({ ...preset, upmix: 'on' }, { layout: '5.1', fs: fsr }), up = c5.MatUp;
-  ok(up[0][0] === 1 && up[1][1] === 1 && up[4][0] === 1 && up[5][1] === 1 && up[2][0] === 0.5 && up[2][1] === 0.5, 'All Channels 5.1: frontali e surround a 0 dB, centrale media (L+R)/2, voce al centro uguale ai frontali');
+  ok(up[0][0] === 1 && up[1][1] === 1 && up[4][0] === 1 && up[5][1] === 1 && up[2][0] === 0.595 && up[2][1] === 0.595, 'All Channels 5.1: frontali e surround a 0 dB, centrale 0,595*(L+R)');
+  // livelli misurati: voce mono +1,5 dB sul centrale, stereo largo scorrelato -1,5 dB (con /2 era 0/-3 dB)
+  near(20 * Math.log10(up[2][0] + up[2][1]), 1.51, 0.02, 'All Channels centrale, voce mono');
+  near(20 * Math.log10(Math.hypot(up[2][0], up[2][1])), -1.51, 0.02, 'All Channels centrale, stereo scorrelato pari RMS');
   ok(c5.UpAdaptive === false && c5.UpPost.length === 0 && c5.UpDelayMs.every(d => d === 0), 'All Channels: niente estrazione adattiva, filtri o ritardi sui surround');
-  const up7 = DSP.engineConfig({ ...preset, upmix: 'auto' }, { layout: '7.1', fs: fsr }).MatUp;
-  ok(up7[6][0] === 1 && up7[7][1] === 1, 'All Channels 7.1: anche i posteriori allo stesso livello; vecchio valore salvato auto continua a funzionare'); }
+  const c7 = DSP.engineConfig({ ...preset, upmix: 'auto' }, { layout: '7.1', fs: fsr }), up7 = c7.MatUp, fill7 = c7.MatFill;
+  ok(up7[6][0] === 1 && up7[7][1] === 1, 'All Channels 7.1: anche i posteriori allo stesso livello; vecchio valore salvato auto continua a funzionare');
+  ok(fill7[0][0] === 1 && fill7[2][2] === 1 && fill7[3][3] === 1 && fill7[4][4] === 1 && fill7[6][4] === 1 && fill7[7][5] === 1 && fill7[6][6] === 0 && fill7[7][7] === 0,
+     'All Channels film 5.1 su 7.1: nativi a 0 dB, posteriori = surround allo stesso livello');
+  // senza sub: l'LFE va a tutte le casse anche con All Channels (prima spariva)
+  const cns = DSP.engineConfig({ ...preset, upmix: 'auto', noSub: true }, { layout: '7.1', fs: fsr });
+  ok([0, 1, 2, 4, 5, 6, 7].every(k => cns.MatUp[k][3] > 0 && cns.MatUp[k][3] === cns.MatPass[k][3] && cns.MatFill[k][3] === cns.MatPass[k][3]),
+     'All Channels senza sub: LFE su tutte le casse come nel passante');
+  // rilevamento automatico CamillaDSP, stessa logica di Windows
+  const det = { stereoMs: 0, fillMs: 0, mode: 'native' };
+  for (let i = 0; i < 19; i++) CC.detectAllChannels(det, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100, 8);
+  ok(det.mode === 'native', 'rilevamento: stereo da meno di 2 s, ancora nativo');
+  CC.detectAllChannels(det, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100, 8);
+  ok(det.mode === 'stereo', 'rilevamento: stereo da 2 s -> All Channels');
+  CC.detectAllChannels(det, [0.5, 0.5, 0.4, 0.1, 0.3, 0.3, 0, 0], 100, 8);
+  ok(det.mode === 'native', 'rilevamento: film 5.1, subito fuori dallo stereo');
+  for (let i = 0; i < 20; i++) CC.detectAllChannels(det, [0.5, 0.5, 0.4, 0.1, 0.3, 0.3, 0, 0], 100, 8);
+  ok(det.mode === 'fill', 'rilevamento: 5.1 su 7.1 da 2 s -> posteriori riempiti');
+  CC.detectAllChannels(det, [0.5, 0.5, 0.4, 0.1, 0.3, 0.3, 0.2, 0.2], 100, 8);
+  ok(det.mode === 'native', 'rilevamento: posteriori veri -> nativo');
+  const det51 = { stereoMs: 0, fillMs: 0, mode: 'native' };
+  for (let i = 0; i < 30; i++) CC.detectAllChannels(det51, [0.5, 0.5, 0.4, 0.1, 0.3, 0.3, 0, 0], 100, 6);
+  ok(det51.mode === 'native', 'rilevamento: film 5.1 su impianto 5.1 resta nativo');
+  // CamillaDSP con matrice di riempimento
+  const cf = CC.build({ ...c7, Upmix: 'fill' }, { ...base, playback: { ...base.playback, channels: 8 } });
+  const srcOf = d => (cf.mixers.rc_ingresso.mapping.find(m => m.dest === d) || { sources: [] }).sources;
+  ok(srcOf(6).length === 1 && srcOf(6)[0].gain === 1 && srcOf(7).length === 1 && srcOf(7)[0].gain === 1,
+     'CamillaDSP riempimento: posteriori a 0 dB dai surround');
+  // margine automatico: picco del centrale All Channels coperto
+  const prH = DSP.defPreset(); prH.upmix = 'auto';
+  ok(DSP.headroomDb(prH, { layout: '5.1', fs: fsr }) === 2, 'margine: picco centrale All Channels +1,5 dB coperto (2 dB a passi di 0,5)');
+  const prH2 = DSP.defPreset(); prH2.upmix = 'off';
+  ok(DSP.headroomDb(prH2, { layout: '5.1', fs: fsr }) === 0, 'margine: All Channels spento, nessun abbassamento'); }
 const cfgOff = DSP.engineConfig(preset, { layout: '5.1', fs: fsr, dspOn: false });
 const ccOff = CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } });
 ok(cfgOff.Bypass, 'DSP spento imposta il bypass');
@@ -755,6 +789,23 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
     for (const fc of [20, 25, 40, 100]) near(level(fc), level(1000), 0.1, `${fc} Hz come 1 kHz a ${fs} Hz`);
   }
 }
+
+{ // riconnessione scheda: scollegata -> aspetta lei; ricollegata (anche ID nuovo) -> ripresa, mai altra uscita
+  const RC = require('../app/reconnect.js');
+  const virt = { id: 'cable', name: 'CABLE Input (VB-Audio Virtual Cable)' }, xm = { id: 'x1', name: 'Altoparlanti (DIYINHK USB Audio)' };
+  const b = { want: true, running: false, measuring: false, inId: 'cable', outId: 'x1', inName: virt.name, outName: xm.name };
+  ok(RC.plan({ ...b, devices: [virt, { id: 'hdmi', name: 'HDMI' }] }) === null, 'riconnessione: scollegata, nessuna ripresa su altra scheda');
+  ok(RC.plan({ ...b, devices: [virt, { id: 'x2', name: xm.name }] }).outId === 'x2', 'riconnessione: ID nuovo riconosciuto dal nome esatto');
+  ok(RC.plan({ ...b, want: false, devices: [virt, xm] }) === null && RC.plan({ ...b, measuring: true, devices: [virt, xm] }) === null, 'riconnessione: niente ripresa se fermata a mano o in misura');
+  const EN2 = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
+  const PR2 = require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8');
+  const AJ2 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+  const CE2 = require('fs').readFileSync(require('path').join(__dirname, '../app/camengine.js'), 'utf8');
+  ok(/DevicesPresent/.test(EN2) && /watchdog/.test(PR2) && /strictAsio: true/.test(PR2), 'riconnessione Windows: watchdog scheda/ASIO e ripresa senza ripiego WASAPI');
+  ok(/if \(strictAsio\) \{ CloseOut\(\); throw; \}/.test(EN2), 'riconnessione ASIO: nella ripresa niente strada sbagliata');
+  ok(/devicechange/.test(AJ2) && /RCReconnect\.plan/.test(AJ2) && /Scheda audio ricollegata: correzione ripresa/.test(AJ2), 'riconnessione interfaccia: elenco aggiornato e ripresa da sola');
+  ok(/camillaStuck/.test(CE2), 'riconnessione CamillaDSP: ricarica se resta fermo');
+}
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });
@@ -1003,7 +1054,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   const oa = EN.match(/void OpenAsio\(string name, int\[\] asioMap = null\)[\s\S]*?\n    \}/)[0];
   ok(/outCh = ch; outBase = AsioMap\(ch, asioMap\); outMap = EffMap\(Config\);/.test(oa) && !/Array\.Copy\(outBase/.test(oa), 'ASIO: conta e ordine delle uscite dal driver, non dall\'endpoint stereo di Windows');
   ok(oa.indexOf('if (ch < 2)') < oa.indexOf('outBase = AsioMap'), 'ASIO: la mappa cambia solo dopo i controlli del driver');
-  ok(/catch \(Exception ex\)\s*\{\s*CloseOut\(\); warn = "ASIO non disponibile[\s\S]{0,120}outCh = outFmt\.Channels; outBase = MapByMask\(outFmt\); outMap = EffMap\(Config\);/.test(EN), 'ASIO non riuscito: si torna alla mappa e ai canali dell\'endpoint di Windows');
+  ok(/warn = "ASIO non disponibile[\s\S]{0,200}outCh = outFmt\.Channels; outBase = MapByMask\(outFmt\); outMap = EffMap\(Config\);/.test(EN), 'ASIO non riuscito (avvio manuale): si torna alla mappa e ai canali dell\'endpoint di Windows');
   ok(/outputBase = outBase/.test(EN) && /outputMap = outMap/.test(EN) && /ev = "outmap", outputMap = outMap/.test(EN), 'stato del motore: mappa di uscita effettiva (anche dopo il cambio dei sub)');
   ok(/Engine\.OutMapSelfTest\(Console\.WriteLine\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8')), 'test del motore in CI: mappe di uscita ASIO e sub');
   const AJ = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');

@@ -75,6 +75,50 @@ function serve(meas) {
   const lastVol = pg => pg.evaluate(() => { const c = window.__cmds.filter(x => x.cmd === 'volume').pop(); return c ? c.db : null; });
   const settle = pg => pg.waitForTimeout(400);
 
+  console.log('Livelli: cursore e volume del bypass senza riproduzione');
+  {
+    const { pg, errs } = await open('it', true);
+    await pg.evaluate(() => { location.hash = '#calibrazione'; });
+    await settle(pg);
+    await pg.evaluate(() => { window.__calGo('vol'); });
+    await pg.waitForSelector('[data-v="level"]', { state: 'attached' });
+    const levels = await pg.evaluate(() => {
+      const el = document.querySelector('[data-v="level"]'), c = window.__app.D.calib;
+      c.level = 0;
+      window.__calState();
+      if (c.level !== -3 || el.max !== '-3') return false;
+      return [-40, -18, -3, -2, -1, 0].every(v => {
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        window.__calState();
+        const expected = Math.min(-3, v);
+        return +el.value === expected && c.level === expected &&
+          document.querySelector('#cvL').textContent === expected + ' dBFS';
+      });
+    });
+    ok(levels, 'il segnale manuale non torna a -15 dopo ensure()');
+    for (const [vol, cap, mute] of [[-28, 0, false], [-20, 0, true], [6, 6, false], [0, -6, false]]) {
+      await pg.evaluate(({ vol, cap, mute }) => {
+        const a = window.__app;
+        Object.assign(a.D, { vol, volMax: cap, mute });
+        a.D.eng.mode = 'asio';
+        window.__cmds.length = 0;
+        a.stopAll();
+      }, { vol, cap, mute });
+      await pg.waitForFunction(() => window.__cmds.some(x => x.cmd === 'config' && x.cfg.Bypass));
+      const initial = await pg.evaluate(() => window.__cmds.find(x => x.cmd === 'volume'));
+      const cfg = await lastCfg(pg);
+      ok(initial.db <= Math.min(vol, cap, 0) && initial.db === cfg.MasterDb &&
+        initial.mute === mute && cfg.Mute === mute, 'volume e muto coerenti in misura: ' + vol + ' dB');
+      await pg.evaluate(() => window.__app.measureEnd());
+      await settle(pg);
+      const normal = await lastCfg(pg);
+      ok(!normal.Bypass && normal.MasterDb === await pg.evaluate(() => window.__app.outVol()), 'ripristino ascolto');
+    }
+    ok(!errs.length, 'Livelli: ' + errs.join(' | '));
+    await pg.close();
+  }
+
   console.log('1) Il programma si apre in italiano, inglese e tedesco');
   {
     const { pg, errs } = await open('it');
@@ -144,7 +188,7 @@ function serve(meas) {
       cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'off', `profilo ${prof}: «Lascia in stereo» arriva al motore`);
     }
     await pg.click('#upAuto'); await settle(pg);
-    let cfg2 = await lastCfg(pg); ok(cfg2.MatUp[4][0] === 1 && cfg2.MatUp[5][1] === 1 && cfg2.MatUp[2][0] === 0.5 && cfg2.UpAdaptive === false, 'All Channels: surround allo stesso livello dei frontali, centrale media, niente adattivo');
+    let cfg2 = await lastCfg(pg); ok(cfg2.MatUp[4][0] === 1 && cfg2.MatUp[5][1] === 1 && cfg2.MatUp[2][0] === 0.595 && cfg2.UpAdaptive === false, 'All Channels: surround allo stesso livello dei frontali, centrale media, niente adattivo');
     await pg.click('#upOff'); await settle(pg);
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();

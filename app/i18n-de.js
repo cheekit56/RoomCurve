@@ -20,5 +20,13 @@ window.RC_I18N_DE={"Volume":"Lautstärke","Windows non lascia modificare l'audio
 "RoomCurve è stato creato da":"RoomCurve wurde erstellt von",
 "con la collaborazione di":"unter Mitwirkung von"
 ,
-"Funzioni aggiuntive":"Zusatzfunktionen","2 · Calibrazione":"2 · Kalibrierung","3 · Sinottico":"3 · Übersicht","Passo successivo":"Nächster Schritt","2 · Vai alla Calibrazione":"2 · Zur Kalibrierung","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Vor den Punkten: 3 Vorbereitungen, von der Kalibrierung genutzt (überspringbar)","Importa / esporta misure":"Messungen importieren / exportieren","Misure REW:":"REW-Messungen:"
+"Funzioni aggiuntive":"Zusatzfunktionen","2 · Calibrazione":"2 · Kalibrierung","3 · Sinottico":"3 · Übersicht","Passo successivo":"Nächster Schritt","2 · Vai alla Calibrazione":"2 · Zur Kalibrierung","Prima dei punti: 3 preparazioni, usate dalla calibrazione (puoi saltarle)":"Vor den Punkten: 3 Vorbereitungen, von der Kalibrierung genutzt (überspringbar)","Importa / esporta misure":"Messungen importieren / exportieren","Misure REW:":"REW-Messungen:",
+"Controllo completo da browser":"Vollständige Browsersteuerung",
+"Controlla tutto RoomCurve dal browser del telefono o di un altro PC":"Ganz RoomCurve über den Browser von Handy oder anderem PC steuern",
+"Telefono o altro PC e RoomCurve sulla stessa rete Wi-Fi. Vedi e comandi la stessa interfaccia: Input, Calibrazione, Sinottico e funzioni aggiuntive. Il microfono per misurare resta collegato al PC.":"Handy oder anderer PC und RoomCurve im selben WLAN. Du siehst und steuerst dieselbe Oberfläche: Input, Kalibrierung, Übersicht und Zusatzfunktionen. Das Messmikrofon bleibt am PC angeschlossen.",
+"Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».":"Das Handy muss im selben WLAN wie der PC sein. Öffne den Link im Browser und füge ihn zum Home-Bildschirm hinzu. Der Link enthält einen geheimen Code: ohne ihn antwortet die Seite nicht. Beim ersten Mal fragt Windows eventuell nach Netzwerkzugriff: wähle „Private Netzwerke“.",
+"Controllo da browser non avviato:":"Browsersteuerung nicht gestartet:",
+"Inquadra il codice con la fotocamera del telefono, oppure apri nel browser:":"Scanne den Code mit der Handykamera oder öffne ihn im Browser:",
+"Nuovo codice: riapri il link nel browser":"Neuer Code: Link im Browser erneut öffnen",
+"Controllo da browser attivo.":"Browsersteuerung ist aktiv."
 };

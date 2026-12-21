@@ -6,6 +6,7 @@ const { spawn } = require('child_process');
 const AICore = require('./app/ai-core.js');
 const AIOllama = require('./app/ai-ollama.js');
 const AIPrompt = require('./app/ai-prompt.js');
+const { createBrowserServer } = require('./app/browser-server.js');
 
 // versione di prova (cartella con prova.flag): dati separati da quelli del programma installato e niente aggiornamenti
 const PROVA = fs.existsSync(path.join(__dirname, 'prova.flag'));
@@ -122,7 +123,7 @@ app.whenReady().then(() => {
 });
 // un secondo avvio «nascosto» (es. avvio con Windows mentre RoomCurve è già aperto dopo un aggiornamento) non apre la finestra
 app.on('second-instance', (e, argv) => { if (win && !(argv || []).includes('--nascosto')) { win.show(); win.focus(); } });
-app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
+app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); remoteStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
 app.on('window-all-closed', () => {});
 
 /* ---------- IPC ---------- */
@@ -349,34 +350,33 @@ ipcMain.handle('pulse-virtual', async (e, makeDefault) => {
   return { ok: true };
 });
 
-/* ---------- telecomando dal telefono: una pagina web sulla rete di casa (solo con il codice segreto) ---------- */
+/* ---------- controllo completo da browser: specchio vivo dell'interfaccia sulla rete di casa (solo con codice segreto) ---------- */
 const http = require('http'), os = require('os');
-let remSrv = null, remKey = '', remPort = 8780, remState = {};
+let remSrv = null, remPort = 8780;
 const lanIps = () => Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
-function remoteStop() { if (remSrv) { try { remSrv.close(); } catch (e) {} remSrv = null; } }
-function remoteStart(port, key) {
-  remoteStop(); remKey = String(key || ''); remPort = port;
-  if (remKey.length < 6) return Promise.resolve({ ok: false, msg: 'codice troppo corto' });
-  const page = fs.readFileSync(path.join(__dirname, 'app', 'remote.html'));
-  const srv = http.createServer((q, r) => {
-    let u; try { u = new URL(q.url, 'http://x'); } catch (e) { r.writeHead(400); return r.end(); }
-    if (u.searchParams.get('k') !== remKey) { r.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return r.end('RoomCurve: codice sbagliato / wrong code'); }
-    const hdr = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
-    if (u.pathname === '/') { r.writeHead(200, { ...hdr, 'Content-Type': 'text/html; charset=utf-8' }); return r.end(page); }
-    if (u.pathname === '/api') {
-      const c = u.searchParams.get('c');
-      if (c && ['vol', 'volset', 'mute', 'ab', 'prof', 'preset', 'loud', 'swap'].includes(c)) send('remote', { c, v: String(u.searchParams.get('v') || '').slice(0, 40) });
-      return setTimeout(() => { r.writeHead(200, { ...hdr, 'Content-Type': 'application/json' }); r.end(JSON.stringify(remState)); }, c ? 300 : 0);
-    }
-    r.writeHead(404); r.end();
+async function remoteStop() { if (remSrv) { const srv = remSrv; remSrv = null; await srv.close(); } }
+async function remoteStart(port, key) {
+  await remoteStop(); remPort = port;
+  if (String(key || '').length < 6) return { ok: false, msg: 'codice troppo corto' };
+  const srv = createBrowserServer({
+    root: path.join(__dirname, 'app'), key,
+    onAction: action => send('remote-action', action),
+    log
   });
-  return new Promise(res => {
-    srv.once('error', e => { log('[telecomando] ' + e.message); res({ ok: false, msg: e.code === 'EADDRINUSE' ? 'porta ' + port + ' già in uso' : e.message }); });
-    srv.listen(port, '0.0.0.0', () => { remSrv = srv; log('[telecomando] attivo sulla porta ' + port); res({ ok: true, ips: lanIps(), port }); });
-  });
+  try {
+    await srv.listen(port);
+    remSrv = srv;
+    log('[browser] controllo completo attivo sulla porta ' + port);
+    send('remote-action', { type: 'snapshot' });
+    return { ok: true, ips: lanIps(), port };
+  } catch (e) {
+    log('[browser] ' + e.message);
+    return { ok: false, msg: e.code === 'EADDRINUSE' ? 'porta ' + port + ' già in uso' : e.message };
+  }
 }
-ipcMain.handle('remote-set', (e, o) => o && o.on ? remoteStart(+o.port || 8780, o.key) : (remoteStop(), { ok: true, off: true }));
-ipcMain.on('remote-state', (e, st) => { if (st && typeof st === 'object') remState = st; });
+ipcMain.handle('remote-set', (e, o) => o && o.on ? remoteStart(+o.port || 8780, o.key) : remoteStop().then(() => ({ ok: true, off: true })));
+ipcMain.on('remote-snapshot', (e, snapshot) => { if (remSrv) remSrv.setSnapshot(snapshot); });
+ipcMain.on('remote-state', () => {}); // compatibilità con versioni precedenti dell'interfaccia
 
 /* ---------- assistente IA locale: richieste solo al servizio Ollama sul PC ---------- */
 function ollamaRequest(method, pathname, body, timeoutMs) {
