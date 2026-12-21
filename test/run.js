@@ -741,6 +741,15 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     }
   }
 
+console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
+{
+  const CAL = require('../app/calmath.js');
+  for (const fs of [48000, 96000]) {
+    const bw = fs / 32768, db = Array.from({ length: 16384 }, (_, i) => i ? -10 * Math.log10(i * bw) : -200);
+    const level = fc => 10 * Math.log10(CAL.bandPower(db, bw, fc / 2 ** (1 / 6), fc * 2 ** (1 / 6)));
+    for (const fc of [20, 25, 40, 100]) near(level(fc), level(1000), 0.1, `${fc} Hz come 1 kHz a ${fs} Hz`);
+  }
+}
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });

@@ -79,7 +79,7 @@ function stop(){noiseOff();st.base=null;st.noSig=false;clearInterval(st.timer);s
 /* misura: potenza per banda da 1/3 d'ottava, con correzione del microfono */
 function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,buf=new Float32Array(N);st.an.getFloatFrequencyData(buf);
  const cal=calPts();const bw=fs/(2*N);
- const cur=BANDS.map(fc=>{const lo=fc/Math.pow(2,1/6),hi=fc*Math.pow(2,1/6);let p=0;for(let i=Math.max(1,Math.floor(lo/bw));i<=Math.min(N-1,Math.ceil(hi/bw));i++)p+=Math.pow(10,buf[i]/10);
+ const cur=BANDS.map(fc=>{const lo=fc/Math.pow(2,1/6),hi=fc*Math.pow(2,1/6);const p=CAL.bandPower(buf,bw,lo,hi);
   return 10*Math.log10(p+1e-20)-(cal?CAL.interpLog(cal,fc):0)});
  if(!st.acc||st.avg==='fast'){st.acc=cur.map(v=>Math.pow(10,v/10));st.n=1}
  else if(st.avg==='slow'){const a=0.12;st.acc=st.acc.map((p,i)=>p*(1-a)+a*Math.pow(10,cur[i]/10))}
