@@ -37,7 +37,7 @@ window.__graph=drawGraph;
 const SUBN=['Sub 2','Sub 3','Sub 4','Sub 5','Sub 6'];
 function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.bassSup||[];if(!subs.length&&!sup.length)return'';
  const row=(lab,o,kind,i)=>`<tr><td><b>${lab}</b>${o.out!=null?` <small>uscita ${o.out+1}</small>`:''}${o.hp?` <small>passa-alto ${o.hp} Hz</small>`:''}</td>
-  <td><input type="number" step="0.5" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
+  <td><input type="number" step="0.1" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
   <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
   <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
  return`<div class="panel"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
@@ -58,7 +58,7 @@ function render(){
  <div class="panel" style="margin-top:14px"><h3>Canali</h3>
  <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
  ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
- <td><input type="number" step="0.5" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
+ <td><input type="number" step="0.1" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
  <td><input type="number" step="0.01" min="0" max="20" value="${c.dist??''}" placeholder="${c.dist==null&&+c.delay>0&&k!==3?'−'+(c.delay*0.343).toFixed(2):'—'}" title="${c.dist==null&&+c.delay>0&&k!==3?'Dalla calibrazione: '+(c.delay*0.343).toFixed(2)+' m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.':'Distanza dal punto d\'ascolto'}" data-ch="${k}" data-f="dist" aria-label="Distanza ${A.LBL[k]}"></td>
  <td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-ch="${k}" data-f="delay" aria-label="Ritardo ${A.LBL[k]}"></td>
  <td>${k===3?'<span class="note" style="margin:0">—</span>':`<select data-ch="${k}" data-f="xo" aria-label="Incrocio ${A.LBL[k]}"${p.bm.on?'':' disabled title="Per attivarlo andare in gestione dei bassi"'}><option value="g"${c.xo==null?' selected':''}>Frequenza di incrocio ${p.bm.xover} Hz</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${c.xo===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${c.xo==='large'?' selected':''}>Grande, nessun taglio</option></select>`}</td>

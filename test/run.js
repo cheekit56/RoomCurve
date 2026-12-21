@@ -1048,9 +1048,23 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const hcSrc = AJ3.match(/function hasCorr\(p\)\{[^\n]*/)[0];
         const hc = new Function('curPreset', hcSrc + ';return hasCorr')(() => null);
         ok(!hc({ ch: [{ peq: [], fir: null }] }) && hc({ calib: { date: 'x' }, ch: [] }) && hc({ ch: [{ peq: [{ gain: -3 }] }] }) && !hc({ ch: [{ peq: [{ gain: -3, on: false }] }] }) && !hc(null), 'correzione: solo con una calibrazione o filtri veri');
-        ok(/\$\('#bEng'\)\.textContent=hasCorr\(\)\?\(r\?'Ferma la correzione':'Avvia la correzione'\):\(r\?'Ferma l\\'audio':'Avvia l\\'audio'\)/.test(AJ3), 'Input: «Avvia l\'audio» finché non c\'è una correzione');
-        ok(/Audio attivo · nessuna correzione ancora/.test(AJ3) && /Audio attivo · nessuna correzione ancora/.test(CU), 'stato a sinistra: niente «Correzione attiva» senza calibrazione');
+        ok(/\$\('#bEng'\)\.textContent=r\?'Ferma l\\'audio':hasCorr\(\)\?'Avvia l\\'audio con correzione':'Avvia l\\'audio';/.test(AJ3), 'Input: «Avvia l\'audio», «con correzione» solo se c\'è una calibrazione');
+        ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3) && /on\?\(hc&&dsp\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(CU), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
+        ok(/<small class="wzpnote">Correzione non ancora fatta<\/small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione<\/button>/.test(AJ3), 'senza calibrazione: «Correzione non ancora fatta» e il tasto «Audio con correzione» spento');
+        ok(/function startCorr\(\)\{if\(hasCorr\(\)&&!D\.dsp\.on\)\{D\.dsp\.on=true;/.test(AJ3) && /case'eng-start':E\.running\?stopEngine\(\):startCorr\(\);/.test(AJ3), 'avvio a mano con calibrazione: si sente la correzione');
         ok(/async function measure\(pi,only\)\{\n if\(busy\|\|camOff\(\)\)return;busy=true;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
+      }
+      { // 3.16.12: salvare in qualsiasi slot anche da Curve e filtri; livello solo con la correzione, a passi di 0,1 dB
+        const AJ4 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+        const IH = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
+        ok(/data-c="toslot" data-i="\$\{i\}" title="Salva qui questa calibrazione e attivala">Slot \$\{i\+1\} · vuoto, salva qui/.test(CU) && !/data-c="useslot" data-i="\$\{i\}"\$\{ok\?'':' disabled'\}/.test(CU), 'Curve e filtri: uno slot vuoto non è più bloccato, salva lì');
+        ok(/oppure in un altro slot: \$\{oth\}/.test(CU), 'Curve e filtri: si può salvare anche negli altri slot');
+        ok(/full=old&&A\.D\.dsp\.presets\.some\(p=>p\.id===old\.id\);if\(full&&old\.id!==\(c\.sourceSlotId\|\|A\.D\.dsp\.cur\)&&!confirmed\(t\)\)return;/.test(CU), 'sovrascrivere uno slot pieno diverso da quello in uso chiede conferma');
+        const tl = AJ4.match(/function toneLvl\(\)\{[^\n]*/)[0];
+        const run2 = (on, meas, l) => new Function('D', 'E', tl + ';return toneLvl()')({ dsp: { on }, profile: 'film', tone: { film: { l } } }, { measuring: meas });
+        ok(run2(true, false, -2.3) === -2.3 && run2(false, false, -2.3) === 0 && run2(true, true, -2.3) === 0 && run2(true, false, 9) === 6, 'livello: solo con la correzione, non in misura, tra -6 e +6 dB');
+        ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR;/.test(AJ4) && /\$\{row\('l','Livello',-6,6,0\.1\)\}/.test(AJ4), 'livello nelle regolazioni del profilo, passo 0,1 dB');
+        ok(/id="volRange" min="-40" max="6" step="0\.1"/.test(IH) && /step="0\.1" min="-30" max="12" value="\$\{\+c\.gain\|\|0\}" data-syn/.test(AJ4), 'volume e livelli dei canali a passi di 0,1 dB');
       }
       { // scheda Misura: disegno della poltrona ingrandibile, avviso del file di calibrazione solo in Microfoni
         const SC = require('fs').readFileSync(require('path').join(__dirname, '../app/style.css'), 'utf8');

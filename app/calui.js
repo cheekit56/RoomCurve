@@ -987,8 +987,8 @@ function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on,hc=A.h
  const sl=c.slots.map((s,i)=>{const ok=s&&D.dsp.presets.some(p=>p.id===s.id);if(!ok)return'';const cur=D.dsp.cur===s.id;
   return`<button class="wzpslot${cur?' act':''}" data-c="useslot" data-i="${i}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(slotName(i)||'Slot '+(i+1))}</span>${cur?'<em>●</em>':''}</button>`}).join('');
  return`<aside class="wzpanel"><div class="wzlogo"><img src="icon.png" alt=""></div><b class="wzname">RoomCurve</b>
-  ${hc?`<div class="wzstate ${on?(dsp?'on':'off'):'stop'}"><i></i><span>${on?(dsp?'Correzione attiva':'Correzione spenta'):'Correzione non avviata'}</span></div>`:`<div class="wzstate ${on?'pass':'stop'}"><i></i><span>${on?'Audio attivo · nessuna correzione ancora':'Audio fermo · nessuna correzione ancora'}</span></div>`}
-  ${on?(hc?`<button class="wzpbtn" data-c="ab">${dsp?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`:''):`<button class="wzpbtn" data-c="wgo" data-v="motore">${hc?'Avvia la correzione':'Avvia l\'audio'}</button>`}
+  <div class="wzstate ${on?(hc&&dsp?'on':hc?'off':'pass'):'stop'}"><i></i><span>${on?(hc&&dsp?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>
+  ${on?(hc?`<button class="wzpbtn" data-c="ab">${dsp?'Audio senza correzione':'Audio con correzione'}</button>`:`<small class="wzpnote">Correzione non ancora fatta</small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione</button>`):`${hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>'}<button class="wzpbtn" data-c="wgo" data-v="motore">${hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`}
   ${A.curPreset().useFir?`<button class="wzpbtn wzfirt${D.dsp.firOff?' off':''}" data-c="firtog" title="Confronta con e senza i filtri FIR" aria-pressed="${!D.dsp.firOff}">FIR ${D.dsp.firOff?'spento · accendi':'acceso · spegni'}</button>`:''}
   <div class="wzpsep"></div><small class="wzph">Calibrazioni salvate</small>${sl||'<p class="wzpnone">Nessuna ancora: finisci i passi e salvala.</p>'}
   <div class="wzpfoot"><button class="wzplink" data-c="wgo" data-v="motore">🔊 Ascolto e volume</button><button class="wzplink" data-c="wgo" data-v="impostazioni">⚙ Opzioni</button><button class="wzplink" data-c="wgo" data-v="guida">? Guida</button></div></aside>`}
@@ -1145,8 +1145,8 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   return`<div class="wzslot${cur?' sel':''}"><b>Slot ${i+1}</b><label class="slotlb">✏️ Nome, puoi cambiarlo (Film, Musica, Notte…)<textarea class="slotnm" data-i="${i}" rows="2" placeholder="${['Musica','Film','Notte','Prova'][i]}" maxlength="60" aria-label="Nome dello slot ${i+1}">${esc(ok?slotName(i):(c.slotNames||{})[i]||'')}</textarea></label>${ok?'':'<small>vuoto</small>'}
    <button class="${ok?'':'pri'}" data-c="toslot" data-i="${i}">${ok?'Sovrascrivi e attiva':'Salva qui e attiva'}</button>${ok&&!cur?`<button class="sm" data-c="useslot" data-i="${i}">Usa questo</button>`:''}${ok?`<button class="sm" data-c="reopen" data-i="${i}" title="Riapre misure e scelte di questa calibrazione: cambi curva, FIR o altro senza misurare di nuovo">↺ Riapri e modifica</button>`:''}${cur?'<small class="ok">● attivo</small>':''}</div>`};
  const cp=A.curPreset(),slotOn=c.slots.some(s=>s&&s.id===cp.id&&cp.calib),run=!!(A.E&&A.E.running),MN={mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'};
- const st=!slotOn?'':!run?`<div class="wzconf bad"><b>La correzione non è attiva</b><span>Il motore audio è fermo.</span><button class="big" data-c="wstart">Avvia la correzione</button></div>`
-  :!A.D.dsp.on?`<div class="wzconf warn"><b>Stai ascoltando senza correzione</b><span>Per riaccenderla usa «Riaccendi la correzione» a sinistra.</span></div>`
+ const st=!slotOn?'':!run?`<div class="wzconf bad"><b>La correzione non è attiva</b><span>L'audio è fermo.</span><button class="big" data-c="wstart">Avvia l'audio con correzione</button></div>`
+  :!A.D.dsp.on?`<div class="wzconf warn"><b>Stai ascoltando senza correzione</b><span>Per riaccenderla usa «Audio con correzione» a sinistra.</span></div>`
   :`<div class="wzconf ok"><b>✓ Correzione attiva, ${esc(MN[cp.calib.mode]||'')}${A.D.dsp.firOff&&cp.useFir?' (FIR spento dal pulsante a sinistra)':''}</b><span>${esc(cp.name)}</span></div>`;
  return`<div class="wzesp">${st}<div class="wzscore big"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza (calcolato) · più alto è meglio</span></div>
   <div class="wzslots" title="Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.">${[0,1,2,3].map(card).join('')}</div>
@@ -1308,7 +1308,7 @@ async function render(){
  if(c.step==="fil"){requestAnimationFrame(()=>{drawFil();drawAll();drawDecay();drawBass();bindGraph();if(view.time)drawTime()})}
  clearInterval(meterT);if(['mic','vol','chk','mis'].includes(c.step))meterT=setInterval(paintMeters,200);A.renderStatus()}
 const slotName=i=>{const s=C().slots[i],p=s&&A.D.dsp.presets.find(q=>q.id===s.id);return p?p.name:(s&&s.name)||''};
-function slotBar(){const c=C();return`<div class="slots">${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<button class="${cur?'act':''}" data-c="useslot" data-i="${i}"${ok?'':' disabled'} title="${ok?esc(slotName(i)):'vuoto'}">Slot ${i+1} · ${cur?'attivo':ok?'salvato':'vuoto'}</button>`}).join('')}<button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div>`}
+function slotBar(){const c=C();return`<div class="slots">${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return ok?`<button class="${cur?'act':''}" data-c="useslot" data-i="${i}" title="${esc(slotName(i))}">Slot ${i+1} · ${cur?'attivo':'salvato'}</button>`:`<button data-c="toslot" data-i="${i}" title="Salva qui questa calibrazione e attivala">Slot ${i+1} · vuoto, salva qui</button>`}).join('')}<button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Audio senza correzione':'Audio con correzione'}</button></div>`}
 
 // quanti subwoofer e su quali uscite della scheda (il sub 1 è il canale LFE)
 // risultato di più sub / bassi coordinati: prima e dopo, e che cosa fa ogni sorgente
@@ -1423,7 +1423,8 @@ function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions
  for(const [k,m] of L){g.strokeStyle=COL[k];g.lineWidth=1.6;g.beginPath();m.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};g.restore()}
 
 function saveRow(){const c=C(),i=c.slots.findIndex(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id)&&A.D.dsp.cur===s.id),n=i>=0?i:Math.max(0,c.slots.findIndex(s=>!s));
- return`<div class="row" style="margin:0 0 12px;align-items:center"><button class="big" data-c="toslot" data-i="${n}">${i>=0?'Salva di nuovo e attiva (slot '+(n+1)+')':'Salva e attiva la correzione'}</button><span class="note" style="margin:0">Il voto cambia mentre provi curve diverse: salva quando ti piace.</span></div>${!(c.mics[0]&&c.mics[0].pts)?'<p class="warnline">⚠ Manca il file di calibrazione del microfono: puoi salvare lo stesso, ma la correzione non compensa il microfono. <button class="sm" data-c="step" data-s="mic">Caricalo</button></p>':''}`}
+ const oth=c.slots.map((s,j)=>j).filter(j=>j!==n).map(j=>{const ok=c.slots[j]&&A.D.dsp.presets.some(p=>p.id===c.slots[j].id);return`<button class="sm" data-c="toslot" data-i="${j}" title="${ok?'Sostituisce la calibrazione salvata in questo slot':'Slot libero'}">Slot ${j+1}${ok?' · sovrascrivi':' · vuoto'}</button>`}).join('');
+ return`<div class="row" style="margin:0 0 12px;align-items:center"><button class="big" data-c="toslot" data-i="${n}">${i>=0?'Sovrascrivi lo slot '+(n+1)+' e attiva':'Salva e attiva nello slot '+(n+1)}</button><span class="saveoth">oppure in un altro slot: ${oth}</span><span class="note" style="margin:0">Il voto cambia mentre provi curve diverse: salva quando ti piace.</span></div>${!(c.mics[0]&&c.mics[0].pts)?'<p class="warnline">⚠ Manca il file di calibrazione del microfono: puoi salvare lo stesso, ma la correzione non compensa il microfono. <button class="sm" data-c="step" data-s="mic">Caricalo</button></p>':''}`}
 function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai almeno una misura.</p></div>';
  if(!R)R=compute();const gl=liveCG();if(!gl.some(g=>g.id===selG))selG=gl[0].id;
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]);
@@ -1571,7 +1572,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
  return`${sumHtml(CAL.summary(R),cp.calib&&cp.calib.measured?{measured:cp.calib.measured}:null,true)}<div class="ovg2"><div class="panel"><h3>Salva i filtri in uno slot</h3>
   <p class="note" style="margin-top:0">Puoi tenere fino a 4 calibrazioni diverse (per esempio «Musica», «Cinema in casa», fase mista) e passare dall'una all'altra al volo per confrontarle.</p>
   ${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<div class="slotrow${cur?' cur':''}"><b>Slot ${i+1}${cur?' · attivo':ok?' · salvato':' · vuoto'}</b><span>${ok?`<input class="slotnm" data-c="slotnm" data-i="${i}" value="${esc(slotName(i))}" aria-label="Nome dello slot ${i+1}" title="Scrivi un nome (es. Divano film) e premi Invio">`+'<small>'+new Date(s.date).toLocaleString('it-IT')+'</small>':'<small>vuoto</small>'}</span><button class="pri" data-c="toslot" data-i="${i}">Salva qui</button>${ok?`<button data-c="useslot" data-i="${i}"${cur?' disabled':''}>${cur?'Attivo':'Attiva'}</button>`:''}</div>`}).join('')}
-  <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div></div>
+  <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Audio senza correzione':'Audio con correzione'}</button></div></div>
  <div class="panel adv"><h3>Progetto</h3><p class="note" style="margin-top:0">Il progetto contiene misure, curve, tende e impostazioni: puoi riaprirlo e rifare i filtri senza rimisurare.</p>
   <div class="row"><button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button></div>
   <p class="note">${measured().length} punti misurati · ${esc(ARR[arrBase(M.arr||c.arr)]?.name||'')} · ${M.date?new Date(M.date).toLocaleString({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'):''}</p>
@@ -1709,7 +1710,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'fast3':c.fast3=t.dataset.v==='1';A.save();break;
   case'wmode':c.mode=t.dataset.v;R=null;c.seen.fir=true;A.save();break;
   case'firtog':A.D.dsp.firOff=!A.D.dsp.firOff;A.save();await A.applyDSP();A.toast(A.D.dsp.firOff?'FIR spento: ascolti solo livelli e ritardi':'FIR acceso');break;
-  case'wstart':try{A.startEngine()}catch(e){}break;
+  case'wstart':try{(A.startCorr||A.startEngine)()}catch(e){}break;
   case'classic':c.classic=true;if(c.step==='fir')c.step='fil';A.save();break;
   case'wizard':c.classic=false;A.save();break;
   case'verify':verify();render();return;
@@ -1786,7 +1787,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'fwp':c.firstWeight=+t.dataset.v;A.save();R=null;break;
   case'cauto':{snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
   case'snap':if(R){snap={g:selG,ch:{}};for(const k of cgFind(selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
-  case'toslot':{const old=c.slots[+t.dataset.i];if(c.sourceSlotId&&old&&old.id!==c.sourceSlotId&&!confirmed(t))return;await exportSlot(+t.dataset.i);return}
+  case'toslot':{const old=c.slots[+t.dataset.i],full=old&&A.D.dsp.presets.some(p=>p.id===old.id);if(full&&old.id!==(c.sourceSlotId||A.D.dsp.cur)&&!confirmed(t))return;await exportSlot(+t.dataset.i);return}
   case'bkrest':await restoreBackup(+t.dataset.i);return;
   case'vbass':await verifyBass();return;
   case'cvsave':{const nm=($('#cvName')&&$('#cvName').value||'').trim();if(!nm){A.toast('Scrivi un nome per la curva');return}const G=c.groups[gKey()];const L=A.D.myCurves,i=L.findIndex(x=>x.name===nm),o={name:nm,pts:G.pts.map(p=>({f:p.f,db:p.db}))};if(i>=0)L[i]=o;else L.push(o);A.save();A.toast('Curva "'+nm+'" salvata');break}
@@ -1797,7 +1798,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    const nm=(r.name||'curva').replace(/\.[^.]+$/,'').replace(/^curva-/,'').slice(0,30);A.D.myCurves.push({name:nm,pts:P});snapT();const G=c.groups[gKey()];G.base='custom';G.pts=P.map(p=>({...p}));A.save();R=null;A.toast('Curva "'+nm+'" importata e applicata');break}
   case'vbassx':if(M){delete M.vbass;await saveM();render()}return;
   case'useslot':useSlot(+t.dataset.i);return;
-  case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Correzione accesa':'Correzione spenta: ascolti l\'impianto senza DSP');break;
+  case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Audio con correzione':'Audio senza correzione: ascolti l\'impianto senza DSP');break;
   case'psave':{const r=await A.X.saveText('progetto-roomcurve.json',JSON.stringify({type:'roomcurve-project',v:2,calib:{...c,mics:c.mics.map(m=>({...m,deviceId:''}))},misure:M}));if(r)A.toast('Progetto salvato');return}
   case'pload':{const r=await A.X.openText(['json']);if(!r)return;try{const o=JSON.parse(r.text);if(!/^(roomcurve|roomcurve)-project$/.test(o.type))throw 0;const keep=c.mics;Object.assign(c,o.calib);c.mics=keep;M=o.misure;await saveM();R=null;A.save();A.toast('Progetto aperto')}catch(err){A.toast('Non è un progetto di RoomCurve')}break}
   default:return}

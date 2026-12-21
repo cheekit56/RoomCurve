@@ -42,10 +42,13 @@ Opzioni).
                                           Manuale RoomCurve 3.16.12 · 1/18
 3. Come passa l'audio
 I programmi suonano su una scheda virtuale; RoomCurve la ascolta, applica la correzione e
-manda il risultato alla scheda vera. Prima della calibrazione il pulsante in Input si chiama
-Avvia l'audio: l'audio passa da RoomCurve senza correzione (serve anche per misurare) e lo
-stato a sinistra dice «nessuna correzione ancora». Dopo Salva e attiva diventa Avvia/Ferma la
-correzione.
+manda il risultato alla scheda vera. In Input il pulsante è Avvia l'audio / Ferma l'audio (serve
+anche per misurare). A sinistra lo stato dice Audio attivo con correzione o Audio attivo senza
+correzione, con il tasto per passare dall'uno all'altro; prima della calibrazione compare
+«Correzione non ancora fatta» e Audio con correzione resta spento. Audio senza correzione è un
+passaggio diretto piatto: senza EQ, FIR, livelli, ritardi, All Channels, bassi e toni, resta solo
+il volume. Nelle regolazioni del profilo il cursore Livello (passi da 0,1 dB) vale solo per l'audio con
+correzione, come bassi, alti e bilanciamento: serve a pareggiare il volume tra con e senza.
    Windows: la scheda virtuale è VB-CABLE. Rendi CABLE Input il dispositivo predefinito di
    Windows e impostala in 5.1 o 7.1 (Win+R, mmsys.cpl ), così tutti i programmi passano dalla
    correzione.
@@ -557,10 +560,12 @@ off in Options).
                                          RoomCurve Manual 3.16.12 · 1/18
 3. How the audio flows
 Programs play to a virtual card; RoomCurve listens to it, applies the correction and sends the
-result to the real card. Before the calibration the button in Input is called Start the audio:
-the audio goes through RoomCurve without correction (also needed to measure) and the status
-on the left says “no correction yet”. After Save and activate it becomes Start/Stop the
-correction.
+result to the real card. In Input the button is Start the audio / Stop the audio (also needed to
+measure). On the left the status says Audio on with correction or Audio on without correction,
+with the button to switch between them; before calibrating it says “Correction not done yet”
+and Audio with correction stays off. Audio without correction is a flat pass-through: no EQ,
+FIR, levels, delays, All Channels, bass or tones, only the volume remains. In the profile settings the Level slider (0.1 dB steps) applies only to the
+corrected audio, like bass, treble and balance: use it to match loudness with and without.
    Windows: the virtual card is VB-CABLE. Make CABLE Input the Windows default device and
    set it to 5.1 or 7.1 (Win+R, mmsys.cpl ), so every program goes through the correction.
    Linux: RoomCurve creates the 8-channel virtual card RoomCurve by itself; CamillaDSP

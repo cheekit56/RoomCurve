@@ -128,13 +128,13 @@ function serve(meas) {
     const en = await open('en');
     const txt = await en.pg.evaluate(() => document.body.innerText);
     ok(/All Channels/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti, All Channels resta All Channels');
-    ok(await en.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Before: signal passed through (DSP off)', 'il messaggio di bypass è tradotto in inglese');
+    ok(await en.pg.evaluate(() => window.RC_tr('Audio senza correzione (passante, DSP spento)')) === 'Audio without correction (pass-through, DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
     await en.pg.close();
     const de = await open('de');
     const deText = await de.pg.evaluate(() => document.body.innerText);
     ok(/All Channels/.test(deText), 'in tedesco All Channels resta All Channels');
-    ok(await de.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Vorher: Audiosignal im Bypass (DSP aus)', 'il messaggio di bypass è tradotto in tedesco');
+    ok(await de.pg.evaluate(() => window.RC_tr('Audio senza correzione (passante, DSP spento)')) === 'Audio ohne Korrektur (Durchleitung, DSP aus)', 'il messaggio di bypass è tradotto in tedesco');
     ok(!/Ich sehe die virtuelles Audiogerät/.test(deText), 'il messaggio VB-CABLE ha una formulazione tedesca corretta');
     ok(await de.pg.evaluate(() => window.RC_tr('schermo')) === 'Leinwand', 'in tedesco «schermo» viene tradotto come «Leinwand»');
     ok(de.errs.length === 0, 'nessun errore in tedesco: ' + de.errs.slice(0, 2).join(' | '));
@@ -202,7 +202,7 @@ function serve(meas) {
     await pg.evaluate(() => { document.getElementById('tones').__h = ''; });
     await pg.click('[data-a="tone-reset"]'); await settle(pg);
     const v = await pg.evaluate(() => [...document.querySelectorAll('#tones input[data-tone]')].map(i => +i.value));
-    ok(v.length === 3 && v.every(x => x === 0), 'dopo «Azzera» i tre cursori sono a 0: ' + v.join(', '));
+    ok(v.length === 4 && v.every(x => x === 0), 'dopo «Azzera» i quattro cursori (livello, bassi, alti, dialoghi) sono a 0: ' + v.join(', '));
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

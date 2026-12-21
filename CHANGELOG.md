@@ -4,8 +4,13 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
 ## 3.16.12 — 2026-12-21
-- **Prima della calibrazione niente «Correzione attiva»**: senza una calibrazione salvata (o filtri fatti a mano) il pulsante in Input è «Avvia l'audio» / «Ferma l'audio», lo stato a sinistra dice «Audio attivo · nessuna correzione ancora» e la lista di controllo «Audio avviato». Dopo «Salva e attiva» tutto torna «correzione». Anche la casella di avvio automatico e i messaggi delle misure parlano di audio.
-- **Annulla la misura**: la pagina si ridisegna all'inizio della misura, così il pulsante per fermarla compare subito (errore vecchio: restava il pulsante di partenza). Stesso per la prova dei cavi.
+- **Audio con o senza correzione**: stato «Audio attivo con correzione» / «Audio attivo senza correzione» / «Audio fermo» con il tasto per passare dall'uno all'altro; prima della calibrazione «Correzione non ancora fatta» e «Audio con correzione» spento. In Input «Avvia l'audio» (o «Avvia l'audio con correzione» se c'è una calibrazione) e «Ferma l'audio».
+- **Audio senza correzione = piatto**: passaggio diretto del motore (solo volume, allineato per il confronto), verificato sulla configurazione mandata al motore.
+- **«Avvia l'audio con correzione»** premuto a mano riaccende la correzione se era rimasto «senza» (prima ripartiva senza); l'avvio automatico rispetta l'ultima scelta.
+- **Annulla la misura**: la pagina si ridisegna all'inizio della misura, così il pulsante per fermarla compare subito (errore vecchio). Stesso per la prova dei cavi.
+- **Salvare in qualsiasi slot da Curve e filtri**: gli slot vuoti non sono più spenti («vuoto, salva qui»), accanto a «Sovrascrivi lo slot e attiva» si sceglie un altro slot; sovrascrivere uno slot pieno diverso da quello in uso chiede conferma.
+- **Livello solo con la correzione**: cursore «Livello» (−6…+6 dB, passo 0,1) nelle regolazioni del profilo, come bassi, alti e bilanciamento; «Audio senza correzione» resta piatto. Volume e livelli dei canali a passi di 0,1 dB.
+- Assistente: il limite dei passaggi del manuale conta anche le righe vuote.
 
 ## 3.16.11 — 2026-12-21
 - **Sinottico › Bilanciamento**: andava al contrario; ora «verso destra» abbassa la sinistra (centrale di metà) e viceversa.
