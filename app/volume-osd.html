@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>RoomCurve Volume</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;color:white;font:600 14px "Segoe UI",sans-serif;--a:#71ddff;--b:#6996ff}
+main{margin:12px 16px;width:352px;height:80px;display:flex;align-items:center;padding:0 21px 0 16px;gap:16px;background:linear-gradient(115deg,#20354bfa,#111c2bfc);border:1px solid #ffffff28;border-radius:26px;box-shadow:0 6px 16px #0004;opacity:0;transform:translateY(9px) scale(.96);transition:opacity .16s,transform .21s ease-in}
+.show{opacity:1;transform:none;transition:opacity .13s,transform .32s cubic-bezier(.18,1.52,.38,1)}
+.muted{--a:#ffa89b;--b:#fa7280}
+svg{width:46px;height:46px;color:var(--a);padding:10px;border-radius:50%;background:#ffffff10}
+section{flex:1}
+header{display:flex;align-items:center;justify-content:space-between;height:28px;margin-bottom:9px}
+label{letter-spacing:.2px;color:#e1ebf6}
+strong{font-size:20px;font-variant-numeric:tabular-nums}
+small{font-size:13px;color:#b1c5da}
+div{background:#ffffff26;border-radius:6px;height:6px}
+i{height:100%;display:block;position:relative;border-radius:6px;background:linear-gradient(90deg,var(--b),var(--a));width:0;transition:width .135s cubic-bezier(.22,.82,.36,1)}
+i:after{content:'';position:absolute;right:-4px;top:-2px;width:10px;height:10px;background:var(--a);box-shadow:0 0 10px var(--a);border-radius:50%}
+.muted label{color:var(--a)}
+.muted #waves,body:not(.muted) #cross{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path id="waves" d="M16 9Q18.5 12 16 15M19 6Q24 12 19 18"/><path id="cross" d="M16 9L22 15M22 9L16 15"/></svg><section><header><label></label><strong><span></span> <small>dB</small></strong></header><div><i></i></div></section></main>
+<script src="volume-paint.js"></script>

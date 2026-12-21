@@ -74,6 +74,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.setMenuBarVisibility(false);
+  require('./app/volume-osd')(win, log);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.on('close', e => {
     if (quitting) return;

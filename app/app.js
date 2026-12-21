@@ -18,7 +18,7 @@ $('#nav').innerHTML=`<div class="shbrand"><div class="wzlogo"><img src="icon.png
  <div class="wzpfoot"><button class="wzplink kofi" data-a="url" data-u="https://ko-fi.com/roomcurve" title="RoomCurve è gratis: le donazioni sono facoltative">☕ Sostieni RoomCurve</button><div class="uisw" role="group" aria-label="Interfaccia"><button data-a="ui" data-v="simple" id="swS">Semplice</button><button data-a="ui" data-v="expert" id="swE">Esperto</button></div></div>`;
 
 /* ---------- dati ---------- */
-const DEF={vol:0,balance:0,volMax:6,abMatch:true,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
+const DEF={volumeOsd:false,vol:0,balance:0,volMax:6,abMatch:true,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
  cam:{path:'',backend:'',capture:'',playback:'',inCh:8,outCh:8,rate:48000,inOrder:'wav',outOrder:'wav',port:1234,chunk:1024,makeDefault:true},
  dsp:{on:true,layout:'5.1',cur:'',presets:[]},proc:{type:'none'},
  calib:{target:'music',custom:[{f:20,db:3},{f:200,db:0},{f:2000,db:0},{f:20000,db:-4}],fmin:20,fmax:20000,maxBoost:3,mode:'peq',subOffset:10,positions:5,mic:null,firstWeight:2}};
@@ -134,6 +134,29 @@ function swapTarget(){const pv=D.dsp.prev;if(pv&&pv!==D.dsp.cur&&D.dsp.presets.s
 function setPreset(id,why){if(!D.dsp.presets.some(p=>p.id===id))return;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;if(D.profSlotOn){D.profSlot=D.profSlot||{};D.profSlot[D.profile||'film']=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
 // volume massimo di sicurezza (Opzioni): vale per tutti i comandi, telefono e tastiera compresi
 const vmax=()=>Math.max(-40,Math.min(12,D&&D.volMax!=null?+D.volMax:12));
+// The overlay observes the existing master controls. Never alter measurement gain.
+let volumeKeysActive=false;
+function syncVolumeKeys(){
+ const active=D.volumeOsd===true && !!E.running && !E.measuring;
+ if(active!==volumeKeysActive){volumeKeysActive=active;X.volumeKeys?.(active)}
+}
+function volumeText(it,en,de){return window.RC_LANG==='it'?it:window.RC_LANG==='de'?de:en}
+X.on('volume-unavailable',()=>{
+ if(!D||!volumeKeysActive)return;
+ D.volumeOsd=false;syncVolumeKeys();save();
+ $('#sVolumeOsd').checked=false;
+ toast(volumeText('Tasti volume non disponibili','Volume keys unavailable','Lautstärketasten nicht verfügbar'));
+});
+X.on('volume-key',key=>{
+ if(!D||!D.volumeOsd||!E.running||E.measuring)return;
+ if(key==='VolumeMute')D.mute=!D.mute;
+ else if(key==='VolumeUp'||key==='VolumeDown')D.vol=clamp(Math.round((D.vol+(key==='VolumeUp'?1:-1))*10)/10,-60,vmax());
+ else return;
+ applyVol();showVolume();save();
+});
+function showVolume(){
+ if(D.volumeOsd===true&&E.running&&!E.measuring)X.showVolume?.(D.vol,!!D.mute,vmax());
+}
 function applyVol(){if(D.vol>vmax())D.vol=vmax();const lk=JSON.stringify(loudGains());if(lk!==loudKey){const first=!loudKey;loudKey=lk;if(!first){clearTimeout(loudT);loudT=setTimeout(()=>applyDSP(),300)}}const c=viaVirt();ENG({cmd:'volume',db:c&&E.measuring?0:outVol(),mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
 
 /* ---------- Web Audio: solo per prove e misure ---------- */
@@ -322,7 +345,7 @@ let synKey='';
 function renderSynCh(force){const b=$('#synCh');if(!b||!D)return;const p=curPreset(),key=p.id+'|'+chList().join(',');
  if(!force&&(key===synKey||b.contains(document.activeElement)))return;synKey=key;
  b.innerHTML=`<table class="syntab"><thead><tr><th>Cassa</th><th>Livello dB</th><th>Ritardo ms</th></tr></thead><tbody>${chList().map(k=>{const c=p.ch[k]||{};return`<tr><td><b>${LBL[k]}</b> ${SYN_NAMES[k]}</td><td><input type="number" step="0.5" min="-30" max="12" value="${+c.gain||0}" data-syn="${k}" data-f="gain" aria-label="Livello ${LBL[k]}"></td><td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-syn="${k}" data-f="delay" aria-label="Ritardo ${LBL[k]}"></td></tr>`}).join('')}</tbody></table>`}
-function renderStatus(){if(!D)return;renderShell();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
+function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
@@ -570,7 +593,11 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio. Il programma controlla gli aggiornamenti ogni ora anche se resta aperto.':'Si apre il file da installare.'}</span>`
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':'<span class="note">I file si stanno ancora preparando su GitHub: tra pochi minuti compare il pulsante per scaricarlo.</span> '}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
-async function renderSettings(){{const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}}$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+async function renderSettings(){
+ $('#sVolumeOsd').checked=D.volumeOsd===true;
+ $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
+ $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
+ {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}}$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -584,9 +611,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'geo-back':window.__calGo&&window.__calGo('imp');break;
   case'clip-reset':CLIP.in.fill(0);CLIP.out.fill(0);break;
   case'swap':{const pv=swapTarget();if(!pv){toast('Salva almeno 2 slot per confrontarli');break}setPreset(pv,'confronto');renderStatus();toast('Ora: '+curPreset().name);break}
-  case'v-up':D.vol=Math.min(12,Math.round((D.vol+1)*10)/10);applyVol();save();break;
-  case'v-dn':D.vol=Math.max(-60,Math.round((D.vol-1)*10)/10);applyVol();save();break;
-  case'mute':D.mute=!D.mute;applyVol();save();break;
+  case'v-up':D.vol=Math.min(12,Math.round((D.vol+1)*10)/10);applyVol();showVolume();save();break;
+  case'v-dn':D.vol=Math.max(-60,Math.round((D.vol-1)*10)/10);applyVol();showVolume();save();break;
+  case'mute':D.mute=!D.mute;applyVol();showVolume();save();break;
   case'lay':D.dsp.layout=b.dataset.v;save();applyDSP();renderTest();break;
   case'up':p.upmix=b.dataset.v;save();applyDSP();break;
   case'ups':p.upStyle=b.dataset.v;save();applyDSP();renderStatus();toast(b.textContent);break;
@@ -654,11 +681,11 @@ case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.p
  }
  renderStatus()});
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='volRange'){D.vol=clamp(Math.round(+t.value*10)/10,-60,12);applyVol();save();return}
+ if(t.id==='volRange'){D.vol=clamp(Math.round(+t.value*10)/10,-60,12);applyVol();showVolume();save();return}
  if(t.id==='balRange'){D.balance=clamp(+t.value||0,-6,6);save();applyDSP();renderStatus();return}
  if(t.dataset&&t.dataset.tone){const f=D.profile||'film';D.tone[f][t.dataset.tone]=+t.value;const o=t.nextElementSibling;if(o)o.textContent=(+t.value>0?'+':'')+(+t.value).toFixed(1)+' dB';save();applyDSP()}});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.id==='sVolMax'){D.volMax=Math.max(-40,Math.min(12,+t.value||12));save();applyVol();toast('Volume massimo: '+D.volMax+' dB');return}
+ if(t.id==='sVolMax'){D.volMax=clamp(t.value===''?12:+t.value,-40,12);save();applyVol();toast('Volume massimo: '+D.volMax+' dB');return}
  if(t.id==='sAbMatch'){D.abMatch=t.checked;save();applyVol();return}
  if(t.id==='slotSel'){setPreset(t.value,'barra in alto');renderStatus();return}
  if(t.id==='sRemote'){D.remote={...(D.remote||{}),on:t.checked};save();remoteApply();return}
@@ -677,6 +704,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;D.eng.modeSet=true;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:''}save();renderDevs();if(E.running)startEngine()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}
+ else if(t.id==='sVolumeOsd'){D.volumeOsd=t.checked;syncVolumeKeys();save()}
  else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
  else if(t.id==='sGuide'){D.guide.on=t.checked;save();renderStatus();if(t.checked)guideGo(Math.max(0,GUIDE.findIndex((g,i)=>!guideDone(i))))}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});

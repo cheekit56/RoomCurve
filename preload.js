@@ -1,7 +1,7 @@
 // RoomCurve - ponte sicuro tra interfaccia e sistema
 const { contextBridge, ipcRenderer } = require('electron');
 const inv = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
-const CH = ['engine', 'tray', 'cam', 'upd', 'remote'];
+const CH = ['engine', 'tray', 'cam', 'upd', 'remote', 'volume-key', 'volume-unavailable'];
 contextBridge.exposeInMainWorld('cabina', {
   engine: o => inv('engine-cmd', o),
   loadCfg: () => inv('cfg-load'),
@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld('cabina', {
   camPick: () => inv('cam-pick'),
   camFiles: f => inv('cam-files', f),
   remoteSet: o => inv('remote-set', o),
+  volumeKeys: enabled => ipcRenderer.send('volume-keys', enabled),
+  showVolume: (db, muted, cap) => ipcRenderer.send('volume-osd', db, muted, cap),
   remoteState: st => ipcRenderer.send('remote-state', st),
   pulseSinks: () => inv('pulse-sinks'),
   pulseVirtual: d => inv('pulse-virtual', d),
