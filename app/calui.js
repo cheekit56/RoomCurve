@@ -648,7 +648,7 @@ function compute(only){
     const scl=(h,ref)=>{const d=[];GRID.forEach((f,j)=>{if(f>=25&&f<=200)d.push(ref.mag[j]-10*Math.log10(ref.re[j]*ref.re[j]+ref.im[j]*ref.im[j]+1e-24))});d.sort((x,y)=>x-y);const o=d.length?d[d.length>>1]:0;return{...h,mag:h.mag.map(v=>v+o)}};
     M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=scl(CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own),p.ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
     // bassi MIMO: i filtri delle casse di supporto diventano FIR calcolati su tutti i punti (si tengono solo se migliorano)
-    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length]);
+    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,A.D.dsp.layout,c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
      if(key!==mimoKey){mimoKey=key;try{mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA})}catch(e){mimoRes=null}}
      if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{const h=scl(mimoRes.comb[j],M.positions[i].ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)})}}
     avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3)}}}
@@ -770,23 +770,23 @@ async function importIrs(items,opt){const c=C(),fs=items[0].fs;const cal=opt.cal
 /* ---------- esportazione in uno slot (preset del DSP) ---------- */
 /* ---------- backup automatico: prima di sovrascrivere uno slot ne tiene una copia (ultime 10) ---------- */
 async function backupPreset(p,slot){const D=A.D,id='bk'+A.uid(),cp=JSON.parse(JSON.stringify(p));cp.id=id;
- if(p.useFir){const f=await A.loadFir(p.id);await A.saveFir(id,f)}
- D.backups.unshift({id,date:new Date().toISOString(),slot,name:p.name,score:p.calib&&p.calib.summary?p.calib.summary.scoreAfter:null,preset:cp});
+ if(p.useFir){const f=await A.loadFir(p.id);await A.saveFir(id,f)}let cal=null;try{cal=await A.X.loadBlob('cal-'+p.id+'.json')}catch(e){}
+ D.backups.unshift({id,date:new Date().toISOString(),slot,name:p.name,score:p.calib&&p.calib.summary?p.calib.summary.scoreAfter:null,preset:cp,cal});
  for(const b of D.backups.splice(10))await A.X.saveBlob('fir-'+b.id+'.json','')}
 async function restoreBackup(i){const D=A.D,c=C(),b=D.backups[i];if(!b)return;const n=b.slot||0,cur=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(cur)await backupPreset(cur,n);const p=DSP.normPreset(JSON.parse(JSON.stringify(b.preset)));p.id=A.uid();
  if(p.useFir){await A.saveFir(p.id,await A.loadFir(b.id))}
  if(cur)Object.assign(cur,p,{id:cur.id});else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
- c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};D.dsp.cur=id;A.save();await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
+ c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};if(!p.useFir)await A.saveFir(id,null);if(b.cal!=null)await A.X.saveBlob('cal-'+id+'.json',b.cal);A.setPreset(id,'backup');await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
 async function exportSlot(n){
  R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}
  const D=A.D,c=C(),old=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(old&&old.calib)await backupPreset(old,n);
- const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();p.limiter={...p.limiter,on:false};   // ogni nuova calibrazione parte con il limitatore spento (si accende a mano in DSP)
+ const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();p.listen=old&&old.listen?JSON.parse(JSON.stringify(old.listen)):A.listenSnapshot();p.bassSup=[];p.bassMimo=false;p.artch=null;p.subs={n:1,list:[]};p.subOwn=0;p.limiter={...p.limiter,on:false};   // ogni nuova calibrazione parte con il limitatore spento (si accende a mano in DSP)
  const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name.split(' (')[0];
  {const Tr=window.RC_tr||(z=>z),own=(c.slotNames||{})[n]||(old&&!/^Slot \d/.test(old.name)?old.name:'');if(own)p.name=own;else p.name=`Slot ${n+1} · ${Tr(tn)}${c.mode==='mix'?' · '+Tr('fase mista'):c.mode==='fir'?' · '+Tr('fase minima'):c.mode==='lin'?' · '+Tr('fase lineare'):' · EQ'}`}   // nella lingua dell'interfaccia
- const fir=[];for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir.push(null);continue}
-  ch.gain=r.trim;ch.delay=r.delay;ch.dist=null;ch.inv=!!r.inv;ch.peq=c.mode==='peq'?r.peq.map(f=>({...f})):[];ch.geq=null;fir.push(c.mode==='peq'?null:r.fir)}
+ const fir=Array(29).fill(null);for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir[k]=null;continue}
+  ch.gain=r.trim;ch.delay=r.delay;ch.dist=null;ch.inv=!!r.inv;ch.peq=c.mode==='peq'?r.peq.map(f=>({...f})):[];ch.geq=null;fir[k]=c.mode==='peq'?null:r.fir}
  p.bassSup=R.art&&R.art.sup?R.art.sup.filter(x=>x.ch<8).map(x=>({...x})):[];
  const cs=C().subs||{n:1};p.subs=R.art&&R.art.subs&&R.art.subs.length?{n:R.art.subs.length+1,list:R.art.subs.map(k=>{const x=(R.art.sup||[]).find(s=>s.ch===k)||{gainDb:0,delayMs:R.art.own||0,inv:false};return{out:+cs.out[k-8],gainDb:x.gainDb,delayMs:x.delayMs,inv:x.inv}})}:{n:1,list:[]};
  p.subOwn=R.art&&R.art.sup&&R.art.sup.length?R.art.own||0:0;
@@ -800,9 +800,9 @@ async function exportSlot(n){
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda
  p.calib.eqLevel=Math.round(CAL.loudDiff(R,[0,1,2,4,5,6,7].filter(k=>R.ch[k]))*10)/10;p.calib.eqLevelV=2;
- p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,noSub:!!p.noSub,useFir:!!p.useFir}));
+ p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,bassMimo:!!p.bassMimo,artch:p.artch||null,upmix:p.upmix,listen:p.listen||null,noSub:!!p.noSub,useFir:!!p.useFir}));
  if(!old)D.dsp.presets.push(p);else Object.assign(old,p);
- c.slots[n]={id:p.id,name:p.name,date:p.calib.date};D.dsp.cur=p.id;
+ c.slots[n]={id:p.id,name:p.name,date:p.calib.date};c.sourceSlotId=p.id;A.setPreset(p.id,'slot '+(n+1));
  if(p.useFir)await A.saveFir(p.id,fir);else await A.saveFir(p.id,null);
  // 3.12: misure e scelte della calibrazione restano con lo slot, così si può riaprire e modificare senza misurare di nuovo
  try{const keep={};for(const [k,v] of Object.entries(c))if(!['slots','slotNames','justSaved','step','classic','seen','check','artMsg','artStats'].includes(k))keep[k]=v;
@@ -1634,7 +1634,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'reopen':{if(busy)return;const sl=c.slots[+t.dataset.i],p=sl&&A.D.dsp.presets.find(q=>q.id===sl.id);if(!p)return;
    let d=null;try{const txt=await A.X.loadBlob('cal-'+p.id+'.json');d=txt?JSON.parse(txt):null}catch(e){d=null}
    if(!d||!d.M){A.toast('Questa calibrazione è stata salvata con una versione vecchia: le sue misure non sono state conservate. Le prossime che salvi si potranno riaprire.');return}
-   M=d.M;await saveM();for(const [k,v] of Object.entries(d.c||{}))c[k]=v;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
+   M=d.M;await saveM();const keep={slots:c.slots,slotNames:c.slotNames,mics:c.mics,seen:c.seen,classic:c.classic};for(const k of Object.keys(c))delete c[k];Object.assign(c,keep,d.c||{});c.sourceSlotId=p.id;if(M.layout)A.D.dsp.layout=M.layout;mimoKey='';mimoRes=null;R=null;selG=liveCG()[0]?liveCG()[0].id:selG;c.step='fil';A.save();
    A.toast(`Riaperta: ${p.name}. Cambia quello che vuoi e salvala di nuovo nello slot ${+t.dataset.i+1}.`);break}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
   case'zero':c.zeroOpen=true;measureZero();return;case'nullt':nullTest();return;case'nullx':delete c.nullT;nMsg='';R=null;A.save();break;case'sqcen':if(c.seqSkip)delete c.seqSkip.center;c.seqCen=new Date().toISOString();A.save();break;case'sqcenx':delete c.seqCen;A.save();break;case'sqskip':c.seqSkip=Object.assign({},c.seqSkip,{[t.dataset.k]:true});if(t.dataset.k==='zero')zMsg='';if(t.dataset.k==='null')nMsg='';A.save();break;case'squnskip':if(c.seqSkip)delete c.seqSkip[t.dataset.k];zMsg=t.dataset.k==='zero'?'':zMsg;nMsg=t.dataset.k==='null'?'':nMsg;A.save();break;case'phskip':{const k=t.dataset.k;c.phSkip=Object.assign({},c.phSkip);if(c.phSkip[k])delete c.phSkip[k];else c.phSkip[k]=true;R=null;A.save();break}
@@ -1764,7 +1764,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'fwp':c.firstWeight=+t.dataset.v;A.save();R=null;break;
   case'cauto':{snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
   case'snap':if(R){snap={g:selG,ch:{}};for(const k of cgFind(selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
-  case'toslot':await exportSlot(+t.dataset.i);return;
+  case'toslot':{const old=c.slots[+t.dataset.i];if(c.sourceSlotId&&old&&old.id!==c.sourceSlotId&&!confirmed(t))return;await exportSlot(+t.dataset.i);return}
   case'bkrest':await restoreBackup(+t.dataset.i);return;
   case'vbass':await verifyBass();return;
   case'cvsave':{const nm=($('#cvName')&&$('#cvName').value||'').trim();if(!nm){A.toast('Scrivi un nome per la curva');return}const G=c.groups[gKey()];const L=A.D.myCurves,i=L.findIndex(x=>x.name===nm),o={name:nm,pts:G.pts.map(p=>({f:p.f,db:p.db}))};if(i>=0)L[i]=o;else L.push(o);A.save();A.toast('Curva "'+nm+'" salvata');break}

@@ -309,7 +309,7 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   const s80 = CAL.xoScore(L, 80, fs, false), s120 = CAL.xoScore(L, 120, fs, false);
   ok(Number.isFinite(s80.s) && Number.isFinite(s120.s) && s80.s !== s120.s, 'ricerca dell\'incrocio: punteggi diversi per 80 e 120 Hz');
   // FIR MIMO nei motori: livello/ritardo nel filtro, passa-alto mantenuto
-  const pr = DSP.defPreset('m'); pr.bassSup = [{ ch: 0, gainDb: -3, inv: true, delayMs: 2, hp: 40 }];
+  const pr = DSP.defPreset('m'); pr.bassMimo = true; pr.bassSup = [{ ch: 0, gainDb: -3, inv: true, delayMs: 2, hp: 40 }];
   const fb = []; fb[16] = 'AAAAAA=='; const ec = DSP.engineConfig(pr, { layout: '5.1', firB64: fb });
   const sp = ec.Sup.find(x => x.Ch === 0);
   ok(sp && sp.Fir === 'AAAAAA==' && sp.Gain === 1 && sp.DelayMs === 0 && sp.Hp.length === 1, 'motore: cassa di supporto con FIR MIMO (livello e ritardo dentro il filtro)');
@@ -502,8 +502,8 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   console.log('Preset .roomcurve tra PC');
   const PR = require('../app/preset.js');
   const A = { profile: 'film', loud: true, eng: { kind: 'wasapi', out: 'scheda-A', outName: 'Scheda A' }, cam: { path: 'x', rate: 48000 },
-    dsp: { layout: '5.1', cur: 'p2', presets: [{ id: 'p1', name: 'Uno', ch: [1] }, { id: 'p2', name: 'Due', ch: [2] }] },
-    calib: { target: 'xs', custom: [{ f: 20, db: 3 }], maxBoost: 2, limit: 500, slots: [{ id: 'p1' }, { id: 'p2' }], mics: [{ deviceId: 'mic-A' }], mic: 'cal-A.txt', step: 'fil', seen: { imp: true } } };
+    dsp: { layout: '5.1', cur: 'p2', presets: [{ id: 'p1', name: 'Uno', ch: [1], bassMimo: true, bassSup: [{ ch: 0 }], upmix: 'auto', listen: { profile: 'music', vol: -12, balance: 2, tone: { music: { b: 4, t: 0, d: 0 } } } }, { id: 'p2', name: 'Due', ch: [2], bassMimo: false, bassSup: [], upmix: 'off', listen: { profile: 'film', vol: -20, balance: -1, tone: { film: { b: 0, t: 0, d: 0 } } } }] },
+    calib: { art: { on: true, mimo: true, set: 'front', hp: 40 }, target: 'xs', custom: [{ f: 20, db: 3 }], maxBoost: 2, limit: 500, slots: [{ id: 'p1' }, { id: 'p2' }], mics: [{ deviceId: 'mic-A' }], mic: 'cal-A.txt', step: 'fil', seen: { imp: true } } };
   const B = { profile: 'musica', loud: false, eng: { kind: 'asio', out: 'scheda-B', outName: 'Scheda B' }, cam: { path: 'y', rate: 96000 },
     dsp: { layout: '2.0', cur: 'q', presets: [{ id: 'p1', name: 'Vecchio', ch: [9] }, { id: 'q', name: 'Mio', ch: [3] }] },
     calib: { target: 'flat', maxBoost: 3, slots: [], mics: [{ deviceId: 'mic-B' }], mic: 'cal-B.txt', step: 'imp', seen: {} } };
@@ -515,6 +515,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(r.D.eng.out === 'scheda-B' && r.D.cam.rate === 96000 && r.D.calib.mics[0].deviceId === 'mic-B' && r.D.calib.mic === 'cal-B.txt' && r.D.calib.step === 'imp', 'importando restano scheda audio, motore, microfono e passo di chi importa');
   ok(r.D.dsp.presets.length === 3 && r.D.dsp.presets.find(p => p.id === 'p1').name === 'Uno' && r.D.dsp.presets.some(p => p.id === 'q'), 'preset: stesso id sostituito, i propri mantenuti');
   ok(r.D.calib.target === 'xs' && r.D.calib.limit === 500 && r.D.calib.slots.length === 2 && r.D.dsp.layout === '5.1' && r.D.dsp.cur === 'p2' && r.D.profile === 'film', 'curva obiettivo, impostazioni, slot e profilo arrivano uguali');
+  ok(r.D.calib.art.on && r.D.calib.art.mimo && r.D.dsp.presets.find(p=>p.id==='p1').bassMimo && !r.D.dsp.presets.find(p=>p.id==='p2').bassMimo && r.D.dsp.presets.find(p=>p.id==='p1').listen.vol===-12 && r.D.dsp.presets.find(p=>p.id==='p2').listen.vol===-20, 'slot indipendenti: MIMO, All Channels e ascolto restano separati anche in export/import');
   ok(r.M === undefined && PR.apply(B, P, { withMeasures: true }).M.punti.length === 3, 'le misure si importano solo se richiesto');
   ok(B.dsp.presets.length === 2 && B.eng.out === 'scheda-B', 'la configurazione originale non viene toccata finché non si conferma');
   let bad = 0; for (const t of ['{', '{"type":"roomcurve-project"}', '{"type":"roomcurve-preset"}']) try { PR.parse(t); } catch (e) { bad++; }

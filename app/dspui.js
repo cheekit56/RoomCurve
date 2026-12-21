@@ -120,10 +120,10 @@ function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(d
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
- else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
- else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);D.dsp.cur=q.id;commit()}
- else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);D.dsp.cur=q.id;commit()}
- else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);D.dsp.cur=D.dsp.presets[0].id;delPreset='';commit()}
+ else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.artch=k.artch||null;if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
+ else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);A.setPreset(q.id);commit()}
+ else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
+ else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);delPreset='';A.setPreset(D.dsp.presets[0].id);commit()}
  else if(a==='p-exp'){const r=await A.X.saveText((p.name||'preset')+'.roomcurve.json',JSON.stringify(p,null,1));if(r)A.toast('Preset esportato')}
  else if(a==='p-imp'){const r=await A.X.openText(['json','txt']);if(!r)return;
   // un file di filtri PEQ (.txt di REW, Topping, AutoEq) scelto qui: lo legge come filtri invece di dire «non valido»
@@ -131,7 +131,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
    if(!P.filters.length){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)');return}
    peqImportBox(P,r.name||'',(k,usePre)=>{p.ch[k].peq=P.filters.slice(0,20);if(usePre&&P.preamp!=null)p.ch[k].gain=Math.max(-30,Math.min(12,P.preamp));commit();
     A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)});return}
-  try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;D.dsp.presets.push(q);D.dsp.cur=q.id;commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
+  try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;q.bassMimo=false;q.bassSup=[];q.artch=null;D.dsp.presets.push(q);A.setPreset(q.id);commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
  else if(a==='fir-off'){p.useFir=false;commit()}
  else if(a==='sel'){sel=+t.dataset.k}
  else if(a==='noise'){const k=+t.dataset.k;document.querySelector(`[data-a="tch"][data-i="${k}"]`)?.click();return}

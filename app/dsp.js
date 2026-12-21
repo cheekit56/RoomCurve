@@ -16,7 +16,7 @@
       ch: Array.from({ length: CH }, defChannel),
       bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120, lfeTrim: 10 },
       limiter: { on: false, ceil: -1, auto: true }, // limitatore spento di serie (3.11: schiacciava la dinamica); auto: margine automatico contro la saturazione (vedi headroomDb)
-      night: false, dialog: 0, upmix: 'off'
+      night: false, dialog: 0, upmix: 'off', listen: null
     };
   }
   function normPreset(p) {
@@ -24,6 +24,7 @@
     const o = { ...d, ...(p || {}) };
     o.bm = { ...d.bm, ...((p && p.bm) || {}) };
     o.limiter = { ...d.limiter, ...((p && p.limiter) || {}) };
+    o.listen = p && p.listen ? JSON.parse(JSON.stringify(p.listen)) : null;
     o.ch = Array.from({ length: CH }, (_, k) => ({ ...defChannel(), ...(((p && p.ch) || [])[k] || {}) }));
     o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1, ...(f.tone ? { tone: true } : {}) })) : [];
       c.geq = c.geq && Array.isArray(c.geq.b) ? { q: +c.geq.q || 3, b: c.geq.b.filter(x => Array.isArray(x) && x.length === 2).map(([f, g]) => [+f, +g]) } : null; });
@@ -157,7 +158,7 @@
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
   function subsOf(p) { const s = p && p.subs; if (!s || !(s.n > 1)) return []; return (s.list || []).slice(0, s.n - 1).map((x, j) => ({ ch: 8 + j, out: +x.out, gainDb: +x.gainDb || 0, delayMs: +x.delayMs || 0, inv: !!x.inv })).filter(x => x.out >= 0); }
   // filtri MIMO dei bassi: salvati con i FIR del preset all'indice 16 + canale (casse di supporto 0..7, sub in più 8..12)
-  const supFir = (o, k) => (o.firB64 && o.firB64[16 + k]) || null;
+  const supFir = (o, k, p) => (p && p.bassMimo && o.firB64 && o.firB64[16 + k]) || null;
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
@@ -186,10 +187,10 @@
       ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
-        .map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)], Fir: supFir(o, x.ch) }
+        .map(x => supFir(o, x.ch, p) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)], Fir: supFir(o, x.ch, p) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)] })),
         // sub in più: ricevono l'uscita del sub principale (già corretta) con livello, ritardo e polarità propri
-        ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [], Fir: supFir(o, x.ch) }
+        ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => supFir(o, x.ch, p) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [], Fir: supFir(o, x.ch, p) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
       SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: artOn ? 0 : +p.subOwn || 0,
       Night: !!p.night, LimOn: !!(p.limiter && p.limiter.on === true), LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };

@@ -401,12 +401,14 @@ function serve(meas) {
       location.hash = '#rta'; await w(800);
       const det = document.querySelector('#rtaView details.zdet'); if (det) det.open = true; await w(100);
       const panel = /Pareggia il livello degli slot/.test(document.getElementById('rtaView')?.innerText || '');
-      return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id };
+      D.profSlotOn=false;a.bassMimo=true;a.upmix='auto';b.bassMimo=false;b.upmix='off';A.setPreset(a.id);D.profile='music';D.vol=-12;D.balance=2;D.tone.music={b:4,t:0,d:0};A.save();A.setPreset(b.id);D.profile='film';D.vol=-20;D.balance=-1;A.save();for(let i=0;i<3;i++){A.setPreset(a.id);A.setPreset(b.id)}A.setPreset(a.id);const backA={vol:D.vol,balance:D.balance,profile:D.profile,tone:D.tone.music.b,mimo:a.bassMimo,upmix:a.upmix};A.setPreset(b.id);const backB={vol:D.vol,balance:D.balance,profile:D.profile,mimo:b.bassMimo,upmix:b.upmix};
+      return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id, backA, backB };
     });
     ok(r.hasBox, 'casella «Ogni profilo ricorda il suo slot» presente con 2 slot');
     ok(r.afterFilm === r.ida && r.afterMusic === r.idb, 'cambiando profilo si passa allo slot legato (' + r.afterFilm + ', ' + r.afterMusic + ')');
     ok(r.trimA === -2 && r.trimB === 1.5 && r.trimOff === 0, 'ritocco di livello dello slot applicato solo con «Dopo» (' + [r.trimA, r.trimB, r.trimOff] + ')');
     ok(r.panel, 'pagina RTA: riquadro «Pareggia il livello degli slot»');
+    ok(r.backA.vol===-12&&r.backA.balance===2&&r.backA.profile==='music'&&r.backA.tone===4&&r.backA.mimo&&r.backA.upmix==='auto'&&r.backB.vol===-20&&r.backB.balance===-1&&r.backB.profile==='film'&&!r.backB.mimo&&r.backB.upmix==='off', 'slot indipendenti: MIMO, All Channels, profilo, toni, volume e bilanciamento non si mescolano');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

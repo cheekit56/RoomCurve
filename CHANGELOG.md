@@ -3,6 +3,11 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.9 — 2026-12-21
+- **Profili e slot indipendenti**: tutto diviso tra i profili. Ogni slot ricorda misure, bassi attivi/MIMO, curva, All Channels, profilo Film/Musica/Notte, toni, volume, bilanciamento, muto e loudness. Uno slot con bassi attivi e uno senza, nessuna contaminazione cambiando profilo.
+- Riaprendo uno slot si caricano solo le sue scelte/misure; risalvare non fa sparire il MIMO. Backup/export per slot; conferma prima di sovrascrivere uno slot diverso da quello riaperto.
+- Profili vecchi conservati; solo scheda, microfono e impianto fisico restano comuni.
+
 ## 3.16.8 — 2026-12-21
 - **RoomCurve Server**: pacchetto separato (`server/`) per mini PC/Raspberry Pi Linux sempre acceso e senza schermo: avvio automatico systemd, controllo completo da browser sulla rete di casa con codice segreto, porta/codice stabili salvati sul server, Docker Compose come base per esperti. Grazie a George per l'idea.
 - Programma normale intatto: senza `ROOMCURVE_SERVER=1`, desktop Windows/Mac/Linux identico alla 3.16.7.
