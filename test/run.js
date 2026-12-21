@@ -1052,7 +1052,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3) && /on\?\(hc&&dsp\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(CU), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
         ok(/<small class="wzpnote">Correzione non ancora fatta<\/small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione<\/button>/.test(AJ3), 'senza calibrazione: «Correzione non ancora fatta» e il tasto «Audio con correzione» spento');
         ok(/function startCorr\(\)\{if\(hasCorr\(\)&&!D\.dsp\.on\)\{D\.dsp\.on=true;/.test(AJ3) && /case'eng-start':E\.running\?stopEngine\(\):startCorr\(\);/.test(AJ3), 'avvio a mano con calibrazione: si sente la correzione');
-        ok(/async function measure\(pi,only\)\{\n if\(busy\|\|camOff\(\)\)return;busy=true;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
+        ok(/async function measure\(pi,only\)\{\r?\n if\(busy\|\|camOff\(\)\)return;busy=true;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
       }
       { // 3.16.12: salvare in qualsiasi slot anche da Curve e filtri; livello solo con la correzione, a passi di 0,1 dB
         const AJ4 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
