@@ -1088,3 +1088,6 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 /* 3.16.11: preparazioni già fatte chiuse in una riga sola, a tutta larghezza */
 .zbox.seq.seqdone>summary{grid-column:1/-1;font-size:14px}
 .zbox.seq.seqdone:not([open]){display:block}
+
+/* 3.16.12: audio attivo prima della calibrazione: nessuna correzione, pallino neutro */
+.wzstate.pass i{background:var(--blue)}

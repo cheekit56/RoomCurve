@@ -326,9 +326,9 @@ function zeroBox(){const h=zeroBoxFull().trim();if(!(seqDone()||measured().lengt
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 // sotto questo rapporto segnale/rumore il microfono non sente la cassa: la misura non si salva (stessa soglia di «non si sente» nel controllo dei collegamenti)
 const MIN_SNR=12,MIN_RISE=6;   // e il livello deve salire almeno di 6 dB sopra il silenzio mentre suona la cassa
-const camOff=()=>{if(A.viaVirt()&&!A.E.running){A.toast(A.camMode()?'Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia la correzione':'Con l\'uscita esclusiva o ASIO le misure passano dalla scheda virtuale: prima avvia la correzione');return true}return false};
+const camOff=()=>{if(A.viaVirt()&&!A.E.running){A.toast(A.camMode()?'Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia l\'audio (pagina Input)':'Con l\'uscita esclusiva o ASIO le misure passano dalla scheda virtuale: prima avvia l\'audio (pagina Input)');return true}return false};
 async function measure(pi,only){
- if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();
+ if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();render();   // 3.16.12: subito «Annulla la misura» al posto di «Misura» (prima restava il pulsante di partenza)
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;
  try{
   await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();
@@ -410,7 +410,7 @@ async function expressFinish(){const c=C();if(busy)return;busy=true;
    trova casse che non suonano o suonano poco, volumi molto diversi, centrale e sub scambiati, sinistra e destra scambiati */
 const CHK_T=1.5,CHK_GAP=1.2;let chk0=null;
 async function runCheck(ph){
- if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();const c=C();
+ if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();render();const c=C();
  try{
   await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();
   const sweep=CAL.makeSweep(fs,CHK_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
@@ -983,12 +983,12 @@ function wzBar(){const c=C(),i=WZ.findIndex(s=>s[0]===c.step);
  const pv=WZ[i-1];
  return`<div class="wzhead"><div><small class="wzeye">Passo ${i+1} di ${WZ.length}</small><h1>${esc((WZ.find(w=>w[0]===c.step)||['',''])[1])}</h1><p>${esc(WZT[c.step]||'')}</p></div>${pv?`<button class="wzbacktop" data-c="step" data-s="${pv[0]}">‹ Torna a ${pv[1]}</button>`:''}</div><nav class="wzsteps wzsteps-top" aria-label="Passi della calibrazione"><ol>${WZ.map(([k,l],j)=>{const d=wzDone(k)&&k!==c.step;return`<li><button data-c="step" data-s="${k}" class="${k===c.step?'cur':''}${d?' done':''}"><i>${d?'✓':j+1}</i><span>${l}</span></button></li>`}).join('')}</ol></nav>`}
 // pannello a sinistra (come una finestra a sé): nome, stato, calibrazioni salvate, pochi collegamenti
-function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on;
+function wzPanel(){const c=C(),D=A.D,on=!!(A.E&&A.E.running),dsp=D.dsp.on,hc=A.hasCorr?A.hasCorr():true;
  const sl=c.slots.map((s,i)=>{const ok=s&&D.dsp.presets.some(p=>p.id===s.id);if(!ok)return'';const cur=D.dsp.cur===s.id;
   return`<button class="wzpslot${cur?' act':''}" data-c="useslot" data-i="${i}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(slotName(i)||'Slot '+(i+1))}</span>${cur?'<em>●</em>':''}</button>`}).join('');
  return`<aside class="wzpanel"><div class="wzlogo"><img src="icon.png" alt=""></div><b class="wzname">RoomCurve</b>
-  <div class="wzstate ${on?(dsp?'on':'off'):'stop'}"><i></i><span>${on?(dsp?'Correzione attiva':'Correzione spenta'):'Correzione non avviata'}</span></div>
-  ${on?`<button class="wzpbtn" data-c="ab">${dsp?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`:`<button class="wzpbtn" data-c="wgo" data-v="motore">Avvia la correzione</button>`}
+  ${hc?`<div class="wzstate ${on?(dsp?'on':'off'):'stop'}"><i></i><span>${on?(dsp?'Correzione attiva':'Correzione spenta'):'Correzione non avviata'}</span></div>`:`<div class="wzstate ${on?'pass':'stop'}"><i></i><span>${on?'Audio attivo · nessuna correzione ancora':'Audio fermo · nessuna correzione ancora'}</span></div>`}
+  ${on?(hc?`<button class="wzpbtn" data-c="ab">${dsp?'Ascolta senza correzione':'Riaccendi la correzione'}</button>`:''):`<button class="wzpbtn" data-c="wgo" data-v="motore">${hc?'Avvia la correzione':'Avvia l\'audio'}</button>`}
   ${A.curPreset().useFir?`<button class="wzpbtn wzfirt${D.dsp.firOff?' off':''}" data-c="firtog" title="Confronta con e senza i filtri FIR" aria-pressed="${!D.dsp.firOff}">FIR ${D.dsp.firOff?'spento · accendi':'acceso · spegni'}</button>`:''}
   <div class="wzpsep"></div><small class="wzph">Calibrazioni salvate</small>${sl||'<p class="wzpnone">Nessuna ancora: finisci i passi e salvala.</p>'}
   <div class="wzpfoot"><button class="wzplink" data-c="wgo" data-v="motore">🔊 Ascolto e volume</button><button class="wzplink" data-c="wgo" data-v="impostazioni">⚙ Opzioni</button><button class="wzplink" data-c="wgo" data-v="guida">? Guida</button></div></aside>`}

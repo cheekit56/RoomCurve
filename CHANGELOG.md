@@ -3,6 +3,10 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.12 — 2026-12-21
+- **Prima della calibrazione niente «Correzione attiva»**: senza una calibrazione salvata (o filtri fatti a mano) il pulsante in Input è «Avvia l'audio» / «Ferma l'audio», lo stato a sinistra dice «Audio attivo · nessuna correzione ancora» e la lista di controllo «Audio avviato». Dopo «Salva e attiva» tutto torna «correzione». Anche la casella di avvio automatico e i messaggi delle misure parlano di audio.
+- **Annulla la misura**: la pagina si ridisegna all'inizio della misura, così il pulsante per fermarla compare subito (errore vecchio: restava il pulsante di partenza). Stesso per la prova dei cavi.
+
 ## 3.16.11 — 2026-12-21
 - **Sinottico › Bilanciamento**: andava al contrario; ora «verso destra» abbassa la sinistra (centrale di metà) e viceversa.
 - **Sinottico › Canali: livello e ritardo**: i valori si sentono subito; «Sovrascrivi lo slot» salva, «Ripristina i valori dello slot» annulla.

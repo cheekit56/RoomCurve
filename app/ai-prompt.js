@@ -57,10 +57,10 @@ function relevantManual(message, language) {
   let length = 0;
   const add = index => {
     if (index < 0 || index >= paragraphs.length || selected.has(index)) return;
-    const text = paragraphs[index];
-    if (length + text.length > MAX_MANUAL_CHARS) return;
+    const text = paragraphs[index], add2 = text.length + (selected.size ? 2 : 0); // conta anche la riga vuota tra i paragrafi
+    if (length + add2 > MAX_MANUAL_CHARS) return;
     selected.add(index);
-    length += text.length;
+    length += add2;
   };
   for (const item of ranked) {
     add(item.index - 1);

@@ -1043,6 +1043,15 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
       }
       ok(/ntUse=\{ms:nt\.ms,dA,ok:Math\.abs\(nt\.ms-dA\)<=NT_TOL\}/.test(CU) && /if\(ntUse&&ntUse\.ok\)\{/.test(CU) && /Null test non usato/.test(CU), 'null test: usato solo se coerente con gli arrivi del punto 1 (altrimenti avviso, L/R sugli arrivi: niente centro perso)');
       ok(/function zeroBox\(\)\{const h=zeroBoxFull\(\)\.trim\(\);if\(!\(seqDone\(\)\|\|measured\(\)\.length\)\)return h;/.test(CU), 'sequenza: fatta (o con punti già misurati) resta chiusa in una riga');
+      { // 3.16.12: prima della calibrazione si parla di audio, non di correzione; durante la misura c'è «Annulla la misura»
+        const AJ3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+        const hcSrc = AJ3.match(/function hasCorr\(p\)\{[^\n]*/)[0];
+        const hc = new Function('curPreset', hcSrc + ';return hasCorr')(() => null);
+        ok(!hc({ ch: [{ peq: [], fir: null }] }) && hc({ calib: { date: 'x' }, ch: [] }) && hc({ ch: [{ peq: [{ gain: -3 }] }] }) && !hc({ ch: [{ peq: [{ gain: -3, on: false }] }] }) && !hc(null), 'correzione: solo con una calibrazione o filtri veri');
+        ok(/\$\('#bEng'\)\.textContent=hasCorr\(\)\?\(r\?'Ferma la correzione':'Avvia la correzione'\):\(r\?'Ferma l\\'audio':'Avvia l\\'audio'\)/.test(AJ3), 'Input: «Avvia l\'audio» finché non c\'è una correzione');
+        ok(/Audio attivo · nessuna correzione ancora/.test(AJ3) && /Audio attivo · nessuna correzione ancora/.test(CU), 'stato a sinistra: niente «Correzione attiva» senza calibrazione');
+        ok(/async function measure\(pi,only\)\{\n if\(busy\|\|camOff\(\)\)return;busy=true;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
+      }
       { // scheda Misura: disegno della poltrona ingrandibile, avviso del file di calibrazione solo in Microfoni
         const SC = require('fs').readFileSync(require('path').join(__dirname, '../app/style.css'), 'utf8');
         const vm = CU.slice(CU.indexOf('function vMis('), CU.indexOf('function drawMeas('));
