@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.3 — 2026-12-21
+- **RTA: bass levels corrected** (Stefano Barucchi, pull request #11): FFT bins at the edges of a third-octave band now count only
+  for the part inside the band (`CAL.bandPower`). Before, bass bands read too high (about +1.9 dB at 20 Hz and +1.0 dB at 40 Hz
+  at 48 kHz with ideal pink noise; more at 96 kHz). Ideal pink noise now reads flat across third-octave bands; regression test.
+- This is now the latest/stable release, replacing 3.15.2 as the recommended download.
+
 ## 3.16.2 — 2026-12-18
 - **Fix: Curve page did not open** (3.16.1) when layer B produced a surround/rear warning: the warnings were pushed to `out.warn`
   before it was created (`TypeError … reading 'push'`, seen in the user's log). They are now collected and added after; regression test.
