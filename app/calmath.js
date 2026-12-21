@@ -24,6 +24,15 @@
   }
   const pow2 = n => { let p = 1; while (p < n) p <<= 1; return p; };
 
+  /* potenza di una banda da uno spettro in dB: le righe FFT ai bordi contano solo per la parte dentro la banda
+     (la riga i copre da (i - 0,5) a (i + 0,5) volte bw) */
+  function bandPower(db, bw, lo, hi) {
+    let p = 0;
+    for (let i = Math.max(1, Math.floor(lo / bw)); i <= Math.min(db.length - 1, Math.ceil(hi / bw)); i++)
+      p += Math.pow(10, db[i] / 10) * Math.max(0, Math.min(hi, (i + 0.5) * bw) - Math.max(lo, (i - 0.5) * bw)) / bw;
+    return p;
+  }
+
   /* ---------- griglia logaritmica 20 Hz - 20 kHz a 1/48 di ottava ---------- */
   const GRID = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 48)) GRID.push(f);
   const LOG2 = Math.log2;
@@ -1357,7 +1366,7 @@
     return out;
   }
 
-  const api = { frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
