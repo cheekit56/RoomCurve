@@ -87,6 +87,13 @@ let HR=0;
 // pareggio del livello fra gli slot (misurato con il rumore rosa nella pagina RTA)
 function slotTrim(){if(D.abMatch===false||!D.dsp.on)return 0;const t=+curPreset().lvlTrim;return isFinite(t)?Math.max(-6,Math.min(6,t)):0}
 const outVol=()=>D.vol+abOff()+slotTrim()-HR;
+// Il comando immediato e la configurazione differita devono usare lo stesso
+// livello. In misura conserviamo le attenuazioni, senza amplificare il segnale.
+function engineVolume(){
+ const bypass=E.measuring&&viaVirt();
+ return {vol:bypass?Math.min(0,vmax(),D.vol,outVol()):outVol(),
+         mute:D.mute||(E.measuring&&!bypass)};
+}
 // frequenza a cui sono stati calcolati i FIR di uno slot (le calibrazioni vecchie non la salvavano: si prende quella delle misure)
 // Prima, per gli slot senza questo dato si guardavano le misure in memoria: cambiavano quando si apriva Calibra o si rimisurava
 // (anche a un'altra frequenza), e i filtri dello slot venivano adattati di colpo da una frequenza sbagliata. Ora il dato si fissa
@@ -108,7 +115,7 @@ async function compile(){
  if(D.dsp.firOff&&p.useFir)p={...p,useFir:false};   // pulsante FIR: confronto con e senza i filtri FIR
  const fir=p.useFir?firAt(curPreset(),await loadFir(p.id),fs):null;
  try{/* margine solo per la correzione della stanza: i toni del profilo e il volume basso più pieno sono scelte d'ascolto, se servono li tiene a bada il limitatore (altrimenti +6 dB di bassi abbasserebbero di 6 dB medi e alti) */const full=curPreset(),ff=full.useFir?(fir&&!bf?fir:firAt(full,await loadFir(full.id),fs)):null;HR=DSP.headroomDb(full,{layout:D.dsp.layout,fs,fir:ff})}catch(e){HR=0}
- return DSP.engineConfig(p,{art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
+ return DSP.engineConfig(p,{art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,...engineVolume(),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
   // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
   bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
@@ -157,7 +164,7 @@ X.on('volume-key',key=>{
 function showVolume(){
  if(D.volumeOsd===true&&E.running&&!E.measuring)X.showVolume?.(D.vol,!!D.mute,vmax());
 }
-function applyVol(){if(D.vol>vmax())D.vol=vmax();const lk=JSON.stringify(loudGains());if(lk!==loudKey){const first=!loudKey;loudKey=lk;if(!first){clearTimeout(loudT);loudT=setTimeout(()=>applyDSP(),300)}}const c=viaVirt();ENG({cmd:'volume',db:c&&E.measuring?0:outVol(),mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
+function applyVol(){if(D.vol>vmax())D.vol=vmax();const lk=JSON.stringify(loudGains());if(lk!==loudKey){const first=!loudKey;loudKey=lk;if(!first){clearTimeout(loudT);loudT=setTimeout(()=>applyDSP(),300)}}const {vol,mute}=engineVolume();ENG({cmd:'volume',db:vol,mute});renderStatus()}
 
 /* ---------- Web Audio: solo per prove e misure ---------- */
 let AC=null,TC=null,TN=null,TB=null,tCh=-1,cyc=null;

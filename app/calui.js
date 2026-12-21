@@ -46,12 +46,16 @@ const arrBase=k=>String(k||'').split(':')[0];
 /* ---------- configurazione (con i valori mancanti) ---------- */
 let wzBoot=true;
 window.__calRefresh=()=>{if(location.hash==='#calibrazione'&&!busy)render()};
+// Un solo limite manuale per stato, cursore e canale successivo.
+function testLevel(v){
+ return v==null||v===''||!Number.isFinite(+v)?-15:clamp(+v,-40,-3)
+}
 function ensure(){const c=C();if(wzBoot){wzBoot=false;if(!window.__noWzBoot)c.classic=false}
  if(!c.mics){c.mics=c.mic?[{...c.mic,orient:'90'}]:[{deviceId:'',label:'',orient:'90'}]}
  if(!c.mics.length)c.mics=[{deviceId:'',label:'',orient:'90'}];
  if(c.step==='chk')c.step='dis';if(c.step==='fir')c.step='esp';c.step=STEPS.some(s=>s[0]===c.step)||c.step==='geo'?c.step:'imp';if(A.D&&A.D.ui!=='expert')c.mode='mix';   // Semplice: FIR a fase mista di serie, le altre scelte solo in Esperto
  c.arr=ARR[c.arr]?c.arr:'chair';if(!(c.cur<ARR[c.arr].pts.length))c.cur=0;
- if(c.level==null||c.level>-3)c.level=-15;c.chGain=c.chGain||{};c.volRead=c.volRead||{};c.excl=c.excl||[];
+ c.level=testLevel(c.level);c.chGain=c.chGain||{};c.volRead=c.volRead||{};c.excl=c.excl||[];
  if(!MODES[c.mode])c.mode='fir';if(!c.firStep){c.firStep=1;c.mode='mix'}   // passo FIR (3.10): la scelta consigliata, fase mista, già scelta
 if(c.maxBoost==null)c.maxBoost=2;if(!c.mb2){c.mb2=1;if(c.maxBoost===3)c.maxBoost=2}if(c.limit==null)c.limit=500;if(c.maxCut==null)c.maxCut=12;if(c.subOffset==null)c.subOffset=10;if(c.bassTrim==null)c.bassTrim=0;if(!c.firstWeight)c.firstWeight=2;
  c.fMix=c.fMix||200;if(!c.fm2){c.fm2=1;if(c.fMix===350)c.fMix=200}   // dal controllo audio: 200 Hz di serie (meno pre-ringing)
@@ -1038,7 +1042,7 @@ function wVol(){const c=C();
   <p class="wzline${/^Livelli a posto/.test(msg)?' good':/^Alza il volume/.test(msg)?' bad':''}" id="cMsg">${esc(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p>
   <p class="wzline">Durante il test la correzione è spenta apposta: alla fine torna com'era.</p></div>
   <div class="wzchs">${chans().map(strip).join('')}</div>
-  <div class="wzrow xp wzlvl"><span>Segnale di prova</span><input type="range" min="-40" max="0" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"><output class="tc wzbig" id="cvL">${c.level} dBFS</output></div></div>`}
+  <div class="wzrow xp wzlvl"><span>Segnale di prova</span><input type="range" min="-40" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"><output class="tc wzbig" id="cvL">${c.level} dBFS</output></div></div>`}
 
 function wDis(){const c=C();
  return`<div class="wzdis"><div class="wzcards dis">${Object.keys(ARR).map(k=>`<button class="wzcard${c.arr===k?' sel':''}" data-c="arr" data-v="${k}">${wzSeatArt(k)}<b>${esc((WZDIS[k]||[ARR[k].name])[0])}</b><small>${ARR[k].pts.length} punti</small></button>`).join('')}</div>
@@ -1350,7 +1354,7 @@ function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spk
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
  return`<div class="panel"><h3>Calibrazione dei volumi</h3><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
-   <div class="vs"><input type="range" class="vert" min="-40" max="0" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
+   <div class="vs"><input type="range" class="vert" min="-40" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
   <div class="strip mst"><div class="spkw">${window.RCArt.mic(c.mics[0]&&c.mics[0].orient)}</div><b>Microfono</b><small>${esc(((c.mics[0]&&c.mics[0].label)||'—').slice(0,22))}</small>
    <div class="vs"><div class="mbar vmeter big"><i data-mmv="0"></i><s></s></div></div><output class="tc" data-ml="0">—</output></div>
   <div class="sep"></div>${chans().map(strip).join('')}</div>
@@ -1779,7 +1783,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
 function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o=t.textContent;t.textContent='Sicuro? Tocca di nuovo';t.classList.add('warn');setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=o;t.classList.remove('warn')}},3500);return false}
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
  if(v==='rcomp'){c.roomComp=+t.value;const o=$('#rcompO');if(o)o.textContent=c.roomComp+'%';A.save();drawFil();return}
- if(v==='level'){c.level=+t.value;$('#cvL').textContent=c.level+' dBFS';if(levelTest)levelTest.g.gain.value=outGain(levelTest.ch);A.save()}
+ if(v==='level'){c.level=testLevel(t.value);t.value=c.level;$('#cvL').textContent=c.level+' dBFS';if(levelTest)levelTest.g.gain.value=outGain(levelTest.ch);A.save()}
  else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.classList&&t.classList.contains('slotnm')){const i=+t.dataset.i,s=C().slots[i],p=s&&A.D.dsp.presets.find(q=>q.id===s.id),nm=t.value.replace(/\s+/g,' ').trim().slice(0,60);if(p&&nm){p.name=nm;s.name=nm;A.save();A.renderStatus();A.toast('Slot '+(i+1)+' rinominato: '+nm)}else if(!p){const c=C();c.slotNames=c.slotNames||{};c.slotNames[i]=nm;A.save()}return}});
