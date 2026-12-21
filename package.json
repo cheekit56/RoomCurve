@@ -48,7 +48,9 @@
           "from": "engine/bin/publish",
           "to": "engine",
           "filter": [
-            "RoomCurveEngine.exe"
+            "RoomCurveEngine.exe",
+            "ffmpeg.exe",
+            "FFmpeg-LICENSE.txt"
           ]
         },
         {

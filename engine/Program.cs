@@ -1,6 +1,6 @@
 // RoomCurve - motore audio. Riceve comandi JSON (una riga per comando) su stdin e risponde su stdout.
 //   {"cmd":"devices"}                       -> elenco delle schede di uscita
-//   {"cmd":"start","in":"<id>","out":"<id>","mode":"exclusive|asio|shared","asio":"<driver>"}
+//   {"cmd":"start","in":"<id>","out":"<id>","mode":"exclusive|asio|shared","asio":"<driver>","bitstream":"ac3|eac3|"}
 //                                           -> avvia: cattura da "in" (scheda virtuale), suona su "out" (scheda vera)
 //   {"cmd":"config","cfg":{...}}            -> nuova configurazione del DSP
 //   {"cmd":"volume","db":0,"mute":false}
@@ -26,10 +26,11 @@ public static class Program
     {
         Console.InputEncoding = System.Text.Encoding.UTF8;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args.Length > 0 && args[0] == "--test-bitstream") return Bitstream.SelfTest(args.Length > 1 ? args[1] : Bitstream.FindFfmpeg(), Console.WriteLine) ? 0 : 1;   // uscita codificata AC3 / E-AC-3, senza scheda audio
         if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) ? 0 : 1;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         var eng = new Engine(Emit);
-        string lastIn = null, lastOut = null, lastInName = null, lastOutName = null, lastMode = "exclusive", lastAsio = null; int[] lastAsioMap = null; bool want = false, lost = false;
+        string lastIn = null, lastOut = null, lastInName = null, lastOutName = null, lastMode = "exclusive", lastAsio = null, lastBits = null; int[] lastAsioMap = null; bool want = false, lost = false;
         // tutte le operazioni sulle schede su un solo thread STA (alcuni driver ASIO lo richiedono)
         var jobs = new System.Collections.Concurrent.BlockingCollection<Action>();
         var worker = new Thread(() => { foreach (var j in jobs.GetConsumingEnumerable()) { try { j(); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } } }) { IsBackground = true };
@@ -42,7 +43,7 @@ public static class Program
         var retry = new System.Threading.Timer(_ =>
         {
             if (!want || eng.Running || lastIn == null) return;
-            jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap, lastInName, lastOutName, strictAsio: true); lastIn = eng.CurrentInId ?? lastIn; lastOut = eng.CurrentOutId ?? lastOut; if (lost) { lost = false; Emit(new { ev = "info", msg = "Scheda audio ricollegata: correzione ripresa" }); } } catch { } });
+            jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap, lastInName, lastOutName, strictAsio: true, bitstream: lastBits); lastIn = eng.CurrentInId ?? lastIn; lastOut = eng.CurrentOutId ?? lastOut; if (lost) { lost = false; Emit(new { ev = "info", msg = "Scheda audio ricollegata: correzione ripresa" }); } } catch { } });
         }, null, 3000, 3000);
         // alcuni driver (ASIO XMOS compreso) non segnalano lo scollegamento: il motore resterebbe
         // «attivo» ma muto. Controllo ogni secondo che la scheda scelta sia ancora presente;
@@ -66,8 +67,8 @@ public static class Program
                 {
                     case "devices": Do(() => Emit(Engine.ListDevices())); break;
                     case "start":
-                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; lastInName = (string)n["inName"]; lastOutName = (string)n["outName"]; lastMode = (string)n["mode"] ?? "exclusive"; lastAsio = (string)n["asio"]; lastAsioMap = n["asioMap"]?.Deserialize<int[]>(opt); want = true; lost = false;
-                        Do(() => { try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap, lastInName, lastOutName); lastIn = eng.CurrentInId ?? lastIn; lastOut = eng.CurrentOutId ?? lastOut; } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } });
+                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; lastInName = (string)n["inName"]; lastOutName = (string)n["outName"]; lastMode = (string)n["mode"] ?? "exclusive"; lastAsio = (string)n["asio"]; lastAsioMap = n["asioMap"]?.Deserialize<int[]>(opt); lastBits = (string)n["bitstream"]; want = true; lost = false;
+                        Do(() => { try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap, lastInName, lastOutName, bitstream: lastBits); lastIn = eng.CurrentInId ?? lastIn; lastOut = eng.CurrentOutId ?? lastOut; } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } });
                         break;
                     case "stop": want = false; lost = false; Do(eng.Stop); break;
                     case "config":

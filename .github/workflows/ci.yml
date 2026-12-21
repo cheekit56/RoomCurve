@@ -45,7 +45,27 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Il programma si usa come un utente (profili, conversione 5.1, volume, calibrazione)
         run: node test/ui.js
+  ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-out
+          key: ffmpeg-ac3-win64-${{ hashFiles('build/ffmpeg-ac3.sh') }}
+      - name: FFmpeg ridotto (LGPL) per l'uscita codificata AC3 / E-AC-3
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq mingw-w64
+          bash build/ffmpeg-ac3.sh ffmpeg-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: ffmpeg-out
   engine:
+    needs: ffmpeg
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +76,12 @@ jobs:
         run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
       - name: La conversione in 5.1 mette la voce al centrale e l'ambienza ai surround
         run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: engine/bin/publish
+      - name: Uscita codificata AC3 / E-AC-3 (pacchetti IEC 61937 in tempo reale, senza scheda audio)
+        run: engine/bin/publish/RoomCurveEngine.exe --test-bitstream engine/bin/publish/ffmpeg.exe
       - uses: actions/setup-node@v4
         with:
           node-version: 20

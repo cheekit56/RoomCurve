@@ -16,6 +16,8 @@ public sealed class Engine : IDisposable
     AsioOut asio;
     OutProvider prov;
     string modeUsed = "shared", fmtUsed = ""; double outLatMs = 20;
+    // uscita codificata AC3 / E-AC-3 (sperimentale, Bitstream.cs): null = percorso normale PCM
+    string bitsCodec; Bitstream bits; BitstreamProvider bprov;
     readonly object lk = new(), stopLk = new();
     public GraphConfig Config;
     Graph graph;
@@ -166,7 +168,7 @@ public sealed class Engine : IDisposable
         catch { return false; }
     }
 
-    public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null, string inName = null, string outName = null, bool strictAsio = false)
+    public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null, string inName = null, string outName = null, bool strictAsio = false, string bitstream = null)
     {
         Stop();
         var en = new MMDeviceEnumerator();
@@ -175,6 +177,8 @@ public sealed class Engine : IDisposable
         var outFmt = outDev.AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
         outBase = MapByMask(outFmt); outMap = EffMap(Config);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
+        bitsCodec = bitstream == "ac3" || bitstream == "eac3" ? bitstream : null;
+        if (bitsCodec != null) { outCh = 6; outRate = 48000; outBase = new[] { 0, 1, 2, 3, 4, 5 }; outMap = outBase; }   // codificato: sempre 5.1 a 48 kHz (L R C LFE Ls Rs)
         cap = new WasapiLoopbackCapture(inDev);
         var inFmt = cap.WaveFormat;
         if (inFmt.Encoding != WaveFormatEncoding.IeeeFloat && !(inFmt is WaveFormatExtensible && inFmt.BitsPerSample == 32))
@@ -189,7 +193,12 @@ public sealed class Engine : IDisposable
         cap.DataAvailable += OnData;
         cap.RecordingStopped += (s, e) => { if (Running) { emit(new { ev = "error", msg = "Cattura fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); Post(Stop); } };
         string warn = null;
-        if (mode == "asio")
+        if (bitsCodec != null)
+        {
+            try { warn = OpenBitstream(); mode = bitsCodec; }
+            catch { CloseOut(); try { cap?.Dispose(); } catch { } cap = null; throw; }
+        }
+        else if (mode == "asio")
         {
             try { OpenAsio(asioName, asioMap); }
             catch (Exception ex)
@@ -201,12 +210,12 @@ public sealed class Engine : IDisposable
                 outCh = outFmt.Channels; outBase = MapByMask(outFmt); outMap = EffMap(Config);   // di nuovo la mappa dell'endpoint di Windows
             }
         }
-        if (mode == "exclusive")
+        if (bitsCodec == null && mode == "exclusive")
         {
             try { OpenExclusive(outFmt); }
             catch (Exception ex) { CloseOut(); warn = "La scheda non accetta il modo esclusivo (" + ex.Message + "): uso il modo condiviso di Windows"; mode = "shared"; }
         }
-        if (mode == "shared") OpenWasapi(outFmt, AudioClientShareMode.Shared, outFmt);
+        if (bitsCodec == null && mode == "shared") OpenWasapi(outFmt, AudioClientShareMode.Shared, outFmt);
         modeUsed = mode;
         cap.StartRecording();
         if (asio != null) asio.Play(); else wout.Play();
@@ -230,7 +239,33 @@ public sealed class Engine : IDisposable
         try { wout?.Dispose(); } catch { }
         try { asio?.Stop(); } catch { }
         try { asio?.Dispose(); } catch { }
-        wout = null; asio = null;
+        try { bits?.Dispose(); } catch { }
+        wout = null; asio = null; bits = null; bprov = null;
+    }
+    // uscita codificata: formato IEC 61937 in modo esclusivo (mai il mixer di Windows, che rovinerebbe il flusso)
+    string OpenBitstream()
+    {
+        string ff = Bitstream.FindFfmpeg() ?? throw new Exception("Codificatore non trovato (ffmpeg.exe accanto a RoomCurveEngine.exe)");
+        bool e3 = bitsCodec == "eac3"; string name = e3 ? "E-AC-3" : "AC3", warn = null;
+        var ac = outDev.AudioClient;
+        WaveFormat f = Bitstream.FormatFor(bitsCodec);
+        bool ok = false; try { ok = ac.IsFormatSupported(AudioClientShareMode.Exclusive, f); } catch { }
+        if (!ok && !e3)
+        {
+            var pcm = Bitstream.PcmCarrier(); bool ok2 = false; try { ok2 = ac.IsFormatSupported(AudioClientShareMode.Exclusive, pcm); } catch { }
+            if (ok2) { f = pcm; ok = true; warn = "La scheda non dichiara l'AC3: lo mando dentro un PCM a 2 canali. Funziona con molti amplificatori collegati in ottico; con l'HDMI di solito no."; }
+        }
+        if (!ok) throw new Exception(name + ": la scheda d'uscita non accetta l'audio codificato in modo esclusivo. Scegli l'uscita ottica o HDMI collegata all'amplificatore" + (e3 ? " (l'E-AC-3 passa solo dall'HDMI)" : "") + ".");
+        bits = new Bitstream(ff, bitsCodec);
+        bits.OnDead = msg => { if (Running) { emit(new { ev = "error", msg = name + ": il codificatore si è fermato" + (string.IsNullOrWhiteSpace(msg) ? "" : " (" + msg + ")") }); Post(Stop); } };
+        bprov = new BitstreamProvider(this, bits, f);
+        double buf = 30;
+        wout = new WasapiOut(outDev, AudioClientShareMode.Exclusive, true, (int)buf);
+        wout.PlaybackStopped += (s, e) => Stopped(e.Exception);
+        wout.Init(bprov);
+        outLatMs = buf + bits.LatencyMs;
+        fmtUsed = (e3 ? "E-AC-3 5.1, 1024 kbit/s" : "AC3 5.1, 640 kbit/s") + " in IEC 61937 · " + f.SampleRate + " Hz";
+        return warn;
     }
     void OpenWasapi(WaveFormat devFmt, AudioClientShareMode sm, WaveFormat mixFmt)
     {
@@ -316,7 +351,7 @@ public sealed class Engine : IDisposable
             g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
             g.UpFill = c.Upmix == "auto" && graph != null && graph.UpFill;
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
-            Config = c; graph = g; if (outBase.Length > 0) outMap = EffMap(c);
+            Config = c; graph = g; if (outBase.Length > 0) outMap = bitsCodec != null ? outBase : EffMap(c);   // codificato: solo i 6 canali del 5.1
         }
         if (Running && outBase.Length > 0) emit(new { ev = "outmap", outputMap = outMap });   // per lo stato: la mappa cambia quando cambiano i sub in più
     }
@@ -492,7 +527,7 @@ public sealed class Engine : IDisposable
                 ev = "meters",
                 inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
                 outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                fill = fifoLen - (int)readPos, target, adj = Math.Round(ratioAdj * 1e6, 1), drift = Math.Round(integ * 1e6, 1), under = underruns,   // drift: solo la parte lenta = differenza vera tra i due orologi
+                fill = fifoLen - (int)readPos, target, adj = Math.Round(ratioAdj * 1e6, 1), drift = Math.Round(integ * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };

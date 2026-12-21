@@ -14,7 +14,32 @@ on:
 permissions:
   contents: write
 jobs:
+  # FFmpeg ridotto (LGPL) per l'uscita codificata AC3 / E-AC-3 di Windows: si compila da Linux e si mette accanto al motore.
+  # Se non riesce, il programma esce lo stesso (l'opzione dirà che manca il codificatore).
+  ffmpeg:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-out
+          key: ffmpeg-ac3-win64-${{ hashFiles('build/ffmpeg-ac3.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq mingw-w64
+          bash build/ffmpeg-ac3.sh ffmpeg-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: ffmpeg-out
   build:
+    needs: ffmpeg
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +76,16 @@ jobs:
       - name: Autoverifica del motore (upmix, bassi per canale, ricampionatore)
         if: runner.os == 'Windows'
         run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
+      - name: Codificatore AC3 / E-AC-3 accanto al motore
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: engine/bin/publish
+      - name: Autoverifica dell'uscita codificata (pacchetti IEC 61937, senza scheda audio)
+        if: runner.os == 'Windows' && hashFiles('engine/bin/publish/ffmpeg.exe') != ''
+        run: engine/bin/publish/RoomCurveEngine.exe --test-bitstream engine/bin/publish/ffmpeg.exe
       - run: npm install --no-audit --no-fund
       - name: Costruisci
         env:
