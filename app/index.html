@@ -77,6 +77,9 @@
     <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div>
     </div>
     <p class="note adv">Esclusivo e ASIO: il suono arriva alla scheda senza passare dal mixer di Windows, con meno ritardo. Le misure passano dalla scheda virtuale con il DSP in passante. Se la scheda non li accetta, RoomCurve usa da solo il modo condiviso.</p>
+    <div class="adv bitrow" id="bitRow"><label class="lbl" for="eBits">Uscita digitale codificata · sperimentale</label>
+    <select id="eBits"><option value="">Spenta: multicanale normale (PCM)</option><option value="ac3">AC3 5.1 · uscita ottica o HDMI</option><option value="eac3">E-AC-3 5.1 · solo HDMI</option></select>
+    <p class="note" id="bitNote">Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull'uscita scelta qui sopra (ottica o HDMI collegata all'amplificatore), sempre in modo esclusivo. Aggiunge circa 70–110 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.</p></div>
     </div>
     <div id="camBox" hidden></div>
     <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button class="adv" data-a="dev-ref">Aggiorna schede</button></div>

@@ -151,7 +151,9 @@ const camMode=()=>!!D&&D.eng.kind==='camilla';
 const ENG=o=>camMode()?window.CamEngine.cmd(o):X.engine(o);
 // dove suonano misure e prove: con CamillaDSP passano dalla scheda virtuale (il DSP va in passante durante le misure)
 // con l'uscita esclusiva o ASIO la scheda vera è occupata dal motore: anche le misure passano dalla scheda virtuale, con il DSP in passante
-const viaVirt=()=>camMode()||(D.eng.mode||'exclusive')!=='shared';
+// uscita codificata AC3 / E-AC-3 (sperimentale, solo motore di Windows, impianto fino al 5.1): anche le misure passano dalla scheda virtuale e dal codificatore
+const bitsOn=()=>!!D&&!camMode()&&(D.eng.bits==='ac3'||D.eng.bits==='eac3')&&D.dsp.layout!=='7.1';
+const viaVirt=()=>camMode()||(D.eng.mode||'exclusive')!=='shared'||bitsOn();
 const measSink=()=>viaVirt()?D.eng.inName:D.eng.outName;
 function camDefaults(){const c=D.cam,P=window.CinemaCamilla.PRESETS,pr=PLAT==='darwin'?P.mac:PLAT==='win32'?P.win:P.linux;
  if(!c.backend){c.backend=pr.capture.type;c.capture=pr.capture.device;c.inOrder=pr.inOrder;c.outOrder=pr.outOrder}
@@ -273,6 +275,8 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  const AS=E.asio||[],rec=asioFor(D.eng.outName,AS);
  if(!D.eng.modeSet&&rec&&D.eng.mode!=='asio'){D.eng.mode='asio';D.eng.asio=rec;save()}
  const md=D.eng.mode||'exclusive';$('#eMode').value=md;$('#asioRow').hidden=md!=='asio';renderAsioMap();
+ {const eb=$('#eBits'),bn=$('#bitNote');if(eb){const s71=D.dsp.layout==='7.1';eb.value=D.eng.bits||'';eb.disabled=s71&&!D.eng.bits;
+  if(bn)bn.textContent=s71?'Disponibile solo con un impianto fino al 5.1: AC3 ed E-AC-3 qui portano al massimo 5.1 canali.':D.eng.bits?'Codificato: l\'uscita scelta sopra deve essere quella ottica o HDMI collegata all\'amplificatore. Il collegamento è sempre esclusivo; ASIO e condiviso non si usano. Aggiunge circa 70–110 ms di ritardo, già contati nel ritardo da dare al lettore video. Sperimentale: se senti scatti o silenzio, rimettilo su Spenta.':'Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull\'uscita scelta qui sopra (ottica o HDMI collegata all\'amplificatore), sempre in modo esclusivo. Aggiunge circa 70–110 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.'}}
  $('#eAsio').innerHTML=AS.length?AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
  if(!R.some(d=>isVirt(d.name))){checkVbc();msg=VBC==='broken'?'VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10): premi "Ripara VB-CABLE" e poi riavvia il PC.':'Non vedo la scheda virtuale VB-CABLE: installala con il pulsante qui sotto (vedi Guida).'}
@@ -320,7 +324,7 @@ function startEngine(){E.warn='';
   E.err='';applyDSP().then(()=>ENG({cmd:'start'})).then(()=>applyVol());D.eng.on=true;save();return}
  if(!D.eng.in||!D.eng.out){toast('Scegli sorgente e uscita');return}
  if(D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}
- E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:D.eng.out,inName:D.eng.inName||'',outName:D.eng.outName||'',mode:D.eng.mode||'exclusive',asio:D.eng.asio||'',asioMap:asioMapNow()})).then(()=>applyVol());D.eng.on=true;save()}
+ E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:D.eng.out,inName:D.eng.inName||'',outName:D.eng.outName||'',mode:D.eng.mode||'exclusive',asio:D.eng.asio||'',asioMap:asioMapNow(),bitstream:bitsOn()?D.eng.bits:''})).then(()=>applyVol());D.eng.on=true;save()}
 function stopEngine(){E.warn='';E.wasRunning=false;E.lost=false;ENG({cmd:'stop'});D.eng.on=false;save()}
 function onEng(m){
  switch(m.ev){
@@ -423,7 +427,7 @@ function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();remotePush()
  // valori che cambiano di continuo (ritardo, deriva): mostrati stabili, cambiano solo quando la differenza conta
  const sl=window.__stab=window.__stab||{},stab=(k,v,step)=>{if(v==null||!isFinite(+v))return null;v=+v;const o=sl[k];if(o==null||Math.abs(v-o)>=step)sl[k]=Math.round(v/step)*step;return sl[k]};
  const ei=$('#eInfo'),eh=r&&st?[
-  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),...(Array.isArray(st.outputMap)?[['Mappa uscite',st.outputMap.map((k,i)=>(i+1)+' '+(k<0?'—':k<8?LBL[k]:'S'+(k-6))).join(' · ')]]:[]),
+  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso',ac3:'AC3 codificato (IEC 61937, esclusivo)',eac3:'E-AC-3 codificato (IEC 61937, esclusivo)'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),...(Array.isArray(st.outputMap)?[['Mappa uscite',st.outputMap.map((k,i)=>(i+1)+' '+(k<0?'—':k<8?LBL[k]:'S'+(k-6))).join(' · ')]]:[]),
   ['Ritardo aggiunto',vlcMs()!=null?latParts():'—'],...(camMode()?[['CamillaDSP',m&&m.adj!=null?String(m.adj):'—'],['Campioni tagliati',m&&m.under!=null?String(m.under):'—']]:[['Deriva orologi',m&&(m.drift??m.adj)!=null?driftTxt(stab('drift',stabDrift(m.drift??m.adj),50)):'—'],['Interruzioni',m&&m.under!=null?String(m.under):'—']]),
   ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd${String(b).length>40||/^(Ritardo|Deriva)/.test(a)?' class="long"':''}>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>';
  if(ei&&ei.__h!==eh){ei.__h=eh;ei.innerHTML=eh}}
@@ -442,9 +446,10 @@ function profSlotHtml(){const sv=savedSlots();if(sv.length<2&&!D.profSlotOn)retu
 function latParts(){const m=E.m,p=curPreset(),buf=Math.round(stabLat()),fir=Math.round(p.useFir&&p.calib&&p.calib.latencyMs||0),bass=Math.round(p.artch&&p.bm&&p.bm.on&&+p.artch.latMs||0),t=vlcMs(),L=window.RC_LANG,md=p.calib&&p.calib.mode;
  const N={it:{mix:'filtro FIR a fase mista',lin:'filtro FIR a fase lineare'},en:{mix:'mixed-phase FIR filter',lin:'linear-phase FIR filter'},de:{mix:'FIR-Filter mit Mischphase',lin:'FIR-Filter mit linearer Phase'}}[L==='en'||L==='de'?L:'it'];
  const fn=N[md]||(L==='en'?'FIR filter':L==='de'?'FIR-Filter':'filtro FIR');
- if(L==='en')return`${t} ms in total = ${buf} ms audio path (virtual card, engine and output)${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms per-channel bass`:''}. In your video player advance the audio by ${t} ms.`;
- if(L==='de')return`${t} ms insgesamt = ${buf} ms Audioweg (virtuelle Karte, Engine und Ausgang)${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms Bass pro Kanal`:''}. Im Videoplayer den Ton um ${t} ms vorziehen.`;
- return`${t} ms in tutto = ${buf} ms passaggio dell'audio (scheda virtuale, motore e uscita)${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms bassi per canale`:''}. Nel lettore video anticipa l'audio di ${t} ms.`}
+ const bc=E.running&&E.st&&E.st.output&&(E.st.output.mode==='ac3'||E.st.output.mode==='eac3')?(E.st.output.mode==='ac3'?'AC3':'E-AC-3'):'',bx=bc?(L==='en'?` (with ${bc} encoding; the amplifier adds its decoding time, usually 20–40 ms)`:L==='de'?` (mit ${bc}-Kodierung; der Verstärker fügt seine Dekodierzeit hinzu, meist 20–40 ms)`:` (con la codifica ${bc}; l'amplificatore aggiunge il suo tempo di decodifica, di solito 20–40 ms)`):'';
+ if(L==='en')return`${t} ms in total = ${buf} ms audio path (virtual card, engine and output)${bx}${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms per-channel bass`:''}. In your video player advance the audio by ${t} ms.`;
+ if(L==='de')return`${t} ms insgesamt = ${buf} ms Audioweg (virtuelle Karte, Engine und Ausgang)${bx}${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms Bass pro Kanal`:''}. Im Videoplayer den Ton um ${t} ms vorziehen.`;
+ return`${t} ms in tutto = ${buf} ms passaggio dell'audio (scheda virtuale, motore e uscita)${bx}${fir?` + ${fir} ms ${fn}`:''}${bass?` + ${bass} ms bassi per canale`:''}. Nel lettore video anticipa l'audio di ${t} ms.`}
 // deriva degli orologi: la scheda virtuale e la scheda vera hanno due orologi che non vanno mai identici; RoomCurve accelera o rallenta
 // di pochissimo per tenerli allineati. ppm = parti per milione (1000 ppm = 0,1%, una variazione di intonazione che non si sente)
 function driftTxt(v){const a=Math.abs(+v),L=window.RC_LANG,T={
@@ -758,6 +763,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset&&t.dataset.asioMap!=null){const k=+t.dataset.asioMap,v=+t.value,map=asioMapNow().slice();
    if(v>=0&&map.some((o,j)=>j!==k&&o===v)){toast('Quell\'uscita è già usata da un\'altra cassa: scegli un\'uscita libera');renderAsioMap();return}
    map[k]=v;D.eng.asioMap=map;save();renderAsioMap();if(E.running)startEngine();toast('Uscite ASIO salvate');return}
+ if(t.id==='eBits'){D.eng.bits=t.value||'';save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;D.eng.modeSet=true;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:''}save();renderDevs();if(E.running)startEngine()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}

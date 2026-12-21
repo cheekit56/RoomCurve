@@ -5,7 +5,7 @@
 # Sorgente usato: https://ffmpeg.org/releases/ffmpeg-$VER.tar.xz (lo stesso indicato in THIRD-PARTY.txt).
 # Uso: build/ffmpeg-ac3.sh <cartella di uscita>   -> <uscita>/ffmpeg.exe e <uscita>/FFmpeg-LICENSE.txt
 set -euo pipefail
-VER="${FFMPEG_VERSION:-7.1.1}"
+VER="${FFMPEG_VERSION:-6.1.2}"   # 6.1: riga di comando senza le code fra thread della 7.x, circa 100 ms di ritardo in meno in tempo reale
 OUT="$(mkdir -p "${1:-ffmpeg-out}" && cd "${1:-ffmpeg-out}" && pwd)"
 WORK="$(mktemp -d)"
 cd "$WORK"

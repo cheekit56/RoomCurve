@@ -1066,6 +1066,21 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR;/.test(AJ4) && /\$\{row\('l','Livello',-6,6,0\.1\)\}/.test(AJ4), 'livello nelle regolazioni del profilo, passo 0,1 dB');
         ok(/id="volRange" min="-40" max="6" step="0\.1"/.test(IH) && /step="0\.1" min="-30" max="12" value="\$\{\+c\.gain\|\|0\}" data-syn/.test(AJ4), 'volume e livelli dei canali a passi di 0,1 dB');
       }
+      { // 3.16.13: uscita codificata AC3 / E-AC-3 (sperimentale, Windows): spenta di serie, il percorso normale non cambia
+        const AJ5 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
+        const IH5 = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
+        const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
+        const BS = require('fs').readFileSync(require('path').join(__dirname, '../engine/Bitstream.cs'), 'utf8');
+        const PG = require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8');
+        const bo = AJ5.match(/const bitsOn=\(\)=>[^\n]*/)[0];
+        const B = (eng, layout, cam) => new Function('D', 'camMode', bo + ';return bitsOn()')({ eng, dsp: { layout } }, () => cam);
+        ok(!B({}, '5.1', false) && B({ bits: 'ac3' }, '5.1', false) && B({ bits: 'eac3' }, '5.1', false) && !B({ bits: 'ac3' }, '7.1', false) && !B({ bits: 'ac3' }, '5.1', true) && !B({ bits: 'dts' }, '5.1', false), 'uscita codificata: solo AC3/E-AC-3, solo motore di Windows, solo fino al 5.1, spenta di serie');
+        ok(/bitstream:bitsOn\(\)\?D\.eng\.bits:''\}\)/.test(AJ5) && /const viaVirt=\(\)=>camMode\(\)\|\|\(D\.eng\.mode\|\|'exclusive'\)!=='shared'\|\|bitsOn\(\);/.test(AJ5), 'codificato: il motore lo riceve all\'avvio e le misure passano dalla scheda virtuale');
+        ok(/<div class="adv bitrow" id="bitRow">/.test(IH5) && /<option value="ac3">AC3 5\.1/.test(IH5) && /<option value="eac3">E-AC-3 5\.1 · solo HDMI/.test(IH5) && !/Dolby/.test(IH5 + AJ5.match(/bitNote[^\n]*/)[0]), 'opzione in Esperto, con i nomi AC3 ed E-AC-3 e senza marchi');
+        ok(/if \(bitsCodec != null\)\s*\{\s*try \{ warn = OpenBitstream\(\); mode = bitsCodec; \}/.test(EN) && /if \(bitsCodec == null && mode == "exclusive"\)/.test(EN) && /if \(bitsCodec == null && mode == "shared"\)/.test(EN), 'motore: il percorso PCM (esclusivo, ASIO, condiviso) resta quello di prima quando il codificato è spento');
+        ok(/"-c:a", codec == "eac3" \? "eac3" : "ac3"/.test(BS) && /"-f", "spdif", "pipe:1"/.test(BS) && /0000000a-0cea-0010-8000-00aa00389b71/.test(BS) && /00000092-0000-0010-8000-00aa00389b71/.test(BS), 'motore: AC3 ed E-AC-3 in IEC 61937 con i formati di Windows giusti');
+        ok(/--test-bitstream/.test(PG) && /lastBits = \(string\)n\["bitstream"\]/.test(PG), 'motore: comando di avvio e autotest dell\'uscita codificata');
+      }
       { // scheda Misura: disegno della poltrona ingrandibile, avviso del file di calibrazione solo in Microfoni
         const SC = require('fs').readFileSync(require('path').join(__dirname, '../app/style.css'), 'utf8');
         const vm = CU.slice(CU.indexOf('function vMis('), CU.indexOf('function drawMeas('));

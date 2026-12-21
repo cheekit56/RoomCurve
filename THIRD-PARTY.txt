@@ -16,6 +16,14 @@ RoomCurve includes or uses the following software. Each keeps its own license.
   (included in RoomCurveEngine.exe as a self-contained runtime)
 
 - electron-builder, rcedit (MIT License) - used only to build the installer.
+
+- FFmpeg 6.1.2 (GNU LGPL 2.1 or later) - https://ffmpeg.org - Windows only, file ffmpeg.exe next to RoomCurveEngine.exe.
+  Reduced build used only by the experimental encoded output (AC3 / E-AC-3 in IEC 61937): PCM input, ac3 and eac3
+  encoders, spdif muxer. No GPL or nonfree parts. It runs as a separate program; its license is in FFmpeg-LICENSE.txt.
+  Source: https://ffmpeg.org/releases/ffmpeg-6.1.2.tar.xz - build script: build/ffmpeg-ac3.sh in the RoomCurve repository.
+  FFmpeg e' un programma a parte (LGPL); sorgente e script di compilazione agli indirizzi qui sopra.
+  The approach (FFmpeg encoder + WASAPI exclusive IEC 61937 passthrough) is the same as virtual-ac3-encoder (MIT,
+  https://github.com/strepto42/virtual-ac3-encoder); no code from it is included.
 Not included / non incluso:
 - VB-CABLE (VB-Audio Software, donationware) is NOT part of RoomCurve.
   Each user downloads it from https://vb-audio.com/Cable/ and accepts its license.
@@ -24,6 +32,8 @@ Not included / non incluso:
 Trademarks / marchi:
 - All product names mentioned in the documentation (e.g. UMIK-1, VB-CABLE, VLC,
   Windows) belong to their owners. RoomCurve is not affiliated with them.
+- AC3 and E-AC-3 are the names of the audio formats (ATSC A/52). RoomCurve is not
+  certified or endorsed by Dolby Laboratories and uses none of its logos.
 - "Curva X" refers to the X-curve defined in the public standards
   SMPTE ST 202 / ISO 2969.
 

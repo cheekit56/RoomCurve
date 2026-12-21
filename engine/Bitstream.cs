@@ -170,14 +170,14 @@ public sealed class Bitstream : IDisposable
         {
             using var b = new Bitstream(ffmpeg, codec);
             const int blk = 480, secs = 3;
-            var pcm = new float[blk * 6]; long t = 0; var sw = Stopwatch.StartNew(); double lagSum = 0; int lagN = 0;
+            var pcm = new float[blk * 6]; long t = 0; var sw = Stopwatch.StartNew(); double lagSum = 0, lagMin = 1e9, lagMax = 0; int lagN = 0;
             var got = new List<byte>(); var tmp = new byte[65536];
             for (int i = 0; i < secs * 100; i++)
             {
                 for (int s = 0; s < blk; s++, t++) for (int k = 0; k < 6; k++) pcm[s * 6 + k] = (float)(0.25 * Math.Sin(2 * Math.PI * (300 + 200 * k) * t / 48000.0));
                 b.Push(pcm, pcm.Length);
                 while (sw.Elapsed.TotalMilliseconds < (i + 1) * 10.0) Thread.Sleep(1);
-                int have = b.Buffered; if (i > 50) { lagSum += (t * b.Mult - (got.Count + have)) / (double)(b.Mult * 48); lagN++; }
+                int have = b.Buffered; if (i > 100) { double lg = (t * b.Mult - (got.Count + have)) / (double)(b.Mult * 48); lagSum += lg; lagN++; lagMin = Math.Min(lagMin, lg); lagMax = Math.Max(lagMax, lg); }
                 int n = b.Take(tmp); for (int j = 0; j < n; j++) got.Add(tmp[j]);
             }
             Thread.Sleep(300); var tail = new byte[Math.Max(4, b.Buffered)]; int nt = b.Take(tail); for (int j = 0; j < nt; j++) got.Add(tail[j]);
@@ -186,7 +186,7 @@ public sealed class Bitstream : IDisposable
             int type = pos.Count > 0 ? (a[pos[0] + 4] & 0x1F) : -1, want = codec == "eac3" ? 21 : 1, step = codec == "eac3" ? 24576 : 6144;
             bool steady = true; for (int i = 1; i < pos.Count; i++) if (pos[i] - pos[i - 1] != step) steady = false;
             int expect = secs * 48000 / 1536;
-            say($"{codec}: {a.Length} byte, {pos.Count} pacchetti (attesi circa {expect}), tipo {type}, ritardo medio della codifica {(lagN > 0 ? lagSum / lagN : 0):0} ms, errore: {b.LastErr}");
+            say($"{codec}: {a.Length} byte, {pos.Count} pacchetti (attesi circa {expect}), tipo {type}, ritardo della codifica medio {(lagN > 0 ? lagSum / lagN : 0):0} ms (min {lagMin:0}, max {lagMax:0}), errore: {b.LastErr}");
             Check(pos.Count >= expect - 4, codec + ": il codificatore produce i pacchetti in tempo reale");
             Check(type == want, codec + ": tipo di dati IEC 61937 giusto (" + want + ")");
             Check(steady, codec + ": un pacchetto ogni " + step + " byte (32 ms)");
