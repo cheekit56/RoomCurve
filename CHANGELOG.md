@@ -3,6 +3,24 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.4 — 2026-12-21
+- **New Synoptic page** that stays open after calibration: large volume with mute, balance, Film/Music/Night profiles with
+  bass/treble/dialogue tones, input/output meters with saturation warning, per-speaker level and delay adjustable by hand with
+  “Overwrite the slot”, vibration test, stereo-to-5.1 upmix.
+- **Input page** (formerly Listening settings): input settings, channel test and reference-volume microphone calibration.
+  Listening page no longer scrolls; Measure page compacted without scrolling.
+- **Configurable ASIO outputs, also in Simple mode**: choose which physical output each speaker goes to (or “Not connected”),
+  default is the standard order, conflicts are prevented, choice is saved and applies to calibration, levels and listening.
+  Engine support added with tests, including surrounds on outputs 5–6.
+- **Analyser kept and moved** after the Synoptic page: pink-noise cycle over all channels and a coherence check
+  (sent noise vs microphone, 50 Hz–8 kHz). Curve page traces now match the before/after legend; DSP equaliser graph clearer
+  (measured, corrected, applied correction); visible confirmation when the Zero calibration is done.
+- **7-step wizard**: FIR step removed, mixed-phase FIR by default and active after calibration; minimum/linear/PEQ-only
+  remain in Expert. Advanced windows removed from the wizard.
+- **Safety cap in “Adjust automatically”**: the test signal is no longer pushed above −6 dBFS; if the microphone reads low,
+  the message asks to check that the Windows microphone input volume is at 100 instead of turning the system up.
+- Credits: Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with the collaboration of cheekit56.
+
 ## 3.16.3 — 2026-12-21
 - **RTA: bass levels corrected** (Stefano Barucchi, pull request #11): FFT bins at the edges of a third-octave band now count only
   for the part inside the band (`CAL.bandPower`). Before, bass bands read too high (about +1.9 dB at 20 Hz and +1.0 dB at 40 Hz
