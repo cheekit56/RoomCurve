@@ -3,6 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.11 — 2026-12-21
+- **Sinottico › Bilanciamento**: andava al contrario; ora «verso destra» abbassa la sinistra (centrale di metà) e viceversa.
+- **Sinottico › Canali: livello e ritardo**: i valori si sentono subito; «Sovrascrivi lo slot» salva, «Ripristina i valori dello slot» annulla.
+- **Zero, centratura e null test una volta sola per calibrazione**: l'impronta di scheda/microfono non dipende più dalla frequenza dell'audio non ancora aperto; non vengono richiesti cancellando o cambiando punto. Impronte vecchie ancora valide.
+- **Misura**: corretto l'errore «Cannot read properties of undefined (reading 'pts')» che salvava il punto senza passare al successivo (doppia apertura dei microfoni).
+- **Centro dell'immagine**: null test usato solo se coerente con gli arrivi del punto 1 (entro 0,12 ms), altrimenti avviso; ritocco del centrale sul fronte limitato a 0,25 ms e solo con punti concordi.
+- **Scheda Misura**: doppio clic ingrandisce il disegno della poltrona, un clic lo rimpicciolisce; avviso del file di calibrazione solo in Microfoni. Tolta la scritta UMIK: file di calibrazione a 90° o 0°.
+- Calcolo di livelli e ritardi confrontato con 3.14.0 e 3.15.2: risultati identici senza zero e null test.
+
 ## 3.16.10 — 2026-12-21
 - **Bassi coordinati**: nuovo nome dei bassi coordinati; le altre casse aiutano il sub a togliere il rimbombo della stanza.
 - Ogni profilo resta suo: Bassi coordinati, All Channels, Film/Musica/Notte, toni, volume, bilanciamento, muto, loudness, curva, FIR/PEQ, livelli e ritardi non si attivano negli altri profili cambiando avanti/indietro.

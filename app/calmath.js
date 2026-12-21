@@ -803,8 +803,10 @@
         n++; if (q.c < 0) opp++; ds.push(q.lag / fs * 1000);
       }
       if (!n) { out.push({ k, n: 0 }); continue; }
-      const delta = med(ds), inv = opp / n >= 0.7;
-      out.push({ k, n, delta: Math.round(delta * 1000) / 1000, inv, apply: C && !inv && Math.abs(delta) >= 0.02 && Math.abs(delta) <= tol, far: Math.abs(delta) > tol * 0.9 });
+      const delta = med(ds), inv = opp / n >= 0.7, spread = Math.max(...ds.map(v => Math.abs(v - delta)));
+      // il centrale si ritocca solo poco (≤ 0,25 ms) e solo se i punti sono d'accordo (scarto ≤ 0,15 ms): spostarlo di più
+      // faceva perdere il centro dell'immagine; oltre, resta l'allineamento sugli arrivi
+      out.push({ k, n, delta: Math.round(delta * 1000) / 1000, inv, spread: Math.round(spread * 1000) / 1000, apply: C && !inv && Math.abs(delta) >= 0.02 && Math.abs(delta) <= 0.25 && spread <= 0.15, far: Math.abs(delta) > tol * 0.9 });
     }
     return out;
   }
