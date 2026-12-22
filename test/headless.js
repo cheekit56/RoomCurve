@@ -1,5 +1,6 @@
 'use strict';
-// node test/headless.js — RoomCurve Server in puro Node (senza Electron/Xvfb): statici, API, configurazione.
+// node test/headless.js — statici, API, configurazione.
+// static files, API, configuration.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

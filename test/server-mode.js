@@ -1,4 +1,5 @@
 // RoomCurve Server: modalità headless in puro Node, desktop Electron normale e separato
+// RoomCurve Server: pure Node headless mode, normal separate Electron desktop app
 const fs=require('fs'),assert=require('assert');
 const main=fs.readFileSync('main.js','utf8'),app=fs.readFileSync('app/app.js','utf8');
 const dk=fs.readFileSync('server/Dockerfile','utf8'),sv=fs.readFileSync('server/roomcurve-server.service','utf8'),dc=fs.readFileSync('server/docker-compose.yml','utf8');

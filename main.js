@@ -1,6 +1,7 @@
 // RoomCurve - processo principale: finestra, icona nella barra, avvio automatico, motore audio (nativo su Windows, CamillaDSP su Linux e macOS)
 if (!process.versions.electron) {
   // Eseguito con node (RoomCurve Server): niente Electron/Xvfb, server headless in puro Node.
+  // Launched with node (RoomCurve Server): no Electron/Xvfb, pure Node headless server.
   require('./server/headless.js').run();
 } else {
 const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell, clipboard } = require('electron');

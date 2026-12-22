@@ -1,7 +1,10 @@
 'use strict';
 /* RoomCurve Server - modalità headless in puro Node (senza Electron, senza Xvfb).
    Serve l'interfaccia completa sul browser con lo stesso codice segreto del controllo da browser
-   e offre al browser le operazioni di sistema (configurazione, misure, CamillaDSP, PulseAudio, REW, IA). */
+   e offre al browser le operazioni di sistema (configurazione, misure, CamillaDSP, PulseAudio, REW, IA).
+   RoomCurve Server - pure Node headless mode (no Electron, no Xvfb).
+   Serves the full interface to the browser with the same secret code as browser control
+   and exposes system operations to the browser (config, measurements, CamillaDSP, PulseAudio, REW, AI). */
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -66,7 +69,7 @@ function serverCfg(opts) {
 const lanIps = () => Object.values(os.networkInterfaces()).flat()
   .filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
 
-/* ---------- eventi verso tutti i browser collegati (Server-Sent Events) ---------- */
+/* ---------- eventi verso tutti i browser collegati (Server-Sent Events) / events to all connected browsers ---------- */
 const clients = new Set();
 function broadcast(ch, v) {
   const payload = 'data: ' + JSON.stringify({ ch, v }) + '\n\n';
@@ -75,7 +78,7 @@ function broadcast(ch, v) {
   }
 }
 
-/* ---------- processi e comandi ---------- */
+/* ---------- processi e comandi / processes and commands ---------- */
 let quitting = false;
 function runCmd(cmd, args) {
   return new Promise(res => {
@@ -161,7 +164,7 @@ async function pulseVirtual(makeDefault) {
   return { ok: true };
 }
 
-/* ---------- configurazione e dati ---------- */
+/* ---------- configurazione e dati / configuration and data ---------- */
 function cfgLoad() {
   try { const s = fs.readFileSync(cfgFile(), 'utf8'); JSON.parse(s); return s; } catch (e) {}
   try {
@@ -245,7 +248,7 @@ async function rewSend(files) {
   return { ok: true, n, dir };
 }
 
-/* ---------- assistente IA locale (Ollama) ---------- */
+/* ---------- assistente IA locale (Ollama) / local AI assistant ---------- */
 function ollamaRequest(method, pathname, body, timeoutMs) {
   return new Promise(resolve => {
     let settled = false, size = 0, requestError = '';
@@ -319,7 +322,7 @@ async function aiChat(input) {
   }
 }
 
-/* ---------- API per il browser ---------- */
+/* ---------- API per il browser / browser API ---------- */
 function makeHandlers() {
   return {
     'engine-cmd': () => false,
@@ -375,7 +378,7 @@ function sendJson(res, status, value, headers) {
   res.end(JSON.stringify(value));
 }
 
-/* ---------- proxy WebSocket per CamillaDSP (127.0.0.1:porta, senza esporlo sulla rete) ---------- */
+/* ---------- proxy WebSocket per CamillaDSP (127.0.0.1:porta, senza esporlo sulla rete) / WebSocket proxy for CamillaDSP ---------- */
 function proxyCamilla(req, socket, head, u) {
   if (u.pathname !== '/api/camilla' && u.pathname !== '/camilla') { socket.destroy(); return; }
   const port = Math.max(1024, Math.min(65535, Number(u.searchParams.get('port')) || 1234));
@@ -407,7 +410,7 @@ function proxyCamilla(req, socket, head, u) {
   up.end();
 }
 
-/* ---------- avvio del server headless ---------- */
+/* ---------- avvio del server headless / headless server startup ---------- */
 function startHeadless(opts) {
   opts = opts || {};
   if (opts.userDir) dataDir = path.resolve(opts.userDir);

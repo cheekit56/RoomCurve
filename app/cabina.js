@@ -1,6 +1,9 @@
 /* RoomCurve - ponte browser per la modalità server senza Electron.
    Preload equivalente a preload.js: parla con il server Node con lo stesso codice segreto.
-   Viene caricato solo quando il server headless inietta window.__RC_BOOT. */
+   Viene caricato solo quando il server headless inietta window.__RC_BOOT.
+   RoomCurve - browser bridge for server mode without Electron.
+   Equivalent to preload.js: talks to the Node server using the same secret code.
+   Loaded only when the headless server injects window.__RC_BOOT. */
 (function () {
   'use strict';
   const boot = window.__RC_BOOT;
@@ -41,7 +44,7 @@
     connectEvents();
   }
 
-  /* ---------- file sul computer dell'utente (download / scelta file) ---------- */
+  /* ---------- file sul computer dell'utente (download / scelta file) / files on the user's computer ---------- */
   function download(name, blob) {
     try {
       const a = document.createElement('a');
@@ -157,7 +160,7 @@
     return download(folder + '.zip', blob) ? folder + '.zip' : null;
   }
 
-  /* ---------- appunti (con riserva per HTTP senza contesto sicuro) ---------- */
+  /* ---------- appunti (con riserva per HTTP senza contesto sicuro) / clipboard (fallback for HTTP without secure context) ---------- */
   async function clipboardWriteText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
     try {
