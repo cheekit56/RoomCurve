@@ -3,6 +3,11 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.14 — 2026-12-22
+- **Esporta per REW (prima e dopo)** (Esperto: nel passo Misura sotto «Importa / esporta misure», e in Curve e filtri › Prima e dopo accanto a «Misura di verifica»): una cartella da aprire in REW con «1 PRIMA - senza correzione» e «2 DOPO - con la correzione», la stessa cassa al punto 1 dalla Misura di verifica, allo stesso volume percepito, più «3 Misure della calibrazione - senza correzione» con tutte le misure dei punti. File .txt (risposta in frequenza con il file del microfono, come i grafici) e .wav (risposta all'impulso), nomi «PRIMA P1 L» / «DOPO P1 L», LEGGIMI in italiano e inglese. Le misure senza correzione si esportano anche prima di calibrare.
+- La Misura di verifica salva anche la risposta all'impulso (stessa procedura di prima). Con una verifica fatta da una versione precedente prima e dopo escono solo in .txt.
+- Manuale aggiornato all'interfaccia attuale, con le foto nuove. Corretto «‹ Torna a…» rimasto in italiano in inglese e tedesco.
+
 ## 3.16.13 — 2026-12-21
 - **Uscita digitale codificata AC3 / E-AC-3** (sperimentale, solo Windows, Esperto › Input › «Uscita digitale codificata»): il 5.1 corretto viene codificato con FFmpeg (AC3 640 kbit/s, E-AC-3 1024 kbit/s) e mandato come IEC 61937 in WASAPI esclusivo (AC3: 2 canali 16 bit 48 kHz, ottica o HDMI; E-AC-3: 192 kHz, solo HDMI). Per gli amplificatori che accettano solo audio compresso. Spenta di serie; il percorso PCM (esclusivo, ASIO, condiviso) non cambia. Le misure passano dallo stesso percorso.
 - Ritardo aggiunto circa 100–150 ms (codifica ~45 ms, riserva ~40 ms, uscita ~30 ms, più la decodifica dell'amplificatore), contato nel ritardo da dare al lettore video. Solo 5.1, niente 7.1 né Atmos.
