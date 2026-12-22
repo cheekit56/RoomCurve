@@ -188,7 +188,15 @@ compare «✓ Punto fatto, sposta il microfono al punto…».
   🎯 Niente passi prima dei punti: si misura subito. Livelli e ritardi vengono dalle misure
   dei punti: i livelli seguono lo standard domestico (tutte le casse principali allo stesso
   livello, LFE e sub a parte) e i ritardi dagli arrivi misurati al punto 1. Ogni punto pesa allo
-  stesso modo, anche ascoltando vicino alle casse. In cima al passo Misura, Controlli
+  stesso modo, anche ascoltando vicino alle casse. Alla fine di ogni punto la prima cassa suona
+  di nuovo: è il riferimento di tempo, che misura e corregge lo scivolamento tra l'orologio del
+  microfono (per esempio un UMIK-1 USB) e quello della scheda; se il tempo salta chiede di
+  rimisurare il punto. Al punto 1 (da lì vengono i ritardi) ogni cassa suona 3 volte di fila: se i
+  ritardi tornano uguali sono giusti, altrimenti avvisa; il punto 1 dura circa 3 volte di più.
+  In Curva la vista Prima e dopo (scheda 3 in Esperto, pulsante «📊 Prima e dopo» in Semplice) mostra
+  per una cassa alla volta prima, dopo e quanto la correzione alza o abbassa a ogni frequenza.
+  Ascolto ravvicinato (monitor a circa 1 m): disposizione Scrivania o studio,
+  punti entro 15 cm dalla testa. In cima al passo Misura, Controlli
   automatici dalle misure mostra cosa RoomCurve controlla da solo su centrale, surround e sub.
 
 Fase a strati (stereo e multicanale, fino a 7.1 + 6 sub SW1–SW6). Atmos e canali in altezza
@@ -691,7 +699,15 @@ each point you see “✓ Point done, move the microphone to point…”.
   🎯 No steps before the points: you measure straight away. Levels and delays come from the
   point measurements: levels follow the home standard (all main speakers at the same level,
   LFE and subs separate) and delays come from the arrivals measured at point 1. Every point
-  has the same weight, even when listening close to the speakers. At the top of the Measure
+  has the same weight, even when listening close to the speakers. At the end of each point the
+  first speaker plays again: this timing reference measures and corrects the slip between the
+  microphone clock (for example a USB UMIK-1) and the device clock; if the timing jumps it asks to
+  measure the point again. At point 1 (the delays come from there) each speaker plays 3 times in a
+  row: if the delays come back the same they are right, otherwise it warns; point 1 takes about 3
+  times longer. In Curve the Before and after view (tab 3 in Expert, «📊 Before and after» button in
+  Simple) shows, one speaker at a time, before, after and how much the correction boosts or cuts.
+  Close listening (monitors at about 1 m): Desk or studio layout, points
+  within 15 cm of your head. At the top of the Measure
   step, Automatic checks from the measurements shows what RoomCurve checks by itself on
   centre, surrounds and subs.
 
