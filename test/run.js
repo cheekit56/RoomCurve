@@ -1040,6 +1040,20 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   const RW = window.RCRew, fs0 = 1500, fs1 = 48000, x = new Float32Array(4096); x[1500] = 1; for (let i = 1501; i < 1700; i++) x[i] = 0.6 * Math.exp(-(i - 1500) / 40) * Math.sin(2 * Math.PI * 60 * (i - 1500) / fs0);
   const y = RW.upsampleIr(x, fs0, fs1), H = (a, f, fs) => { let re = 0, im = 0; for (let i = 0; i < a.length; i++) { const w = 2 * Math.PI * f * i / fs; re += a[i] * Math.cos(w); im -= a[i] * Math.sin(w); } return 20 * Math.log10(Math.hypot(re, im)); };
   ok(y.length === 131072 && [30, 60, 100].every(f => Math.abs(H(x, f, fs0) - H(y, f, fs1)) < 0.3), 'sub di REW salvato «decimato» (1500 Hz): riportato a 48 kHz con lo stesso livello (prima risultava circa 30 dB più alto)');
+  { // misure importate insieme ma con frequenze diverse: ricampionate senza cambiare livello, alti e tempo d'arrivo
+    const tone = (a, f, fs) => { let re = 0, im = 0; for (let i = 0; i < a.length; i++) { const w = 2 * Math.PI * f * i / fs; re += a[i] * Math.cos(w); im -= a[i] * Math.sin(w); } return 20 * Math.log10(Math.hypot(re, im) + 1e-12); };
+    for (const [a, b] of [[44100, 48000], [48000, 96000], [96000, 48000], [48000, 44100]]) {
+      const bw = 0.42 * Math.min(a, b), h = new Float32Array(Math.round(a * 0.1)), t0 = 0.03;   // impulso limitato in banda, piatto fino a ~16 kHz, a 30 ms esatti
+      for (let i = 0; i < h.length; i++) { const u = i / a - t0, x = 2 * bw * u; if (Math.abs(u) < 0.004) h[i] = 2 * bw / a * (Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * (0.5 + 0.5 * Math.cos(Math.PI * u / 0.004)); }
+      const y = DSP.resampleIr(h, a, b), e = [50, 1000, 10000, 15000].map(f => tone(y, f, b) - tone(h, f, a));
+      ok(e.every(v => Math.abs(v) < 0.1), `importazione REW ${a} → ${b} Hz: stesso livello e stessi alti (scarti ${e.map(v => v.toFixed(2)).join(' / ')} dB)`);
+      let p = 0; y.forEach((v, i) => { if (Math.abs(v) > Math.abs(y[p])) p = i; });
+      ok(Math.abs(p / b - t0) <= 0.51 / b && Math.abs(y.length / b - h.length / a) < 1.01 / b, `importazione REW ${a} → ${b} Hz: stesso tempo d'arrivo e stessa durata`);
+    }
+    const n96 = Float32Array.from({ length: 9600 }, (_, i) => i > 1000 && i < 8600 ? Math.sin(2 * Math.PI * 30000 * i / 96000) : 0), z = DSP.resampleIr(n96, 96000, 48000);
+    ok(Math.max(...z.slice(700, 4100).map(Math.abs)) < 0.001, 'importazione REW 96 → 48 kHz: quello che sta sopra i 24 kHz non rientra nella banda udibile');
+    ok(DSP.resampleIr(n96, 48000, 48000) === n96 && /ir:DSP\.resampleIr\(it\.ir,it\.fs,fs\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8')), 'importazione REW: stessa frequenza, nessun ricalcolo; la calibrazione usa il ricampionatore a sinc');
+  }
   const C6 = [0, 1, 2, 3, 4, 5], C8 = [0, 1, 2, 3, 4, 5, 6, 7];
   ok(RW.pickCh('BL SL Oct 16', C6) === 4 && RW.pickCh('BR SR Oct 16', C6) === 5 && RW.pickCh('BL SL Oct 16', C8) === 4 && RW.pickCh('BL', C8) === 6, 'nomi del CP750: «BL SL» è il surround sinistro in 5.1 (prima finiva su L)');
   ok(RW.pickCh('L+R L R Oct 16', C6) === -1 && RW.guessPt('L L Oct 16') === 0 && RW.guessPt('Misura 16/10/2026') === 0 && RW.guessPt('SW2_P07') === 6, 'L+R non si importa; le date («Oct 16») non diventano il punto 16');

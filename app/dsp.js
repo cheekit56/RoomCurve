@@ -289,6 +289,14 @@
       at(x, pos) { const i0 = Math.floor(pos); R.kernel(pos - i0); const s0 = i0 - H + 1; let y = 0; for (let j = 0; j < W; j++) { const i = s0 + j; if (i >= 0 && i < x.length) y += K[j] * x[i]; } return y; } };
     return (srCache[key] = R);
   }
+  /* risposta all'impulso misurata a fs1 portata a fs2 (sinc con filtro anti-aliasing). Il fattore fs1/fs2 conserva il livello:
+     la risposta in frequenza è la somma dei campioni, e a frequenza doppia i campioni sono il doppio. */
+  function resampleIr(x, fs1, fs2) {
+    if (fs1 === fs2) return x;
+    const r = fs1 / fs2, n = Math.floor(x.length / r), y = new Float32Array(n), R = sincResampler(r);
+    for (let i = 0; i < n; i++) y[i] = R.at(x, i * r) * r;
+    return y;
+  }
   function fftIP(re, im, inv) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
@@ -326,7 +334,7 @@
     if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
   }
 
-  const api = { parsePEQ, sincResampler, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);
