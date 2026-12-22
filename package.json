@@ -12,6 +12,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "server": "node server/headless.js",
     "test": "node test/run.js",
     "build": "electron-builder --win nsis",
     "build:linux": "electron-builder --linux AppImage deb rpm",

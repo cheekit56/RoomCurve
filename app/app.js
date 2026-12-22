@@ -642,7 +642,7 @@ const newer=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){if((x[i]||0)!
 function updAsset(j,info){const n=PLAT==='win32'?'RoomCurve-Windows.exe':PLAT==='darwin'?(info.arch==='arm64'?'RoomCurve-Mac-AppleSilicon.dmg':'RoomCurve-Mac-Intel.dmg'):(info.packageType==='rpm'?'RoomCurve-Linux.rpm':info.appimage?'RoomCurve-Linux.AppImage':'RoomCurve-Linux.deb');
  const a=(j.assets||[]).find(x=>x.name===n);return a?{name:n,url:a.browser_download_url}:null}
 const UPS={state:'',p:0,file:null,msg:''};   // '' | 'down' | 'ready' | 'err'
-async function checkUpdate(){try{const i=await X.appInfo();if(i&&i.prova){document.title='RoomCurve · versione di prova';if(!$('#provaTag')){const t=document.createElement('div');t.id='provaTag';t.textContent='VERSIONE DI PROVA · dati separati, niente aggiornamenti';document.body.appendChild(t)}return}
+async function checkUpdate(){try{const i=await X.appInfo();if(i&&i.headless)return;if(i&&i.prova){document.title='RoomCurve · versione di prova';if(!$('#provaTag')){const t=document.createElement('div');t.id='provaTag';t.textContent='VERSIONE DI PROVA · dati separati, niente aggiornamenti';document.body.appendChild(t)}return}
  const rd=X.updateReady&&await X.updateReady();if(rd){UPD=UPD||{v:rd.version,url:'https://github.com/'+REPO+'/releases/latest'};UPS.state='ready';UPS.file=rd.file;updBox();return}
  const c=new AbortController();setTimeout(()=>c.abort(),8000);
  const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=await r.json();
@@ -786,7 +786,7 @@ document.addEventListener('change',e=>{const t=e.target;
 /* ---------- controllo completo da browser (specchio vivo dell'interfaccia desktop) ---------- */
 let remInfo=null;
 const remKeyNew=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
-async function remoteApply(){if(!X.remoteSet)return;const R0=D.remote||{};
+async function remoteApply(){if(window.__RC_BOOT&&window.__RC_BOOT.headless){const b=$('#remBox');if(b)b.innerHTML='<span class="note">Modalità server: apri direttamente questo indirizzo dal telefono. Il controllo da browser è già qui.</span>';return}if(!X.remoteSet)return;const R0=D.remote||{};
  if(!R0.on){remInfo=null;window.RCBrowserControl&&window.RCBrowserControl.stop();await X.remoteSet({on:false});remBox();return}
  if(!R0.key){R0.key=remKeyNew();D.remote=R0;save()}
  const r=await X.remoteSet({on:true,port:R0.port||8780,key:R0.key});remInfo=r;remBox();
@@ -833,15 +833,14 @@ window.__app={hasCorr,startCorr,camPick,get CAMDEV(){return CAMDEV},get HR(){ret
  await firFsFix();
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||(savedSlots().length?'sinottico':'motore');
- let ver='';try{ver=(await X.appInfo()).version}catch(e){}
+ let ver='',HEADLESS=false;try{const inf=await X.appInfo();ver=inf.version;PLAT=inf.platform||'win32';HEADLESS=!!inf.headless}catch(e){}
  if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
- try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
  ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000);
  try{navigator.mediaDevices.addEventListener('devicechange',()=>{if(D&&D.eng.on)ENG({cmd:'devices'})})}catch(e){}
  setInterval(()=>{if(D&&D.eng.on&&E.lost&&!E.running&&!E.measuring)ENG({cmd:'devices'})},3000);
- try{const i=await X.appInfo();if(i&&i.server){D.remote={on:true,port:i.server.port,key:i.server.key};save()}}catch(e){}
+ try{const i=await X.appInfo();if(i&&i.server){D.remote={on:true,port:i.server.port,key:i.server.key};save()}else if(HEADLESS&&D.remote&&D.remote.on){D.remote={...D.remote,on:false};save()}}catch(e){}
  remoteApply()})();
 }
 

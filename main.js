@@ -1,4 +1,8 @@
 // RoomCurve - processo principale: finestra, icona nella barra, avvio automatico, motore audio (nativo su Windows, CamillaDSP su Linux e macOS)
+if (!process.versions.electron) {
+  // Eseguito con node (RoomCurve Server): niente Electron/Xvfb, server headless in puro Node.
+  require('./server/headless.js').run();
+} else {
 const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -588,4 +592,5 @@ function pendingUpdate() {
   // l'installer appena usato può essere ancora in uso (si chiude qualche secondo dopo aver riaperto RoomCurve): si riprova tra un minuto
   if (cleanUpdDir([])) setTimeout(() => cleanUpdDir([]), 60000);
   return null;
+}
 }

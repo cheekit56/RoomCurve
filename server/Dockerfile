@@ -6,11 +6,7 @@
 FROM node:20-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl xvfb \
-      libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
-      libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
-      libgbm1 libasound2 libpango-1.0-0 libcairo2 libgtk-3-0 \
-      alsa-utils pulseaudio-utils xvfb xauth \
+      ca-certificates curl libasound2 alsa-utils pulseaudio-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # CamillaDSP 4 (audio engine on Linux). Pin a known 4.x release;
@@ -30,9 +26,9 @@ RUN arch="$(dpkg --print-architecture)" \
 RUN userdel -r node && useradd --create-home --uid 1000 roomcurve
 WORKDIR /opt/roomcurve
 COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund \
-    && npm install --no-audit --no-fund electron@33.4.11
+RUN npm install --omit=dev --no-audit --no-fund
 COPY main.js preload.js updater.js ./
+COPY server/headless.js ./server/headless.js
 COPY app ./app
 COPY LICENSE.txt THIRD-PARTY.txt LEGGIMI.txt ./
 RUN chown -R roomcurve:roomcurve /opt/roomcurve /home/roomcurve
@@ -45,4 +41,4 @@ RUN mkdir -p /home/roomcurve/.config/RoomCurve
 # Stable port/code are saved in ~/.config/RoomCurve/server.json
 # (persisted by the roomcurve-data volume in docker-compose.yml).
 EXPOSE 8780
-CMD ["xvfb-run", "-a", "npx", "electron", ".", "--no-sandbox"]
+CMD ["node", "server/headless.js"]

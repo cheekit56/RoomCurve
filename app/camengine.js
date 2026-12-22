@@ -11,9 +11,17 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ---------- websocket ---------- */
+  function wsUrl(port) {
+    const b = window.__RC_BOOT;
+    if (b && b.headless && typeof location !== 'undefined' && location.host) {
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      return proto + location.host + '/api/camilla?port=' + encodeURIComponent(port) + '&k=' + encodeURIComponent(b.key || '');
+    }
+    return 'ws://127.0.0.1:' + port;
+  }
   function connect(port) {
     return new Promise((res, rej) => {
-      let w; try { w = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { return rej(e); }
+      let w; try { w = new WebSocket(wsUrl(port)); } catch (e) { return rej(e); }
       const to = setTimeout(() => { try { w.close(); } catch (e) {} rej(new Error('timeout')); }, 1500);
       w.onopen = () => { clearTimeout(to); ws = w; wsOpen = true; res(); };
       w.onerror = () => { clearTimeout(to); rej(new Error('websocket')); };
