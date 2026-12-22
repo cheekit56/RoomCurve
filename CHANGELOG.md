@@ -4,6 +4,7 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
 ## 3.16.19 — in arrivo
+- **Correzione della cassa (sperimentale)**, di Stefano Barucchi: un filtro FIR a parte per ogni cassa, da una misura fatta a circa 1 metro. È facoltativo e parte spento: senza accenderlo non cambia niente. Usa solo il suono che arriva prima del primo rimbalzo e sotto quella frequenza non tocca niente. Vale anche mentre si misura la stanza, e se la calibrazione è stata fatta con un'altra scelta RoomCurve avvisa di rimisurare. Il risultato mostrato è calcolato: non è ancora stato misurato su casse vere.
 - **Bassi coordinati più precisi**, di **Stefano Barucchi**: i conti ora si fanno sul filtro vero che suona, non su quello ideale. In 32 stanze simulate il miglioramento vero cresce di circa un quarto, e nessuna cassa d'aiuto supera più +6 dB rispetto al sub (prima fino a +7,8). Vale anche per l'EQ del sub.
 - **Bassi «Per canale (sperimentale)»: limiti rispettati davvero**, di Stefano Barucchi: le protezioni di sub e casse si controllano sui filtri finiti.
 - **Taratura a 85 dB più sicura**, di Stefano Barucchi: se il volume di registrazione del microfono è troppo basso la taratura non si salva, e RoomCurve dice di controllare il microfono invece di alzare l'amplificatore. Il fonometro si può usare sempre come controllo, con il pulsante «Annulla», e dopo la prova torna il volume di prima.

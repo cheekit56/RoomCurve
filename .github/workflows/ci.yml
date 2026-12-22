@@ -18,6 +18,7 @@ jobs:
       - name: Formule e traduzione per CamillaDSP
         run: |
           node test/run.js
+          node test/speakerfir.js
           node test/headless.js
           node test/server-mode.js
           node test/browser-control.js
@@ -36,6 +37,9 @@ jobs:
         run: |
           ./camilladsp test/out/ascolto.yml
           node test/compare.js
+      - name: La correzione della cassa attraverso camilladsp esce come il filtro
+        run: |
+          for f in cassa cassa-passante; do ./camilladsp test/out/$f.yml; node test/speakerfir.js uscita; done
   interfaccia:
     runs-on: ubuntu-latest
     steps:
@@ -48,7 +52,9 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium
       - name: Il programma si usa come un utente (profili, conversione 5.1, volume, calibrazione)
-        run: node test/ui.js
+        run: |
+          node test/ui.js
+          node test/ui-speakerfir.js
   docker:
     runs-on: ubuntu-latest
     steps:

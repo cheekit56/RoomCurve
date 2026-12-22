@@ -1,0 +1,174 @@
+// RoomCurve - prove della pagina «Correzione della cassa»: apre il vero programma in un browser senza finestra, con il motore finto,
+// carica misure inventate (test/speakerfir-ref.js) e controlla cosa arriva al motore, gli avvisi e le misure della stanza.
+// Uso: node test/ui-speakerfir.js [cartella per le schermate]   (serve playwright; Chrome di sistema: CHROME_PATH=…)
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const SF = require('../app/speakerfir.js'), REF = require('./speakerfir-ref.js'), APP = path.join(__dirname, '..', 'app'), SHOTS = process.argv[2];
+let fail = 0, n = 0;
+const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
+const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${(+a).toFixed(3)} invece di ${(+b).toFixed(3)} (±${tol})`);
+const cal = REF.cal.map(p => p.join(' ')).join('\n') + '\n' + Array.from({ length: 12 }, (_, i) => `${9000 + i * 1000} ${(2 - i * 0.3125).toFixed(4)}`).join('\n');   // il file vuole almeno 10 righe
+const room = { id: 'stanza1', name: 'Salotto', useFir: false, calib: { date: '2026-01-01T10:00:00Z', fs: 48000 }, ch: [{ gain: -1 }, { gain: -2 }] };
+
+const STUB = `<script>
+window.__cmds=[];window.__blobs=JSON.parse(localStorage.getItem('t-blobs')||'{}');window.__cfg=localStorage.getItem('t-cfg');window.__bundles=[];
+window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
+ loadCfg:async()=>window.__cfg||JSON.stringify(window.__cfg0),saveCfg:async t=>{localStorage.setItem('t-cfg',t);return true},
+ saveBlob:async(n,t)=>{window.__blobs[n]=t;localStorage.setItem('t-blobs',JSON.stringify(window.__blobs));return true},loadBlob:async n=>window.__blobs[n]??null,
+ saveText:async()=>true,openText:async()=>window.__text||null,openWavs:async()=>window.__wavs||[],openMdat:async()=>null,saveBundle:async b=>{window.__bundles.push(b);return 'cartella'},
+ log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,clipboardReadText:async()=>'',clipboardWriteText:async()=>true,
+ appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
+ importCinema:async()=>({ok:false}),on:()=>{},remoteSet:async()=>({ok:true}),remoteState:()=>{},updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[]};
+</script>`;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const srv = http.createServer((q, r) => {
+  const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(APP, u === '/' ? 'index.html' : u); if (!f.startsWith(APP) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  let b = fs.readFileSync(f); if (/index\.html$/.test(f)) b = Buffer.from(b.toString().replace('<script src="i18n-de.js">', STUB + '<script src="i18n-de.js">'));
+  r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b);
+}).listen(0);
+const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: true }, dsp: { layout: '5.1', on: true, cur: room.id, presets: [room] }, calib: { step: 'imp', classic: true, slots: [{ id: room.id, name: room.name, date: room.calib.date }, null, null], ...(x && x.calib) },
+  vol: -20, ui: 'expert', seenUi: true, news: '99.0.0', seenVer: '99.0.0', guide: { on: false }, ...(x && x.top) });
+
+(async () => {
+  const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const host = `http://127.0.0.1:${srv.address().port}/`, W = ms => new Promise(r => setTimeout(r, ms));
+  const open = async (lang, x) => {
+    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } }), pg = await ctx.newPage(), errs = []; pg.setDefaultTimeout(6000);
+    pg.on('pageerror', e => errs.push(String(e.stack || e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
+    await pg.route(u => !u.href.startsWith(host), r => r.fulfill({ status: 404, body: '{}' }));
+    await pg.addInitScript(({ l, c }) => { localStorage.setItem('rc-lang', l); window.__cfg0 = c; window.__noWzBoot = true; window.__keepHash = true; }, { l: lang, c: cfg0(x) });
+    await pg.goto(host + 'index.html#cassa'); await pg.waitForTimeout(900);
+    return { pg, errs, ctx };
+  };
+  const cfgOf = pg => pg.evaluate(async () => { await window.__app.applyDSP(); return window.__cmds.filter(x => x.cmd === 'config').pop().cfg; });
+  const volOf = pg => pg.evaluate(() => { window.__app.applyVol(); return window.__cmds.filter(x => x.cmd === 'volume').pop().db; });
+  const dec = s => { const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+  const shot = async (pg, name) => { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); };
+  // due casse inventate: la destra è la stessa a metà volume e girata di polarità
+  const loadTwo = async (pg, o) => {
+    await pg.evaluate(({ s, cal }) => { const b = ab => { const u = new Uint8Array(ab); let t = ''; for (const v of u) t += String.fromCharCode(v); return btoa(t); }, E = window.RCRew.wavEncode;
+      window.__wavs = [{ name: 'Sinistra.wav', b64: b(E([Float32Array.from(s)], 48000)) }, { name: 'Destra.wav', b64: b(E([Float32Array.from(s, v => -v / 2)], 48000)) }]; window.__text = { name: 'microfono 0 gradi.txt', text: cal }; }, { s: Array.from(REF.signal(48000)), cal });
+    await pg.click('#spkView [data-s="wav"]'); await pg.waitForSelector('#spkSel-0');
+    if (!o || !o.noMic) { await pg.click('#spkView [data-s="mic"]'); await pg.waitForTimeout(150); }
+    for (const [i, v] of [['Dist', 1], ['Hs', 0.95], ['Hm', 1]]) { await pg.fill('#spk' + i, String(v)); await pg.dispatchEvent('#spk' + i, 'change'); }
+    await pg.waitForTimeout(500);
+  };
+  const T = SF.floorDelay(0.95, 1, 1), want = SF.design(REF.signal(48000), 48000, { delay: T, cal: REF.cal.concat(Array.from({ length: 12 }, (_, i) => [9000 + i * 1000, 2 - i * 0.3125])).sort((a, b) => a[0] - b[0]) });
+  const banner = pg => pg.evaluate(() => { const b = document.querySelector('#spkWarn'); return b && !b.hidden && b.offsetHeight > 0 ? b.innerText : ''; });
+
+  const main = async () => {
+    console.log('Pagina «Correzione della cassa»: dal file al motore');
+    const { pg, errs } = await open('it'), off = await cfgOf(pg), vol0 = await volOf(pg);
+    ok(!/"Spk"/.test(JSON.stringify(off)), 'di serie spenta: il motore non riceve nessun filtro della cassa');
+    ok(await banner(pg) === '', 'di serie: nessun avviso');
+    ok(await pg.evaluate(() => document.querySelector('#v-cassa').classList.contains('cur') && !!document.querySelector('#shNav a[href="#cassa"].cur')), 'la pagina si apre dal menu');
+    ok(/sperimentale/i.test(await pg.innerText('#spkView')), 'dice che è sperimentale'); await shot(pg, '1-vuota');
+    ok(await pg.isDisabled('#spkView [data-s="save"]'), 'senza misure non si può salvare');
+    await loadTwo(pg);
+    ok(await pg.inputValue('#spkSel-0') === '0' && await pg.inputValue('#spkSel-1') === '1', 'sinistra e destra riconosciute dal nome');
+    ok(await pg.evaluate(() => [...document.querySelectorAll('#spkView select[id^="spkSel-"]')].map(e => e.id).join()) === 'spkSel-0,spkSel-1,spkSel-2,spkSel-4,spkSel-5', 'una riga per ogni cassa dell\'impianto, senza il sub');
+    const sum = await pg.innerText('#spkView'); ok(sum.includes('3,47 ms') && sum.includes('576 Hz'), 'dice quando arriva il rimbalzo e da che frequenza vale');
+    ok(/calcolat/i.test(await pg.innerText('#spkRes')) && !/misurato dopo/i.test(sum), 'il risultato è detto «calcolato»'); await shot(pg, '2-risultato');
+    ok(!/"Spk"/.test(JSON.stringify(await cfgOf(pg))), 'prima di salvare non arriva niente al motore');
+    await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500);
+    const on = await cfgOf(pg), L = dec(on.Ch[0].Spk), R = dec(on.Ch[1].Spk);
+    ok(L.length === 8192 && L.every((v, i) => Math.abs(v - want.fir[i]) < 1e-5), 'al motore arriva proprio il filtro calcolato');
+    ok(R.every((v, i) => Math.abs(v - L[i]) < 1e-5), 'la destra, uguale ma più bassa e girata, ha lo stesso filtro');
+    ok(!on.Ch.some((c, k) => k > 1 && c.Spk), 'le casse senza misura non hanno filtro');
+    { const a = JSON.parse(JSON.stringify(on)); a.Ch.forEach(c => delete c.Spk); a.MasterDb = off.MasterDb; ok(JSON.stringify(a) === JSON.stringify(off), 'acceso cambia solo il filtro della cassa e il volume'); }
+    const hr = SF.headroom({ 0: want }); ok(hr > 0, 'la prova ha un aumento'); near(await volOf(pg), vol0 - hr, 0.001, 'il volume scende di quanto il filtro alza al massimo'); near(on.MasterDb, vol0 - hr, 0.001, 'anche nella configurazione');
+
+    console.log('Avviso: la stanza è stata misurata senza');
+    let b = await banner(pg); ok(/rimisura/i.test(b) && b.includes('Salotto') && /senza/.test(b), 'avviso con il nome dello slot e cosa fare: ' + b.replace(/\n/g, ' · ')); await shot(pg, '3-avviso');
+    for (const h of ['motore', 'sinottico', 'calibrazione', 'impostazioni']) { await pg.evaluate(x => { location.hash = x; }, h); await pg.waitForTimeout(250); ok((await banner(pg)).includes('Salotto'), 'avviso visibile anche in ' + h); }
+    ok(await pg.evaluate(() => { const r = document.querySelector('#spkWarn').getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }), 'avviso in vista senza scorrere'); await shot(pg, '4-avviso-altrove');
+    // misura e «Prima»: il filtro resta
+    { const c = await pg.evaluate(async () => { const A = window.__app; A.stopAll(); await A.applyDSP(); const c = window.__cmds.filter(x => x.cmd === 'config').pop().cfg; A.measureEnd(); await A.applyDSP(); return c; }); ok(c.Bypass && c.Ch[0].Spk === on.Ch[0].Spk, 'durante la misura della stanza il filtro resta acceso'); }
+    { const c = await pg.evaluate(async () => { const A = window.__app; A.D.dsp.on = false; await A.applyDSP(); const c = window.__cmds.filter(x => x.cmd === 'config').pop().cfg; A.D.dsp.on = true; await A.applyDSP(); return c; }); ok(c.Bypass && c.Ch[0].Spk === on.Ch[0].Spk, 'anche in «Prima» il filtro resta'); }
+    // spegnere dall'avviso = tutto come prima
+    await pg.click('#spkWarn [data-a="spk-off"]'); await pg.waitForTimeout(400);
+    ok(await banner(pg) === '' && JSON.stringify(await cfgOf(pg)) === JSON.stringify(off), 'spento: avviso sparito e configurazione identica a prima'); near(await volOf(pg), vol0, 1e-9, 'spento: volume di prima');
+    // slot misurato con questo filtro
+    await pg.evaluate(async () => { const A = window.__app; A.curPreset().spk = A.D.spk.id; A.renderStatus(); }); b = await banner(pg); ok(/rimisura/i.test(b) && /spenta/.test(b), 'slot misurato con il filtro, ora spento: avviso');
+    await pg.click('#spkWarn [data-a="spk-on"]'); await pg.waitForTimeout(400); ok(await banner(pg) === '' && (await cfgOf(pg)).Ch[0].Spk === on.Ch[0].Spk, 'riacceso dall\'avviso: tutto a posto');
+    // un filtro nuovo rende vecchia la misura
+    await pg.evaluate(() => { location.hash = 'cassa'; }); await pg.waitForTimeout(200); await pg.fill('#spkBoost', '1'); await pg.dispatchEvent('#spkBoost', 'change'); await pg.waitForTimeout(500); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500);
+    ok(/altro filtro/.test(await banner(pg)), 'filtro ricalcolato: avviso di rimisurare');
+    await pg.evaluate(() => { const A = window.__app; A.curPreset().spk = A.D.spk.id; A.save(); A.renderStatus(); }); await pg.waitForTimeout(500);
+    // esporta
+    await pg.click('#spkView [data-s="exp"]'); await pg.waitForTimeout(200); { const x = await pg.evaluate(() => window.__bundles[0] && window.__bundles[0].files.map(f => f.name)); ok(x && x.length === 3 && x.filter(f => /\.wav$/.test(f)).length === 2, 'esporta due WAV e le istruzioni'); }
+    // riapertura del programma
+    await pg.reload(); await pg.waitForTimeout(900); { const c = await cfgOf(pg); ok(c.Ch[0].Spk && c.Ch[1].Spk && await banner(pg) === '', 'riaperto il programma il filtro c\'è ancora, senza avvisi'); }
+    ok(/acces/i.test(await pg.innerText('#spkView')), 'la pagina dice che è accesa'); ok(await pg.inputValue('#spkHs') === '0.95' && await pg.inputValue('#spkBoost') === '1', 'e ricorda distanze e aumento del filtro salvato'); await shot(pg, '5-riaperta');
+    await pg.evaluate(() => { const b = JSON.parse(localStorage.getItem('t-blobs')); delete b['cassa-fir.json']; localStorage.setItem('t-blobs', JSON.stringify(b)); }); await pg.reload(); await pg.waitForTimeout(900);
+    ok(!/"Spk"/.test(JSON.stringify(await cfgOf(pg))) && /non si trova/.test(await banner(pg)), 'file del filtro sparito: lo dice, non fa finta di niente');
+    ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+  };
+
+  const cut = async () => {
+    console.log('Taglio a mano, errori e misura senza file del microfono');
+    const { pg, errs } = await open('it'); await loadTwo(pg, { noMic: true });
+    ok(/microfono/.test(await pg.innerText('#spkMicWarn')), 'senza file del microfono lo dice');
+    await pg.fill('#spkCut', '2'); await pg.dispatchEvent('#spkCut', 'change'); await pg.waitForTimeout(400); ok((await pg.innerText('#spkRes')).includes('1000 Hz'), 'taglio a 2 ms: vale da 1000 Hz');
+    await pg.click('#spkView [data-s="tab"][data-k="1"]'); await pg.waitForTimeout(200); ok(await pg.inputValue('#spkCut') === '3.47', 'il taglio a mano vale solo per la cassa scelta');
+    { const r = await pg.locator('#spkTime').boundingBox(), p = await pg.evaluate(() => window.RCSpkUi.cutX()); await pg.mouse.move(r.x + p, r.y + 60); await pg.mouse.down(); await pg.mouse.move(r.x + p - 40, r.y + 60, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(400); const v = +await pg.inputValue('#spkCut'); ok(v < 3.4 && v > 0.5, 'la riga del rimbalzo si trascina (' + v + ' ms)'); }
+    await pg.click('#spkView [data-s="cutreset"]'); await pg.waitForTimeout(200); ok(await pg.inputValue('#spkCut') === '3.47', 'si torna al valore delle distanze');
+    await pg.fill('#spkCut', '0.1'); await pg.dispatchEvent('#spkCut', 'change'); await pg.waitForTimeout(400); ok(/non resta niente da correggere/.test(await pg.innerText('#spkRes')), 'taglio impossibile: spiegato'); await shot(pg, '6-errore');
+    await pg.fill('#spkDist', '0'); await pg.dispatchEvent('#spkDist', 'change'); await pg.waitForTimeout(300); ok(/positive/.test(await pg.innerText('#spkGeo')), 'distanza zero: spiegato');
+    await pg.evaluate(() => { window.__text = { name: 'altro.txt', text: 'ciao' }; }); await pg.click('#spkView [data-s="mic"]'); await pg.waitForTimeout(200); ok(/non riconosciuto/.test(await pg.innerText('#toast')), 'file del microfono sbagliato: rifiutato');
+    ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+  };
+
+  // misure della stanza in memoria fatte senza, poi si accende la correzione della cassa
+  const memory = async () => {
+    console.log('Misure in memoria, slot e correzione della cassa');
+    const { pg, errs } = await open('it', { calib: { arr: 'chair', mode: 'peq' } }), r3 = a => a.map(v => Math.round(v * 1000) / 1000);
+    const CAL = require('../app/calmath.js'), ir = Float32Array.from(REF.signal(48000)), res = CAL.response(ir, 48000, 0), one = () => ({ mag: r3(res.mag), re: r3(res.re.map(v => v * 1e3)), im: r3(res.im.map(v => v * 1e3)), arr: 0.01, snr: 60, ir: CAL.irEnc(ir) });
+    const M = { v: 2, fs: 48000, layout: '5.1', arr: 'chair', date: '2026-01-01T10:00:00Z', positions: Array.from({ length: 2 }, () => ({ ch: Object.fromEntries([0, 1, 2, 3, 4, 5].map(k => [k, one()])), mic: 0, date: '2026-01-01T10:00:00Z', t0: 0 })) };
+    await loadTwo(pg); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(400);
+    const save = () => pg.evaluate(async () => { window.__calGo('esp'); await new Promise(r => setTimeout(r, 700)); document.querySelector('#calView [data-c="toslot"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('#modal button').forEach(b => 0); return { spk: window.__app.curPreset().spk, geo: window.__app.curPreset().geo }; });
+    await pg.evaluate(m => { location.hash = 'calibrazione'; return window.__calSetM(m); }, M); await pg.waitForTimeout(500);
+    { const r = await save(); ok(r.spk === '', 'lo slot ricorda com\'erano le misure (senza), non com\'è adesso (accesa): ' + JSON.stringify(r)); ok(/senza/.test(await banner(pg)), 'e l\'avviso resta'); }
+    ok(/non è in questi file/.test(await pg.textContent('#calView')), 'chi esporta i filtri della stanza sa che la correzione della cassa non c\'è dentro');
+    // rimisurare una cassa sola mescolerebbe casse corrette e non: rifiutato, le misure restano
+    { const r = await pg.evaluate(async () => { window.__app.D.eng.mode = 'shared'; window.__calGo('mis'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#calView [data-c="pt"][data-i="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#calView [data-c="remch"]'); if (b) b.click(); await new Promise(r => setTimeout(r, 600)); return { n: window.__calM().positions.filter(Boolean).length, msg: document.querySelector('#toast').textContent, one: !!b, meas: window.__app.E.measuring }; }); ok(r.one && r.n === 2 && /punto intero/.test(r.msg) && !r.meas, 'una cassa sola non si mescola con misure fatte senza: ' + JSON.stringify(r)); }
+    // misure nuove con il filtro: si salva e l'avviso sparisce
+    { const id = await pg.evaluate(() => window.__app.D.spk.id); M.positions.forEach(p => { p.spk = id; }); await pg.evaluate(m => window.__calSetM(m), M); await pg.waitForTimeout(400); ok(/salva/i.test(await banner(pg)) && !/rimisurata/.test(await banner(pg)), 'rimisurato: l\'avviso chiede solo di salvare'); const r = await save(); ok(r.spk === id && await banner(pg) === '', 'salvato: avviso sparito ' + JSON.stringify(r)); }
+    M.positions[1].spk = ''; await pg.evaluate(m => window.__calSetM(m), M); await pg.waitForTimeout(400); ok(/in memoria/.test(await banner(pg)), 'misure mescolate: lo dice prima di salvare');
+    ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+  };
+
+  const langs = async l => {
+    const { pg, errs } = await open(l); await loadTwo(pg, { noMic: true }); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500);
+    const left = await pg.evaluate(() => { const re = /\b(cassa|casse|misura|stanza|filtro|rimbalzo|della|sono|senza|accend|spegn|altezza|distanza|calcolat|microfono|prima|dopo)\b/i, out = []; for (const id of ['#spkView', '#spkWarn', '#shNav', '#shState']) { const w = document.createTreeWalker(document.querySelector(id), NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) if (re.test(x.nodeValue)) out.push(x.nodeValue.trim()); document.querySelectorAll(id + ' [title],' + id + ' [aria-label]').forEach(e => { for (const a of ['title', 'aria-label']) { const v = e.getAttribute(a); if (v && re.test(v)) out.push(v); } }); } return out; });
+    ok(!left.length, `${l}: testi rimasti in italiano: ${left.slice(0, 6).join(' | ')}`); ok(!errs.length, l + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await shot(pg, '7-' + l);
+  };
+
+  // la misura vera della stanza, con l'uscita del browser rientrata nel microfono: scheda condivisa, quindi il motore non è di mezzo
+  const loop = async withFir => {
+    const { pg, errs } = await open('it', { calib: { arr: 'chair', level: -12, positions: 1 }, top: { eng: { outName: 'Scheda USB', mode: 'shared', modeSet: true }, dsp: { layout: '2.0', on: true, cur: room.id, presets: [room] } } });
+    if (withFir) { await loadTwo(pg); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(400); }
+    const r = await pg.evaluate(async () => {
+      const A = window.__app, C0 = AudioNode.prototype.connect; A.audio(); await A.AC.resume(); const d = A.AC.createMediaStreamDestination(); d.channelCount = 1;
+      AudioNode.prototype.connect = function (t, ...a) { if (t === A.AC.destination) { const sp = A.AC.createChannelSplitter(8); C0.call(this, sp); for (let i = 0; i < 8; i++) { const g = A.AC.createGain(); g.gain.value = 0.5; C0.call(sp, g, i); C0.call(g, d); } } return C0.call(this, t, ...a); };
+      navigator.mediaDevices.getUserMedia = async () => d.stream; A.D.calib.mics = [{ deviceId: 'finto', label: 'finto' }];
+      window.__calGo('mis'); await new Promise(r => setTimeout(r, 500)); document.querySelector('#calView [data-c="meas"]').click(); for (let i = 0; i < 160 && !(window.__calM() && window.__calM().positions[0]); i++) await new Promise(r => setTimeout(r, 250)); const M = window.__calM();
+      return { spk: M && M.positions[0] && M.positions[0].spk, mag: M && M.positions[0] && [0, 1].map(k => M.positions[0].ch[k].mag), msg: document.querySelector('#calView').innerText.slice(0, 1500), id: A.D.spk && A.D.spk.id };
+    });
+    ok(!errs.length, 'misura: nessun errore: ' + errs.slice(0, 2).join(' | ')); return r;
+  };
+  const measure = async () => {
+    console.log('Misura della stanza con la scheda condivisa: il filtro della cassa c\'è anche lì');
+    const [a, b] = await Promise.all([loop(false), loop(true)]);
+    ok(a.mag && b.mag, 'le due misure sono riuscite' + (a.mag && b.mag ? '' : ': ' + (a.mag ? b.msg : a.msg)));
+    if (!a.mag || !b.mag) return;
+    ok(a.spk === '' && b.spk && b.spk === b.id, 'ogni misura ricorda se il filtro era acceso');
+    const hr = SF.headroom({ 0: want });
+    for (const k of [0, 1]) { let worst = 0; SF.GRID.forEach((f, i) => { if (f >= 100 && f <= 15000) worst = Math.max(worst, Math.abs(b.mag[k][i] - a.mag[k][i] - want.corr[i] + hr)); }); ok(worst < 0.3, `cassa ${k + 1}: con − senza = filtro calcolato (scarto massimo ${worst.toFixed(3)} dB)`); }
+  };
+
+  const jobs = { main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
+  await Promise.all(Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0]))));
+  await browser.close(); srv.close();
+  console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

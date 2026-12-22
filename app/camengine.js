@@ -67,12 +67,13 @@
       playback: { type: s.backend || 'Pulse', device: s.playback || null, channels: +s.outCh || 8 },
       inOrder: s.inOrder || 'wav', outOrder: s.outOrder || 'wav' };
   }
-  async function firPaths(c) {
+  // key/pre: 'Fir' = FIR della stanza, 'Spk' = correzione della cassa
+  async function firPaths(c, key = 'Fir', pre = 'fir-') {
     const need = [], names = {};
-    (c.Ch || []).forEach((ch, k) => { if (!ch.Fir) return; const n = 'fir-' + CC.RC[k] + '-' + hash(ch.Fir) + '.wav'; names[k] = n; if (!firCache[n]) need.push({ k, n }); });
+    (c.Ch || []).forEach((ch, k) => { if (!ch[key]) return; const n = pre + CC.RC[k] + '-' + hash(ch[key]) + '.wav'; names[k] = n; if (!firCache[n]) need.push({ k, n }); });
     if (need.length) {
       const fs = +S().rate || 48000;
-      const paths = await X.camFiles(need.map(x => ({ name: x.n, b64: toB64(CC.wavF32(fromB64(c.Ch[x.k].Fir), fs)) })));
+      const paths = await X.camFiles(need.map(x => ({ name: x.n, b64: toB64(CC.wavF32(fromB64(c.Ch[x.k][key]), fs)) })));
       need.forEach((x, i) => { firCache[x.n] = paths[i]; });
     }
     return k => names[k] ? firCache[names[k]] : null;
@@ -99,7 +100,7 @@
     }
     return (j, s) => names[j + '_' + s] ? firCache[names[j + '_' + s]] : null;
   }
-  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.supFirPath = await supFirPaths(c); o.artFirPath = await artFirPaths(c); return CC.build(c, o); }
+  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.spkFirPath = await firPaths(c, 'Spk', 'cassa-'); o.supFirPath = await supFirPaths(c); o.artFirPath = await artFirPaths(c); return CC.build(c, o); }
   // con All Channels automatico la matrice la sceglie il rilevamento: stereo -> MatUp, 5.1 su 7.1 -> MatFill, film nativo -> passante
   const effCfg = () => cfg && cfg.Upmix === 'auto' && !cfg.Bypass ? { ...cfg, Upmix: det.mode === 'stereo' ? 'on' : det.mode === 'fill' ? 'fill' : 'off' } : cfg;
   const upActive = () => !!cfg && !cfg.Bypass && (cfg.Upmix === 'on' || (cfg.Upmix === 'auto' && det.mode !== 'native'));

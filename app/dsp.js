@@ -161,6 +161,8 @@
   function subsOf(p) { const s = p && p.subs; if (!s || !(s.n > 1)) return []; return (s.list || []).slice(0, s.n - 1).map((x, j) => ({ ch: 8 + j, out: +x.out, gainDb: +x.gainDb || 0, delayMs: +x.delayMs || 0, inv: !!x.inv })).filter(x => x.out >= 0); }
   // filtri dei bassi coordinati dei bassi: salvati con i FIR del preset all'indice 16 + canale (casse di supporto 0..7, sub in più 8..12)
   const supFir = (o, k, p) => (p && p.bassMimo && o.firB64 && o.firB64[16 + k]) || null;
+  /* o.spkB64[k]: filtro della «Correzione della cassa» (app/speakerfir.js) in base64, separato dal FIR della stanza: resta anche in passante
+     (misura e «Prima»), perché fa parte della cassa. Senza filtro il campo non c'è e la configurazione è quella di sempre. */
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
@@ -177,7 +179,8 @@
       if (c.mute || (anySolo && !c.solo) || !CL.includes(k) || (noSub && k === 3)) g = 0;
       const xo = k === 3 ? null : c.xo, hasX = typeof xo === 'number' && xo >= 20;
       return { Gain: g, DelayMs: +c.delay || 0, Peq: allPeq(c).filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
-        BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large' };
+        BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large',
+        ...(o.spkB64 && o.spkB64[k] && k !== 3 && CL.includes(k) ? { Spk: o.spkB64[k] } : {}) };
     });
     // bassi per canale (solo motore di Windows, stessa frequenza della calibrazione): i bassi di ogni canale escono dalle casse scelte
     // con i loro filtri; tutto il resto aspetta la stessa latenza, e i sub non prendono più la somma dei bassi

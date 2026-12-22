@@ -23,13 +23,17 @@
 
   /* cfg: la configurazione del motore (app.js compile()); o: {
        samplerate, chunksize, capture:{type,device,channels}, playback:{type,device,channels},
-       inOrder:'wav'|'alsa', outOrder:'wav'|'alsa', firPath:(k)=>percorso del FIR del canale k (null = nessun FIR), title } */
+       inOrder:'wav'|'alsa', outOrder:'wav'|'alsa', firPath:(k)=>percorso del FIR del canale k (null = nessun FIR), spkFirPath:(k)=>lo stesso per la correzione della cassa, title } */
   function build(cfg, o) {
     const used = cfg.Layout >= 8 ? 8 : 6, nIn = o.capture.channels, nOut = o.playback.channels;
     const inOrd = orderOf(o.inOrder, nIn), outOrd = orderOf(o.outOrder, nOut);
     const devPos = k => inOrd.indexOf(k);           // posizione sul dispositivo d'ingresso del canale RoomCurve k (-1 se non c'è)
     const filters = {}, mixers = {}, processors = {}, pipeline = [];
     const addF = (name, f, chs) => { filters[name] = f; pipeline.push({ type: 'Filter', channels: chs, names: [name] }); };
+    // correzione della cassa: sul segnale completo di ogni cassa, anche in passante (misura e «Prima»)
+    const addSpk = () => { for (let k = 0; k < used; k++) { if (!((cfg.Ch || [])[k] || {}).Spk) continue; const fp = o.spkFirPath && o.spkFirPath(k);
+      if (!fp) throw new Error('manca il file del filtro della correzione della cassa (' + RC[k] + ')');
+      addF(`rc_${RC[k]}_cassa`, { type: 'Conv', parameters: { type: 'Wav', filename: fp } }, [k]); } };
     // canali interni: 8, oppure 13 se ci sono sub in più (S2..S6 = 8..12)
     const NI = (cfg.Sup || []).some(x => x.Ch >= 8) ? 13 : 8; let chN = 8, artSum = null;
     const upOn = !cfg.Bypass && (cfg.Upmix === 'on' || cfg.Upmix === 'fill');
@@ -135,6 +139,7 @@
         pipeline.push({ type: 'Mixer', name: 'rc_supporto_somma' });
         chN = NI;
       }
+      addSpk();
       // 5) modalità notte (compressore) e limitatore
       const mains = [...Array.from({ length: used }, (_, k) => k), ...(chN > 8 ? [...new Set([...sup.filter(x => x.Ch >= 8).map(x => x.Ch), ...(artSum ? artSum.pairs.filter(p => p.s >= 8).map(p => p.s) : [])])] : [])];
       if (cfg.Night) {
@@ -143,6 +148,7 @@
       }
       if (cfg.LimOn) addF('rc_limitatore', { type: 'Limiter', parameters: { soft_clip: false, clip_limit: cfg.LimCeilDb ?? -1 } }, mains);
     }
+    else addSpk();
     // 6) canali RoomCurve -> ordine della scheda d'uscita; i sub in più sui canali scelti
     const route = new Array(nOut).fill(-1);
     for (let j = 0; j < nOut; j++) { const k = outOrd[j]; if (k >= 0 && k < used) route[j] = k; }

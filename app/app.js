@@ -7,7 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LBL=['L','R','C','LFE','Ls','Rs','Lr','Rr'];
-const VIEWS=[['sinottico','Sinottico','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>'],['motore','Input','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
+const VIEWS=[['sinottico','Sinottico','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>'],['motore','Input','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['cassa','Correzione della cassa','<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="15" r="3.5"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
 const KEYS=VIEWS.map(v=>v[0]);
 // pannello fisso a sinistra (una sola schermata): nome, stato, pagine, calibrazioni salvate, Semplice/Esperto
 $('#nav').classList.add('shell');
@@ -113,12 +113,35 @@ let HR=0;
 function slotTrim(){if(D.abMatch===false||!D.dsp.on)return 0;const t=+curPreset().lvlTrim;return isFinite(t)?Math.max(-6,Math.min(6,t)):0}
 // 3.16.12: «Livello» nelle regolazioni del profilo (come bassi, alti e bilanciamento): vale solo per l'audio con correzione, per pareggiarlo con quello senza
 function toneLvl(){if(!D.dsp.on||E.measuring)return 0;const v=+((D.tone||{})[D.profile||'film']||{}).l;return isFinite(v)?Math.max(-6,Math.min(6,v)):0}
-const outVol=()=>D.vol+abOff()+slotTrim()+toneLvl()-HR;
+/* ---------- correzione della cassa (speakerfir.js, spkui.js): un filtro a parte per ogni cassa, spento di serie ----------
+   D.spk = {on, id, date}; i coefficienti stanno in cassa-fir.json. Acceso vale sempre: anche con «Prima» e mentre si misura la stanza,
+   perché la correzione della stanza si calcola sulla cassa già corretta. Se il file manca non agisce, e l'avviso lo dice. */
+const SF=window.RCSpeakerFir;let SPK={id:'',r:null};
+async function loadSpk(){const id=D.spk&&D.spk.id||'';if(SPK.id!==id){let r=null;if(id)try{r=SF.unpack(await X.loadBlob('cassa-fir.json'),id,fb64)}catch(e){ev('err','correzione della cassa: '+e.message)}SPK={id,r}}return SPK.r}
+const spkOn=()=>!!(D.spk&&D.spk.on&&SPK.r&&SPK.id===D.spk.id),spkKey=()=>spkOn()?D.spk.id:'';
+// il volume scende di quanto il filtro alza al massimo: così l'aumento non satura
+const spkHR=()=>spkOn()?SF.headroom(SPK.r):0;
+// filtri accesi alla frequenza della scheda, {canale: coefficienti}
+function spkFirs(fs){const o={};if(spkOn())for(const [k,x] of Object.entries(SPK.r))o[k]=DSP.resampleFir(x.fir,x.fs,fs);return o}
+async function saveSpk(r,geo){const t=SF.pack('',r,b64f);let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;const id='c'+h.toString(36)+t.length.toString(36);   // stesso filtro = stesso nome: ricalcolarlo uguale non chiede di rimisurare
+ if(!await X.saveBlob('cassa-fir.json',SF.pack(id,r,b64f)))throw new Error('Il filtro non si è potuto salvare sul disco.');D.spk={id,date:new Date().toISOString(),geo};SPK={id:'',r:null};await loadSpk();await setSpk(true)}
+async function setSpk(on){if(E.measuring){toast('Aspetta la fine della misura');return}D.spk={...D.spk,on};save();await applyDSP();applyVol();renderStatus();window.__spkChanged&&window.__spkChanged();toast(on?'Correzione della cassa accesa':'Correzione della cassa spenta')}
+/* avviso in cima a ogni pagina quando la stanza non è stata misurata con la correzione della cassa com'è adesso */
+function spkWarn(){const b=$('#spkWarn');if(!b||!D)return;const p=curPreset(),now={on:spkOn(),id:D.spk&&D.spk.id},nm=`<b data-no-i18n>${esc(p.name)}</b>`,cal=curView()==='calibrazione',mk=cal&&window.__calM?SF.measKey(window.__calM()):null;
+ const B=(a,t,c)=>`<button data-a="${a}" class="${c||''}">${t}</button>`,flip=now.on?B('spk-off','Spegni la correzione della cassa'):B('spk-on','Accendi la correzione della cassa');
+ const why={acceso:'è stata misurata senza la correzione della cassa, che ora è accesa.',spento:'è stata misurata con la correzione della cassa, che ora è spenta.',altro:'è stata misurata con un altro filtro della correzione della cassa.'};
+ let h='',k=SF.mismatch(p,now);
+ if(D.spk&&D.spk.on&&!now.on)h=`<h4>La correzione della cassa non sta agendo</h4><p>È accesa, ma il file con il filtro non si trova o è rovinato: rifallo dalla sua pagina, oppure spegnila.</p>${B('spk-page','Apri la correzione della cassa','big')}${B('spk-off','Spegni la correzione della cassa')}`;
+ else if(k&&mk===SF.keyOf(now))h=`<h4>Ora salva la calibrazione</h4><p>Le misure nuove vanno bene. Lo slot ${nm} usa ancora quelle vecchie: finisci la calibrazione e salvala nello slot.</p>`;
+ else if(k)h=`<h4>La stanza va rimisurata</h4><p>La calibrazione ${nm} ${why[k]} I filtri della stanza non sono più quelli giusti per queste casse.</p>${B('spk-meas','Rimisura la stanza','big')}${k==='altro'?'':flip}`;
+ else if(mk!=null&&mk!==SF.keyOf(now))h=`<h4>La stanza va rimisurata</h4><p>Le misure in memoria sono state fatte con la correzione della cassa diversa da adesso (accesa invece che spenta, o con un altro filtro). Rimisura prima di salvare.</p>${flip}`;
+ if(b.__h!==h){b.__h=h;b.innerHTML=h}b.hidden=!h}
+const outVol=()=>D.vol+abOff()+slotTrim()+toneLvl()-HR-spkHR();
 // Il comando immediato e la configurazione differita devono usare lo stesso
 // livello. In misura conserviamo le attenuazioni, senza amplificare il segnale.
 function engineVolume(){
  const bypass=E.measuring&&viaVirt();
- return {vol:bypass?Math.min(0,vmax(),D.vol,outVol()):outVol(),
+ return {vol:bypass?Math.min(0,vmax(),D.vol,outVol()+spkHR())-spkHR():outVol(),
          mute:D.mute||(E.measuring&&!bypass)};
 }
 // frequenza a cui sono stati calcolati i FIR di uno slot (le calibrazioni vecchie non la salvavano: si prende quella delle misure)
@@ -142,7 +165,8 @@ async function compile(){
  if(D.dsp.firOff&&p.useFir)p={...p,useFir:false};   // pulsante FIR: confronto con e senza i filtri FIR
  const fir=p.useFir?firAt(curPreset(),await loadFir(p.id),fs):null;
  try{/* margine solo per la correzione della stanza: i toni del profilo e il volume basso più pieno sono scelte d'ascolto, se servono li tiene a bada il limitatore (altrimenti +6 dB di bassi abbasserebbero di 6 dB medi e alti) */const full=curPreset(),ff=full.useFir?(fir&&!bf?fir:firAt(full,await loadFir(full.id),fs)):null;HR=DSP.headroomDb(full,{layout:D.dsp.layout,fs,fir:ff})}catch(e){HR=0}
- return DSP.engineConfig(p,{art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,...engineVolume(),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
+ await loadSpk();const spkB64={};for(const [k,h] of Object.entries(spkFirs(fs)))spkB64[k]=b64f(h);
+ return DSP.engineConfig(p,{spkB64,art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,...engineVolume(),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
   // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
   bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
@@ -377,12 +401,12 @@ function shortDev(n){n=String(n||'');const m=n.match(/^(.*?)\s*\((.+)\)\s*$/);if
 function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  // percorso guidato: 1 Input (setta schede e uscite) -> 2 Calibrazione (misura, salva e attiva) -> 3 Sinottico (affina l'ascolto); sotto, le funzioni aggiuntive
  const it=[['motore','1 · Input'],['calibrazione','2 · Calibrazione'],(cal||camMode())&&['sinottico','3 · Sinottico']].filter(Boolean);
- const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],['impostazioni','Opzioni']].filter(Boolean);
+ const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],(xp||D.spk)&&['cassa','Correzione della cassa'],['impostazioni','Opzioni']].filter(Boolean);
  const n=it.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('')+`<small class="wzph shx">Funzioni aggiuntive</small>`+extra.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('');
  const fp=curPreset(),fo=!!D.dsp.firOff;
  // in basso a sinistra: stato della correzione e, se lo slot usa i FIR, il pulsante per confrontare con e senza FIR
  const hc=hasCorr(fp),st=`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?(hc?`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`:`<small class="wzpnote">Correzione non ancora fatta</small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione</button>`):`${hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>'}<button class="wzpbtn" data-a="eng-start">${hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`)
-  +(fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="Confronta con e senza i filtri FIR">FIR ${fo?'spento · accendi':'acceso · spegni'}</button>`:'');
+  +(fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="Confronta con e senza i filtri FIR">FIR ${fo?'spento · accendi':'acceso · spegni'}</button>`:'')+(spkOn()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
  const steps=v==='calibrazione'&&window.RCWz?window.RCWz.side():'';
  const sl=cal?`<small class="wzph">Calibrazioni salvate</small>`+sv.map(({i,p})=>`<button class="wzpslot${p.id===D.dsp.cur?' act':''}" data-a="slot-use" data-v="${esc(p.id)}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(p.name)}</span>${p.id===D.dsp.cur?'<em>●</em>':''}</button>`).join(''):'';
  const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);put('#shSlots',v==='calibrazione'&&steps?'':sl);put('#shSteps',steps)}
@@ -393,7 +417,7 @@ function synApply(p){if(!synOv||!p||synOv.id!==p.id)return p;return{...p,ch:p.ch
 function renderSynCh(force){const b=$('#synCh');if(!b||!D)return;const p=curPreset(),key=p.id+'|'+chList().map(k=>{const c=p.ch[k]||{};return k+':'+(+c.gain||0)+':'+(+c.delay||0)}).join(',');   // anche i valori: dopo una nuova calibrazione dello stesso slot il pannello mostrava quelli vecchi
  if(!force&&(key===synKey||b.contains(document.activeElement)))return;synKey=key;
  const ov=synOv&&synOv.id===p.id?synOv.ch:{};b.innerHTML=`<table class="syntab"><thead><tr><th>Cassa</th><th>Livello dB</th><th>Ritardo ms</th></tr></thead><tbody>${chList().map(k=>{const c={...(p.ch[k]||{}),...(ov[k]||{})};return`<tr><td><b>${LBL[k]}</b> ${SYN_NAMES[k]}</td><td><input type="number" step="0.1" min="-30" max="12" value="${+c.gain||0}" data-syn="${k}" data-f="gain" aria-label="Livello ${LBL[k]}"></td><td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-syn="${k}" data-f="delay" aria-label="Ritardo ${LBL[k]}"></td></tr>`}).join('')}</tbody></table>${Object.keys(ov).length?'<p class="note" id="synPend">Modifiche in prova: le senti già. Premi «Sovrascrivi lo slot» per salvarle o «Ripristina i valori dello slot» per tornare indietro.</p>':''}`}
-function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
+function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
@@ -639,7 +663,7 @@ function route(){const h=location.hash.replace('#','');const v=KEYS.includes(h)?
  if(D&&D.ui!=='expert'&&v==='dsp'){location.hash='motore';return}
  if(D&&!savedSlots().length&&(v==='dsp'||((v==='sinottico'||v==='rta')&&!camMode()))&&!window.__startView){location.hash='motore';return}   // Input è il primo passo del percorso, anche prima della prima calibrazione
  KEYS.forEach(x=>$('#v-'+x).classList.toggle('cur',x===v));$$('#nav a').forEach(a=>a.classList.toggle('cur',a.getAttribute('href')==='#'+v));
- if(v==='impostazioni')renderSettings();if(v==='guida')renderChecklist();window.__routed&&window.__routed(v);if(D){renderGuide();renderShell()}}
+ if(v==='impostazioni')renderSettings();if(v==='guida')renderChecklist();window.__routed&&window.__routed(v);if(D){renderGuide();renderShell();spkWarn()}}
 window.addEventListener('hashchange',route);
 // controlla su GitHub se c'è una versione più nuova (solo lettura, nessun dato inviato)
 const REPO='orlandinialle12/RoomCurve';let UPD=null;
@@ -680,6 +704,10 @@ async function renderSettings(){
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
  switch(a){
+  case'spk-on':await setSpk(true);break;
+  case'spk-off':await setSpk(false);break;
+  case'spk-page':location.hash='#cassa';break;
+  case'spk-meas':if(E.measuring){toast('Aspetta la fine della misura');break}location.hash='#calibrazione';setTimeout(()=>window.__calGo&&window.__calGo('mis'),60);break;
   case'slot-use':setPreset(b.dataset.v,'pannello');renderStatus();break;
   case'eng-start':E.running?stopEngine():startCorr();break;
   case'dev-ref':ENG({cmd:'devices'});break;
@@ -832,12 +860,12 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if(k==='m'||k==='M')cl('[data-a="mute"]');else if(k==='b'||k==='B')cl('#bAB');else if(k==='+'||k==='=')cl('[data-a="v-up"]');else if(k==='-'||k==='_')cl('[data-a="v-dn"]');
  else if(k==='s'||k==='S')cl('.swapb');else if(k==='1'||k==='2'||k==='3')cl(`.top [data-a="prof"][data-v="${['film','music','night'][+k-1]}"]`)});
 
-window.__app={hasCorr,startCorr,camPick,get CAMDEV(){return CAMDEV},get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,synClear(){synOv=null;synKey=''},save,listenSnapshot,syncListen,restoreListen,bassCoordOf,syncBassCoord,restoreBassCoord,calChoiceOf,syncCalChoice,restoreCalChoice,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={get SPK(){return SPK},spkOn,spkKey,spkHR,spkFirs,spkWarn,saveSpk,setSpk,hasCorr,startCorr,camPick,get CAMDEV(){return CAMDEV},get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,synClear(){synOv=null;synKey=''},save,listenSnapshot,syncListen,restoreListen,bassCoordOf,syncBassCoord,restoreBassCoord,calChoiceOf,syncCalChoice,restoreCalChoice,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 {const tp=$('.top'),vm=$('#v-sinottico');if(tp&&vm){tp.classList.add('listen');vm.prepend(tp)}}
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
- await firFsFix();
+ await firFsFix();await loadSpk();
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||(savedSlots().length?'sinottico':'motore');
  let ver='';try{const inf=await X.appInfo();ver=inf.version;PLAT=inf.platform||'win32'}catch(e){}
