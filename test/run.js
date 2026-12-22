@@ -241,6 +241,19 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
 
   ok(CAL.faderOf(0) === 7 && CAL.faderOf(-10) === 4 && CAL.faderOf(-30) === 3 && CAL.faderOf(10) === 10 && Math.abs(CAL.dbOfFader(5.5) + 5) < 1e-9, 'manopola cinema: 7.0 = riferimento, 4.0 = −10 dB, 3.0 = −30 dB');
   ok(Math.abs(CAL.splOf(-30, -0.7) - 64.7) < 1e-9, 'livello SPL dal Sens Factor del microfono');
+  { // taratura a 85 dB: due casse a 80 e 81 dB veri, Sens Factor +2 dB, volume del programma a 0 dB
+    const rms = { 0: 80 - 94 + 2, 1: 81 - 94 + 2 }, q = CAL.refLevel(rms, 2, 0, false), low = CAL.refLevel({ 0: rms[0] - 28, 1: rms[1] - 28 }, 2, 0, false);
+    ok(q.state === 'ok' && q.vol === 4.5 && q.spl[0] === 80 && q.spl[1] === 81, 'taratura 85 dB: microfono al 100%, 7.0 = +4,5 dB');
+    ok(low.state === 'mic', 'taratura 85 dB: microfono abbassato di 28 dB → lettura scartata, nessun invito ad alzare l\'amplificatore');
+    ok(CAL.refLevel({ 0: rms[0] - 28, 1: rms[1] - 28 }, 2 - 28, 0, true).vol === 4.5, 'taratura 85 dB: con il fonometro il risultato è giusto anche con il microfono abbassato');
+    ok(CAL.refLevel({ 0: rms[0] - 20 }, 2, 0, true).state === 'amp', 'taratura 85 dB: impianto davvero debole (letto con il fonometro) → avviso sull\'amplificatore');
+    const cap = CAL.refLevel({ 0: rms[0] - 10, 1: rms[1] - 10 }, 2, -10, false); ok(cap.vol === 4.5 && cap.spl[0] === 80, 'taratura 85 dB: con il volume massimo limitato a −10 dB il riferimento non si sposta');
+    const rd = x => require('fs').readFileSync(require('path').join(__dirname, '../app/' + x), 'utf8'), U = rd('calui.js'), en = rd('i18n.js'), de = rd('i18n-de.js');
+    const i0 = U.indexOf('function refDone('), body = U.slice(i0, U.indexOf('\n// con il fonometro', i0));
+    ok(i0 > 0 && body.indexOf("r.state==='mic'") > 0 && body.indexOf("r.state==='mic'") < body.indexOf('D.ref='), 'taratura 85 dB: una lettura non credibile non viene salvata');
+    ok(/REF\.meter\.vol0=A\.D\.vol;A\.D\.vol=0/.test(U) && /A\.D\.vol=REF\.meter\.vol0/.test(U), 'taratura 85 dB: dopo il fonometro torna il volume di prima');
+    ok(['Il microfono legge un livello', 'Livelli letti dal file del microfono', 'Usata l\'ultima lettura del fonometro'].every(k => en.includes('"' + k) && de.includes('"' + k)), 'taratura 85 dB: testi nuovi tradotti');
+  }
 }
 
 // senza subwoofer: LFE su tutte le casse, sub muto, niente gestione dei bassi; con la spunta tolta le casse restano a gamma intera
