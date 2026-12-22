@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.15 — 2026-12-22
+- **Esportazioni delle misure tutte nella pagina Esporta** (Esperto), riquadro «Esporta le misure»: «Esporta per REW (prima e dopo)», «Invia a REW», «Per REW» ed «Esporta misure». Nel passo Misura restano le importazioni («Importa misure»).
+- **Esporta per REW (prima e dopo)**: cartella 1 con PRIMA (media dei punti) e **DOPO calcolato** (con la correzione di Curve e filtri), che c'è sempre anche senza rimisurare; cartella 2 con PRIMA e DOPO misurato dalla Misura di verifica; cartella 3 con le misure dei punti.
+- I .wav esportati sono alzati tutti dello stesso guadagno (il più forte a -6 dBFS) così si vedono anche in un editor; le differenze di livello tra i file restano quelle vere. Il LEGGIMI dice il guadagno e che vanno aperti in REW.
+- Le misure già fatte restano dopo l'aggiornamento: non serve rifarle.
+
 ## 3.16.14 — 2026-12-22
 - **Esporta per REW (prima e dopo)** (Esperto: nel passo Misura sotto «Importa / esporta misure», e in Curve e filtri › Prima e dopo accanto a «Misura di verifica»): una cartella da aprire in REW con «1 PRIMA - senza correzione» e «2 DOPO - con la correzione», la stessa cassa al punto 1 dalla Misura di verifica, allo stesso volume percepito, più «3 Misure della calibrazione - senza correzione» con tutte le misure dei punti. File .txt (risposta in frequenza con il file del microfono, come i grafici) e .wav (risposta all'impulso), nomi «PRIMA P1 L» / «DOPO P1 L», LEGGIMI in italiano e inglese. Le misure senza correzione si esportano anche prima di calibrare.
 - La Misura di verifica salva anche la risposta all'impulso (stessa procedura di prima). Con una verifica fatta da una versione precedente prima e dopo escono solo in .txt.

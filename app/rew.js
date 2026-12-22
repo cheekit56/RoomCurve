@@ -499,68 +499,83 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   }
 
   /* ---------- REW: prima e dopo la correzione, in file (non serve l'API di REW) ---------- */
-  // PRIMA e DOPO vengono dalla Misura di verifica: punto 1, senza e poi con la correzione, stesso microfono e stesso volume
-  // percepito (come il pulsante «Audio senza/con correzione»). La cartella 3 ha le misure dei punti, tutte senza correzione.
-  // I .txt hanno già il file di calibrazione del microfono (come i grafici di RoomCurve), i .wav no.
+  // Cartella 1: PRIMA (media misurata dei punti) e DOPO calcolato (media + correzione di Curve e filtri): c'è sempre.
+  // Cartella 2: PRIMA e DOPO misurato, dalla Misura di verifica (punto 1, senza e poi con la correzione, stesso volume percepito).
+  // Cartella 3: le misure dei punti, tutte senza correzione. I .txt hanno già il file del microfono (come i grafici), i .wav no.
+  // I .wav hanno tutti lo stesso guadagno (il più forte a -6 dBFS) così si vedono anche in un editor; i rapporti tra loro restano.
   const BA = {
-    it: { B: 'PRIMA', A: 'DOPO', C: 'Calibrazione', avg: 'media', wo: 'senza correzione', w: 'con la correzione', pt: 'punto', f3: 'Misure della calibrazione - senza correzione', dir: 'RoomCurve per REW - prima e dopo', hz: 'frequenza Hz, livello dB' },
-    en: { B: 'BEFORE', A: 'AFTER', C: 'Calibration', avg: 'average', wo: 'without correction', w: 'with correction', pt: 'point', f3: 'Calibration measurements - without correction', dir: 'RoomCurve for REW - before and after', hz: 'frequency Hz, level dB' },
-    de: { B: 'VORHER', A: 'NACHHER', C: 'Kalibrierung', avg: 'Mittelwert', wo: 'ohne Korrektur', w: 'mit Korrektur', pt: 'Punkt', f3: 'Kalibrierungsmessungen - ohne Korrektur', dir: 'RoomCurve für REW - vorher und nachher', hz: 'Frequenz Hz, Pegel dB' }
+    it: { B: 'PRIMA', A: 'DOPO', Ac: 'DOPO calcolato', Am: 'DOPO misurato', C: 'Calibrazione', avg: 'media', P: 'P', wo: 'senza correzione', w: 'con la correzione',
+      f1: '1 PRIMA e DOPO calcolato - media dei punti', f2: '2 PRIMA e DOPO misurato - punto 1 (Misura di verifica)', f3: '3 Misure della calibrazione - senza correzione',
+      dir: 'RoomCurve per REW - prima e dopo', hz: 'frequenza Hz, livello dB' },
+    en: { B: 'BEFORE', A: 'AFTER', Ac: 'AFTER calculated', Am: 'AFTER measured', C: 'Calibration', avg: 'average', P: 'P', wo: 'without correction', w: 'with correction',
+      f1: '1 BEFORE and AFTER calculated - average of the points', f2: '2 BEFORE and AFTER measured - point 1 (Verification measurement)', f3: '3 Calibration measurements - without correction',
+      dir: 'RoomCurve for REW - before and after', hz: 'frequency Hz, level dB' },
+    de: { B: 'VORHER', A: 'NACHHER', Ac: 'NACHHER berechnet', Am: 'NACHHER gemessen', C: 'Kalibrierung', avg: 'Mittelwert', P: 'P', wo: 'ohne Korrektur', w: 'mit Korrektur',
+      f1: '1 VORHER und NACHHER berechnet - Mittelwert der Punkte', f2: '2 VORHER und NACHHER gemessen - Punkt 1 (Kontrollmessung)', f3: '3 Kalibrierungsmessungen - ohne Korrektur',
+      dir: 'RoomCurve für REW - vorher und nachher', hz: 'Frequenz Hz, Pegel dB' }
   };
   function beforeAfterFiles(M, R, info) {
-    info = info || {}; const CL = window.CinemaCal || CAL, G = CL.GRID, fs = M && M.fs || 48000, T = BA[info.lang] || BA.it, files = [];
+    info = info || {}; const CL = window.CinemaCal || CAL, G = CL.GRID, fs = M && M.fs || 48000, T = BA[info.lang] || BA.it, files = [], wavs = [];
     const lb = k => (info.lbl && info.lbl[k]) || LBL[k] || ('CH' + k), p2 = n => String(n).padStart(2, '0'), day = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
     const date = info.date || day(new Date()); // data e ora del computer, non UTC
     const txt = (title, mag) => '* RoomCurve - ' + title + '\n* ' + T.hz + '\n' + G.map((f, i) => f.toFixed(2) + ' ' + (+mag[i]).toFixed(2)).join('\n') + '\n';
-    const wav = h => abToB64(wavEncode([h], fs));
-    const V = M && M.verify, out = { files, nVer: 0, nIr: 0, nPts: 0, nAvg: 0, verDate: V && V.date || null };
+    const keys = o => Object.keys(o || {}).map(Number).sort((a, b) => a - b);
+    const V = M && M.verify, out = { files, nVer: 0, nIr: 0, nPts: 0, nAvg: 0, nCalc: 0, verDate: V && V.date || null, wavGainDb: 0 };
+    // 1) prima e dopo calcolato (media dei punti, filtri di Curve e filtri)
+    if (R && R.ch) for (const k of keys(R.ch)) {
+      const r = R.ch[k]; if (!r || !r.meas) continue; const nb = `${T.B} ${T.avg} ${lb(k)}`;
+      files.push({ name: `${T.f1}/${nb}.txt`, text: txt(`${nb} (${T.wo})`, r.meas) }); out.nAvg++;
+      if (r.pred) { const na = `${T.Ac} ${T.avg} ${lb(k)}`; files.push({ name: `${T.f1}/${na}.txt`, text: txt(`${na} (${T.w})`, r.pred) }); out.nCalc++; }
+    }
+    // 2) prima e dopo misurato (Misura di verifica)
     if (V && V.ch && V.before) {
-      const d1 = `1 ${T.B} - ${T.wo} (${T.pt} 1)`, d2 = `2 ${T.A} - ${T.w} (${T.pt} 1)`;
-      for (const k of Object.keys(V.ch).map(Number).sort((a, b) => a - b)) {
+      for (const k of keys(V.ch)) {
         const b = V.before[k], a = V.ch[k]; if (!a || !b || !a.mag || !b.mag) continue;
-        const nb = `${T.B} P1 ${lb(k)}`, na = `${T.A} P1 ${lb(k)}`;
-        files.push({ name: `${d1}/${nb}.txt`, text: txt(`${nb} (${T.wo})`, b.mag) });
-        files.push({ name: `${d2}/${na}.txt`, text: txt(`${na} (${T.w})`, a.mag) });
-        if (a.ir && b.ir) { files.push({ name: `${d1}/${nb}.wav`, b64: wav(CL.irDec(b.ir)) }); files.push({ name: `${d2}/${na}.wav`, b64: wav(CL.irDec(a.ir)) }); out.nIr++; }
+        const nb = `${T.B} ${T.P}1 ${lb(k)}`, na = `${T.Am} ${T.P}1 ${lb(k)}`;
+        files.push({ name: `${T.f2}/${nb}.txt`, text: txt(`${nb} (${T.wo})`, b.mag) });
+        files.push({ name: `${T.f2}/${na}.txt`, text: txt(`${na} (${T.w})`, a.mag) });
+        if (a.ir && b.ir) { wavs.push({ name: `${T.f2}/${nb}.wav`, h: CL.irDec(b.ir) }, { name: `${T.f2}/${na}.wav`, h: CL.irDec(a.ir) }); out.nIr++; }
         out.nVer++;
       }
     }
-    const d3 = `3 ${T.f3}`;
+    // 3) misure dei punti (le casse dello stesso punto tengono i tempi di arrivo relativi, come con «Invia a REW»)
     (M && M.positions || []).forEach((p, i) => {
       if (!p || !p.ch) return; const arrs = Object.values(p.ch).filter(e => e && e.ir).map(e => e.arr || 0); if (!arrs.length) return; const a0 = Math.min(...arrs);
-      // le casse dello stesso punto tengono i tempi di arrivo relativi, come con «Invia a REW»
-      for (const k of Object.keys(p.ch).map(Number).sort((a, b) => a - b)) {
+      for (const k of keys(p.ch)) {
         const e = p.ch[k]; if (!e || !e.ir) continue; const ir = CL.irDec(e.ir), sh = Math.max(0, Math.round(((e.arr || 0) - a0) * fs)), h = new Float32Array(sh + ir.length); h.set(ir, sh);
-        files.push({ name: `${d3}/${T.C} P${i + 1} ${lb(k)}.wav`, b64: wav(h) }); out.nPts++;
+        wavs.push({ name: `${T.f3}/${T.C} ${T.P}${i + 1} ${lb(k)}.wav`, h }); out.nPts++;
       }
     });
-    if (R && R.ch) for (const k of Object.keys(R.ch).map(Number).sort((a, b) => a - b)) {
-      const r = R.ch[k]; if (!r || !r.meas) continue; const n = `${T.C} ${T.avg} ${lb(k)}`;
-      files.push({ name: `${d3}/${n}.txt`, text: txt(`${n} (${T.wo})`, r.meas) }); out.nAvg++;
-    }
+    // un solo guadagno per tutti i .wav: il picco più alto a -6 dBFS (le differenze di livello tra i file restano uguali)
+    let pk = 0; for (const w of wavs) for (let i = 0; i < w.h.length; i++) { const v = Math.abs(w.h[i]); if (v > pk) pk = v; }
+    const g = pk > 1e-12 ? 0.5 / pk : 1; out.wavGainDb = Math.round(20 * Math.log10(g) * 10) / 10;
+    for (const w of wavs) { const h = Float32Array.from(w.h, v => v * g); files.push({ name: w.name, b64: abToB64(wavEncode([h], fs)) }); }
     const vt = V && V.date ? new Date(V.date) : null, vd = vt && isFinite(vt) ? day(vt) + ' ' + p2(vt.getHours()) + ':' + p2(vt.getMinutes()) : null;
+    const gd = (out.wavGainDb > 0 ? '+' : '') + String(out.wavGainDb);
     const it = [`RoomCurve - PRIMA E DOPO LA CORREZIONE, PER REW (${date})`, info.slot ? `Calibrazione: ${info.slot}` : '', vd ? `Misura di verifica: ${vd}` : 'Misura di verifica: non ancora fatta', '',
       'PRIMA = senza correzione. DOPO = con la correzione.',
-      'Cartelle 1 e 2: vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra. PRIMA e DOPO sono allo stesso volume percepito, come quando passi da «Audio senza correzione» ad «Audio con correzione».',
-      'Cartella 3: le misure fatte per calcolare la correzione, tutte senza correzione (una per punto e per cassa), più la media dei punti di ogni cassa.', '',
+      'Cartella 1: PRIMA è la media dei punti misurati, DOPO calcolato è la stessa media con la correzione di Curve e filtri, come nel grafico di RoomCurve. C\'è sempre, anche senza rimisurare.',
+      'Cartella 2: PRIMA e DOPO misurato vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra, allo stesso volume percepito (come il pulsante «Audio senza/con correzione»).',
+      'Cartella 3: le misure fatte per calcolare la correzione, tutte senza correzione (una per punto e per cassa).', '',
       'Come aprirle in REW:',
       '- .txt (risposta in frequenza): File › Import › Import frequency response. Hanno già il file di calibrazione del microfono e gli stessi livelli dei grafici di RoomCurve: sono quelli da sovrapporre per confrontare prima e dopo.',
-      '- .wav (risposta all\'impulso): File › Import › Import impulse response. Sono come le ha registrate il microfono, senza il file di calibrazione: servono per fase, decadimento e waterfall.',
-      '- In REW il nome della misura è il nome del file, per esempio «PRIMA P1 L» e «DOPO P1 L».'];
+      `- .wav (risposta all'impulso): File › Import › Import impulse response. Non sono audio da ascoltare: mezzo secondo con un piccolo «clic». Sono come le ha registrate il microfono, senza il file di calibrazione, tutti alzati dello stesso guadagno (${gd} dB) per vederli anche in un editor: le differenze di livello tra i file restano quelle vere. Servono per fase, decadimento e waterfall.`,
+      '- In REW il nome della misura è il nome del file, per esempio «PRIMA media L», «DOPO calcolato media L», «PRIMA P1 L», «DOPO misurato P1 L».'];
     const en = [`RoomCurve - BEFORE AND AFTER CORRECTION, FOR REW (${date})`, info.slot ? `Calibration: ${info.slot}` : '', vd ? `Verification measurement: ${vd}` : 'Verification measurement: not done yet', '',
       'BEFORE = without correction. AFTER = with correction.',
-      'Folders 1 and 2: from the "Verification measurement", at the same point (point 1) with the same microphone, one right after the other. BEFORE and AFTER are at the same perceived loudness, as when you switch between "Audio without correction" and "Audio with correction".',
-      'Folder 3: the measurements used to calculate the correction, all without correction (one per point and per speaker), plus the average of the points for each speaker.', '',
+      'Folder 1: BEFORE is the average of the measured points, AFTER calculated is the same average with the correction from Curves and filters, as in the RoomCurve graph. It is always there, even without measuring again.',
+      'Folder 2: BEFORE and AFTER measured come from the "Verification measurement", at the same point (point 1) with the same microphone, one right after the other, at the same perceived loudness (as the "Audio without/with correction" button).',
+      'Folder 3: the measurements used to calculate the correction, all without correction (one per point and per speaker).', '',
       'Opening them in REW:',
       '- .txt (frequency response): File › Import › Import frequency response. They already include the microphone calibration file and the same levels as the RoomCurve graphs: overlay these to compare before and after.',
-      '- .wav (impulse response): File › Import › Import impulse response. As recorded by the microphone, without the calibration file: for phase, decay and waterfall.',
-      '- In REW the measurement name is the file name, for example "BEFORE P1 L" and "AFTER P1 L".'];
+      `- .wav (impulse response): File › Import › Import impulse response. They are not audio to listen to: half a second with a small "click". As recorded by the microphone, without the calibration file, all raised by the same gain (${gd} dB) so they are visible in an editor too: the level differences between files stay the real ones. For phase, decay and waterfall.`,
+      '- In REW the measurement name is the file name, for example "BEFORE average L", "AFTER calculated average L", "BEFORE P1 L", "AFTER measured P1 L".'];
     if (!out.nVer) {
-      it.push('', 'Manca il DOPO: salva e attiva la calibrazione, avvia l\'audio con la correzione, metti il microfono sul punto 1 e premi «Misura di verifica» (Esperto › Calibrazione › Curve e filtri, riquadro «Tutte le casse»). Poi esporta di nuovo.');
-      en.push('', 'AFTER is missing: save and activate the calibration, start the audio with correction, put the microphone on point 1 and press "Verification measurement" (Expert › Calibration › Curves and filters, "All speakers" box). Then export again.');
+      it.push('', 'La cartella 2 (DOPO misurato) manca: salva e attiva la calibrazione, avvia l\'audio con la correzione, metti il microfono sul punto 1 e premi «Misura di verifica» (Esperto › Calibrazione › Curve e filtri › Prima e dopo). Poi esporta di nuovo.');
+      en.push('', 'Folder 2 (AFTER measured) is missing: save and activate the calibration, start the audio with correction, put the microphone on point 1 and press "Verification measurement" (Expert › Calibration › Curves and filters › Before and after). Then export again.');
     } else if (out.nIr < out.nVer) {
-      it.push('', 'La Misura di verifica è stata fatta con una versione precedente: per PRIMA e DOPO ci sono solo i .txt. Rifalla per avere anche i .wav.');
-      en.push('', 'The verification measurement was made with an earlier version: BEFORE and AFTER have only the .txt files. Repeat it to get the .wav files too.');
+      it.push('', 'La Misura di verifica è stata fatta con una versione precedente: nella cartella 2 ci sono solo i .txt. Rifalla per avere anche i .wav.');
+      en.push('', 'The verification measurement was made with an earlier version: folder 2 has only the .txt files. Repeat it to get the .wav files too.');
     }
     files.push({ name: 'LEGGIMI - README.txt', text: it.filter((l, i) => l || i > 2).join('\n') + '\n\n----------\n\n' + en.filter((l, i) => l || i > 2).join('\n') + '\n' });
     out.folder = T.dir + ' ' + date;
