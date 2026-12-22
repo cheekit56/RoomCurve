@@ -16,7 +16,7 @@ window.RC_I18N_DE={"Confronta con e senza i filtri FIR":"Mit und ohne FIR-Filter
 "Correzione applicata":"Angewandte Korrektur",
 "Ciclo rumore rosa su tutti i canali":"Rosa-Rauschen-Zyklus auf allen Kanälen",
 "Ferma il ciclo":"Zyklus stoppen",
-"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56 e Jordan Koehn":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, unter Mitwirkung von cheekit56 und Jordan Koehn",
+"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, unter Mitwirkung von cheekit56",
 "RoomCurve è stato creato da":"RoomCurve wurde erstellt von",
 "con la collaborazione di":"unter Mitwirkung von"
 ,

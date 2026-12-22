@@ -301,7 +301,7 @@ Object.assign(window.RC_I18N_EN_EXTRA, {
 "Ferma il ciclo":"Stop the cycle",
 "Il ciclo suona 4 secondi per canale e alla fine dice la coerenza di ciascuno: quanto il microfono sente il segnale di prova rispetto ai rumori della stanza.":"The cycle plays 4 seconds per channel and then reports each channel's coherence: how much the microphone hears the test signal versus room noises.",
 "Coerenza: accendi il rumore rosa su un canale per misurarla.":"Coherence: turn on pink noise on a channel to measure it.",
-"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56 e Jordan Koehn":"Created by Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56 and Jordan Koehn",
+"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Created by Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56",
 "RoomCurve è stato creato da":"RoomCurve was created by",
 "con la collaborazione di":"with contributions from"
 });
@@ -328,7 +328,7 @@ Object.assign(window.RC_I18N_DE, {
 "Ciclo rumore rosa su tutti i canali":"Rosa-Rauschen-Zyklus auf allen Kanälen","Ferma il ciclo":"Zyklus stoppen",
 "Il ciclo suona 4 secondi per canale e alla fine dice la coerenza di ciascuno: quanto il microfono sente il segnale di prova rispetto ai rumori della stanza.":"Der Zyklus spielt 4 Sekunden pro Kanal und nennt am Ende die Kohärenz jedes Kanals: wie stark das Mikrofon das Testsignal gegenüber Raumgeräuschen hört.",
 "Coerenza: accendi il rumore rosa su un canale per misurarla.":"Kohärenz: Rosa Rauschen auf einem Kanal einschalten, um sie zu messen.",
-"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56 e Jordan Koehn":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, mit Beiträgen von cheekit56 und Jordan Koehn",
+"Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56":"Erstellt von Alessandro Orlandini, Mauro Ottonello und Stefano Barucchi, mit Beiträgen von cheekit56",
 "RoomCurve è stato creato da":"RoomCurve wurde erstellt von","con la collaborazione di":"mit Beiträgen von",
 "Uscite ASIO: quale cassa su quale uscita":"ASIO-Ausgänge: welcher Lautsprecher auf welchem Ausgang",
 "Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.":"Standardmäßig nutzt RoomCurve die übliche Reihenfolge: L 1, R 2, C 3, Sub 4, hinten 5-6, Surround 7-8. Sind an deiner Karte nur einige Ausgänge angeschlossen (z. B. 3 Paare: 1-2, 3-4, 5-6), lege hier jeden Lautsprecher auf den richtigen Ausgang: bei 5.1 mit 3 Paaren Surround links auf Ausgang 5 und Surround rechts auf Ausgang 6. Dann mit dem Kanaltest unten prüfen.",
