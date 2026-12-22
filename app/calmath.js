@@ -1294,16 +1294,19 @@
       const lfe = j === 3, xo = lfe ? (o.lfeLpf || 120) : o.xoOf(j), fTop = Math.min(250, (lfe ? 1.6 : 2.5) * xo), fLo = 15;
       const outs = o.outs.filter(s => o.allowed(j, s)); if (!outs.length) continue;
       // percorso alto del canale (resta sulla sua cassa) e percorso di oggi dei bassi, nello stesso tempo del modello (+D0)
-      const P = (p, n) => { if (lfe) return [0, 0]; const f = fOf(n); return cx.mul(cx.mul(cx.mul(Hp(p, j, n), o.chain(j, f)), lr4('highpass', f, xo)), cx.ex(D0)(f)); };
-      const G0 = (s, n) => cx.mul(o.sub0(j, s, fOf(n)), cx.ex(D0)(fOf(n)));
-      const lpSrc = n => lfe ? lr4('lowpass', fOf(n), xo) : lr4('lowpass', fOf(n), xo);
+      const memo = fn => { const M = []; return (p, n) => { const R = M[p] || (M[p] = []); return R[n] || (R[n] = fn(p, n)); }; };
+      const P = memo((p, n) => { if (lfe) return [0, 0]; const f = fOf(n); return cx.mul(cx.mul(cx.mul(Hp(p, j, n), o.chain(j, f)), lr4('highpass', f, xo)), cx.ex(D0)(f)); });
+      const G0 = memo((s, n) => cx.mul(o.sub0(j, s, fOf(n)), cx.ex(D0)(fOf(n))));
+      const lpM = memo((_, n) => lr4('lowpass', fOf(n), xo)), lpSrc = n => lpM(0, n);
       const tot = (Gs, p, n) => { let v = P(p, n); const lp = lpSrc(n); for (const s of outs) { const u = cx.mul(cx.mul(Hp(p, s, n), Gs(s, n)), lp); v = [v[0] + u[0], v[1] + u[1]]; } return v; };
       // obiettivo: il livello medio di oggi smussato a 1/2 ottava (tiene la curva calibrata, toglie i modi), uguale e allineato in tutti i posti
       const avgDb = new Float64Array(nTop + 1); for (let n = 1; n <= nTop; n++) { let e = 0; pos.forEach((_, p) => { const v = tot(G0, p, n); e += W[p] * (v[0] * v[0] + v[1] * v[1]); }); avgDb[n] = 10 * Math.log10(e / Wt + 1e-30); }
       const Mdb = smoothDb(avgDb, 0.5);
-      const tgt = (p, n) => { const f = fOf(n), mag = Math.pow(10, Mdb[n] / 20), ph = lfe ? (z => { const m = Math.hypot(z[0], z[1]) || 1; return [z[0] / m, z[1] / m]; })(lr4('lowpass', f, xo)) : (a => [a[0], a[1]])((x => [x[0] + lr4('highpass', f, xo)[0], x[1] + lr4('highpass', f, xo)[1]])(lr4('lowpass', f, xo)));
-        const tau = H[p][j].arr + (o.delayOf ? o.delayOf(j) / 1000 : 0) + D0; return cx.mul([mag * ph[0], mag * ph[1]], cx.ex(tau)(f)); };
-      const lim = s => o.isSub(s) ? 4 * Math.max(...Array.from({ length: nTop }, (_, n) => Math.hypot(...o.sub0(j, s, fOf(n + 1))))) : (o.mainLim ? o.mainLim(s) : 1.41);
+      const tgt = memo((p, n) => { const f = fOf(n), mag = Math.pow(10, Mdb[n] / 20), ph = lfe ? (z => { const m = Math.hypot(z[0], z[1]) || 1; return [z[0] / m, z[1] / m]; })(lr4('lowpass', f, xo)) : (a => [a[0], a[1]])((x => [x[0] + lr4('highpass', f, xo)[0], x[1] + lr4('highpass', f, xo)[1]])(lr4('lowpass', f, xo)));
+        const tau = H[p][j].arr + (o.delayOf ? o.delayOf(j) / 1000 : 0) + D0; return cx.mul([mag * ph[0], mag * ph[1]], cx.ex(tau)(f)); });
+      // sicurezza: il sub non sale mai più di 6 dB sopra il suo massimo di partenza, e sotto i 30 Hz (dove il cono lavora di più) al massimo 1 dB
+      const limM = {}, limMax = s => limM[s] !== undefined ? limM[s] : (limM[s] = o.isSub(s) ? 2 * Math.max(...Array.from({ length: nTop }, (_, n) => Math.hypot(...G0(s, n + 1)))) : (o.mainLim ? o.mainLim(s) : 1.41));
+      const lim = (s, n) => o.isSub(s) && fOf(n) < 30 ? Math.min(limMax(s), 1.12 * Math.hypot(...G0(s, n)) + 1e-9) : limMax(s);
       const hpC = DSP.biquadCoefs('highpass', o.hpProt || 40, DSP.BW_DB, 0, fs), prot = (s, f) => o.isSub(s) ? [1, 0] : DSP.biquadH(hpC, f, fs);   // le casse non sub non scendono sotto ~40 Hz
       const metr = Gs => { const b0 = Math.ceil(20 * NF / fsd), b1 = Math.floor(Math.min(200, lfe ? 120 : 2 * xo) * NF / fsd), seatDb = pos.map(() => new Float64Array(nTop + 1));
         for (let n = 1; n <= nTop; n++) pos.forEach((_, p) => { const v = tot(Gs, p, n); seatDb[p][n] = 10 * Math.log10(v[0] * v[0] + v[1] * v[1] + 1e-30); });
@@ -1316,15 +1319,45 @@
       const tap0 = {}; for (const s of outs) tap0[s] = toTaps(n => G0(s, n));
       const before = metr(fromTaps(tap0));
       let best = null;
-      for (const lam of o.lambdas || [0.3]) {
-       let anchor = G0, tp = null, Gsol = null;
+      // punteggio con il freno: né la differenza tra i posti né il rimbombo possono diventare più grandi di quelli di partenza, e il livello medio dei bassi resta quello della calibrazione
+      const cost = m => 1.2 * m.sdSeats + 0.8 * m.dev + 0.015 * m.edt + 6 * Math.max(0, m.sdSeats - before.sdSeats) + 0.06 * Math.max(0, m.edt - before.edt) + 3 * Math.max(0, Math.abs(m.bias) - 0.4);
+      const refine = tp0 => {
+        const nB = Math.min(nTop, Math.ceil(fTop * 1.15 * NF / fsd)), no = outs.length, np = pos.length, b0 = Math.ceil(20 * NF / fsd), b1 = Math.floor(Math.min(200, lfe ? 120 : 2 * xo) * NF / fsd), nD = Math.min(nTop, Math.ceil(b1 * 1.1) + 1);
+        const g = outs.map(s => { const S = spec(tp0[s]), a = new Float64Array(2 * nTop + 2); for (let n = 0; n <= nTop; n++) { const v = S(n); a[2 * n] = v[0]; a[2 * n + 1] = v[1]; } return a; }), L = outs.map(s => Float64Array.from({ length: nTop + 1 }, (_, n) => lim(s, n)));
+        const K = pos.map((_, p) => outs.map(s => { const a = new Float64Array(2 * nTop + 2); for (let n = 1; n <= nTop; n++) { const v = cx.mul(Hp(p, s, n), lpSrc(n)); a[2 * n] = v[0]; a[2 * n + 1] = v[1]; } return a; }));
+        const Y = pos.map((_, p) => { const y = new Float64Array(2 * nTop + 2); for (let n = 1; n <= nTop; n++) { const q = P(p, n); let r = q[0], m = q[1]; for (let i = 0; i < no; i++) { const k = K[p][i], a = g[i]; r += k[2 * n] * a[2 * n] - k[2 * n + 1] * a[2 * n + 1]; m += k[2 * n] * a[2 * n + 1] + k[2 * n + 1] * a[2 * n]; } y[2 * n] = r; y[2 * n + 1] = m; } return y; });
+        const lo = [], hi = [], q6 = Math.pow(2, 1 / 12); for (let n = 0; n <= nTop; n++) { lo.push(Math.max(1, Math.ceil(n / q6 - 1e-9))); hi.push(Math.min(nTop, Math.floor(n * q6 + 1e-9))); }
+        const cs = new Float64Array(nTop + 2), sm = Y.map(() => new Float64Array(nTop + 1)), re = new Float64Array(NF), im = new Float64Array(NF), nE = Math.round(0.8 * fsd);
+        const sc = () => { let sd = 0, dv = 0, c = 0, ed = 0, bs = 0;
+          for (let p = 0; p < np; p++) { const y = Y[p]; cs[1] = 0; for (let n = 1; n <= Math.min(nTop, nD); n++) cs[n + 1] = cs[n] + 10 * Math.log10(y[2 * n] * y[2 * n] + y[2 * n + 1] * y[2 * n + 1] + 1e-30); for (let n = b0; n <= b1; n++) { const h = Math.min(hi[n], nD); sm[p][n] = (cs[h + 1] - cs[lo[n]]) / (h - lo[n] + 1); }
+            re.fill(0); im.fill(0); for (let n = 1; n <= nTop; n++) { re[n] = y[2 * n]; im[n] = y[2 * n + 1]; re[NF - n] = re[n]; im[NF - n] = -im[n]; } fft(re, im, true); ed += W[p] * edtIR(re.subarray(0, nE), fsd); }
+          for (let n = b0; n <= b1; n++) { let m = 0, e = 0, v = 0; for (let p = 0; p < np; p++) { m += W[p] * sm[p][n]; e += W[p] * Math.pow(10, sm[p][n] / 10); } m /= Wt; for (let p = 0; p < np; p++) v += W[p] * (sm[p][n] - m) ** 2; sd += Math.sqrt(v / Wt); { const q = 10 * Math.log10(e / Wt) - Mdb[n]; dv += q * q; bs += q; } c++; }
+          return cost({ sdSeats: sd / c, dev: Math.sqrt(dv / c), edt: ed / Wt, bias: bs / c }); };
+        const cents = []; for (let f = 22; f < fTop; f *= Math.pow(2, 1 / 3)) cents.push(f);
+        const B = cents.map(fc => { let a = nB, b = 1; const w = new Float64Array(nB + 1); for (let n = 1; n <= nB; n++) { const z = Math.log2(fOf(n) / fc) * 3; w[n] = Math.exp(-1.1 * z * z); if (w[n] < 1e-3) w[n] = 0; else { a = Math.min(a, n); b = Math.max(b, n); } } return { w, a, b }; });
+        const dg = new Float64Array(2 * nTop + 2);
+        const apply = (i, b, sg) => { for (let n = b.a; n <= b.b; n++) { const dr = sg * dg[2 * n], di = sg * dg[2 * n + 1]; g[i][2 * n] += dr; g[i][2 * n + 1] += di; for (let p = 0; p < np; p++) { const k = K[p][i], y = Y[p]; y[2 * n] += k[2 * n] * dr - k[2 * n + 1] * di; y[2 * n + 1] += k[2 * n] * di + k[2 * n + 1] * dr; } } };
+        let s0 = sc(), any = false; const s00 = s0;
+        for (const step of [0.4, 0.2]) for (let rd = 0; rd < 3; rd++) { let imp = false;
+          for (let i = 0; i < no; i++) for (const b of B) { const G = g[i]; let mx = 0; for (let n = b.a; n <= b.b; n++) mx = Math.max(mx, Math.hypot(G[2 * n], G[2 * n + 1]) * b.w[n]); if (mx < 1e-6) continue;
+            for (const [cr, ci] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { let ok = true;
+              for (let n = b.a; n <= b.b; n++) { const w = b.w[n], r = w * cr, m = w * ci, x = G[2 * n], y = G[2 * n + 1]; dg[2 * n] = r * x - m * y; dg[2 * n + 1] = r * y + m * x; const h = Math.hypot(x + dg[2 * n], y + dg[2 * n + 1]); if (h > L[i][n] && h > Math.hypot(x, y)) { ok = false; break; } }
+              if (!ok) continue; apply(i, b, 1); const v = sc(); if (v < s0 - 0.004) { s0 = v; imp = any = true; break; } apply(i, b, -1); } }
+          if (!imp) break; }
+        if (!any || s0 > s00 - 0.05) return null;
+        const o2 = {}; outs.forEach((s, i) => { o2[s] = toTaps(n => n <= nTop ? [g[i][2 * n], g[i][2 * n + 1]] : G0(s, n)); }); return o2; };
+      // due partenze: i bassi di oggi (con le casse di supporto già calcolate, se ci sono) e il solo sub; l'obiettivo di livello è lo stesso
+      const sup0 = outs.some(s => !o.isSub(s) && G0(s, Math.round(60 * NF / fsd)).some(Boolean)), G1 = (s, n) => o.isSub(s) ? G0(s, n) : [0, 0];
+      const cand = [];
+      for (const [lam, start] of sup0 ? [[0.3, G1]] : [[0.3, G0]]) {
+       let anchor = start, tp = null, Gsol = null;
        // passi: soluzione per frequenza -> filtro realizzabile (causale e corto) -> nuova soluzione vicina a quel filtro
        for (let pass = 0; pass < (o.passes || 5); pass++) {
         Gsol = {}; for (const s of outs) Gsol[s] = [];
         for (let n = 0; n <= nTop; n++) {
           const f = fOf(n); let wb = 0;
           if (f > fLo && f < fTop) { const lo = Math.log2(f / fLo), hi = Math.log2(fTop / f); wb = Math.min(1, lo / 0.4, hi / 0.5); wb = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, wb)); }
-          const g0 = outs.map(s => G0(s, n)), ga = outs.map(s => anchor(s, n));
+          const g0 = outs.map(s => start(s, n)), ga = outs.map(s => anchor(s, n));
           if (wb <= 0) { outs.forEach((s, i) => Gsol[s][n] = g0[i]); continue; }
           const lp = lpSrc(n), pr = outs.map(s => prot(s, f));
           const A = pos.map((_, p) => outs.map((s, i) => cx.mul(cx.mul(Hp(p, s, n), lp), pr[i])));
@@ -1339,7 +1372,7 @@
             const N = Array.from({ length: no }, (_, a) => Array.from({ length: no }, (_, b) => { let r = [0, 0]; A.forEach((row, p) => { const u = cx.mul([row[a][0], -row[a][1]], row[b]); r = [r[0] + W[p] * u[0], r[1] + W[p] * u[1]]; }); if (a === b) r[0] += l * e; return r; }));
             const rhs = Array.from({ length: no }, (_, a) => { let r = [l * e * x0[a][0], l * e * x0[a][1]]; A.forEach((row, p) => { const u = cx.mul([row[a][0], -row[a][1]], t[p]); r = [r[0] + W[p] * u[0], r[1] + W[p] * u[1]]; }); return r; });
             x = solveC(N, rhs); if (!x) break;
-            if (outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) <= lim(s))) break; l *= 2;
+            if (outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) <= lim(s, n))) break; l *= 2;
           }
           if (!x) break;
           let c = [0, 0]; pos.forEach((_, p) => { let y = P(p, n); A[p].forEach((a, i) => { const v = cx.mul(a, x[i]); y = [y[0] + v[0], y[1] + v[1]]; }); const d = tgt(p, n), v = cx.mul(y, [d[0], -d[1]]); c = [c[0] + W[p] * v[0], c[1] + W[p] * v[1]]; });
@@ -1348,19 +1381,25 @@
           if (x) {   // i minimi quadrati, dove non arrivano, abbassano il livello: si riporta l'energia media sull'obiettivo
             let et = 0; pos.forEach((_, p) => { const d = tgt(p, n); et += W[p] * (d[0] * d[0] + d[1] * d[1]); });
             const en = a => { let e = 0; pos.forEach((_, p) => { let y = P(p, n); A[p].forEach((q, i) => { const v = cx.mul(q, x[i]); y = [y[0] + a * v[0], y[1] + a * v[1]]; }); e += W[p] * (y[0] * y[0] + y[1] * y[1]); }); return e; };
-            let a = 1, bestE = Math.abs(Math.log(en(1) / et)); for (let k = 1; k <= 20; k++) { const b = 1 + k * 0.05; if (!outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) * b <= lim(s))) break; const v = Math.abs(Math.log(en(b) / et)); if (v < bestE) { bestE = v; a = b; } }
+            let a = 1, bestE = Math.abs(Math.log(en(1) / et)); for (let k = 1; k <= 20; k++) { const b = 1 + k * 0.05; if (!outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) * b <= lim(s, n))) break; const v = Math.abs(Math.log(en(b) / et)); if (v < bestE) { bestE = v; a = b; } }
             x = x.map(v => [v[0] * a, v[1] * a]);
           }
           outs.forEach((s, i) => { const g = x ? cx.mul(x[i], pr[i]) : g0[i]; Gsol[s][n] = [g0[i][0] + wb * (g[0] - g0[i][0]), g0[i][1] + wb * (g[1] - g0[i][1])]; });
         }
-        tp = {}; for (const s of outs) tp[s] = toTaps(n => n <= nTop ? Gsol[s][n] : G0(s, n));
+        tp = {}; for (const s of outs) tp[s] = toTaps(n => n <= nTop ? Gsol[s][n] : start(s, n));
         anchor = fromTaps(tp);
        }
-        const m = metr(fromTaps(tp)); if (o.debug) console.log("j", j, "lam", lam, JSON.stringify(m), "senza taglio", JSON.stringify(metr((s, n) => n <= nTop ? Gsol[s][n] : G0(s, n)))); if (!best || m.score < best.m.score) best = { m, tp, lam };
+        cand.push({ m: metr(fromTaps(tp)), tp, lam });
       }
+      // rifinitura: dalla partenza e dalle soluzioni si provano piccoli ritocchi (campane da 1/3 d'ottava, livello e fase, una cassa alla volta)
+      // e si tengono solo quelli che migliorano il risultato intero: posti, curva e rimbombo insieme. Sotto, il controllo sui filtri veri.
+      cand.push({ m: before, tp: tap0, lam: 0 });
+      for (const c of o.refine === false ? [] : cand.slice()) { const tp = refine(c.tp); if (tp) cand.push({ m: metr(fromTaps(tp)), tp, lam: c.lam }); }
+      const ok = m => m.sdSeats <= before.sdSeats + 0.05 && m.edt <= before.edt * 1.02 + 1 && Math.abs(m.bias) <= 1;
+      for (const c of cand) if (ok(c.m) && (!best || c.m.score < best.m.score)) best = c;
       if (best && best.m.bias < -0.2) {   // livello medio un po' basso: si alza tutta la parte dei bassi (al massimo +2 dB)
         const k = Math.pow(10, Math.min(2, -best.m.bias) / 20), tp = {}; for (const s of outs) tp[s] = best.tp[s].map(v => v * k);
-        const m = metr(fromTaps(tp)); if (m.score < best.m.score) best = { m, tp, lam: best.lam };
+        const m = metr(fromTaps(tp)); if (ok(m) && m.score < best.m.score) best = { m, tp, lam: best.lam };
       }
       const used = best && best.m.score < before.score * 0.95;
       out.taps[j] = used ? best.tp : tap0; out.stats[j] = { before, after: used ? best.m : before, used, lam: best && best.lam };

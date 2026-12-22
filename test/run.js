@@ -407,6 +407,17 @@ console.log('3.7.0 bassi per canale (come Dirac ART)');
   ok(r && r.stats[0].after.sdSeats < r.stats[0].before.sdSeats * 0.85, 'bassi per canale: posti più uguali (' + (r && r.stats[0].before.sdSeats.toFixed(1)) + ' → ' + (r && r.stats[0].after.sdSeats.toFixed(1)) + ' dB)');
   ok(r && r.stats[0].after.edt < r.stats[0].before.edt * 0.85, 'bassi per canale: rimbombo più corto (' + (r && Math.round(r.stats[0].before.edt)) + ' → ' + (r && Math.round(r.stats[0].after.edt)) + ' ms)');
   near(r && r.latMs, 45.33, 0.1, 'bassi per canale: latenza 40 ms + 5,3 ms del cambio di frequenza');
+  // 3.16.18: parte dai bassi coordinati classici (casse di supporto già attive) e non può peggiorare né i posti né il rimbombo; stesso livello
+  {
+    const cl = { ...base, sub0: (j, s, f) => { if (s === 3 || s === 8) return [1, 0]; if (s > 1) return [0, 0]; const h = D.biquadH(D.biquadCoefs('highpass', 40, D.BW_DB, 0, fs), f, fs), a = -2 * Math.PI * f * 0.006; return [0.7 * (h[0] * Math.cos(a) - h[1] * Math.sin(a)), 0.7 * (h[0] * Math.sin(a) + h[1] * Math.cos(a))]; } };
+    const rc = CAL.artPerChannel(pos, { ...cl, allowed: (j, s) => s === 3 || s === 8 || s < 2 });
+    for (const j of [0, 3]) { const x = rc.stats[j]; ok(x.after.sdSeats <= x.before.sdSeats + 0.05 && x.after.edt <= x.before.edt * 1.02 + 1, `bassi per canale: mai peggio dei bassi coordinati classici (canale ${j}: posti ${x.before.sdSeats.toFixed(1)} → ${x.after.sdSeats.toFixed(1)} dB, rimbombo ${Math.round(x.before.edt)} → ${Math.round(x.after.edt)} ms)`); ok(Math.abs(x.after.bias) < 1, `bassi per canale: il livello dei bassi resta quello della calibrazione (canale ${j}: ${x.after.bias.toFixed(2)} dB)`); }
+    ok(!rc.taps[0][2] && !rc.taps[0][4] && !rc.taps[3][5], 'bassi per canale: le casse non scelte non ricevono bassi');
+    ok(Object.values(rc.taps).every(t => Object.values(t).every(v => v.every(Number.isFinite))), 'bassi per canale: filtri senza valori non validi');
+    const dl = new Float32Array(20000); dl[960] = 1; const free = [0, 1, 2].map(() => ({ w: 1, ch: Object.fromEntries(Object.keys(spk).map(k => [k, { ir: CAL.irEnc(dl), arr: 0.02 }])) }));   // campo libero: niente da migliorare
+    const lone = CAL.artPerChannel(free, { ...cl, sub0: (j, s) => s === 3 || s === 0 ? [0.5, 0] : [0, 0], sources: [0], allowed: (j, s) => s === 3 || s === 8 || s < 2 });
+    ok(!lone.stats[0].used && lone.taps[0][0] && lone.taps[0][0].some(v => Math.abs(v) > 1e-4), 'bassi per canale: dove non migliora restano i bassi coordinati classici, casse di supporto comprese');
+  }
   // sub indipendenti: il sinistro non usa il sub di destra
   const r2 = CAL.artPerChannel(pos, { ...base, sources: [0], allowed: (j, s) => !(j === 0 && s === 8) });
   ok(r2 && !r2.taps[0][8] && r2.taps[0][3], 'sub indipendenti: il canale sinistro usa solo il sub di sinistra');
@@ -1177,8 +1188,10 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
           ok(JSON.stringify(np('room', all(17))) === '[0,15]' && np('desk', all(9)) === null && np('room', [1, 2, 3]) === null, 'casse vicine: punti entro 35 cm dal punto 1; niente se sono tutti vicini o se manca il punto 1');
           ok(/gap>\(nearIx\.length>1\?3:5\)/.test(CU) && /const lvl=k=>lvlOf\(nearLvl&&smN\[k\]\?smN\[k\]:sm\[k\],k\)/.test(CU), 'casse vicine: scatta solo oltre 3 dB di differenza (5 con il solo punto 1)');
           ok(/if\(isSub&&corr&&\(!soft\|\|\(c\.softFixBig&&Math\.abs\(trim0\)>1\)\)\)trim=clamp\(trim0-CAL\.bandMean\(corr,35,80\),-15,15\)/.test(CU), 'sub: livello calcolato dopo l\'EQ, «Delicata» resta com\'è'); }
-        { const AJ4 = AJ3.slice(AJ3.indexOf("const NEWS={'3.16.17'"), AJ3.indexOf("'3.16.16':{")); const nw = new Function('return {' + AJ4.slice(12).trim().replace(/,$/, '') + '}')()['3.16.17'];
+        { const AJ4 = AJ3.slice(AJ3.indexOf("'3.16.17':{"), AJ3.indexOf("'3.16.16':{")); const nw = new Function('return {' + AJ4.trim().replace(/,$/, '') + '}')()['3.16.17'];
           ok(nw.it.length === 10 && nw.en.length === 10 && nw.de.length === 10 && !/risolt[ao].*centro|centro.*risolt/i.test(JSON.stringify(nw)), 'notizie 3.16.17 complete in italiano, inglese e tedesco');
+          const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
+          ok(n18.it.length === 9 && n18.en.length === 9 && n18.de.length === 9, 'notizie 3.16.18 complete in italiano, inglese e tedesco');
           ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
         ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
         const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');

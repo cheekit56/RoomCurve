@@ -3,6 +3,17 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.18 — 2026-12-22
+- **Si vede se i bassi coordinati lavorano davvero**: ogni slot salvato ora dice se sono attivi, attivi solo sull'LFE, spenti dal calcolo oppure «in attesa, servono 3 punti misurati». Prima risultavano accesi anche quando non facevano niente, e i due slot suonavano uguali.
+- **Avviso con l'incrocio spento**: con l'incrocio dei bassi spento i bassi coordinati lavorano solo sul canale LFE dei film; sulla musica stereo non cambia niente. Ora il programma lo scrive.
+- **Bassi «Per canale (sperimentale)» rifatti**: partono dai bassi coordinati classici e li rifiniscono canale per canale, guardando insieme differenza tra i posti, curva e rimbombo. Prima ripartivano da zero e il rimbombo restava lungo. In 32 stanze simulate il rimbombo medio passa da 340 a 231 ms (classico: 280 ms); la differenza tra i posti è in media quasi uguale a prima, in alcune stanze un po' più grande. Sono calcoli, non ancora ascolti.
+- **Mai peggio del classico nei punti misurati**: «Per canale» si tiene solo se è migliore e se posti e rimbombo non peggiorano; altrimenti restano i bassi coordinati classici.
+- **«Per canale», due errori corretti**: con i bassi coordinati accesi i bassi uscivano circa 1,5 dB più deboli di quelli calibrati, e la scelta «Casse che aiutano» veniva ignorata (usava sempre tutte le casse).
+- **Più protezione per il sub in «Per canale»**: al massimo 6 dB sopra il suo livello di partenza (prima 12), e sotto i 30 Hz al massimo 1 dB.
+- **Se usi «Per canale»**, apri la calibrazione e salvala di nuovo nello slot per avere il calcolo nuovo: non serve rimisurare.
+- **Traduzioni**: alcuni avvisi e suggerimenti che restavano in italiano ora sono tradotti in inglese e tedesco.
+- **Tutto il resto suona come prima**: misure, profili e slot restano, e il calcolo classico non è cambiato.
+
 ## 3.16.17 — 2026-12-22
 - **Livelli giusti anche con le casse vicine**: con le casse a circa 1 m e punti di misura larghi, alcuni punti finivano quasi addosso a una cassa e i livelli venivano sbagliati anche di 10 dB o più. Ora RoomCurve se ne accorge da solo (oltre 3 dB di differenza) e calcola i livelli, sub compreso, solo con i punti entro 35 cm dalla testa. Un avviso te lo dice. Le curve usano sempre tutti i punti. Con le casse lontane non cambia niente.
 - **Sub al livello richiesto**: il livello del sub si calcola dopo l'EQ. Prima l'EQ tagliava i picchi e il sub usciva circa 1 dB più basso di quello scelto. Vale quando salvi di nuovo la calibrazione; con «Delicata» i livelli restano com'erano.

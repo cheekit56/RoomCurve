@@ -347,6 +347,19 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5c2) Bassi coordinati: lo slot dice se lavorano davvero, avviso con l\'incrocio spento');
+  for (const lang of ['it', 'en', 'de']) {
+    const { pg, errs } = await open(lang);
+    const t = await pg.evaluate(async () => { const A = window.__app, p = A.curPreset(), c = A.D.calib, out = []; location.hash = '#calibrazione'; await new Promise(r => setTimeout(r, 600));
+      c.slots[0] = { id: p.id, date: Date.now() }; p.calib = { positions: 1, mode: 'mix', date: new Date().toISOString() }; p.bassCoord = { on: true, set: 'all', hp: 40, mimo: true, mode: 'sum' }; p.bassSup = []; p.bm = { ...p.bm, on: true };
+      const see = async () => { window.__calGo('esp'); await new Promise(r => setTimeout(r, 500)); const e = document.querySelector('.slbass'); out.push(e ? e.textContent : ''); };
+      await see(); p.calib.positions = 5; await see(); p.bassSup = [{ ch: 0, gainDb: 0, delayMs: 1, hp: 40 }]; await see(); p.bm.on = false; await see(); p.bassCoord.on = false; await see(); return out; });
+    const W = { it: ['in attesa', 'spenti dal calcolo', 'attivi', 'solo sul canale LFE', ''], en: ['waiting', 'turned off', 'active', 'only on the film LFE', ''], de: ['wartet', 'abgeschaltet', 'aktiv', 'nur auf dem LFE', ''] }[lang];
+    ok(t.every((x, i) => W[i] ? x.includes(W[i]) : x === ''), `slot (${lang}): stato vero dei bassi coordinati (${t.join(' | ')})`);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('5d) Rumore rosa con il microfono in movimento');
   {
     const { pg, errs } = await open('it');

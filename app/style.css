@@ -514,7 +514,7 @@ body.wzon #gbar{display:none!important}
 .wzslot{background:var(--p);border:2px solid var(--ln);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:150px}
 .wzslot.sel{border-color:var(--ok)}
 .wzslot input{width:100%}
-.wzslot small{color:var(--mu)}.wzslot small.ok{color:var(--ok)}
+.wzslot small{color:var(--mu)}.wzslot small.ok{color:var(--ok)}.wzslot small.slbass.bad,.slotrow small.slbass.bad{color:var(--cue)}.slotrow small.slbass{white-space:normal}
 .wztab{border-collapse:collapse;font-size:14px}.wztab th,.wztab td{padding:5px 12px;border-bottom:1px solid var(--ln);text-align:center}.wztab td:first-child,.wztab th:first-child{text-align:left;color:var(--mu)}
 @media(max-width:1100px){.wzmis,.wzdis{grid-template-columns:minmax(0,1fr)}}@media(max-width:860px){.wzfil{grid-template-columns:minmax(0,1fr)}}@media(max-width:1100px){.wzslots{grid-template-columns:repeat(2,minmax(0,1fr))}.wzbar span{font-size:11.5px}}
 .wzgraph .fgraph{height:360px}
