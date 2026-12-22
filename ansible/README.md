@@ -33,16 +33,17 @@ ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml --check --diff
 ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml
 ```
 
-Using `uvx` instead of installing Ansible globally:
+Using `uvx` instead of installing Ansible globally (pin ansible-core 2.19 or
+newer so `uv` does not select an older release for an older Python):
 
 ```bash
-uvx --from ansible-core ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml --syntax-check
-uvx --from ansible-core ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml --check --diff
-uvx --from ansible-core ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml
+uvx --from 'ansible-core>=2.19' ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml --syntax-check
+uvx --from 'ansible-core>=2.19' ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml --check --diff
+uvx --from 'ansible-core>=2.19' ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml
 ```
 
 In the other playbook examples below, replace `ansible-playbook` with
-`uvx --from ansible-core ansible-playbook` when using `uvx`.
+`uvx --from 'ansible-core>=2.19' ansible-playbook` when using `uvx`.
 
 `--check` is most useful after a first successful run. On a brand-new target
 the check cannot see files or users that the real run would create.
@@ -98,7 +99,7 @@ checks the provisioning files.
 
 ```bash
 uvx --from ansible-lint ansible-lint ansible/site.yml ansible/receivers.yml
-uvx --from ansible-core ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml --syntax-check
+uvx --from 'ansible-core>=2.19' ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml --syntax-check
 ```
 
 ## Getting the browser URL
@@ -218,9 +219,24 @@ in the web UI; the services reconnect or restart automatically.
   is visible in `aplay -l` / `arecord -l`.
 - **OS check fails on a derivative:** only set
   `roomcurve_skip_os_check: true` when the base really is Debian 13.
-- **No sink when RoomCurve starts:** the sink is created when correction
-  starts in RoomCurve. Start correction; the service will connect on its next
-  retry.
+- **No sink when the watcher or receiver starts:** the sink is created when
+  correction starts in RoomCurve. Start correction; the services will connect
+  on the next retry or restart.
+- **`loginctl enable-linger` fails on DietPi:** DietPi masks
+  `systemd-logind` and does not install `libpam-systemd`. The base role detects
+  the failed linger call and falls back to a normal system unit,
+  `roomcurve-user-manager.service`, plus a per-UID `user@<uid>.service`
+  drop-in that starts the user manager without PAM at boot. Check with
+  `systemctl is-active roomcurve-user-manager.service user@<uid>.service`.
+- **Warnings about `sftp`/`scp` transfer mechanisms on DietPi or Dropbear:**
+  Dropbear is supported by Ansible; the warning means the target has no SFTP
+  server or `scp` binary, so Ansible falls back to piping files over SSH.
+  Install `openssh-sftp-server` on the target (this does not replace Dropbear),
+  or skip the fallback warnings with:
+  ```ini
+  [roomcurve_os:vars]
+  ansible_ssh_transfer_method=piped
+  ```
 - **AirPlay build fails:** the target needs network access to GitHub, the
   build packages listed in the role, and enough CPU/RAM. Check the failed
   `Build and install` task output, then rerun `receivers.yml --tags airplay`.

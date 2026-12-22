@@ -17,6 +17,9 @@ const spotifyUnit = read('ansible', 'roles', 'roomcurve_spotify', 'templates', '
 const spotifyEnv = read('ansible', 'roles', 'roomcurve_spotify', 'templates', 'spotify.env.j2');
 const serverUnit = read('ansible', 'roles', 'roomcurve_server', 'templates', 'roomcurve-server.service.j2');
 const envFile = read('ansible', 'roles', 'roomcurve_server', 'templates', 'server.env.j2');
+const baseTasks = read('ansible', 'roles', 'roomcurve_base', 'tasks', 'main.yml');
+const userManagerUnit = read('ansible', 'roles', 'roomcurve_base', 'templates', 'roomcurve-user-manager.service.j2');
+const userManagerDropin = read('ansible', 'roles', 'roomcurve_base', 'templates', 'user@.service.conf.j2');
 const audioTasks = read('ansible', 'roles', 'roomcurve_audio', 'tasks', 'main.yml');
 const camillaTasks = read('ansible', 'roles', 'roomcurve_camilladsp', 'tasks', 'main.yml');
 
@@ -46,6 +49,11 @@ for (const [name, txt] of [['airplay', airplayTasks], ['spotify', spotifyTasks]]
   assert.doesNotMatch(txt, /CamillaDSP|SetConfigFilePath/, `${name} role does not drive CamillaDSP directly`);
 }
 
+assert.match(baseTasks, /loginctl enable-linger/);
+assert.match(baseTasks, /roomcurve-user-manager\.service/);
+assert.match(userManagerUnit, /Requires=user-runtime-dir@\{\{ roomcurve_uid \}\}\.service user@\{\{ roomcurve_uid \}\}\.service/);
+assert.match(userManagerDropin, /PAMName=/);
+assert.match(userManagerDropin, /XDG_RUNTIME_DIR=\/run\/user\/\{\{ roomcurve_uid \}\}/);
 assert.match(serverUnit, /ExecStart=\{\{ roomcurve_node_bin \}\} \{\{ roomcurve_install_dir \}\}\/server\/headless\.js/);
 assert.match(serverUnit, /Environment=ROOMCURVE_DATA_DIR=\{\{ roomcurve_data_dir \}\}/);
 assert.match(serverUnit, /EnvironmentFile=-/);
