@@ -1229,7 +1229,16 @@
   function faderOf(dbRel) { const f = dbRel >= -10 ? 7 + dbRel / (10 / 3) : 4 + (dbRel + 10) / 20; return Math.max(0, Math.min(10, Math.round(f * 10) / 10)); }
   function dbOfFader(f) { return f >= 4 ? (f - 7) * (10 / 3) : -10 + (f - 4) * 20; }
   // livello in dB SPL dal livello del microfono (dBFS RMS, seno a fondo scala = −3 dB) e dal "Sens Factor" del file di calibrazione
+  // Il Sens Factor vale solo con il volume di registrazione del microfono al massimo.
   function splOf(rmsDbfs, sens) { return rmsDbfs - sens + 94; }
+  // taratura a 85 dB: rms = livelli letti dal microfono con il volume del programma a base dB; meter = sensibilità ricavata con un fonometro.
+  // Se servirebbe più del volume massimo (+12 dB), con il fonometro l'impianto è davvero debole ('amp'); con il solo file è più probabile
+  // che il microfono non sia al 100% ('mic'): quel valore non va usato e non si consiglia di alzare l'amplificatore.
+  function refLevel(rms, sens, base, meter) {
+    const spl = {}; for (const k in rms) spl[k] = Math.round((splOf(rms[k], sens) - base) * 10) / 10;
+    const v = Object.values(spl), avg = v.reduce((a, b) => a + b, 0) / v.length, vol = Math.round((85 - avg) * 10) / 10;
+    return { spl, avg: Math.round(avg * 10) / 10, vol, spread: Math.max(...v) - Math.min(...v), state: vol <= 12 ? 'ok' : meter ? 'amp' : 'mic' };
+  }
 
   // decadimento dei bassi (come una "cascata"): spettro di finestre che partono sempre più tardi nella risposta all'impulso
   function waterfall(ir, fs, o) {
@@ -1407,7 +1416,7 @@
     return out;
   }
 
-  const api = { bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

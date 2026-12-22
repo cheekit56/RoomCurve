@@ -1749,40 +1749,45 @@ function bkPanel(){const B=A.D.backups||[];if(!B.length)return'';
   ${B.map((b,i)=>`<div class="slotrow"><b>Slot ${(b.slot||0)+1}</b><span>${esc(b.name)}<small>${esc(new Date(b.date).toLocaleString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}${b.score!=null?' · voto '+b.score:''}</small></span><button data-c="bkrest" data-i="${i}">Ripristina</button></div>`).join('')}</div>`}
 
 /* ---------- volume di riferimento come al cinema: rumore rosa a −20 dBFS su ogni canale = 85 dB SPL (manopola 7.0) ---------- */
-let REF={busy:false,msg:'',meter:null};
-const refSens=()=>{const m=C().mics[0]||{};return m.sens!=null?+m.sens:m.sensUser!=null?+m.sensUser:null};
+let REF={busy:false,msg:'',note:'',meter:null};
+// la lettura con il fonometro (sensUser) comprende già il volume del microfono: vale più del Sens Factor del file, giusto solo al 100%
+const refSens=()=>{const m=C().mics[0]||{};return m.sensUser!=null?{v:+m.sensUser,meter:true}:m.sens!=null?{v:+m.sens,meter:false}:null};
 async function refMeasure(){const A0=A,ks=chans().filter(k=>k!==3),out={};const m=mics[0];
  for(const k of ks){REF.msg='Misuro '+NAMES[k]+'…';paintRef();await A0.test(k);await sleep(1800);let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(m).rms/10);await sleep(200)}out[k]=10*Math.log10(p/10)}
  A0.stopTest();return out}
 async function refCal(){if(REF.busy||busy)return;if(!A.E.running){A.toast('Prima avvia la correzione');return}if(!A.D.dsp.on){A.toast('Accendi la correzione (Dopo)');return}
- const D=A.D,vol0=D.vol;REF.busy=true;REF.msg='';busy=true;
+ const D=A.D,vol0=D.vol;REF.busy=true;REF.msg='';REF.note='';REF.meter=null;busy=true;
  try{await openMics();D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await sleep(300);
-  const rms=await refMeasure();let sens=refSens();
-  if(sens==null){REF.meter={rms};REF.msg='Il file del microfono non ha la sensibilità: serve un fonometro per un solo canale.';return}
-  refDone(rms,sens)}
+  const base=D.vol,rms=await refMeasure(),sens=refSens();   // base: 0 dB, o meno se nelle Opzioni il volume massimo è più basso
+  if(!sens){REF.meter={rms,base};REF.msg='Il file del microfono non ha la sensibilità: serve un fonometro per un solo canale.';return}
+  refDone(rms,sens.v,base,sens.meter);REF.meter={rms,base}}
  catch(e){REF.msg=errMsg(e)}
  finally{D.vol=vol0;A.E.plain=false;await A.applyDSP();A.applyVol();busy=false;REF.busy=false;paintRef(true)}}
-function refDone(rms,sens){const D=A.D,spl={};for(const k in rms)spl[k]=Math.round(CAL.splOf(rms[k],sens)*10)/10;const v=Object.values(spl),avg=v.reduce((a,b)=>a+b,0)/v.length,vol=Math.round((85-avg)*10)/10;
- D.ref={vol,spl,date:new Date().toISOString(),avg:Math.round(avg*10)/10};A.save();const sp=Math.max(...v)-Math.min(...v);
- REF.msg=(vol>12?'Anche con il volume al massimo l\'impianto non arriva a 85 dB: alza il volume dell\'amplificatore e rifai la taratura. ':'Taratura fatta: 7.0 = '+(vol>0?'+':'')+vol.toFixed(1)+' dB. ')+(sp>2?'I canali differiscono di '+sp.toFixed(1)+' dB: rifai la calibrazione e poi la taratura.':'');REF.meter=null;A.renderStatus()}
-// senza sensibilità nel file: il fonometro legge il centrale (o il sinistro) e da lì si ricava la sensibilità del microfono
-async function refMeterPlay(){const k=chans().includes(2)?2:0;REF.meter.k=k;A.D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await A.test(k);REF.msg='Suona '+NAMES[k]+': leggi il fonometro (pesatura C, lento) e scrivi il valore.';paintRef(true)}
+function refDone(rms,sens,base,meter){const D=A.D,r=CAL.refLevel(rms,sens,base,meter),{vol,spl,avg,spread:sp}=r;REF.meter=null;
+ if(r.state==='mic'){REF.msg='Il microfono legge un livello troppo basso per essere vero: taratura non salvata. Non alzare l\'amplificatore: controlla che il volume di registrazione del microfono sia al 100% e rifai la taratura, oppure usa un fonometro qui sotto.';REF.note='';return}
+ D.ref={vol,spl,date:new Date().toISOString(),avg};A.save();
+ REF.msg=(r.state==='amp'?'Anche con il volume al massimo l\'impianto non arriva a 85 dB: alza il volume dell\'amplificatore e rifai la taratura. ':'Taratura fatta: 7.0 = '+(vol>0?'+':'')+vol.toFixed(1)+' dB. ')+(sp>2?'I canali differiscono di '+sp.toFixed(1)+' dB: rifai la calibrazione e poi la taratura.':'');
+ REF.note=meter?'Usata l\'ultima lettura del fonometro: vale se il volume di registrazione del microfono non è cambiato.':'Livelli letti dal file del microfono: valgono solo con il volume di registrazione del microfono al 100%. Se hai un fonometro puoi controllarli qui sotto.';A.renderStatus()}
+// con il fonometro (obbligatorio se il file non ha la sensibilità, sempre possibile come controllo): legge il centrale (o il sinistro) e da lì si ricava la sensibilità del microfono
+async function refMeterPlay(){const k=chans().includes(2)?2:0;REF.meter.k=k;REF.meter.vol0=A.D.vol;A.D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await A.test(k);REF.msg='Suona '+NAMES[k]+': leggi il fonometro (pesatura C, lento) e scrivi il valore.';paintRef(true)}
+// rimette il volume e la correzione com'erano prima della prova con il fonometro
+async function refMeterEnd(){A.stopTest();if(REF.meter&&REF.meter.vol0!=null)A.D.vol=REF.meter.vol0;A.E.plain=false;await A.applyDSP();A.applyVol()}
 async function refMeterOk(){const v=parseFloat(($('#refSpl')||{}).value);if(!(v>40&&v<130)){A.toast('Scrivi i dB letti sul fonometro');return}
- await openMics();let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(mics[0]).rms/10);await sleep(150)}const rmsNow=10*Math.log10(p/10);A.stopTest();
- const sens=rmsNow-v+94;C().mics[0].sensUser=Math.round(sens*100)/100;const rms=REF.meter.rms;A.E.plain=false;await A.applyDSP();A.applyVol();refDone(rms,sens);paintRef(true)}
+ await openMics();let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(mics[0]).rms/10);await sleep(150)}const rmsNow=10*Math.log10(p/10);
+ const sens=rmsNow-v+94,{rms,base}=REF.meter;C().mics[0].sensUser=Math.round(sens*100)/100;await refMeterEnd();refDone(rms,sens,base,true);paintRef(true)}
 function refHtml(){const D=A.D,r=D.ref,f=v=>(v>0?'+':'')+v.toFixed(1);
  return`<p class="note" style="margin-top:0">Nei cinema il riferimento è 85 dB per canale con rumore rosa a −20 dBFS: è il <b>7.0</b> della manopola dei processori Dolby. Con la taratura il volume di RoomCurve si legge anche così, e sai quando senti un film al livello in cui è stato mixato.</p>
   ${r?`<p>Tarato il ${esc(new Date(r.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}: <b>7.0 = ${f(r.vol)} dB</b>. Livelli misurati al riferimento: ${Object.entries(r.spl).map(([k,v])=>`${A.LBL[k]} ${(v+r.vol).toFixed(1)}`).join(' · ')} dB.</p>
   <div class="row"><button data-r="go">Vai al 7.0</button><button data-r="cal"${REF.busy?' disabled':''}>Rifai la taratura</button></div>
   <label class="chk"><input type="checkbox" id="sFader"${D.showFader!==false?' checked':''}> Mostra il volume come manopola cinema</label>
   <p class="note">In casa molti preferiscono tra 5.5 e 6.0 (da 5 a 3,3 dB sotto il riferimento): il cinema è grande, la stanza no.</p>`
-  :`<div class="row"><button class="big" data-r="cal"${REF.busy?' disabled':''}>Taratura con il microfono</button></div><p class="note">Serve: correzione avviata, microfono di misura al posto principale (lo stesso della calibrazione, con il suo file), volume del PC al 100%. Ogni cassa suona per qualche secondo.</p>`}
-  ${REF.meter?`<div class="row" style="align-items:center">${REF.meter.k==null?'<button data-r="mplay">Suona il centrale per il fonometro</button>':`<input id="refSpl" type="number" min="40" max="130" step="0.1" placeholder="dB" style="width:7em"><button class="act" data-r="mok">Conferma</button>`}</div>`:''}
-  <p class="note" id="refMsg">${esc(REF.msg)}</p>`}
+  :`<div class="row"><button class="big" data-r="cal"${REF.busy?' disabled':''}>Taratura con il microfono</button></div><p class="note">Serve: correzione avviata, microfono di misura al posto principale (lo stesso della calibrazione, con il suo file), volume del PC e volume di registrazione del microfono al 100%. Ogni cassa suona per qualche secondo.</p>`}
+  ${REF.meter?`<div class="row" style="align-items:center">${REF.meter.k==null?'<button data-r="mplay">Suona il centrale per il fonometro</button>':`<input id="refSpl" type="number" min="40" max="130" step="0.1" placeholder="dB" style="width:7em"><button class="act" data-r="mok">Conferma</button><button data-r="mno">Annulla</button>`}</div>`:''}
+  <p class="note" id="refMsg">${esc(REF.msg)}</p>${REF.note?`<p class="note">${esc(REF.note)}</p>`:''}`}
 function paintRef(full){const b=$('#refBox');if(!b)return;if(full||!b.__h){const h=refHtml();if(b.__h!==h){b.__h=h;b.innerHTML=h}}else{const m=$('#refMsg');if(m)m.textContent=REF.msg}}
 window.__refBox=()=>paintRef(true);
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#refBox'))return;const a=t.dataset.r;
- if(a==='cal')refCal();else if(a==='go'){A.D.vol=A.D.ref.vol;A.applyVol();A.save()}else if(a==='mplay')refMeterPlay();else if(a==='mok')refMeterOk();paintRef(true)});
+ if(a==='cal')refCal();else if(a==='go'){A.D.vol=A.D.ref.vol;A.applyVol();A.save()}else if(a==='mplay')refMeterPlay();else if(a==='mok')refMeterOk();else if(a==='mno')refMeterEnd().then(()=>{REF.meter=null;REF.msg='';paintRef(true)});paintRef(true)});
 document.addEventListener('change',e=>{if(e.target.id==='sFader'){A.D.showFader=e.target.checked;A.save();A.renderStatus()}});
 window.__calVerify=()=>{window.__calGo('esp');setTimeout(()=>verify(),400)};
 
@@ -1825,7 +1830,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'lay':A.D.dsp.layout=t.dataset.v;A.save();A.applyDSP();R=null;break;
   case'subn':{const s=C().subs;s.n=+t.dataset.v;s.out=(s.out||[]).slice(0,s.n-1);A.save();R=null;break}
   case'calfile':{const i=+t.dataset.i,r=await A.X.openText(['txt','cal','frd']);if(!r)return;const p=CAL.parseCal(r.text);if(p.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}
-   const m=c.mics[i];Object.assign(m,{pts:p.pts,sens:p.sens,serial:p.serial,file:r.name});if(/90/.test(r.name))m.orient='90';A.save();R=null;A.toast('File caricato'+(p.serial?' (n. '+p.serial+')':''));break}
+   const m=c.mics[i];Object.assign(m,{pts:p.pts,sens:p.sens,serial:p.serial,file:r.name});delete m.sensUser;if(/90/.test(r.name))m.orient='90';A.save();R=null;A.toast('File caricato'+(p.serial?' (n. '+p.serial+')':''));break}
   case'micadd':c.mics.push({deviceId:'',label:'',orient:'90'});closeMics();A.save();break;
   case'micdel':c.mics.splice(+t.dataset.i,1);closeMics();A.save();break;
   case'miclisten':if(mics.length)closeMics();else{try{await openMics()}catch(err){msg=errMsg(err);A.toast(A.explain(err).t)}}break;
