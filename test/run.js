@@ -273,6 +273,15 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   const m = CAL.mimoRefine(pos, art, { fs, xover: 80, steps: [0.3] });
   ok(m && m.after.s <= m.before.s + 1e-9, `MIMO: il punteggio non peggiora mai (${m && m.before.s.toFixed(2)} -> ${m && m.after.s.toFixed(2)})`);
   ok(m && m.fir[0].length === 16384 && m.fir[0].every(Number.isFinite) && m.comb.length === 4, 'MIMO: FIR di 16384 punti per ogni cassa di supporto e risposta su ogni punto');
+  { // la risposta dichiarata è quella dei FIR finiti (accorciati), non quella ideale: si ricalcola da capo dai campioni
+    const H = (h, f) => { let a = 0, b = 0; const w = 2 * Math.PI * f / fs; for (let i = 0; i < h.length; i++) { a += h[i] * Math.cos(w * i); b -= h[i] * Math.sin(w * i); } return [a, b]; }, mul = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+    const hp = DSP.biquadCoefs('highpass', 40, DSP.BW_DB, 0, fs), ix = CAL.GRID.map((f, i) => i).filter(i => CAL.GRID[i] >= 22 && CAL.GRID[i] <= 200 && i % 4 === 0); let worst = 0, top = 0;
+    for (const i of ix) { const f = CAL.GRID[i], F = [0, 1].map(k => H(m.fir[k], f)), B = DSP.biquadH(hp, f, fs); top = Math.max(top, ...F.map(v => Math.hypot(...v)));
+      pos.forEach((p, s) => { let v = [p.sub.re[i], p.sub.im[i]]; for (const k of [0, 1]) { const u = mul(mul([p.it[k].re[i], p.it[k].im[i]], B), F[k]); v = [v[0] + u[0], v[1] + u[1]]; } worst = Math.max(worst, Math.abs(20 * Math.log10(Math.hypot(...v)) - m.comb[s].mag[i])); }); }
+    ok(worst < 0.1, `MIMO: la somma usata per l'EQ del sub è quella dei filtri veri (scarto massimo ${worst.toFixed(2)} dB)`);
+    ok(20 * Math.log10(top) <= 6.2, `MIMO: nessuna cassa di supporto oltre +6 dB (${(20 * Math.log10(top)).toFixed(1)} dB)`);
+    ok(!['ph', 'pc', 'ps'].some(k => k in globalThis), 'bassi coordinati: nessuna variabile lasciata globale');
+  }
   // polarità: una cassa invertita su tutti i punti viene trovata
   const P2 = [0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, k === 4 ? -1 : 1, [])) }])) }));
   const pol = CAL.polarityCheck(P2, [0, 1, 2, 3, 4, 5], fs);
@@ -407,10 +416,16 @@ console.log('3.7.0 bassi per canale (come Dirac ART)');
   ok(r && r.stats[0].after.sdSeats < r.stats[0].before.sdSeats * 0.85, 'bassi per canale: posti più uguali (' + (r && r.stats[0].before.sdSeats.toFixed(1)) + ' → ' + (r && r.stats[0].after.sdSeats.toFixed(1)) + ' dB)');
   ok(r && r.stats[0].after.edt < r.stats[0].before.edt * 0.85, 'bassi per canale: rimbombo più corto (' + (r && Math.round(r.stats[0].before.edt)) + ' → ' + (r && Math.round(r.stats[0].after.edt)) + ' ms)');
   near(r && r.latMs, 45.33, 0.1, 'bassi per canale: latenza 40 ms + 5,3 ms del cambio di frequenza');
+  // limiti di sicurezza sui filtri finiti: sub +6 dB (sotto i 30 Hz +1 dB), altre casse +3 dB. Tolleranza 0,1 dB sulle righe di calcolo, 0,3 tra una riga e l'altra
+  const topDb = (t, lo, hi) => { let mx = 0; for (let f = lo; f <= hi; f += 0.5) { let a = 0, b = 0; const w = 2 * Math.PI * f / 1500; for (let i = 0; i < t.length; i++) { a += t[i] * Math.cos(w * i); b -= t[i] * Math.sin(w * i); } mx = Math.max(mx, Math.hypot(a, b)); } return 20 * Math.log10(mx + 1e-9); };
+  const limOk = (q, nm) => { for (const j in q.taps) if (q.stats[j].used) for (const s in q.taps[j]) { const sub = +s === 3 || +s === 8, a = topDb(q.taps[j][s], 15, 250), b = sub ? topDb(q.taps[j][s], 15, 29.5) : 0;
+    ok(a <= (sub ? 6.3 : 3.3) && b <= 1.3, `bassi per canale (${nm}): canale ${j}, cassa ${s} dentro i limiti (${a.toFixed(1)} dB${sub ? ', sotto i 30 Hz ' + b.toFixed(1) : ''})`); } };
+  limOk(r, 'partenza dal solo sub');
   // 3.16.18: parte dai bassi coordinati classici (casse di supporto già attive) e non può peggiorare né i posti né il rimbombo; stesso livello
   {
     const cl = { ...base, sub0: (j, s, f) => { if (s === 3 || s === 8) return [1, 0]; if (s > 1) return [0, 0]; const h = D.biquadH(D.biquadCoefs('highpass', 40, D.BW_DB, 0, fs), f, fs), a = -2 * Math.PI * f * 0.006; return [0.7 * (h[0] * Math.cos(a) - h[1] * Math.sin(a)), 0.7 * (h[0] * Math.sin(a) + h[1] * Math.cos(a))]; } };
     const rc = CAL.artPerChannel(pos, { ...cl, allowed: (j, s) => s === 3 || s === 8 || s < 2 });
+    limOk(rc, 'partenza dai bassi coordinati');
     for (const j of [0, 3]) { const x = rc.stats[j]; ok(x.after.sdSeats <= x.before.sdSeats + 0.05 && x.after.edt <= x.before.edt * 1.02 + 1, `bassi per canale: mai peggio dei bassi coordinati classici (canale ${j}: posti ${x.before.sdSeats.toFixed(1)} → ${x.after.sdSeats.toFixed(1)} dB, rimbombo ${Math.round(x.before.edt)} → ${Math.round(x.after.edt)} ms)`); ok(Math.abs(x.after.bias) < 1, `bassi per canale: il livello dei bassi resta quello della calibrazione (canale ${j}: ${x.after.bias.toFixed(2)} dB)`); }
     ok(!rc.taps[0][2] && !rc.taps[0][4] && !rc.taps[3][5], 'bassi per canale: le casse non scelte non ricevono bassi');
     ok(Object.values(rc.taps).every(t => Object.values(t).every(v => v.every(Number.isFinite))), 'bassi per canale: filtri senza valori non validi');

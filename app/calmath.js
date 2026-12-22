@@ -822,7 +822,8 @@
      trasforma in un filtro FIR per ogni cassa di supporto, calcolato insieme su tutti i punti (minimi quadrati, frequenza
      per frequenza): l'obiettivo in ogni punto è la stessa risposta liscia, con lo stesso tempo di arrivo e senza la coda
      delle risonanze della stanza. Un termine di regolarizzazione tiene i filtri vicini alla soluzione di partenza e un limite
-     ne frena il guadagno. Si tiene solo se migliora davvero (posti più uguali, curva più liscia, rimbombo più corto). ----------
+     ne frena il guadagno. Si tiene solo se migliora davvero (posti più uguali, curva più liscia, rimbombo più corto).
+     Tutto è calcolato sul filtro realizzabile: quello che dovrebbe uscire prima del tempo zero, o dopo la fine del FIR, non conta. ----------
      pos: [{w, sub:{re,im,arr,ir}, it:{k:{re,im,arr,ir}}}]   art: risultato di bassSupport   opts: {fs, xover, taps} */
   function mimoRefine(pos, art, opts) {
     const fs = opts.fs || 48000, xo = opts.xover || 80, N = opts.taps || 16384, own = art.own || 0;
@@ -852,18 +853,25 @@
     // 3) ottimizzazione diretta: ogni cassa di supporto ha un filtro = soluzione di partenza x (1 + somma di "campane" complesse
     //    a 1/3 d'ottava tra 20 Hz e il bordo della banda). Si cercano i coefficienti che migliorano davvero il punteggio
     //    (posti più uguali, curva più liscia, rimbombo più corto), un passo alla volta: il risultato non può essere peggiore.
-    const gLim = g0.map(g => Math.max(Math.abs(g), 1) * 2);
+    //    Nessuna cassa supera +6 dB rispetto al sub principale (con 0,1 dB di tolleranza), e il limite vale sul filtro finito.
+    const gLim = g0.map(() => Math.pow(10, 6 / 20)), gTol = Math.pow(10, 0.1 / 20);
     const cents = []; for (let f = 22; f <= fTop * 1.05; f *= Math.pow(2, 1 / 3)) cents.push(f);
     const nMax = Math.min(NF / 2, Math.ceil(fTop * 1.6 * NF / fsd));
     const Bv = cents.map(fc => { const a = new Float64Array(nMax + 1); for (let n = 1; n <= nMax; n++) { const z = Math.log2(fOf(n) / fc) / (1 / 3); a[n] = Math.exp(-0.5 * z * z * 2.2); } return a; });
     const C = Array.from({ length: K }, () => cents.map(() => [0, 0]));
-    const Ycache = Array.from({ length: K }, () => new Float64Array((nMax + 1) * 2));
-    const updY = k => { const Y = Ycache[k]; for (let n = 0; n <= nMax; n++) { let r = 1, m = 0; for (let b = 0; b < cents.length; b++) { const w = Bv[b][n]; if (w < 1e-4) continue; r += C[k][b][0] * w; m += C[k][b][1] * w; } Y[2 * n] = g0[k] * r; Y[2 * n + 1] = g0[k] * m; } };
+    // finestra del FIR (N campioni, ultimo quarto in dissolvenza), qui alla frequenza ridotta; il campione zero vale metà (bordo della finestra)
+    const nT = Math.floor(N / DEC), fadeAt = 0.75 * N, winAt = i => i >= N ? 0 : i <= fadeAt ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * (i - fadeAt) / (N - fadeAt));
+    // parte del filtro che si aggiunge alla partenza, per ogni riga di frequenza (guadagno già dentro il limite)
+    const extra = (k, n) => { let r = 1, m = 0; for (let b = 0; b < cents.length; b++) { const w = Bv[b][n]; if (w < 1e-4) continue; r += C[k][b][0] * w; m += C[k][b][1] * w; }
+      const a = Math.abs(g0[k]) * Math.hypot(r, m), q = a > gLim[k] ? gLim[k] / a : 1; return mul([g0[k] * (r * q - 1), g0[k] * m * q], ex(fOf(n), sups[k].delayMs)); };
+    const Xc = [];   // risposta del filtro realizzabile di ogni cassa: partenza + parte aggiunta, dopo la finestra
+    const updY = k => { const re = new Float64Array(NF), im = new Float64Array(NF);
+      for (let n = 1; n <= nMax && n < NF / 2; n++) { const v = extra(k, n); re[n] = v[0]; im[n] = v[1]; re[NF - n] = v[0]; im[NF - n] = -v[1]; }
+      fft(re, im, true); for (let i = 0; i < NF; i++) { re[i] *= i < nT ? (i ? winAt(i * DEC) : 0.5) : 0; im[i] = 0; } fft(re, im);
+      for (let n = 0; n <= NF / 2; n++) { const x = X0(k, fOf(n)); re[n] += x[0]; im[n] += x[1]; } Xc[k] = [re, im]; };
     for (let k = 0; k < K; k++) updY(k);
-    const Yn = (k, n) => n <= nMax ? [Ycache[k][2 * n], Ycache[k][2 * n + 1]] : [g0[k], 0];
-    const XnOf = (k, n) => mul(Yn(k, n), ex(fOf(n), sups[k].delayMs));
-    const okGain = k => { for (let n = 0; n <= nMax; n++) if (Math.hypot(Ycache[k][2 * n], Ycache[k][2 * n + 1]) > gLim[k]) return false; return true; };
-    const Yat = (k, f) => { const x = f * NF / fsd; if (x >= nMax) return [g0[k], 0]; const a = Math.floor(x), t = x - a, A = Yn(k, a), B = Yn(k, a + 1); return [A[0] * (1 - t) + B[0] * t, A[1] * (1 - t) + B[1] * t]; };
+    const XnOf = (k, n) => [Xc[k][0][n], Xc[k][1][n]];
+    const okGain = k => { for (let n = 1; n <= nMax; n++) if (Math.hypot(Xc[k][0][n], Xc[k][1][n]) > gLim[k] * gTol) return false; return true; };
     // 5) confronto prima/dopo sullo stesso modello: posti, irregolarità (25-160 Hz) e rimbombo
     const statOf = Xf => {
       const sb = bins.filter(n => fOf(n) >= 25 && fOf(n) <= Math.min(160, xo * 1.5)); let sd = 0; const cur = [];
@@ -886,29 +894,33 @@
       while (improved && guard++ < 4) {
         improved = false;
         for (const sg of [1, -1]) {
-          C[k][q][comp] += sg * st; updY(k);
+          const keep = Xc[k]; C[k][q][comp] += sg * st; updY(k);
           const r = okGain(k) ? evalX(XnOf) : null;
           if (r && r.s < best.s - 1e-3) { best = r; improved = true; break; }
-          C[k][q][comp] -= sg * st; updY(k);
+          C[k][q][comp] -= sg * st; Xc[k] = keep;
         }
       }
     }
-    const a = best;
-    // 4) FIR di ogni cassa di supporto alla frequenza vera
-    const fir = {}, Hk = [];
+    // 4) FIR di ogni cassa di supporto alla frequenza vera: ritardo e livello di partenza + parte aggiunta, con la stessa finestra
+    const fir = {}, NB = NF * DEC;
     for (let k = 0; k < K; k++) {
-      const re = new Float64Array(N), im = new Float64Array(N);
-      for (let n = 0; n <= N / 2; n++) { const f = n * fs / N, v = mul(Yat(k, f), ex(f, sups[k].delayMs)); re[n] = v[0]; im[n] = v[1]; if (n > 0 && n < N / 2) { re[N - n] = v[0]; im[N - n] = -v[1]; } }
+      const re = new Float64Array(N), im = new Float64Array(N), er = new Float64Array(NB), ei = new Float64Array(NB);
+      for (let n = 0; n <= N / 2; n++) { const v = X0(k, n * fs / N); re[n] = v[0]; im[n] = v[1]; if (n > 0 && n < N / 2) { re[N - n] = v[0]; im[N - n] = -v[1]; } }
       im[0] = 0; im[N / 2] = 0; fft(re, im, true);
-      const h = new Float32Array(N), fo = Math.round(N * 0.25);
-      for (let n = 0; n < N; n++) { let w = 1; if (n > N - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (N - fo)) / fo); h[n] = re[n] * w; }
-      fir[sups[k].ch] = h; Hk.push(h);
+      for (let n = 1; n <= nMax && n < NF / 2; n++) { const v = extra(k, n); er[n] = v[0]; ei[n] = v[1]; er[NB - n] = v[0]; ei[NB - n] = -v[1]; }
+      fft(er, ei, true);
+      const h = new Float32Array(N); for (let i = 0; i < N; i++) h[i] = (re[i] + er[i]) * winAt(i);
+      fir[sups[k].ch] = h;
+      // risposta del FIR finito: il confronto prima/dopo e la somma per l'EQ del sub usano questa, non quella ideale
+      er.fill(0); ei.fill(0); er.set(h); fft(er, ei); Xc[k] = [er.slice(0, NF / 2 + 1), ei.slice(0, NF / 2 + 1)];
     }
+    const a = evalX(XnOf);
     // 6) risposta complessa su tutta la griglia (per l'EQ del sub): partenza + effetto dei filtri dei bassi coordinati dove cambiano
-    const hpH = sups.map(s => s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null);
+    const hpH = sups.map(s => s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null), fEnd = fOf(nMax);
+    const Xg = sups.map((s, k) => GRID.map(f => { if (f > fEnd) return null; const h = fir[s.ch], w = -2 * Math.PI * f / fs; let r = 0, m = 0; for (let i = 0; i < N; i++) { const p = w * i; r += h[i] * Math.cos(p); m += h[i] * Math.sin(p); } const x0 = X0(k, f); return [r - x0[0], m - x0[1]]; }));
     const comb = pos.map(p => { const c0 = withSupport(p.sub, sups.map(s => ({ ...s, h: p.it[s.ch] })), fs, own), re = c0.re.slice(), im = c0.im.slice();
-      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; if (f > fTop) break;
-        for (let k = 0; k < K; k++) { const h = p.it[sups[k].ch]; let u = [h.re[i], h.im[i]]; if (hpH[k]) u = mul(u, DSP.biquadH(hpH[k], f, fs)); const x0 = X0(k, f), x1 = mul(Yat(k, f), ex(f, sups[k].delayMs)); u = mul(u, [x1[0] - x0[0], x1[1] - x0[1]]); re[i] += u[0]; im[i] += u[1]; } }
+      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; if (f > fEnd) break;
+        for (let k = 0; k < K; k++) { const h = p.it[sups[k].ch]; let u = [h.re[i], h.im[i]]; if (hpH[k]) u = mul(u, DSP.biquadH(hpH[k], f, fs)); u = mul(u, Xg[k][i]); re[i] += u[0]; im[i] += u[1]; } }
       return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) }; });
     return { fir, comb, before: b, after: a, better: a.s < b.s - 0.3, own };
   }
@@ -969,7 +981,7 @@
     if (own) { re = re.map((r, i) => { const ph = -2 * Math.PI * GRID[i] * own / 1000; return r * Math.cos(ph) - im[i] * Math.sin(ph); }); im = sub.im.map((m, i) => { const ph = -2 * Math.PI * GRID[i] * own / 1000; return sub.re[i] * Math.sin(ph) + m * Math.cos(ph); }); }
     for (const s of sups) {
       const h = s.h, hpC = s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null, g = Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1);
-      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; const [c, d] = hpC ? DSP.biquadH(hpC, f, fs) : [1, 0]; ph = -2 * Math.PI * f * s.delayMs / 1000, pc = Math.cos(ph) * g, ps = Math.sin(ph) * g;
+      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; const [c, d] = hpC ? DSP.biquadH(hpC, f, fs) : [1, 0], ph = -2 * Math.PI * f * s.delayMs / 1000, pc = Math.cos(ph) * g, ps = Math.sin(ph) * g;
         let r = h.re[i] * c - h.im[i] * d, m = h.re[i] * d + h.im[i] * c; [r, m] = [r * pc - m * ps, r * ps + m * pc]; re[i] += r; im[i] += m; }
     }
     return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) };
@@ -1316,6 +1328,12 @@
         let edt = 0; pos.forEach((_, p) => { const re = new Float64Array(NF), im = new Float64Array(NF); for (let n = 1; n <= nTop; n++) { const v = tot(Gs, p, n); re[n] = v[0]; im[n] = v[1]; re[NF - n] = v[0]; im[NF - n] = -v[1]; } fft(re, im, true); edt += W[p] * edtIR(re.subarray(0, Math.round(0.8 * fsd)), fsd); });
         const r = { sdSeats: sd / c, dev: Math.sqrt(dv / c), bias: bias / c, edt: edt / Wt }; r.score = 1.2 * r.sdSeats + 0.8 * r.dev + 0.015 * r.edt; return r; };
       const fromTaps = tp => { const S = {}; for (const s of outs) S[s] = spec(tp[s]); return (s, n) => S[s](n); };
+      // i limiti valgono sul filtro finito: accorciarlo può farlo salire di qualche dB. Si riporta la risposta sotto il limite e si
+      // riaccorcia, finché ci sta (0,1 dB di tolleranza); se non basta si abbassa il filtro intero di quel che manca.
+      const TOL = Math.pow(10, 0.1 / 20), over = (s, S) => { let m = 0; for (let n = 1; n <= nTop; n++) m = Math.max(m, Math.hypot(...S(n)) / Math.max(lim(s, n), 1e-6)); return m; };
+      const within = tp => { const o2 = {}; for (const s of outs) { let t = tp[s], S = spec(t), m = over(s, S);
+        for (let it = 0; it < 12 && m > TOL; it++) { const S0 = S; t = toTaps(n => { const v = S0(n), q = n >= 1 && n <= nTop ? Math.min(1, lim(s, n) / (Math.hypot(v[0], v[1]) + 1e-30)) : 1; return [v[0] * q, v[1] * q]; }); S = spec(t); m = over(s, S); }
+        o2[s] = m > TOL ? t.map(v => v * TOL / m) : t; } return o2; };
       const tap0 = {}; for (const s of outs) tap0[s] = toTaps(n => G0(s, n));
       const before = metr(fromTaps(tap0));
       let best = null;
@@ -1345,7 +1363,7 @@
               if (!ok) continue; apply(i, b, 1); const v = sc(); if (v < s0 - 0.004) { s0 = v; imp = any = true; break; } apply(i, b, -1); } }
           if (!imp) break; }
         if (!any || s0 > s00 - 0.05) return null;
-        const o2 = {}; outs.forEach((s, i) => { o2[s] = toTaps(n => n <= nTop ? [g[i][2 * n], g[i][2 * n + 1]] : G0(s, n)); }); return o2; };
+        const o2 = {}; outs.forEach((s, i) => { o2[s] = toTaps(n => n <= nTop ? [g[i][2 * n], g[i][2 * n + 1]] : G0(s, n)); }); return within(o2); };
       // due partenze: i bassi di oggi (con le casse di supporto già calcolate, se ci sono) e il solo sub; l'obiettivo di livello è lo stesso
       const sup0 = outs.some(s => !o.isSub(s) && G0(s, Math.round(60 * NF / fsd)).some(Boolean)), G1 = (s, n) => o.isSub(s) ? G0(s, n) : [0, 0];
       const cand = [];
@@ -1387,6 +1405,7 @@
           outs.forEach((s, i) => { const g = x ? cx.mul(x[i], pr[i]) : g0[i]; Gsol[s][n] = [g0[i][0] + wb * (g[0] - g0[i][0]), g0[i][1] + wb * (g[1] - g0[i][1])]; });
         }
         tp = {}; for (const s of outs) tp[s] = toTaps(n => n <= nTop ? Gsol[s][n] : start(s, n));
+        tp = within(tp);
         anchor = fromTaps(tp);
        }
         cand.push({ m: metr(fromTaps(tp)), tp, lam });
@@ -1397,8 +1416,8 @@
       for (const c of o.refine === false ? [] : cand.slice()) { const tp = refine(c.tp); if (tp) cand.push({ m: metr(fromTaps(tp)), tp, lam: c.lam }); }
       const ok = m => m.sdSeats <= before.sdSeats + 0.05 && m.edt <= before.edt * 1.02 + 1 && Math.abs(m.bias) <= 1;
       for (const c of cand) if (ok(c.m) && (!best || c.m.score < best.m.score)) best = c;
-      if (best && best.m.bias < -0.2) {   // livello medio un po' basso: si alza tutta la parte dei bassi (al massimo +2 dB)
-        const k = Math.pow(10, Math.min(2, -best.m.bias) / 20), tp = {}; for (const s of outs) tp[s] = best.tp[s].map(v => v * k);
+      if (best && best.m.bias < -0.2) {   // livello medio un po' basso: si alza tutta la parte dei bassi (al massimo +2 dB), poi si riportano nei limiti le casse che li superano
+        const k = Math.pow(10, Math.min(2, -best.m.bias) / 20), up = {}; for (const s of outs) up[s] = best.tp[s].map(v => v * k); const tp = within(up);
         const m = metr(fromTaps(tp)); if (ok(m) && m.score < best.m.score) best = { m, tp, lam: best.lam };
       }
       const used = best && best.m.score < before.score * 0.95;
