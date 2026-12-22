@@ -240,6 +240,18 @@
     return out;
   }
 
+  /* livello in dB di un FIR a ogni frequenza chiesta (somma esatta, senza griglia FFT): serve a disegnare quello che il filtro fa davvero */
+  const firRc = new WeakMap();
+  function firResponse(h, freqs, fs) {
+    const c = firRc.get(h); if (c && c.fs === fs && c.freqs === freqs) return c.v;
+    const v = freqs.map(f => {
+      const w = 2 * Math.PI * f / fs, cr = Math.cos(w), ci = -Math.sin(w); let re = 0, im = 0;
+      for (let n = h.length - 1; n >= 0; n--) { const t = re * cr - im * ci + h[n]; im = re * ci + im * cr; re = t; }
+      return 10 * Math.log10(re * re + im * im + 1e-30);
+    });
+    firRc.set(h, { fs, freqs, v }); return v;
+  }
+
   /* --- margine automatico contro la saturazione (headroom) ---
      Somma per ogni cassa livello + EQ + FIR (+ dialoghi sul centrale) e trova il punto più alto sopra 0 dB: il volume generale
      scende di quanto serve perché un segnale a 0 dBFS non saturi mai, prima ancora del limitatore. Si calcola sul profilo completo
@@ -334,7 +346,7 @@
     if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
   }
 
-  const api = { parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { firResponse, parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,7 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - **Import da REW con frequenze diverse**, di Stefano Barucchi: importando insieme file a 44,1, 48 o 96 kHz il livello cambiava anche di 6 dB e gli alti calavano. Ora restano uguali. Se hai importato misure così, importale e salva di nuovo.
 - **RoomCurve Server con Docker più affidabile**, grazie a **Jordan Koehn** (jordankoehn su GitHub), che ha scritto e proposto le correzioni: il container parte bene, le impostazioni restano salvate, il registro si legge con «docker logs» e si possono usare anche le uscite PulseAudio e PipeWire del PC. Grazie Jordan!
 - **RoomCurve Server, modalità leggera** (sperimentale), di **Jordan Koehn**: gira solo con Node, senza Electron, con meno memoria. È una scelta in più: il server di sempre resta, perché riparte da solo dopo un riavvio e usa il microfono collegato al mini PC.
+- **Grafico dell'equalizzatore in DSP più chiaro**, di Stefano Barucchi, su segnalazione di Mauro Ottonello: la legenda elenca solo le linee disegnate, con lo stesso segno, e nel tema chiaro la curva misurata si vede. Con i filtri FIR il grafico ora li conta: prima la correzione appariva piatta e «Dopo la correzione» uguale alla misura. Cambia solo il disegno, il suono resta quello di prima.
 - **Le calibrazioni salvate suonano come prima**. Per avere i bassi coordinati nuovi apri la calibrazione e salvala di nuovo nello slot: non serve rimisurare. Sono calcoli, non ancora ascolti.
 
 ## 3.16.18 — 2026-12-22

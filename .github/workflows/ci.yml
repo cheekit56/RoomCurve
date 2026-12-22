@@ -21,6 +21,7 @@ jobs:
           node test/headless.js
           node test/server-mode.js
           node test/browser-control.js
+          node test/dspgraph.js
       - name: Scarica CamillaDSP
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true; sudo apt-get install -y -qq libpulse0

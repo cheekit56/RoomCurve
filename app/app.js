@@ -697,7 +697,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'ups':p.upStyle=b.dataset.v;save();applyDSP();renderStatus();toast(b.textContent);break;
   case'dsp-on':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();break;
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
-  case'fir-tog':D.dsp.firOff=!D.dsp.firOff;save();await applyDSP();renderStatus();if(window.RCWz)window.RCWz.refresh();toast((window.RC_tr||(x=>x))(D.dsp.firOff?'FIR spento: ascolti solo livelli e ritardi':'FIR acceso'));break;
+  case'fir-tog':D.dsp.firOff=!D.dsp.firOff;save();await applyDSP();renderStatus();window.__dspGraph&&window.__dspGraph();if(window.RCWz)window.RCWz.refresh();toast((window.RC_tr||(x=>x))(D.dsp.firOff?'FIR spento: ascolti solo livelli e ritardi':'FIR acceso'));break;
   case'wzs':if(window.RCWz)window.RCWz.go(b.dataset.v);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Audio con correzione':'Audio senza correzione (passante, DSP spento)'));break;
   case'theme':if(window.RC_setTheme)window.RC_setTheme(b.dataset.v);break;
