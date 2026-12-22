@@ -500,7 +500,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
 
   /* ---------- REW: prima e dopo la correzione, in file (non serve l'API di REW) ---------- */
   // Cartella 1: PRIMA (media misurata dei punti) e DOPO calcolato (media + correzione di Curve e filtri): c'è sempre.
-  // Cartella 2: PRIMA e DOPO misurato, dalla Misura di verifica (punto 1, senza e poi con la correzione, stesso volume percepito).
+  // Cartella 2: PRIMA e DOPO misurato, dalla Misura di verifica (punto 1, senza e poi con la correzione, livelli veri: il pareggio del volume è tolto).
   // Cartella 3: le misure dei punti, tutte senza correzione. I .txt hanno già il file del microfono (come i grafici), i .wav no.
   // I .wav hanno tutti lo stesso guadagno (il più forte a -6 dBFS) così si vedono anche in un editor; i rapporti tra loro restano.
   const BA = {
@@ -555,7 +555,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     const it = [`RoomCurve - PRIMA E DOPO LA CORREZIONE, PER REW (${date})`, info.slot ? `Calibrazione: ${info.slot}` : '', vd ? `Misura di verifica: ${vd}` : 'Misura di verifica: non ancora fatta', '',
       'PRIMA = senza correzione. DOPO = con la correzione.',
       'Cartella 1: PRIMA è la media dei punti misurati, DOPO calcolato è la stessa media con la correzione di Curve e filtri, come nel grafico di RoomCurve. C\'è sempre, anche senza rimisurare.',
-      'Cartella 2: PRIMA e DOPO misurato vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra, allo stesso volume percepito (come il pulsante «Audio senza/con correzione»).',
+      'Cartella 2: PRIMA e DOPO misurato vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra, con i livelli veri, gli stessi dei grafici: il pareggio del volume tra «Audio senza correzione» e «con correzione» è già tolto.',
       'Cartella 3: le misure fatte per calcolare la correzione, tutte senza correzione (una per punto e per cassa).', '',
       'Come aprirle in REW:',
       '- .txt (risposta in frequenza): File › Import › Import frequency response. Hanno già il file di calibrazione del microfono e gli stessi livelli dei grafici di RoomCurve: sono quelli da sovrapporre per confrontare prima e dopo.',
@@ -564,7 +564,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     const en = [`RoomCurve - BEFORE AND AFTER CORRECTION, FOR REW (${date})`, info.slot ? `Calibration: ${info.slot}` : '', vd ? `Verification measurement: ${vd}` : 'Verification measurement: not done yet', '',
       'BEFORE = without correction. AFTER = with correction.',
       'Folder 1: BEFORE is the average of the measured points, AFTER calculated is the same average with the correction from Curves and filters, as in the RoomCurve graph. It is always there, even without measuring again.',
-      'Folder 2: BEFORE and AFTER measured come from the "Verification measurement", at the same point (point 1) with the same microphone, one right after the other, at the same perceived loudness (as the "Audio without/with correction" button).',
+      'Folder 2: BEFORE and AFTER measured come from the "Verification measurement", at the same point (point 1) with the same microphone, one right after the other, with the real levels, the same as the graphs: the volume match between "Audio without correction" and "with correction" is already removed.',
       'Folder 3: the measurements used to calculate the correction, all without correction (one per point and per speaker).', '',
       'Opening them in REW:',
       '- .txt (frequency response): File › Import › Import frequency response. They already include the microphone calibration file and the same levels as the RoomCurve graphs: overlay these to compare before and after.',

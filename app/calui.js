@@ -678,6 +678,9 @@ function autoTarget(ks){const rows=[];for(const p of (M&&M.positions)||[])if(p)f
 // della cassa e le prime riflessioni. Si calcola dalla risposta all'impulso salvata e si tiene in memoria per ogni misura.
 const FDWC=new WeakMap();
 function fdwMag(e,fs){if(!e||!e.ir||C().fdw===false)return e.mag;let r=FDWC.get(e);if(r)return r;try{const d=CAL.fdwDelta(CAL.irDec(e.ir),fs);r=e.mag.map((v,i)=>v+d[i])}catch(x){r=e.mag}FDWC.set(e,r);return r}
+// punti misurati entro 35 cm dal punto 1 (null se manca il punto 1, se la disposizione non è nota o se sono già tutti vicini)
+const NEAR_R=0.355;
+function nearPoints(){const a=ARR[arrBase(M.arr||C().arr)],pts=a&&a.pts;if(!pts||!M.positions[0])return null;const all=measured(),ix=all.filter(i=>pts[i]&&Math.hypot(pts[i][0],pts[i][1],pts[i][2]||0)<=NEAR_R);return ix.length&&ix.length<all.length?ix:null}
 function compute(only){
  if(!M||!measured().length)return null;const c=C(),fs=M.fs;
  const chs=chans().filter(k=>M.positions.some(p=>p&&p.ch[k]));
@@ -695,8 +698,18 @@ function compute(only){
  const nearPts=[];for(const k of chs){if(k===3||k>=8)continue;const pl=[];M.positions.forEach((p,i)=>{if(p&&p.ch[k])pl.push({i,v:CAL.bandMean(CAL.smooth(fdwMag(p.ch[k],fs),3),500,2000)})});
   if(pl.length<3)continue;const so=pl.map(x=>x.v).sort((a,b)=>a-b),med=so[so.length>>1];for(const x of pl)if(x.v-med>9)nearPts.push({k,i:x.i,db:Math.round((x.v-med)*10)/10})}
  const tg=k=>c.groups[c.same&&k!==3?'fr':cgOf(k)];
- const lvl=k=>{const t=GRID.map(f=>CAL.target(null,tg(k).pts,f)),d=sm[k].map((v,i)=>v-t[i]);return k===3?CAL.bandMean(d,35,80):CAL.bandMean(d,500,2000)};
- const mains=chs.filter(k=>k!==3),ref=mains.reduce((t,k)=>t+lvl(k),0)/Math.max(1,mains.length);
+ const lvlOf=(m,k)=>{const t=GRID.map(f=>CAL.target(null,tg(k).pts,f)),d=m.map((v,i)=>v-t[i]);return k===3?CAL.bandMean(d,35,80):CAL.bandMean(d,500,2000)};
+ const mains=chs.filter(k=>k!==3);
+ // 3.16.17 casse vicine e punti larghi: alcuni punti finiscono quasi addosso a una cassa e la media sballa i livelli (simulato:
+ // casse a 1 m, 17 punti, 15 dB di errore tra le casse). Se la media di tutti i punti e quella dei punti entro 35 cm dal punto 1
+ // danno livelli diversi tra una cassa e l'altra di oltre 3 dB, i livelli (sub compreso) si prendono solo dai punti vicini.
+ // Con le casse lontane lo scarto resta sotto 2 dB (60 prove) e non cambia niente. Curve e filtri usano sempre tutti i punti.
+ const nearIx=nearPoints(),smN={};let nearLvl=null;
+ const avgOn=(ix,get)=>{const L=[],W=[];for(const i of ix){const m=get(i);if(m){L.push(m);W.push(i===0?c.firstWeight:1)}}return L.length?CAL.smooth(CAL.consistentAvg(L,W,0).avg,3):null};
+ if(nearIx&&mains.length>1){for(const k of chs)smN[k]=avgOn(nearIx,i=>{const e=M.positions[i].ch[k];return e?(k===3?e.mag:fdwMag(e,fs)):null});
+  if(mains.every(k=>smN[k])){const d=mains.map(k=>lvlOf(sm[k],k)-lvlOf(smN[k],k)),gap=Math.max(...d)-Math.min(...d);if(gap>(nearIx.length>1?3:5))nearLvl={n:nearIx.length,db:Math.round(gap*10)/10}}}
+ const lvl=k=>lvlOf(nearLvl&&smN[k]?smN[k]:sm[k],k);
+ const ref=mains.reduce((t,k)=>t+lvl(k),0)/Math.max(1,mains.length);
  const p0=M.positions.find(p=>p),arr={};for(const k of chs)arr[k]=p0.ch[k]?p0.ch[k].arr:null;
  const amax=Math.max(...chs.filter(k=>k!==3&&arr[k]!=null).map(k=>arr[k]));
  const avgOwn={...avg};   // 3.12.1: la misura vera di ogni canale, per il grafico (prima L e R sopra i 300 Hz si vedevano uguali)
@@ -740,7 +753,8 @@ function compute(only){
     if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,A.D.dsp.layout,c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
      if(key!==mimoKey){mimoKey=key;try{mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA})}catch(e){mimoRes=null}}
      if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{const h=scl(mimoRes.comb[j],M.positions[i].ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)})}}
-    avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3)}}}
+    avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3);
+    if(nearLvl){const n3=avgOn(nearIx,i=>art.comb[i]&&art.comb[i].mag);if(n3)smN[3]=n3}}}}
  // allineamento del sub (o di tutti i sub insieme) con le casse frontali, su tutti i punti
  let sub=null;
  if(chs.includes(3)&&p0.ch[3]&&p0.ch[0]){const x0=xoFor(0),L=[];
@@ -764,7 +778,7 @@ function compute(only){
  for(const k of chs){
   if(only&&!only.includes(k)&&out.ch[k])continue;
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
-  let trim=clamp((isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k)),-15,15);
+  const trim0=(isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k));let trim=clamp(trim0,-15,15);
   if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
   const it=INTENS[c.intensity]||INTENS.normal;
   const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:(+c.maxBoost||0)+it.boost,maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
@@ -789,6 +803,9 @@ function compute(only){
   // «dopo» = la stessa misura del «prima» (lisciata a 1/12 d'ottava) più la correzione: prima il dopo usava una lisciatura più
   // larga (1/6 d'ottava) e una parte del miglioramento mostrato veniva solo da quella, non dalla correzione
   const meas12=CAL.smooth(avgOwn[k]||avg[k],12),corr=res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null;
+  // 3.16.17: il livello del sub si calcola DOPO l'EQ. L'EQ taglia i picchi e alza poco i buchi: il livello medio scendeva e il sub
+  // usciva 0,7-1,4 dB sotto quello richiesto. Con «Delicata» i livelli restano com'erano, salvo scelta diversa
+  if(isSub&&corr&&(!soft||(c.softFixBig&&Math.abs(trim0)>1)))trim=clamp(trim0-CAL.bandMean(corr,35,80),-15,15);
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:meas12,spread:L.length>1?CAL.spread(L):null,target:res.target,pred:corr?meas12.map((v,i)=>v+corr[i]):res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],av,opts},phase:res.phaseStrength??null,
@@ -832,7 +849,9 @@ function compute(only){
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
   for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(x)} dB più alta delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla le impostazioni del processore o dell'amplificatore.`)}}
- for(const x of nearPts)out.warn.push(`Punto ${x.i+1}: ${A.LBL[x.k]} si sente ${x.db} dB più forte che negli altri punti. Il microfono era forse quasi attaccato alla cassa: controlla quel punto e, se serve, rimisuralo. I livelli restano calcolati su tutti i punti.`);
+ for(const x of nearPts)out.warn.push(`Punto ${x.i+1}: ${A.LBL[x.k]} si sente ${x.db} dB più forte che negli altri punti. Il microfono era forse quasi attaccato alla cassa: controlla quel punto e, se serve, rimisuralo. ${nearLvl?'I livelli sono calcolati solo con i punti vicini al punto 1.':'I livelli restano calcolati su tutti i punti.'}`);
+ if(nearLvl)out.warn.push(`Casse vicine: i livelli sono calcolati solo con i punti entro 35 cm dal punto 1 (${nearLvl.n}), perché negli altri punti una cassa si sente molto più forte delle altre (${String(nearLvl.db).replace('.',',')} dB). Le curve usano tutti i punti.`);
+ out.nearLvl=nearLvl;
  if(out.kept&&out.kept.length)out.warn.push(`Già a posto, lasciati come sono (solo livello e ritardo): ${out.kept.map(k=>A.LBL[k]).join(', ')}. La correzione li avrebbe migliorati troppo poco o li avrebbe peggiorati.`);
  for(const q of mixNotes)out.warn.push(q.st>0?`${A.LBL[q.k]}: fase mista con la correzione di fase dimezzata, per non avere pre-ringing (un pre-eco sui colpi dei bassi).`:`${A.LBL[q.k]}: qui la fase mista darebbe pre-ringing (un pre-eco sui colpi dei bassi): per questa cassa si usa la fase minima.`);
  for(const q of out.pol||[])out.warn.push(q.k2!=null?`${A.LBL[q.k]} e ${A.LBL[q.k2]}: hanno polarità opposta tra loro in ${q.opp} punti su ${q.n}. Una delle due potrebbe avere + e − invertiti: da verificare sui cavi della cassa o dell'amplificatore.`:`${A.LBL[q.k]}: rispetto a sinistra e destra ha la polarità opposta in ${q.opp} punti su ${q.n}. Da verificare sui cavi (+ e −); se è voluto, puoi invertirla in DSP.`);

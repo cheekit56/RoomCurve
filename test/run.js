@@ -1170,6 +1170,16 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         { const fsq = 48000, D2 = require('../app/dsp.js'), ir = s => { const x = new Float32Array(19200); x[960] = s; let z1 = 0, z2 = 0; const c = D2.biquadCoefs('lowpass', 2000, D2.BW_DB, 0, fsq); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; x[i] = q; } return CM.irEnc(x); };
           const P = s => [{ ch: { 0: { ir: ir(1) }, 1: { ir: ir(s) } } }];
           ok(CM.polarityCheck(P(-1), [0, 1], fsq).length === 1 && CM.polarityCheck(P(1), [0, 1], fsq).length === 0, 'polarità: L e R opposte avvisate anche con un solo punto misurato, nessun falso allarme se sono uguali'); }
+        // 3.16.17: punti vicini e sub dopo l'EQ
+        { const nf = CU.match(/function nearPoints\(\)\{[^\n]*\}/)[0], ar = CU.match(/const ARR=(\{[\s\S]*?\n room:[^\n]*\}\});/)[1];
+          const np = (arr, idx) => new Function('M', 'C', 'ARR', 'arrBase', 'measured', 'NEAR_R', nf + ';return nearPoints()')({ arr, positions: Array.from({ length: 17 }, (_, i) => idx.includes(i) ? {} : null) }, () => ({ arr }), new Function('return ' + ar)(), k => k, () => idx, 0.355);
+          const all = n => Array.from({ length: n }, (_, i) => i);
+          ok(JSON.stringify(np('room', all(17))) === '[0,15]' && np('desk', all(9)) === null && np('room', [1, 2, 3]) === null, 'casse vicine: punti entro 35 cm dal punto 1; niente se sono tutti vicini o se manca il punto 1');
+          ok(/gap>\(nearIx\.length>1\?3:5\)/.test(CU) && /const lvl=k=>lvlOf\(nearLvl&&smN\[k\]\?smN\[k\]:sm\[k\],k\)/.test(CU), 'casse vicine: scatta solo oltre 3 dB di differenza (5 con il solo punto 1)');
+          ok(/if\(isSub&&corr&&\(!soft\|\|\(c\.softFixBig&&Math\.abs\(trim0\)>1\)\)\)trim=clamp\(trim0-CAL\.bandMean\(corr,35,80\),-15,15\)/.test(CU), 'sub: livello calcolato dopo l\'EQ, «Delicata» resta com\'è'); }
+        { const AJ4 = AJ3.slice(AJ3.indexOf("const NEWS={'3.16.17'"), AJ3.indexOf("'3.16.16':{")); const nw = new Function('return {' + AJ4.slice(12).trim().replace(/,$/, '') + '}')()['3.16.17'];
+          ok(nw.it.length === 10 && nw.en.length === 10 && nw.de.length === 10 && !/risolt[ao].*centro|centro.*risolt/i.test(JSON.stringify(nw)), 'notizie 3.16.17 complete in italiano, inglese e tedesco');
+          ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
         ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
         const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');
         ok(['Cassa (misurato)', 'Arrivo senza correzione', 'Livello con la correzione'].every(k => EN3.includes(JSON.stringify(k) + ':') && DE3.includes(JSON.stringify(k) + ':')), 'verifica: testi nuovi tradotti');

@@ -583,6 +583,34 @@ function serve(meas) {
   }
 
 
+  console.log('7) 3.16.17: livelli con le casse vicine, sub dopo l\'EQ, Sinottico › Canali');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    const r = await pg.evaluate(async () => {
+      const G = window.CinemaCal.GRID, A = window.__app, c = A.D.calib, W = ms => new Promise(r => setTimeout(r, ms)), T = G.map(f => window.CinemaCal.target('music', null, f));
+      // disposizione «Sala · 17 punti»: 0 e 15 sono entro 35 cm dal punto 1; near = dB in più del surround dal suo lato
+      const X = [0, -.5, .5, -1, 1, 0, -.5, .5, -1, 1, 0, -.5, .5, -1, 1, 0, 0];
+      const mk = near => ({ v: 2, fs: 48000, layout: '5.1', arr: 'room', date: new Date().toISOString(), positions: X.map(x => ({ ch: Object.fromEntries([0, 1, 2, 3, 4, 5].map(k => { const up = k === 4 && x < 0 ? -x * near : k === 5 && x > 0 ? x * near : 0;
+        const mag = G.map((f, i) => (k === 3 ? (f > 150 ? -40 : 0) + 9 * Math.exp(-Math.pow(Math.log2(f / 50) / .18, 2)) : T[i]) + up), am = mag.map(v => Math.pow(10, v / 20)); return [k, { mag, re: am, im: am.map(() => 0), arr: 0.01, snr: 60 }]; })) })) });
+      const run = async near => { Object.assign(c, { arr: 'room', mode: 'fir', intensity: 'normal', subOffset: 10, bm: { on: true, xover: 80 }, same: true, linkLR: true }); A.D.dsp.layout = '5.1'; await window.__calSetM(mk(near)); const R = window.__calR(true), C = window.CinemaCal, s = R.ch[3]; return { t: [0, 1, 2, 4, 5].map(k => R.ch[k].trim), near: R.nearLvl, warn: R.warn.filter(x => /^Casse vicine/.test(x)).length, sub: s.trim + C.bandMean(C.smooth(s.meas, 3).map((v, i) => v + s.corr[i] - T[i]), 35, 80), ref: C.bandMean(R.ch[0].meas.map((v, i) => v - T[i]), 500, 2000) + R.ch[0].trim }; };
+      const far = await run(1.5), nr = await run(18);
+      return { far, nr };
+    });
+    const sp = v => Math.max(...v) - Math.min(...v);
+    ok(!r.far.near && !r.far.warn, 'casse lontane: i livelli usano tutti i punti, nessun avviso (' + r.far.t.join(' ') + ')');
+    ok(r.nr.near && r.nr.near.n === 2 && r.nr.warn === 1 && sp(r.nr.t) <= 0.3, 'casse vicine e punti larghi: livelli dai 2 punti entro 35 cm, con l\'avviso (' + r.nr.t.join(' ') + ')');
+    for (const [n2, q] of [['lontane', r.far], ['vicine', r.nr]]) ok(Math.abs(q.sub - q.ref - 10) < 0.5, `casse ${n2}: sub dopo l'EQ a +${(q.sub - q.ref).toFixed(1)} dB (richiesto +10)`);
+    // stesso slot calibrato due volte: il pannello mostra i valori nuovi e «Sovrascrivi» non li cambia
+    const z = await pg.evaluate(async () => { const A = window.__app, W = ms => new Promise(r => setTimeout(r, ms)), save = async () => { window.__calGo('esp'); await W(700); document.querySelector('[data-c="toslot"]').click(); await W(1800); };
+      const show = async () => { location.hash = '#sinottico'; await W(900); const o = {}; document.querySelectorAll('#synCh [data-f="gain"]').forEach(i => { o[i.dataset.syn] = +i.value; }); return o; }, slot = () => A.D.dsp.presets.find(p => p.id === A.D.dsp.cur).ch.slice(0, 6).map(c => c.gain);
+      A.D.ui = 'expert'; await save(); await show(); const M = window.__calM(); M.positions.forEach(p => { p.ch[1].mag = p.ch[1].mag.map(v => v + 4); }); location.hash = '#calibrazione'; await W(600); await window.__calSetM(M); window.__calR(true); await save(); const s = slot(), v = await show(); document.querySelector('[data-a="syn-save"]').click(); await W(500); return { s, v, dopo: slot() }; });
+    ok(z.s[1] < z.s[0] - 3 && z.s.every((g, k) => Math.abs(g - z.v[k]) < 0.05), 'Sinottico › Canali: dopo la nuova calibrazione mostra i livelli nuovi (' + JSON.stringify(z.v) + ')');
+    ok(JSON.stringify(z.s) === JSON.stringify(z.dopo), 'Sinottico › Canali: «Sovrascrivi» senza modifiche non cambia lo slot');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} prove dell'interfaccia superate`);
   process.exit(fail ? 1 : 0);

@@ -3,6 +3,18 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.17 — 2026-12-22
+- **Livelli giusti anche con le casse vicine**: con le casse a circa 1 m e punti di misura larghi, alcuni punti finivano quasi addosso a una cassa e i livelli venivano sbagliati anche di 10 dB o più. Ora RoomCurve se ne accorge da solo (oltre 3 dB di differenza) e calcola i livelli, sub compreso, solo con i punti entro 35 cm dalla testa. Un avviso te lo dice. Le curve usano sempre tutti i punti. Con le casse lontane non cambia niente.
+- **Sub al livello richiesto**: il livello del sub si calcola dopo l'EQ. Prima l'EQ tagliava i picchi e il sub usciva circa 1 dB più basso di quello scelto. Vale quando salvi di nuovo la calibrazione; con «Delicata» i livelli restano com'erano.
+- **Sinottico › Canali corretto**: dopo una nuova calibrazione dello stesso slot il pannello mostrava ancora livelli e ritardi vecchi, e «Sovrascrivi lo slot» li salvava sopra quelli nuovi. Ora mostra sempre i valori veri, salva solo quelli che hai cambiato, e una prova non salvata non copre più la calibrazione nuova.
+- **Se hai ricalibrato uno slot e poi premuto «Sovrascrivi lo slot»** con la 3.16.16 o prima, apri Calibrazione e salva di nuovo in quello slot: non serve rimisurare.
+- **Misura di verifica più precisa**: i livelli «prima» e «dopo» sono quelli veri, senza il pareggio del volume. Durante la prova toni, bilanciamento, Notte e All Channels si spengono da soli e poi tornano com'erano. I file «Esporta per REW (prima e dopo)» hanno gli stessi livelli veri.
+- **Arrivi e livelli misurati**: dopo la Misura di verifica, in Esperto (Curve e filtri › 3 · Prima e dopo) una tabella mostra quando arriva e quanto è forte ogni cassa, senza e con la correzione.
+- **Import da REW con riferimento di tempo**: il sub veniva allineato male, anche di 8 ms. Ora è uguale a una misura fatta con RoomCurve. Se hai importato misure così, importale e salva di nuovo.
+- **Avvisi sulla polarità**: sinistra e destra collegate al contrario tra loro vengono segnalate anche con un solo punto misurato, e non fanno più uscire falsi avvisi su centrale e surround.
+- **Misure che potevano bloccarsi** se intanto toccavi un comando: corretto.
+- **Misure, profili e slot restano**: dopo l'aggiornamento suonano come prima. Per avere i nuovi livelli apri la calibrazione e salvala di nuovo nello slot, senza rimisurare.
+
 ## 3.16.16 — 2026-12-22
 - **Prima e dopo, una cassa alla volta** (richiesta di Mauro Ottonello): in Curva, nella scheda «3 · Prima e dopo» in Esperto e con il pulsante «📊 Prima e dopo» sotto il grafico in Semplice. Linea blu = prima (media dei punti senza correzione), verde = dopo (calcolata), gialla tratteggiata = obiettivo; sotto, la correzione da sola in dB: quanto alza o abbassa a ogni frequenza. Tocchi il grafico e leggi i valori; sotto c'è scritto di quanto abbassa e alza al massimo, il livello e il ritardo. Solo disegno: nessun calcolo cambia.
 - **Ritardi controllati con 3 misure di fila al punto 1** (come fa Mauro Ottonello nel suo programma): i ritardi vengono solo dal punto 1, e lì ogni cassa suona 3 volte di fila. Se i ritardi tornano uguali (entro 0,1 ms, 0,5 ms per il sub) sono giusti; si tiene la mediana, così una passata storta non conta, e se differiscono RoomCurve avvisa di rimisurare. Il punto 1 dura circa 3 volte di più, gli altri punti come prima.
