@@ -591,6 +591,21 @@ function serve(meas) {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#dsp'; }); await pg.waitForTimeout(1500);
     ok(await pg.locator('#hrNote').count() === 1 && await pg.locator('#lmA').count() === 1, 'c\'è il margine automatico con la sua nota');
+    ok(/è calcolata/.test(await pg.locator('#dsNote').innerText()), 'grafico con le misure: dice che il risultato è un calcolo');
+    await pg.evaluate(() => { window.__calData = () => null; window.__dspGraph(); }); await pg.waitForTimeout(100);
+    ok(/solo la correzione applicata/.test(await pg.locator('#dsNote').innerText()), 'grafico senza misure: dice che c\'è solo la correzione');
+    const gr = await pg.evaluate(async () => {   // misure e FIR inventati: un mezzo impulso abbassa tutto di 6 dB
+      const A = window.__app, p = A.curPreset(), G = window.CinemaCal.GRID, w = ms => new Promise(r => setTimeout(r, ms)), note = () => document.getElementById('dsNote').innerText;
+      window.__calData = () => ({ meas: G.map(f => 6 * Math.sin(Math.log2(f))), target: G.map(() => 0) }); p.useFir = true; p.ch.forEach(c => { c.peq = []; }); A.FIRS[p.id] = p.ch.map(() => Float32Array.of(0.5));
+      window.__dspGraph(); await w(200);
+      const cv = document.getElementById('dsGraph'), im = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), dpr = window.devicePixelRatio || 1;
+      const rows = (r, g, b) => { const c = {}; for (let y = 40 * dpr | 0; y < cv.height - 30 * dpr; y++) for (let x = 50 * dpr | 0; x < cv.width; x++) { const i = (y * cv.width + x) * 4; if (im.data[i + 3] > 200 && Math.abs(im.data[i] - r) + Math.abs(im.data[i + 1] - g) + Math.abs(im.data[i + 2] - b) < 40) c[y] = (c[y] || 0) + 1; } return c; };
+      const n = o => Object.values(o).reduce((a, b) => a + b, 0), blu = rows(76, 155, 232), on = note(); A.D.dsp.firOff = true; window.__dspGraph(); await w(200); const off = note(); A.D.dsp.firOff = false;
+      return { theme: window.RC_THEME, dark: n(rows(61, 71, 84)), blueRows: Object.keys(blu).length, blue: n(blu), on, off };
+    });
+    ok(gr.theme === 'light' && gr.dark > 60, 'tema chiaro: la curva misurata si vede sul bianco (' + gr.dark + ' punti scuri)');
+    ok(gr.blue > 100 && gr.blueRows <= 6, 'FIR che abbassa tutto: correzione piatta su una riga sola (' + gr.blueRows + ')');
+    ok(/comprende i filtri FIR/.test(gr.on) && /FIR sono spenti/.test(gr.off), 'il grafico dice se i FIR sono compresi o spenti');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

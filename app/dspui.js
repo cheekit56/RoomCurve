@@ -12,23 +12,36 @@ const P=()=>A.curPreset();
 const N=()=>8;const CLs=()=>A.chList();
 const commit=()=>{A.save();A.applyDSP()};
 
+// note sotto il titolo dell'equalizzatore: dicono solo quello che il grafico mostra in quel momento
+const DSN={
+ meas:'«Dopo la correzione» è calcolata: curva misurata più correzione, non una nuova misura.',
+ none:'Qui c\'è solo la correzione applicata. Curva misurata, obiettivo e risultato compaiono quando ci sono le misure della calibrazione.',
+ fir:'La correzione comprende i filtri FIR dello slot.',
+ off:'I filtri FIR sono spenti: il grafico mostra la correzione senza FIR.',
+ lost:'I filtri FIR di questo slot non si trovano: il grafico mostra solo i filtri parametrici.'
+};
 /* ---------- grafico in frequenza (condiviso con la calibrazione) ---------- */
 function drawGraph(cv,series,o={}){
  const W=cv.clientWidth||600,H=cv.clientHeight||260,dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
- const L=44,R=10,T=10,B=24,ymin=o.ymin??-24,ymax=o.ymax??12;
+ const L=44,R=10,B=24,ymin=o.ymin??-24,ymax=o.ymax??12,LH=18,LM=28;
+ // legenda sopra il grafico: ogni voce ha lo stesso segno (colore, tratteggio, spessore) della sua linea e va a capo se non ci sta
+ g.font='12px "IBM Plex Sans",system-ui';const tr=window.RC_tr||(s=>s),leg=[];let lx=L,ly=0;
+ if(o.legend)for(const s of series){if(!s||!s.data||!s.name)continue;const t=tr(s.name),w=LM+6+g.measureText(t).width;if(lx>L&&lx+w>W-R){lx=L;ly+=LH}leg.push({s,t,x:lx,y:ly+10});lx+=w+16}
+ const T=leg.length?ly+LH+8:10;
  const x=f=>L+(Math.log10(f)-Math.log10(20))/(Math.log10(20000)-Math.log10(20))*(W-L-R);
  const y=d=>T+(ymax-clamp(d,ymin,ymax))/(ymax-ymin)*(H-T-B);
  const css=getComputedStyle(document.body);
- g.font='12px "IBM Plex Sans",system-ui';g.fillStyle=css.getPropertyValue('--mu');g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
+ g.fillStyle=css.getPropertyValue('--mu');g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
  for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),H-B);g.stroke();g.fillText(f>=1000?f/1000+'k':f,x(f)-8,H-6)}
  const step=(ymax-ymin)>40?10:6;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.fillText((d>0?'+':'')+d,6,y(d)+4)}
  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();
  if(o.range){g.fillStyle='rgba(76,155,232,.07)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
  for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();
   s.data.forEach((v,i)=>{const X=x(GRID[i]),Y=y(v);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
+ g.fillStyle=css.getPropertyValue('--ink');
+ for(const {s,t,x:X,y:Y} of leg){g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();g.moveTo(X,Y);g.lineTo(X+LM,Y);g.stroke();g.fillText(t,X+LM+6,Y+4)}
  g.setLineDash([]);
- if(o.legend){let lx=L+8;g.font='12px "IBM Plex Sans",system-ui';for(const s of series){if(!s||!s.data||!s.name)continue;g.fillStyle=s.color;g.fillRect(lx,T+6,14,3);g.fillStyle=css.getPropertyValue('--ink');g.fillText(s.name,lx+18,T+11);lx+=g.measureText(s.name).width+40}}
 }
 window.__graph=drawGraph;
 
@@ -70,7 +83,7 @@ function render(){
  <p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></div>
 
  <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
- <p class="note" style="margin-top:0">Tratteggiata chiara: curva misurata. Verde spessa: dopo la correzione. Blu punteggiata: correzione applicata. Gialla tratteggiata: obiettivo.</p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
+ <p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
  <div id="dsPeq"></div>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
 
@@ -105,11 +118,17 @@ function renderPeq(){const c=P().ch[sel];
  <td><input type="number" min="10" max="22000" step="1" value="${f.f}" data-q="${i}" data-f="f" aria-label="Frequenza"></td>
  <td><input type="number" min="-24" max="12" step="0.1" value="${f.g}" data-q="${i}" data-f="g" aria-label="Guadagno"${['highpass','lowpass','notch'].includes(f.type)?' disabled':''}></td>
  <td><input type="number" min="0.1" max="20" step="0.05" value="${['highpass','lowpass'].includes(f.type)?(Math.pow(10,f.q/20)).toFixed(3):f.q}" data-q="${i}" data-f="q" aria-label="Q"${['lowshelf','highshelf'].includes(f.type)?' disabled':''}></td>
- <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">Nessun filtro su questo canale.</p>')+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
-function graph(){const cv=$('#dsGraph');if(!cv)return;const c=P().ch[sel],fs=(A.AC&&A.AC.sampleRate)||48000;
- const eq=DSP.peqResponse(DSP.allPeq(c),GRID,fs);const m=window.__calData&&window.__calData(sel);
- const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:'rgba(232,236,241,.75)',width:1.6,dash:[5,4]});
- if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:'#d9a441',width:1.5,dash:[6,4]});
+ <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${P().useFir?'Nessun filtro parametrico su questo canale: lo slot corregge con i filtri FIR.':'Nessun filtro su questo canale.'}</p>`)+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
+let gSeq=0;
+async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(),k=sel,c=p.ch[k],fs=(A.AC&&A.AC.sampleRate)||48000;
+ let eq=DSP.peqResponse(DSP.allPeq(c),GRID,fs),fn=null;
+ // con i FIR (il caso di serie) la correzione sta soprattutto lì: senza contarli la linea sarebbe piatta e «Dopo» uguale alla misura
+ if(p.useFir){if(A.D.dsp.firOff)fn='off';else{const F=await A.loadFir(p.id);if(my!==gSeq)return;
+  if(!F)fn='lost';else if(F[k]){fn='fir';const r=DSP.firResponse(F[k],GRID,+(p.firFs||(p.calib&&p.calib.fs))||fs);eq=eq.map((v,i)=>v+r[i])}}}
+ const m=window.__calData&&window.__calData(k);
+ $('#dsNote').innerHTML=[m&&m.meas?'meas':'none',fn].filter(Boolean).map(x=>`<span>${DSN[x]}</span>`).join(' ');
+ const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:'#c8ccd2',width:1.6,dash:[5,4]});
+ if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:'#ffcf5c',width:1.8,dash:[10,5]});
  if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:'#3fcf8e',width:3});
  series.push({name:'Correzione applicata',data:eq,color:'#4c9be8',width:2.2,dash:[2,3]});
  const all=series.flatMap(s=>s.data);const mx=Math.max(12,Math.ceil(Math.max(...all)/6)*6),mn=Math.min(-24,Math.floor(Math.min(...all)/6)*6);

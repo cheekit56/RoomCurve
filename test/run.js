@@ -1236,7 +1236,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
           const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
           ok(n18.it.length === 9 && n18.en.length === 9 && n18.de.length === 9, 'notizie 3.16.18 complete in italiano, inglese e tedesco');
           const n19 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.19':{"), AJ3.indexOf("'3.16.18':{")).trim().replace(/,$/, '') + '}')()['3.16.19'];
-          ok(n19.it.length === 10 && n19.en.length === 10 && n19.de.length === 10, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
+          ok(n19.it.length === 11 && n19.en.length === 11 && n19.de.length === 11, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
           ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
         ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
         const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');
