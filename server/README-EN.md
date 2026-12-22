@@ -37,6 +37,21 @@ systemd is recommended for the first trial.
 Log: `docker logs roomcurve-server`. To use the PC's PulseAudio or PipeWire outputs, uncomment the two
 “pulseaudio” lines in `docker-compose.yml`. Docker fixes by Jordan Koehn (jordankoehn): thank you!
 
+## Light mode (plain Node, experimental)
+By Jordan Koehn (jordankoehn). No Electron and no virtual display: less memory, quicker start. The full interface runs
+in your browser and the server drives CamillaDSP.
+```bash
+npm run server              # or: node server/headless.js   (Node 20+, pactl, CamillaDSP 4)
+docker compose -f server/docker-compose.light.yml up --build
+```
+systemd unit: `roomcurve-server-light.service`. Same port, code and data as the normal server: run one or the other, not both.
+Differences from the normal server:
+- after a reboot the correction starts when you open the page in a browser, not by itself;
+- tests and measurements use the audio devices of the browser's device, not the microphone connected to the mini PC
+  (for the microphone the browser usually asks for HTTPS or localhost).
+
+If you need automatic start or the microphone on the mini PC, use the normal server above.
+
 ## Honest limits
 - USB 5.1/7.1 devices must be verified on the real model: channel count,
   order and sample rate differ.

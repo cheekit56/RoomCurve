@@ -252,6 +252,7 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
     const i0 = U.indexOf('function refDone('), body = U.slice(i0, U.indexOf('\n// con il fonometro', i0));
     ok(i0 > 0 && body.indexOf("r.state==='mic'") > 0 && body.indexOf("r.state==='mic'") < body.indexOf('D.ref='), 'taratura 85 dB: una lettura non credibile non viene salvata');
     ok(/REF\.meter\.vol0=A\.D\.vol;A\.D\.vol=0/.test(U) && /A\.D\.vol=REF\.meter\.vol0/.test(U), 'taratura 85 dB: dopo il fonometro torna il volume di prima');
+    ok(/if\(REF\.meter&&REF\.meter\.vol0!=null\)await refMeterEnd\(\);[^\n]*\n const D=A\.D,vol0=D\.vol/.test(U.replace(/\r/g,'')) && /hashchange',\(\)=>\{if\(REF\.meter/.test(U), 'taratura 85 dB: rifare la taratura o cambiare pagina durante il fonometro rimette il volume di prima');
     ok(['Il microfono legge un livello', 'Livelli letti dal file del microfono', 'Usata l\'ultima lettura del fonometro'].every(k => en.includes('"' + k) && de.includes('"' + k)), 'taratura 85 dB: testi nuovi tradotti');
   }
 }
@@ -1234,6 +1235,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
           ok(nw.it.length === 10 && nw.en.length === 10 && nw.de.length === 10 && !/risolt[ao].*centro|centro.*risolt/i.test(JSON.stringify(nw)), 'notizie 3.16.17 complete in italiano, inglese e tedesco');
           const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
           ok(n18.it.length === 9 && n18.en.length === 9 && n18.de.length === 9, 'notizie 3.16.18 complete in italiano, inglese e tedesco');
+          const n19 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.19':{"), AJ3.indexOf("'3.16.18':{")).trim().replace(/,$/, '') + '}')()['3.16.19'];
+          ok(n19.it.length === 7 && n19.en.length === 7 && n19.de.length === 7, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
           ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
         ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
         const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');

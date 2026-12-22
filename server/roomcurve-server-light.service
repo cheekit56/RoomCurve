@@ -1,0 +1,15 @@
+[Unit]
+Description=RoomCurve Server (headless, browser control)
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Pure Node headless server: no Electron and no Xvfb needed.
+# Adjust the RoomCurve folder if needed.
+ExecStart=/usr/bin/node /opt/roomcurve/server/headless.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

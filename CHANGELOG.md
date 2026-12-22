@@ -4,8 +4,13 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
 ## 3.16.19 — in arrivo
+- **Bassi coordinati più precisi**, di **Stefano Barucchi**: i conti ora si fanno sul filtro vero che suona, non su quello ideale. In 32 stanze simulate il miglioramento vero cresce di circa un quarto, e nessuna cassa d'aiuto supera più +6 dB rispetto al sub (prima fino a +7,8). Vale anche per l'EQ del sub.
+- **Bassi «Per canale (sperimentale)»: limiti rispettati davvero**, di Stefano Barucchi: le protezioni di sub e casse si controllano sui filtri finiti.
+- **Taratura a 85 dB più sicura**, di Stefano Barucchi: se il volume di registrazione del microfono è troppo basso la taratura non si salva, e RoomCurve dice di controllare il microfono invece di alzare l'amplificatore. Il fonometro si può usare sempre come controllo, con il pulsante «Annulla», e dopo la prova torna il volume di prima.
+- **Import da REW con frequenze diverse**, di Stefano Barucchi: importando insieme file a 44,1, 48 o 96 kHz il livello cambiava anche di 6 dB e gli alti calavano. Ora restano uguali. Se hai importato misure così, importale e salva di nuovo.
 - **RoomCurve Server con Docker più affidabile**, grazie a **Jordan Koehn** (jordankoehn su GitHub), che ha scritto e proposto le correzioni: il container parte bene, le impostazioni restano salvate, il registro si legge con «docker logs» e si possono usare anche le uscite PulseAudio e PipeWire del PC. Grazie Jordan!
-- **Programma normale su Windows, Mac e Linux**: non cambia niente, né nell'audio né nelle calibrazioni.
+- **RoomCurve Server, modalità leggera** (sperimentale), di **Jordan Koehn**: gira solo con Node, senza Electron, con meno memoria. È una scelta in più: il server di sempre resta, perché riparte da solo dopo un riavvio e usa il microfono collegato al mini PC.
+- **Le calibrazioni salvate suonano come prima**. Per avere i bassi coordinati nuovi apri la calibrazione e salvala di nuovo nello slot: non serve rimisurare. Sono calcoli, non ancora ascolti.
 
 ## 3.16.18 — 2026-12-22
 - **Si vede se i bassi coordinati lavorano davvero**: ogni slot salvato ora dice se sono attivi, attivi solo sull'LFE, spenti dal calcolo oppure «in attesa, servono 3 punti misurati». Prima risultavano accesi anche quando non facevano niente, e i due slot suonavano uguali.

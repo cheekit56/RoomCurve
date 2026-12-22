@@ -33,6 +33,21 @@ sul campo; systemd è la strada consigliata per la prima prova.
 Registro: `docker logs roomcurve-server`. Per le uscite PulseAudio o PipeWire del PC togli il commento alle due righe
 «pulseaudio» in `docker-compose.yml`. Correzioni per Docker di Jordan Koehn (jordankoehn): grazie!
 
+## Modalità leggera (solo Node, sperimentale)
+Di Jordan Koehn (jordankoehn). Niente Electron e niente schermo virtuale: meno memoria, avvio più rapido. L'interfaccia
+completa gira nel tuo browser e il server comanda CamillaDSP.
+```bash
+npm run server              # oppure: node server/headless.js   (Node 20+, pactl, CamillaDSP 4)
+docker compose -f server/docker-compose.light.yml up --build
+```
+Servizio systemd: `roomcurve-server-light.service`. Porta, codice e dati sono gli stessi del server normale: usa l'uno o
+l'altro, non tutti e due insieme. Differenze dal server normale:
+- dopo un riavvio la correzione parte quando apri la pagina nel browser, non da sola;
+- prove e misure usano l'audio del dispositivo con il browser, non il microfono collegato al mini PC (per il microfono il
+  browser di solito chiede HTTPS o localhost).
+
+Se ti serve l'avvio da solo o il microfono sul mini PC, usa il server normale qui sopra.
+
 ## Limiti onesti
 - Schede USB 5.1/7.1: canali, ordine e frequenza vanno verificati sul
   modello vero. Non tutte espongono 6/8 canali su Linux.

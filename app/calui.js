@@ -1755,6 +1755,7 @@ async function refMeasure(){const A0=A,ks=chans().filter(k=>k!==3),out={};const 
  for(const k of ks){REF.msg='Misuro '+NAMES[k]+'…';paintRef();await A0.test(k);await sleep(1800);let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(m).rms/10);await sleep(200)}out[k]=10*Math.log10(p/10)}
  A0.stopTest();return out}
 async function refCal(){if(REF.busy||busy)return;if(!A.E.running){A.toast('Prima avvia la correzione');return}if(!A.D.dsp.on){A.toast('Accendi la correzione (Dopo)');return}
+ if(REF.meter&&REF.meter.vol0!=null)await refMeterEnd();   // prova con il fonometro lasciata a metà: prima si rimette il volume di prima, se no resterebbe a 0 dB
  const D=A.D,vol0=D.vol;REF.busy=true;REF.msg='';REF.note='';REF.meter=null;busy=true;
  try{await openMics();D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await sleep(300);
   const base=D.vol,rms=await refMeasure(),sens=refSens();   // base: 0 dB, o meno se nelle Opzioni il volume massimo è più basso
@@ -1785,6 +1786,8 @@ function refHtml(){const D=A.D,r=D.ref,f=v=>(v>0?'+':'')+v.toFixed(1);
   <p class="note" id="refMsg">${esc(REF.msg)}</p>${REF.note?`<p class="note">${esc(REF.note)}</p>`:''}`}
 function paintRef(full){const b=$('#refBox');if(!b)return;if(full||!b.__h){const h=refHtml();if(b.__h!==h){b.__h=h;b.innerHTML=h}}else{const m=$('#refMsg');if(m)m.textContent=REF.msg}}
 window.__refBox=()=>paintRef(true);
+// cambiando pagina durante la prova con il fonometro il rumore si ferma e torna il volume di prima
+window.addEventListener('hashchange',()=>{if(REF.meter&&REF.meter.vol0!=null)refMeterEnd().then(()=>{REF.meter=null;REF.msg='';paintRef(true)})});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#refBox'))return;const a=t.dataset.r;
  if(a==='cal')refCal();else if(a==='go'){A.D.vol=A.D.ref.vol;A.applyVol();A.save()}else if(a==='mplay')refMeterPlay();else if(a==='mok')refMeterOk();else if(a==='mno')refMeterEnd().then(()=>{REF.meter=null;REF.msg='';paintRef(true)});paintRef(true)});
 document.addEventListener('change',e=>{if(e.target.id==='sFader'){A.D.showFader=e.target.checked;A.save();A.renderStatus()}});

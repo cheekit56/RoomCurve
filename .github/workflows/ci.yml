@@ -16,7 +16,11 @@ jobs:
         with:
           node-version: 20
       - name: Formule e traduzione per CamillaDSP
-        run: node test/run.js
+        run: |
+          node test/run.js
+          node test/headless.js
+          node test/server-mode.js
+          node test/browser-control.js
       - name: Scarica CamillaDSP
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true; sudo apt-get install -y -qq libpulse0
@@ -64,6 +68,19 @@ jobs:
           docker exec rc test -s /home/roomcurve/.config/RoomCurve/server.json
           docker exec rc camilladsp --version
           docker restart -t 10 rc; sleep 12; [ "$(docker inspect -f '{{.State.Running}}' rc)" = true ]
+      - name: Modalità leggera (solo Node), stesse prove
+        run: |
+          docker rm -f rc
+          docker compose -f server/docker-compose.light.yml config -q
+          docker build -f server/Dockerfile.light -t roomcurve-server:light .
+          docker run -d --name rl --init --network host -e ROOMCURVE_SERVER_KEY=provaci12345 -v rldata:/home/roomcurve/.config/RoomCurve roomcurve-server:light
+          for i in $(seq 1 30); do c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=provaci12345" || true); [ "$c" = 200 ] && break; sleep 1; done
+          docker logs rl 2>&1 | tail -20
+          [ "$c" = 200 ]
+          b=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=sbagliato123"); [ "$b" != 200 ]
+          curl -s -X POST -H 'x-roomcurve-key: provaci12345' -d '{"args":[""]}' http://127.0.0.1:8780/api/cam-find | grep -q /usr/local/bin/camilladsp
+          if docker logs rl 2>&1 | grep -q provaci12345; then echo "ERRORE: il codice segreto finisce nel registro"; exit 1; fi
+          docker exec rl test -s /home/roomcurve/.config/RoomCurve/server.json
   ffmpeg:
     runs-on: ubuntu-latest
     steps:

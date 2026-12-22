@@ -1,0 +1,21 @@
+# RoomCurve Server, light mode (plain Node, no Electron) - expert starting point, field-test required.
+# Host networking is needed for home-network browser control and audio.
+services:
+  roomcurve-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile.light
+    image: roomcurve-server:light
+    container_name: roomcurve-server
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    devices:
+      - /dev/snd:/dev/snd
+    # environment:
+      # - PULSE_SERVER=unix:/tmp/pulse-native # Uncomment for pulseaudio
+    volumes:
+      # - /run/user/1000/pulse/native:/tmp/pulse-native # Uncomment for pulseaudio
+      - roomcurve-data:/home/roomcurve/.config/RoomCurve
+volumes:
+  roomcurve-data:
