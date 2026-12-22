@@ -163,7 +163,10 @@ let apT=null;
 let profSeen=null;
 function followProfile(){const f=D.profile||'film',old=profSeen;if(profSeen===null){profSeen=f;return}profSeen=f;
  if(!D.profSlotOn)return;const id=(D.profSlot||{})[f];if(id&&id!==D.dsp.cur&&D.dsp.presets.some(p=>p.id===id)){syncListen(old||f);syncCalChoice();if(D.calib.sourceSlotId&&D.calib.sourceSlotId!==id)delete D.calib.sourceSlotId;D.dsp.prev=D.dsp.cur;D.dsp.cur=id;restoreListen(curPreset(),f);restoreCalChoice(curPreset());ev('dsp','preset '+curPreset().name+' (profilo '+f+')')}}
-function applyDSP(){followProfile();return new Promise(res=>{clearTimeout(apT);apT=setTimeout(async()=>{try{const cfg=await compile();await ENG({cmd:'config',cfg})}catch(e){ev('err','config: '+e.message)}renderStatus();window.__dspChanged&&window.__dspChanged();res()},60)})}
+// più chiamate ravvicinate = un solo invio al motore, ma tutte ricevono la risposta: prima chi aspettava la chiamata annullata
+// restava in attesa per sempre (una misura o una verifica poteva bloccarsi se intanto si toccava un comando)
+let apW=[];
+function applyDSP(){followProfile();return new Promise(res=>{apW.push(res);clearTimeout(apT);apT=setTimeout(async()=>{const W=apW;apW=[];try{const cfg=await compile();await ENG({cmd:'config',cfg})}catch(e){ev('err','config: '+e.message)}renderStatus();window.__dspChanged&&window.__dspChanged();W.forEach(f=>f())},60)})}
 // con chi confrontare: la calibrazione usata prima, altrimenti un altro slot salvato
 function savedSlots(){return(D.calib.slots||[]).map((s,i)=>s&&D.dsp.presets.find(p=>p.id===s.id)?{i,p:D.dsp.presets.find(p=>p.id===s.id)}:null).filter(Boolean)}
 function swapTarget(){const pv=D.dsp.prev;if(pv&&pv!==D.dsp.cur&&D.dsp.presets.some(q=>q.id===pv))return pv;const o=savedSlots().find(x=>x.p.id!==D.dsp.cur);return o?o.p.id:null}
@@ -387,7 +390,7 @@ function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',
 const SYN_NAMES=['Sinistro','Destro','Centrale','Subwoofer','Surround sin.','Surround des.','Posteriore sin.','Posteriore des.'];
 let synKey='',synOv=null;   // prova dei valori del pannello Canali, non ancora salvata nello slot
 function synApply(p){if(!synOv||!p||synOv.id!==p.id)return p;return{...p,ch:p.ch.map((c,k)=>synOv.ch[k]?{...c,...synOv.ch[k]}:c)}}
-function renderSynCh(force){const b=$('#synCh');if(!b||!D)return;const p=curPreset(),key=p.id+'|'+chList().join(',');
+function renderSynCh(force){const b=$('#synCh');if(!b||!D)return;const p=curPreset(),key=p.id+'|'+chList().map(k=>{const c=p.ch[k]||{};return k+':'+(+c.gain||0)+':'+(+c.delay||0)}).join(',');   // anche i valori: dopo una nuova calibrazione dello stesso slot il pannello mostrava quelli vecchi
  if(!force&&(key===synKey||b.contains(document.activeElement)))return;synKey=key;
  const ov=synOv&&synOv.id===p.id?synOv.ch:{};b.innerHTML=`<table class="syntab"><thead><tr><th>Cassa</th><th>Livello dB</th><th>Ritardo ms</th></tr></thead><tbody>${chList().map(k=>{const c={...(p.ch[k]||{}),...(ov[k]||{})};return`<tr><td><b>${LBL[k]}</b> ${SYN_NAMES[k]}</td><td><input type="number" step="0.1" min="-30" max="12" value="${+c.gain||0}" data-syn="${k}" data-f="gain" aria-label="Livello ${LBL[k]}"></td><td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-syn="${k}" data-f="delay" aria-label="Ritardo ${LBL[k]}"></td></tr>`}).join('')}</tbody></table>${Object.keys(ov).length?'<p class="note" id="synPend">Modifiche in prova: le senti già. Premi «Sovrascrivi lo slot» per salvarle o «Ripristina i valori dello slot» per tornare indietro.</p>':''}`}
 function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
@@ -701,7 +704,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'tone-reset':{const f=D.profile||'film';D.tone[f]={b:0,t:0,d:f==='night'?3:0};try{document.activeElement&&document.activeElement.blur()}catch(e){}$('#tones').__h='';renderTones();save();applyDSP();toast('Bassi, alti e dialoghi azzerati');break}
   case'vlc-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Copiato: '+b.dataset.v+' s (in VLC si scrive in secondi)')}catch(e){toast('Valore: '+b.dataset.v+' s')}break;
   case'vib':vibStart();break;
-  case'syn-save':{const p=curPreset();synOv=null;$$('#synCh [data-syn]').forEach(inp=>{const c=p.ch[+inp.dataset.syn];if(!c)return;if(inp.dataset.f==='gain')c.gain=clamp(+inp.value||0,-30,12);else{c.delay=clamp(+inp.value||0,0,190);delete c.dist}});save();await applyDSP();synKey='';renderSynCh(true);toast('Slot sovrascritto: livelli e ritardi salvati');break}
+  case'syn-save':{const p=curPreset(),o=synOv&&synOv.id===p.id?synOv.ch:{};synOv=null;for(const [k,x] of Object.entries(o)){const c=p.ch[k];if(!c)continue;if(x.gain!=null)c.gain=x.gain;if(x.delay!=null){c.delay=x.delay;delete c.dist}}/* solo i valori cambiati: gli altri restano quelli della calibrazione */save();await applyDSP();synKey='';renderSynCh(true);toast('Slot sovrascritto: livelli e ritardi salvati');break}
   case'syn-reset':synOv=null;synKey='';renderSynCh(true);await applyDSP();toast('Valori dello slot ripristinati');break;
   case'asio-map-reset':D.eng.asioMap=null;save();renderAsioMap();if(E.running)startEngine();toast('Uscite ASIO: ordine standard');break;
   case'news-ok':$('#modal').hidden=true;$('#modal').classList.remove('welcome');break;
@@ -825,7 +828,7 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if(k==='m'||k==='M')cl('[data-a="mute"]');else if(k==='b'||k==='B')cl('#bAB');else if(k==='+'||k==='=')cl('[data-a="v-up"]');else if(k==='-'||k==='_')cl('[data-a="v-dn"]');
  else if(k==='s'||k==='S')cl('.swapb');else if(k==='1'||k==='2'||k==='3')cl(`.top [data-a="prof"][data-v="${['film','music','night'][+k-1]}"]`)});
 
-window.__app={hasCorr,startCorr,camPick,get CAMDEV(){return CAMDEV},get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,listenSnapshot,syncListen,restoreListen,bassCoordOf,syncBassCoord,restoreBassCoord,calChoiceOf,syncCalChoice,restoreCalChoice,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={hasCorr,startCorr,camPick,get CAMDEV(){return CAMDEV},get HR(){return HR},news,startEngine,renderDevs,savedSlots,slotTrim,outVol,explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,synClear(){synOv=null;synKey=''},save,listenSnapshot,syncListen,restoreListen,bassCoordOf,syncBassCoord,restoreBassCoord,calChoiceOf,syncCalChoice,restoreCalChoice,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 {const tp=$('.top'),vm=$('#v-sinottico');if(tp&&vm){tp.classList.add('listen');vm.prepend(tp)}}

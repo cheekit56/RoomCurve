@@ -1146,7 +1146,33 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const pp = { id: 'a', ch: [{ gain: 0, delay: 0 }, { gain: 1, delay: 2 }] };
         const q2 = sa({ id: 'a', ch: { 1: { gain: -4 } } })(pp);
         ok(q2.ch[1].gain === -4 && q2.ch[1].delay === 2 && pp.ch[1].gain === 1 && sa({ id: 'b', ch: { 1: { gain: -4 } } })(pp) === pp, 'Canali: le modifiche si sentono subito ma lo slot cambia solo con «Sovrascrivi»');
-        ok(/function profiled\(p\)\{p=synApply\(p\);/.test(AJ2) && /case'syn-reset':synOv=null;/.test(AJ2) && /case'syn-save':\{const p=curPreset\(\);synOv=null;/.test(AJ2), 'Canali: prova, Ripristina e Sovrascrivi collegati');
+        ok(/function profiled\(p\)\{p=synApply\(p\);/.test(AJ2) && /case'syn-reset':synOv=null;/.test(AJ2) && /case'syn-save':\{const p=curPreset\(\),o=synOv&&synOv\.id===p\.id\?synOv\.ch:\{\};synOv=null;for\(const \[k,x\] of Object\.entries\(o\)\)/.test(AJ2), 'Canali: prova, Ripristina e Sovrascrivi collegati');
+      }
+      { // controllo della calibrazione (dopo la 3.16.16): errori trovati con la stanza simulata
+        const AJ3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8'), CM = require('../app/calmath.js');
+        ok(/key=p\.id\+'\|'\+chList\(\)\.map\(k=>/.test(AJ3) && /if\(A\.synClear\)A\.synClear\(\)/.test(CU) && /synClear\(\)\{synOv=null;synKey=''\}/.test(AJ3), 'Sinottico › Canali: dopo una nuova calibrazione dello stesso slot mostra i valori nuovi e la prova vecchia non la copre');
+        { const pr = {}; const src = AJ3.match(/case'syn-save':\{const p=curPreset\(\),o=([\s\S]*?)save\(\);await applyDSP\(\);synKey/)[1];
+          const run = (synOv, p) => new Function('synOv', 'p', 'const o=' + src + ';return p')(synOv, p), P = () => ({ id: 'a', ch: [{ gain: 1.5, delay: 2 }, { gain: 13, delay: 0, dist: 3 }] });
+          const u = run(null, P()), w = run({ id: 'a', ch: { 0: { gain: -4 } } }, P());
+          ok(u.ch[0].gain === 1.5 && u.ch[1].gain === 13 && u.ch[1].dist === 3 && w.ch[0].gain === -4 && w.ch[0].delay === 2 && w.ch[1].gain === 13, 'Sinottico › Canali: «Sovrascrivi» scrive solo i valori cambiati'); }
+        ok(/apW\.push\(res\)/.test(AJ3) && /const W=apW;apW=\[\]/.test(AJ3) && /W\.forEach\(f=>f\(\)\)/.test(AJ3), 'applyDSP: due comandi ravvicinati, tutte le attese si concludono (una misura non resta bloccata)');
+        const vf = CU.slice(CU.indexOf('async function verify(){'), CU.indexOf('// dati di un canale in un punto'));
+        ok(/const V0=A\.outVol\(\)/.test(vf) && !/A\.D\.vol\|\|0\)-\(cal/.test(vf) && (vf.match(/c\.level-V0-/g) || []).length === 1 && /c\.level-vb0-/.test(CU), 'verifica: si toglie il volume vero di ogni passata (pareggio Prima/Dopo, slot, margine), non solo quello dell\'utente');
+        ok(/A\.E\.plain=on;A\.E\.testSig=on/.test(CU) && (vf.match(/await verPure\(false\)/g) || []).length === 1 && /await verPure\(true\)/.test(vf), 'verifica: senza toni, bilanciamento, Notte e All Channels; alla fine tornano');
+        ok(/ch\[k\]\.arr-=tr\.fix\(starts\[i\]\);else delete ch\[k\]\.arr/.test(vf) && /function verTimes\(\)/.test(CU), 'verifica: arrivi misurati con il riferimento di tempo; se il tempo salta non si mostrano');
+        // import da REW: stessa fase relativa delle misure di RoomCurve
+        { const sr = CU.match(/function shiftResp\(e,dt\)\{[^\n]*/)[0], { shiftResp } = new Function('GRID', sr + ';return {shiftResp}')(CM.GRID);
+          const fsq = 48000, mk = n => { const x = new Float32Array(24000); x[n] = 1; return x; }, A0 = mk(2000), B0 = mk(2000 + 384), st0 = 1904, st1 = 1904 + 384;   // la seconda arriva 8 ms dopo
+          const Q = CM.response(B0, fsq, st0), W = CM.response(B0, fsq, st1), e = { re: Array.from(W.re), im: Array.from(W.im) }; shiftResp(e, -(st1 - st0) / fsq);
+          const i = CM.GRID.findIndex(f => f >= 80), er = Math.hypot(e.re[i] - Q.re[i], e.im[i] - Q.im[i]), e0 = Math.hypot(W.re[i] - Q.re[i], W.im[i] - Q.im[i]);
+          ok(er < 0.01 && e0 > 1 && /if\(opt\.timing\)shiftResp\(pos\.ch\[it\.ch\],-\(it\.t0\+st\/fs-t00\)\)/.test(CU), `import da REW con riferimento di tempo: un ritardo di 8 ms resta nella fase (errore ${e0.toFixed(2)} -> ${er.toFixed(4)})`); }
+        // polarità L/R con un punto solo
+        { const fsq = 48000, D2 = require('../app/dsp.js'), ir = s => { const x = new Float32Array(19200); x[960] = s; let z1 = 0, z2 = 0; const c = D2.biquadCoefs('lowpass', 2000, D2.BW_DB, 0, fsq); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; x[i] = q; } return CM.irEnc(x); };
+          const P = s => [{ ch: { 0: { ir: ir(1) }, 1: { ir: ir(s) } } }];
+          ok(CM.polarityCheck(P(-1), [0, 1], fsq).length === 1 && CM.polarityCheck(P(1), [0, 1], fsq).length === 0, 'polarità: L e R opposte avvisate anche con un solo punto misurato, nessun falso allarme se sono uguali'); }
+        ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
+        const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');
+        ok(['Cassa (misurato)', 'Arrivo senza correzione', 'Livello con la correzione'].every(k => EN3.includes(JSON.stringify(k) + ':') && DE3.includes(JSON.stringify(k) + ':')), 'verifica: testi nuovi tradotti');
       }
       ok(/q&&q\.apply&&!phs\[2\]\)\{delay\[2\]\+=q\.delta/.test(CU) && /if\(\(c\.phSkip\|\|\{\}\)\.C\)sub=\{\.\.\.sub,delayMs:0,invert:false\}/.test(CU), 'strati B e C: C ritoccato solo se applicabile, sub saltabili');
       ok(/case'squnskip':if\(c\.seqSkip\)delete c\.seqSkip\[t\.dataset\.k\]/.test(CU) && /stopLevel\(\);msg='';zMsg='';nMsg='';/.test(CU) && /if\(c\.seqSkip\)delete c\.seqSkip\.zero;c\.zero=/.test(CU), 'sequenza: «Salta» si annulla in modo pulito, niente testi residui');

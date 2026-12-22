@@ -812,8 +812,8 @@
   }
   function polarityCheck(positions, chans, fs) {
     const has = k => chans.includes(k), out = [], lag = Math.round(fs * 0.0005);
-    const vote = (k1, k2) => { let n = 0, opp = 0; for (const p of positions) { if (!p || !p.ch[k1] || !p.ch[k2] || !p.ch[k1].ir || !p.ch[k2].ir) continue; const c = segCorr(bandSeg(p.ch[k1].ir, fs), bandSeg(p.ch[k2].ir, fs), lag); if (Math.abs(c) < 0.4) continue; n++; if (c < 0) opp++; } return { n, opp }; };
-    for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) { if (!has(l) || !has(r)) continue; const v = vote(l, r); if (v.n >= 2 && v.opp / v.n >= 0.7) out.push({ k: l, k2: r, opp: v.opp, n: v.n }); }
+    const vote = (k1, k2) => { let n = 0, opp = 0, cm = 0; for (const p of positions) { if (!p || !p.ch[k1] || !p.ch[k2] || !p.ch[k1].ir || !p.ch[k2].ir) continue; const c = segCorr(bandSeg(p.ch[k1].ir, fs), bandSeg(p.ch[k2].ir, fs), lag); if (Math.abs(c) < 0.4) continue; n++; if (c < 0) opp++; cm = Math.max(cm, Math.abs(c)); } return { n, opp, cm }; };
+    for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) { if (!has(l) || !has(r)) continue; const v = vote(l, r); /* con un punto solo serve una somiglianza forte (0,7): prima non si avvisava mai */ if ((v.n >= 2 || (v.n === 1 && v.cm >= 0.7)) && v.opp / v.n >= 0.7) out.push({ k: l, k2: r, opp: v.opp, n: v.n }); }
     if (has(2) && has(0) && has(1) && !out.some(x => x.k === 0)) { const a = vote(2, 0), b = vote(2, 1); if (a.n >= 2 && b.n >= 2 && a.opp / a.n >= 0.7 && b.opp / b.n >= 0.7) out.push({ k: 2, opp: Math.min(a.opp, b.opp), n: Math.min(a.n, b.n) }); }
     return out;
   }
