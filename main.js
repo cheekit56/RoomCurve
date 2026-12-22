@@ -32,7 +32,9 @@ function serverCfg() {
 }
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 function log(line) {
-  try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), new Date().toISOString() + ' ' + line + '\r\n'); } catch (e) {}
+  const stamp = new Date().toISOString() + ' ' + line;
+  try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), stamp + '\r\n'); } catch (e) {}
+  if (SERVER) { try { process.stdout.write(stamp + '\n'); } catch (e) {} }
 }
 
 /* ---------- lingua: scelta nell'installazione (registro), poi dalle Opzioni ---------- */
