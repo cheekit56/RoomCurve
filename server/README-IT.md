@@ -9,6 +9,7 @@ sulla stessa rete di casa, apri il browser e comandi tutto RoomCurve.
 Il microfono per misurare resta collegato al mini PC.
 
 ## Prima di iniziare
+- `libasound2-plugins` (Debian, Ubuntu, Raspberry Pi) o `alsa-plugins-pulseaudio` (Fedora): manda ogni canale alla sua cassa.
 - Linux aggiornato, rete di casa, scheda audio USB.
 - RoomCurve Linux e CamillaDSP 4 installati.
 - Per 5.1 servono 6 canali d'uscita veri; per 7.1 ne servono 8.
@@ -42,11 +43,15 @@ docker compose -f server/docker-compose.light.yml up --build
 ```
 Servizio systemd: `roomcurve-server-light.service`. Porta, codice e dati sono gli stessi del server normale: usa l'uno o
 l'altro, non tutti e due insieme. Differenze dal server normale:
-- dopo un riavvio la correzione parte quando apri la pagina nel browser, non da sola;
+- comanda una pagina alla volta: se apri RoomCurve su un altro dispositivo la prima pagina mostra «Usa qui», così le impostazioni non si cancellano a vicenda;
+- dopo un riavvio, un errore di CamillaDSP o una scheda staccata il server fa ripartire da solo l'ultima correzione, senza pagine aperte. Il riconoscimento automatico di All Channels ha bisogno di una pagina aperta;
 - prove e misure usano l'audio del dispositivo con il browser, non il microfono collegato al mini PC (per il microfono il
   browser di solito chiede HTTPS o localhost).
 
-Se ti serve l'avvio da solo o il microfono sul mini PC, usa il server normale qui sopra.
+Se ti serve il microfono collegato al mini PC, usa il server normale qui sopra.
+
+## PulseAudio e musica stereo
+Il vecchio PulseAudio (non PipeWire) manda da solo la musica stereo a tutte le casse. Per tenerla davanti aggiungi `remixing-use-all-sink-channels = no` a `~/.config/pulse/daemon.conf` e riavvia.
 
 ## Limiti onesti
 - Schede USB 5.1/7.1: canali, ordine e frequenza vanno verificati sul

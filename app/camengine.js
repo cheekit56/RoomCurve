@@ -15,7 +15,7 @@
     const b = window.__RC_BOOT;
     if (b && b.headless && typeof location !== 'undefined' && location.host) {
       const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-      return proto + location.host + '/api/camilla?port=' + encodeURIComponent(port) + '&k=' + encodeURIComponent(b.key || '');
+      return proto + location.host + '/api/camilla?port=' + encodeURIComponent(port) + '&c=' + encodeURIComponent(b.page || '') + '&k=' + encodeURIComponent(b.key || '');
     }
     return 'ws://127.0.0.1:' + port;
   }
@@ -60,12 +60,25 @@
   const fromB64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
   const toB64 = ab => { const u = new Uint8Array(ab); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i += 7) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  // PulseAudio/PipeWire: CamillaDSP passa dal modulo ALSA «pulse» (app/pulse-linux.js), che mette ogni canale sulla sua cassa
+  let pmap = false, pout = '', pch = 8;
   function opts() {
-    const s = S();
-    return { samplerate: +s.rate || 48000, chunksize: +s.chunk || 1024, title: 'RoomCurve',
-      capture: { type: s.backend || 'Pulse', device: s.capture || null, channels: +s.inCh || 8 },
-      playback: { type: s.backend || 'Pulse', device: s.playback || null, channels: +s.outCh || 8 },
+    const s = S(), be = s.backend || 'Pulse', o = { samplerate: +s.rate || 48000, chunksize: +s.chunk || 1024, title: 'RoomCurve',
+      capture: { type: be, device: s.capture || null, channels: +s.inCh || 8 },
+      playback: { type: be, device: s.playback || null, channels: +s.outCh || 8 },
       inOrder: s.inOrder || 'wav', outOrder: s.outOrder || 'wav' };
+    if (be !== 'Pulse') return o;
+    if (!o.playback.device && pout) o.playback.device = pout;   // mai la scheda virtuale su sé stessa
+    if (pmap && ownSrc()) o.capture.channels = pch;
+    return CC.pulseOpts(o, pmap);
+  }
+  const ownSrc = () => { const s = S(); return !s.capture || s.capture === 'roomcurve.monitor'; };
+  const wantCh = () => { const a = window.__app; return a && a.D && a.D.dsp && a.D.dsp.layout === '7.1' ? 8 : 6; };
+  async function pulseReady() {
+    const s = S(); if ((s.backend || 'Pulse') !== 'Pulse') return;
+    const r = await X.pulseVirtual(ownSrc() ? s.makeDefault !== false : null, wantCh()); if (!r || !r.ok) throw new Error('Non riesco a creare la scheda virtuale RoomCurve: ' + (r && r.msg || ''));
+    pmap = !!r.map; pch = r.ch || 8; if (r.out) pout = r.out;
+    if (!pmap && ((+s.inCh || 8) > 2 || (+s.outCh || 8) > 2)) throw new Error('manca il modulo ALSA per PulseAudio: serve per mandare ogni canale alla sua cassa');
   }
   async function firPaths(c) {
     const need = [], names = {};
@@ -105,15 +118,21 @@
   const upActive = () => !!cfg && !cfg.Bypass && (cfg.Upmix === 'on' || (cfg.Upmix === 'auto' && det.mode !== 'native'));
   async function upload() {
     if (!cfg || !want) return;
+    if (pmap && ownSrc() && pch !== wantCh()) await pulseReady();   // impianto cambiato (5.1 / 7.1)
     const conf = await makeConfig(effCfg());
     await call('SetConfigJson', JSON.stringify(conf));
     if (!running) { running = true; status(); startPoll(); }
-    await volume();
+    await volume(); remember(conf);
   }
+  // server leggero: l'ultima correzione resta sul server, così riparte da sola dopo un riavvio (mai durante misure e prove)
+  let lastConf = null, remT = null;
+  const temp = () => { const a = window.__app, E = a && a.E || {}; return !!(E.measuring || E.plain || E.testSig || (cfg && cfg.BypassSub)); };
+  function remember(conf) { if (conf) lastConf = conf; if (!X.camRemember) return; clearTimeout(remT);
+    remT = setTimeout(() => { if (want && running && lastConf && !temp()) X.camRemember({ on: true, config: lastConf, vol: vol.db, mute: !!vol.mute, port: +S().port || 1234 }); }, 700); }
   async function volume() { if (!wsOpen) return; try { await call('SetVolume', vol.db); await call('SetMute', !!vol.mute); } catch (e) {} }
 
   /* ---------- stato e livelli ---------- */
-  function devName(d) { return d.device || (d.type === 'Pulse' ? 'predefinita' : 'predefinita'); }
+  function devName(d) { return d.name || d.device || (d.type === 'Pulse' ? 'predefinita' : 'predefinita'); }
   function status() {
     const o = opts();
     st = { running, input: { name: devName(o.capture), ch: o.capture.channels, rate: o.samplerate }, output: { name: devName(o.playback), ch: o.playback.channels, rate: o.samplerate } };
@@ -157,7 +176,7 @@
     if (be === 'Pulse') {
       const r = await X.pulseSinks();
       if (!r.ok) out.msg = 'pactl non risponde: ' + (r.msg || '');
-      else { out.playback = r.sinks.filter(x => x.name !== 'roomcurve').map(x => ({ id: x.name, name: x.name + ' · ' + x.ch + ' canali', ch: x.ch, rate: x.rate })); out.capture = [{ id: 'roomcurve.monitor', name: 'roomcurve.monitor (scheda virtuale RoomCurve)' }]; out.def = r.def; }
+      else { out.playback = r.sinks.filter(x => x.name !== 'roomcurve').map(x => ({ id: x.name, name: x.name + ' · ' + x.ch + ' canali', ch: x.ch, rate: x.rate })); out.capture = [{ id: 'roomcurve.monitor', name: 'roomcurve.monitor (scheda virtuale RoomCurve)' }]; out.def = r.def; out.spreads = !!r.spreads; }
     } else {
       try { await ensure();
         const [c, p] = await Promise.all([call('GetAvailableCaptureDevices', be), call('GetAvailablePlaybackDevices', be)]);
@@ -173,13 +192,12 @@
       switch (o.cmd) {
         case 'devices': await devices(); emit({ ev: 'ready' }); break;
         case 'config': cfg = o.cfg; if (!cfg || cfg.Upmix !== 'auto') det = { stereoMs: 0, fillMs: 0, mode: 'native' }; if (running) await upload(); break;
-        case 'volume': vol = { db: o.db || 0, mute: !!o.mute }; await volume(); break;
+        case 'volume': vol = { db: o.db || 0, mute: !!o.mute }; await volume(); remember(); break;
         case 'start': {
-          want = true; const s = S();
-          if (s.backend === 'Pulse' && (!s.capture || s.capture === 'roomcurve.monitor')) { const r = await X.pulseVirtual(s.makeDefault !== false); if (!r.ok) throw new Error('Non riesco a creare la scheda virtuale RoomCurve: ' + r.msg); }
-          await ensure(); await upload(); break;
+          want = true;
+          await pulseReady(); await ensure(); await upload(); break;
         }
-        case 'stop': want = false; running = false; stuckN = 0; det = { stereoMs: 0, fillMs: 0, mode: 'native' }; stopPoll(); try { await call('Stop'); } catch (e) {} status(); break;
+        case 'stop': want = false; clearTimeout(remT); if (X.camRemember) X.camRemember({ on: false }); running = false; stuckN = 0; det = { stereoMs: 0, fillMs: 0, mode: 'native' }; stopPoll(); try { await call('Stop'); } catch (e) {} status(); break;
         case 'quit': want = false; running = false; stopPoll(); await X.camStop(); break;
       }
       return true;
@@ -195,8 +213,8 @@
   });
   // file .yml con la stessa configurazione, da usare senza RoomCurve
   async function exportYaml(c) {
-    const conf = await makeConfig(c);
-    return CC.toYaml(conf, 'RoomCurve -> CamillaDSP ' + new Date().toLocaleString() + '\nGenerato da RoomCurve: avvia con  camilladsp -p 1234 questo-file.yml');
+    const conf = await makeConfig(c), extra = opts().pulse ? '\nPulseAudio/PipeWire: aggiungi a ~/.asoundrc (serve libasound2-plugins o alsa-plugins-pulseaudio)\n  pcm.rc_pulse { @args [ DEV ] @args.DEV { type string default "" } type pulse device $DEV }' : '';
+    return CC.toYaml(conf, 'RoomCurve -> CamillaDSP ' + new Date().toLocaleString() + '\nGenerato da RoomCurve: avvia con  camilladsp -p 1234 questo-file.yml' + extra);
   }
   window.CamEngine = { cmd, on: f => listeners.push(f), exportYaml, get running() { return running; } };
 })();

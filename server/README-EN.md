@@ -8,6 +8,7 @@ on the same home network, open the browser and control all of RoomCurve.
 The measurement microphone stays connected to the mini PC.
 
 ## Requirements
+- `libasound2-plugins` (Debian, Ubuntu, Raspberry Pi) or `alsa-plugins-pulseaudio` (Fedora): sends every channel to its own speaker.
 - Updated Linux, home network, USB audio device.
 - RoomCurve for Linux and CamillaDSP 4 installed.
 - True 6 output channels for 5.1, true 8 for 7.1.
@@ -46,11 +47,15 @@ docker compose -f server/docker-compose.light.yml up --build
 ```
 systemd unit: `roomcurve-server-light.service`. Same port, code and data as the normal server: run one or the other, not both.
 Differences from the normal server:
-- after a reboot the correction starts when you open the page in a browser, not by itself;
+- one page at a time is in control: if you open RoomCurve on another device, the first page shows “Use it here”, so settings never overwrite each other;
+- after a reboot, a CamillaDSP crash or an unplugged device the server restarts the last correction by itself, with no page open. Automatic All Channels detection needs an open page;
 - tests and measurements use the audio devices of the browser's device, not the microphone connected to the mini PC
   (for the microphone the browser usually asks for HTTPS or localhost).
 
-If you need automatic start or the microphone on the mini PC, use the normal server above.
+If you need the microphone connected to the mini PC, use the normal server above.
+
+## PulseAudio and stereo music
+The old PulseAudio (not PipeWire) spreads stereo music to all speakers by itself. To keep it in front add `remixing-use-all-sink-channels = no` to `~/.config/pulse/daemon.conf` and restart.
 
 ## Honest limits
 - USB 5.1/7.1 devices must be verified on the real model: channel count,

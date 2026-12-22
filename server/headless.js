@@ -12,6 +12,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { createBrowserServer } = require('../app/browser-server.js');
+const Pulse = require('../app/pulse-linux.js');
 const AICore = require('../app/ai-core.js');
 const AIOllama = require('../app/ai-ollama.js');
 const AIPrompt = require('../app/ai-prompt.js');
@@ -79,22 +80,27 @@ function broadcast(ch, v) {
   }
 }
 
-/* ---------- processi e comandi / processes and commands ---------- */
-let quitting = false;
-function runCmd(cmd, args) {
-  return new Promise(res => {
-    let out = '', err = '';
-    let p;
-    try { p = spawn(cmd, args, { windowsHide: true }); } catch (e) { return res({ code: -1, out: '', err: e.message }); }
-    p.stdout.on('data', d => { out += d; });
-    p.stderr.on('data', d => { err += d; });
-    p.on('error', e => res({ code: -1, out, err: e.message }));
-    p.on('exit', code => res({ code, out, err }));
-  });
+/* ---------- una pagina alla volta / one page at a time ----------
+   Ogni pagina ha la sua copia delle impostazioni e salva tutto: con due pagine aperte l'ultima che tocca qualcosa cancellerebbe le
+   modifiche dell'altra. Comanda solo l'ultima pagina aperta; le altre mostrano «Usa qui» e non possono più scrivere.
+   Every page keeps its own copy of the settings: only the last opened page is in control, the others cannot write. */
+let active = null;
+const wsOpen = new Map();   // collegamenti a CamillaDSP di ogni pagina / CamillaDSP links of each page
+const WRITE = new Set(['cfg-save', 'cfg-backup', 'blob-save', 'cam-start', 'cam-stop', 'cam-files', 'cam-remember', 'pulse-virtual', 'set-lang', 'quit']);
+const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
+const allowed = id => !active || id === active;
+function claim(id) {
+  id = cleanId(id); if (!id) return false;
+  active = id; broadcast('session', { active });
+  for (const [sock, who] of [...wsOpen]) if (who !== id) { wsOpen.delete(sock); try { sock.destroy(); } catch (e) {} }
+  return true;
 }
+const activeOnline = () => [...clients].some(c => c.rcId && c.rcId === active);
+
+let quitting = false;
 
 /* ---------- CamillaDSP ---------- */
-let cam = null, camWanted = false, camArgs = null, camRestarts = 0;
+let cam = null, camWanted = false, camArgs = null, camRestarts = 0, healT = null, lastStart = 0;
 const camDir = () => path.join(userDir(), 'camilladsp');
 const exeName = process.platform === 'win32' ? 'camilladsp.exe' : 'camilladsp';
 function camFind(pref) {
@@ -113,27 +119,66 @@ function camPort() { if (camArgs) return camArgs[1]; try { return okPort(JSON.pa
 function camStart(exe, port) {
   port = okPort(port);
   if (!camOk(exe)) { log('[camilladsp] rifiutato: non è CamillaDSP'); broadcast('cam', { ev: 'error', msg: 'CamillaDSP non trovato' }); return false; }
-  camStop(); camWanted = true; camArgs = [exe, port];
-  try { cam = spawn(exe, ['-w', '-p', String(port), '-a', '127.0.0.1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  camStop(); camWanted = true; camArgs = [exe, port]; lastStart = Date.now();
+  // con l'ultima correzione salvata CamillaDSP parte già pronto; la pagina, quando si apre, manda la sua
+  const mem = memLoad(), args = ['-w', '-p', String(port), '-a', '127.0.0.1'];
+  if (mem) { args.push('--gain=' + mem.vol); if (mem.mute) args.push('-m'); args.push(memFile()); }
+  let me;
+  try { me = cam = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Pulse.camEnv(camDir()) }); }
   catch (e) { broadcast('cam', { ev: 'error', msg: e.message }); return false; }
-  const lg = d => String(d).split(/\r?\n/).filter(Boolean).forEach(l => {
+  const lg = d => String(d).split(/\r?\n/).filter(l => l && !Pulse.noisy(l)).forEach(l => {
     log('[camilladsp] ' + l.slice(0, 400));
     if (/ERROR|panicked/i.test(l)) broadcast('cam', { ev: 'log', msg: l.slice(0, 300) });
+    if (/(Capture|Playback) error/i.test(l) && me === cam) heal();
   });
-  cam.stdout.on('data', lg); cam.stderr.on('data', lg);
-  cam.on('error', e => { log('[camilladsp] ' + e.message); broadcast('cam', { ev: 'error', msg: e.message }); });
-  cam.on('exit', code => {
-    log('[camilladsp] uscito con codice ' + code); cam = null; broadcast('cam', { ev: 'exit', code });
+  me.stdout.on('data', lg); me.stderr.on('data', lg);
+  me.on('error', e => { log('[camilladsp] ' + e.message); broadcast('cam', { ev: 'error', msg: e.message }); });
+  me.on('exit', code => {
+    log('[camilladsp] uscito con codice ' + code); if (me !== cam) return;   // era già stato sostituito / already replaced
+    cam = null; broadcast('cam', { ev: 'exit', code });
+    if (Date.now() - lastStart > 60000) camRestarts = 0;
     if (camWanted && !quitting && camRestarts++ < 20) setTimeout(() => {
-      if (camWanted && !cam) { camStart(...camArgs); broadcast('cam', { ev: 'restarted' }); }
+      if (camWanted && !cam && !quitting) { camStart(...camArgs); broadcast('cam', { ev: 'restarted' }); }
     }, 1500);
   });
-  log('[camilladsp] avviato ' + exe + ' porta ' + port);
+  log('[camilladsp] avviato ' + exe + ' porta ' + port + (mem ? ' con l\'ultima correzione' : ''));
   return true;
 }
+// scheda staccata o errore audio: se una pagina è aperta ci pensa lei, altrimenti il server riprova da solo ogni 5 secondi
+function heal() {
+  if (healT || !camWanted || quitting) return;
+  healT = setTimeout(async () => { healT = null; if (!camWanted || quitting || activeOnline() || !memLoad()) return; const m = memLoad(); await Pulse.virtual(true, null, m.ch).catch(() => {}); log('[camilladsp] riprovo'); camStart(...camArgs); }, 5000);
+}
 function camStop() {
-  camWanted = false;
-  if (cam) { try { cam.kill(); } catch (e) {} cam = null; }
+  camWanted = false; clearTimeout(healT); healT = null;
+  if (cam) { const c = cam; cam = null; Pulse.stop(c, quitting); }
+}
+
+/* ---------- ultima correzione: riparte da sola dopo un riavvio / last correction: restarts by itself after a reboot ---------- */
+const memFile = () => path.join(camDir(), 'ultima.yml'), memInfo = () => path.join(camDir(), 'ultima.json');
+function memLoad() {
+  try { const j = JSON.parse(fs.readFileSync(memInfo(), 'utf8')); return j.on === true && isFile(memFile()) ? { ...j, vol: Math.max(-150, Math.min(12, Number.isFinite(+j.vol) ? +j.vol : -30)), port: okPort(j.port) } : null; } catch (e) { return null; }
+}
+function memSave(o) {
+  try {
+    fs.mkdirSync(camDir(), { recursive: true });
+    if (!o || !o.on) { fs.writeFileSync(memInfo(), JSON.stringify({ on: false })); return true; }
+    if (!configOk(o.config) || !o.config.pipeline) return false;
+    const w = (f, t) => { fs.writeFileSync(f + '.tmp', t); fs.renameSync(f + '.tmp', f); };
+    w(memFile(), JSON.stringify(o.config)); w(memInfo(), JSON.stringify({ on: true, vol: +o.vol || 0, mute: !!o.mute, port: okPort(o.port), ch: +o.config.devices.capture.channels === 8 ? 8 : 6 })); return true;   // JSON è YAML valido
+  } catch (e) { log('[camilladsp] ' + e.message); return false; }
+}
+async function autoStart() {
+  const mem = memLoad(); if (!mem) return;
+  let pref = ''; try { pref = JSON.parse(cfgLoad() || '{}').cam.path || ''; } catch (e) {}
+  const usesPulse = /rc_pulse|"Pulse"/.test(fs.readFileSync(memFile(), 'utf8'));
+  for (let i = 0; i < 60 && !quitting && !camWanted; i++) {   // dopo l'accensione PulseAudio/PipeWire può metterci un po'
+    const exe = camFind(pref), r = usesPulse ? await Pulse.virtual(true, log, mem.ch) : { ok: true };
+    if (camWanted) return;
+    if (exe && r.ok) { log('[server] riparto da solo con l\'ultima correzione'); camStart(exe, mem.port); return; }
+    if (i === 0) log('[server] aspetto ' + (exe ? 'PulseAudio/PipeWire: ' + r.msg : 'il programma camilladsp'));
+    await new Promise(z => setTimeout(z, 3000));
+  }
 }
 function camFiles(files) {
   const d = camDir(); fs.mkdirSync(d, { recursive: true });
@@ -144,34 +189,6 @@ function camFiles(files) {
     fs.writeFileSync(p, Buffer.from(String(f.b64 || ''), 'base64'));
     return p;
   });
-}
-
-/* ---------- PulseAudio / PipeWire ---------- */
-async function pulseSinks() {
-  const r = await runCmd('pactl', ['list', 'short', 'sinks']);
-  if (r.code !== 0) return { ok: false, msg: r.err || 'pactl non trovato' };
-  const def = (await runCmd('pactl', ['get-default-sink'])).out.trim();
-  return {
-    ok: true, def,
-    sinks: r.out.split('\n').filter(Boolean).map(l => {
-      const c = l.split('\t');
-      const m = /(\d+)ch\s+(\d+)Hz/.exec(c[3] || '');
-      return { name: c[1], ch: m ? +m[1] : 2, rate: m ? +m[2] : 48000 };
-    })
-  };
-}
-async function pulseVirtual(makeDefault) {
-  const l = await runCmd('pactl', ['list', 'short', 'sinks']);
-  if (l.code !== 0) return { ok: false, msg: l.err || 'pactl non trovato' };
-  if (!l.out.split('\n').some(x => x.split('\t')[1] === 'roomcurve')) {
-    const r = await runCmd('pactl', ['load-module', 'module-null-sink', 'sink_name=roomcurve',
-      'sink_properties=device.description=RoomCurve', 'channels=8',
-      'channel_map=front-left,front-right,front-center,lfe,rear-left,rear-right,side-left,side-right']);
-    if (r.code !== 0) return { ok: false, msg: r.err };
-    log('[pulse] creata la scheda virtuale roomcurve');
-  }
-  if (makeDefault) await runCmd('pactl', ['set-default-sink', 'roomcurve']);
-  return { ok: true };
 }
 
 /* ---------- configurazione e dati / configuration and data ---------- */
@@ -360,8 +377,10 @@ function makeHandlers() {
     'cam-running': () => !!cam,
     'cam-pick': () => null,
     'cam-files': files => camFiles(files),
-    'pulse-sinks': () => pulseSinks(),
-    'pulse-virtual': makeDefault => pulseVirtual(makeDefault),
+    'pulse-sinks': () => Pulse.sinks(),
+    'cam-remember': o => memSave(o),
+    'session-claim': id => claim(id),
+    'pulse-virtual': (makeDefault, ch) => Pulse.virtual(makeDefault, log, ch),
     'rew-req': (m, p, b) => rewHttp(m, p, b),
     'rew-send': files => rewSend(files),
     'ai-models': () => aiModels(),
@@ -388,12 +407,55 @@ function sendJson(res, status, value, headers) {
   res.end(JSON.stringify(value));
 }
 
+/* ---------- cosa può chiedere il browser a CamillaDSP / what the browser may ask CamillaDSP ----------
+   Solo i comandi usati da RoomCurve, solo schede audio vere (CamillaDSP sa anche scrivere su file) e solo i filtri della sua cartella.
+   Only RoomCurve's commands, only real audio devices (CamillaDSP can also write files) and only filters from its own folder. */
+const CAM_CMDS = new Set(['GetVersion', 'GetState', 'GetClippedSamples', 'GetCaptureSignalPeak', 'GetPlaybackSignalPeak', 'GetAvailableCaptureDevices', 'GetAvailablePlaybackDevices', 'SetVolume', 'SetMute', 'SetConfigJson', 'Stop']);
+const DEV_TYPES = new Set(['Alsa', 'Pulse', 'CoreAudio', 'Wasapi']);
+function configOk(c) {
+  try {
+    if (!c || !c.devices || !DEV_TYPES.has(c.devices.capture.type) || !DEV_TYPES.has(c.devices.playback.type)) return false;
+    return Object.values(c.filters || {}).every(f => { const p = f && f.parameters || {}; return p.filename === undefined || path.dirname(path.resolve(String(p.filename))) === path.resolve(camDir()); });
+  } catch (e) { return false; }
+}
+function camMessageOk(text) {
+  try {
+    const j = JSON.parse(text), k = typeof j === 'string' ? j : Object.keys(j)[0];
+    if (!CAM_CMDS.has(k) || (typeof j === 'object' && Object.keys(j).length !== 1)) return false;
+    return k !== 'SetConfigJson' || configOk(JSON.parse(j.SetConfigJson));
+  } catch (e) { return false; }
+}
+// legge i messaggi WebSocket dal browser e li lascia passare interi solo se ammessi / forwards whole allowed messages only
+function wsFilter(onOk, onBad) {
+  let buf = Buffer.alloc(0), raw = [], parts = [], size = 0;
+  return chunk => {
+    buf = Buffer.concat([buf, chunk]);
+    for (;;) {
+      if (buf.length < 2) return;
+      const fin = !!(buf[0] & 0x80), rsv = buf[0] & 0x70, op = buf[0] & 15, masked = !!(buf[1] & 0x80); let len = buf[1] & 127, at = 2;
+      if (rsv || !masked) return onBad();
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); at = 4; }
+      else if (len === 127) { if (buf.length < 10) return; const b = buf.readBigUInt64BE(2); if (b > 33554432n) return onBad(); len = Number(b); at = 10; }
+      if (buf.length < at + 4 + len) return;
+      const whole = Buffer.from(buf.subarray(0, at + 4 + len)); buf = buf.subarray(at + 4 + len);
+      if (op >= 8) { onOk(whole); continue; }   // chiusura, ping, pong
+      if (op === 2 || (op === 0 && !raw.length)) return onBad();
+      const mask = whole.subarray(at, at + 4), data = Buffer.from(whole.subarray(at + 4)); for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
+      raw.push(whole); parts.push(data); size += len; if (size > 33554432) return onBad();
+      if (!fin) continue;
+      if (!camMessageOk(Buffer.concat(parts).toString('utf8'))) return onBad();
+      onOk(Buffer.concat(raw)); raw = []; parts = []; size = 0;
+    }
+  };
+}
+
 /* ---------- proxy WebSocket per CamillaDSP (127.0.0.1:porta, senza esporlo sulla rete) / WebSocket proxy for CamillaDSP ---------- */
 function proxyCamilla(req, socket, head, u) {
   if (u.pathname !== '/api/camilla' && u.pathname !== '/camilla') { socket.destroy(); return; }
-  const port = okPort(u.searchParams.get('port'));
+  const port = okPort(u.searchParams.get('port')), who = cleanId(u.searchParams.get('c'));
+  if (!allowed(who)) { socket.destroy(); return; }   // comanda un'altra pagina / another page is in control
   if (port !== camPort()) { socket.destroy(); return; }
-  const headers = Object.assign({}, req.headers, { host: '127.0.0.1:' + port }); delete headers.cookie; delete headers['x-roomcurve-key'];
+  const headers = Object.assign({}, req.headers, { host: '127.0.0.1:' + port }); delete headers.cookie; delete headers['x-roomcurve-key']; delete headers['sec-websocket-extensions'];
   const up = http.request({ host: '127.0.0.1', port, path: '/', method: req.method || 'GET', headers });
   up.on('upgrade', (res, upSocket, upHead) => {
     let raw = 'HTTP/1.1 ' + res.statusCode + ' ' + (res.statusMessage || 'Switching Protocols') + '\r\n';
@@ -402,11 +464,13 @@ function proxyCamilla(req, socket, head, u) {
     raw += '\r\n';
     try { socket.write(raw); } catch (e) { socket.destroy(); upSocket.destroy(); return; }
     if (upHead && upHead.length) { try { socket.write(upHead); } catch (e) {} }
-    if (head && head.length) { try { upSocket.write(head); } catch (e) {} }
-    upSocket.pipe(socket); socket.pipe(upSocket);
+    const pass = wsFilter(b => { try { upSocket.write(b); } catch (e) {} }, () => { log('[camilladsp] messaggio non ammesso dal browser: collegamento chiuso'); socket.destroy(); upSocket.destroy(); });
+    if (head && head.length) pass(head);
+    upSocket.pipe(socket); socket.on('data', pass); wsOpen.set(socket, who);
+    if (!allowed(who)) { socket.destroy(); upSocket.destroy(); return; }
     const closeBoth = () => { try { upSocket.destroy(); } catch (e) {} try { socket.destroy(); } catch (e) {} };
     socket.on('error', closeBoth); upSocket.on('error', closeBoth);
-    socket.on('close', () => { try { upSocket.destroy(); } catch (e) {} });
+    socket.on('close', () => { wsOpen.delete(socket); try { upSocket.destroy(); } catch (e) {} });
     upSocket.on('close', () => { try { socket.destroy(); } catch (e) {} });
   });
   up.on('response', res => {
@@ -438,7 +502,8 @@ function startHeadless(opts) {
         'Cache-Control': 'no-store, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'
       });
       try { res.write(': roomcurve\n\n'); } catch (e) {}
-      clients.add(res);
+      res.rcId = cleanId(u.searchParams.get('c')); clients.add(res);
+      try { res.write('data: ' + JSON.stringify({ ch: 'session', v: { active } }) + '\n\n'); } catch (e) {}
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 15000);
       const done = () => { clearInterval(ping); clients.delete(res); };
       req.on('close', done); res.on('close', done); res.on('error', done);
@@ -447,6 +512,7 @@ function startHeadless(opts) {
     if (u.pathname.startsWith('/api/')) {
       const name = decodeURIComponent(u.pathname.slice(5));
       if (req.method !== 'POST') { res.writeHead(405, ctx.headers); res.end(); return true; }
+      const who = cleanId(req.headers['x-roomcurve-page']);
       const chunks = []; let size = 0, tooBig = false;
       req.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) { tooBig = true; req.destroy(); } else chunks.push(c); });
       req.on('end', async () => {
@@ -457,6 +523,7 @@ function startHeadless(opts) {
         const args = Array.isArray(body && body.args) ? body.args : [];
         const fn = handlers[name];
         if (!fn) { sendJson(res, 404, { ok: false, error: 'comando sconosciuto: ' + name }, ctx.headers); return; }
+        if (WRITE.has(name) && !allowed(who)) { sendJson(res, 200, { ok: false, inactive: true, error: 'RoomCurve è in uso su un altro dispositivo' }, ctx.headers); return; }
         try {
           const value = await fn(...args);
           sendJson(res, 200, { ok: true, value }, ctx.headers);
@@ -492,11 +559,12 @@ function startHeadless(opts) {
     const p = addr.port || port;
     const ips = lanIps();
     log('[server] RoomCurve Server headless pronto sulla porta ' + p + ' (codice in server.json, solo rete di casa)');
+    if (opts.auto !== false) autoStart().catch(e => log('[server] ' + e.message));
     for (const ip of ips) log('[server] apri http://' + ip + ':' + p + '/?k=CODICE');   // il codice non si scrive nel registro / never log the code
     return {
       port: p, key, ips,
       server: srv,
-      close: async () => { camStop(); for (const r of [...clients]) { try { r.end(); } catch (e) {} } clients.clear(); await srv.close(); }
+      close: async () => { quitting = true; camStop(); for (const r of [...clients]) { try { r.end(); } catch (e) {} } clients.clear(); await srv.close(); }
     };
   });
 }
@@ -513,4 +581,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { startHeadless, run, userDir, serverCfg, log };
+module.exports = { camMessageOk, configOk, wsFilter, startHeadless, run, userDir, serverCfg, log };

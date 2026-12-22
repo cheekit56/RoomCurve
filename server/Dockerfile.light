@@ -7,7 +7,7 @@
 FROM node:20-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl libasound2 alsa-utils pulseaudio-utils \
+      ca-certificates curl libasound2 alsa-utils pulseaudio-utils libasound2-plugins \
     && rm -rf /var/lib/apt/lists/*
 
 # CamillaDSP 4 (audio engine on Linux). Pin a known 4.x release;

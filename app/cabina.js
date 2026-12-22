@@ -10,7 +10,12 @@
   if (!boot || boot.v !== 1) return;
   const KEY = String(boot.key || '');
   const Q = KEY ? '?k=' + encodeURIComponent(KEY) : '';
-  const headers = { 'Content-Type': 'application/json' };
+  // una pagina alla volta: vedi server/headless.js / one page at a time
+  const PAGE = 'p' + Array.from(crypto.getRandomValues(new Uint8Array(9)), x => x.toString(16).padStart(2, '0')).join('');
+  boot.page = PAGE; let off = false, claimed = null;
+  const headers = { 'Content-Type': 'application/json', 'x-roomcurve-page': PAGE };
+  let lang = boot.lang || 'it';
+  try { lang = localStorage.getItem('rc-lang') || lang; } catch (e) {}
   const listeners = new Map();
   let events = null;
 
@@ -20,8 +25,23 @@
     });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
+    if (j && j.inactive) { standBy(); return false; }
     if (!j || !j.ok) throw new Error((j && j.error) || 'server error');
     return j.value;
+  }
+  const claim = () => claimed || (claimed = invoke('session-claim', PAGE));
+  // questa pagina non comanda più: niente scritture, un avviso e il pulsante per riprendere il comando
+  function standBy() {
+    if (off) return; off = true;
+    const L = localStorage.getItem('rc-lang') || lang, t = L === 'en' ? ['RoomCurve is in use on another device or tab', 'Only one page at a time can control it, so settings are never overwritten. The sound keeps playing.', 'Use it here']
+      : L === 'de' ? ['RoomCurve wird auf einem anderen Gerät oder in einem anderen Tab benutzt', 'Es steuert immer nur eine Seite, damit Einstellungen nicht überschrieben werden. Der Ton läuft weiter.', 'Hier benutzen']
+        : ['RoomCurve è in uso su un altro dispositivo o in un\'altra scheda', 'Comanda una pagina alla volta, così le impostazioni non si cancellano a vicenda. L\'audio continua a suonare.', 'Usa qui'];
+    const d = document.createElement('div'); d.id = 'rcStandby'; d.setAttribute('data-no-i18n', ''); d.setAttribute('role', 'dialog');
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,14,20,.82);padding:24px;font:16px system-ui,sans-serif';
+    const box = document.createElement('div'); box.style.cssText = 'max-width:440px;background:#fff;color:#16202c;border-radius:14px;padding:22px;text-align:center';
+    const h = document.createElement('b'), p = document.createElement('p'), b = document.createElement('button'); h.textContent = t[0]; p.textContent = t[1]; b.textContent = t[2]; h.style.fontSize = '18px';
+    b.style.cssText = 'padding:12px 22px;border:0;border-radius:10px;background:#1f6fd1;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer'; b.onclick = () => location.reload();
+    box.append(h, p, b); d.append(box); (document.body || document.documentElement).append(d); b.focus();
   }
   function send(name, ...args) {
     return fetch('/api/' + encodeURIComponent(name) + Q, {
@@ -30,10 +50,12 @@
   }
   function connectEvents() {
     if (events || typeof EventSource === 'undefined') return;
-    events = new EventSource('/api/events' + Q);
+    events = new EventSource('/api/events' + (Q ? Q + '&' : '?') + 'c=' + PAGE);
     events.onmessage = e => {
       let m;
       try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.ch === 'session') { const a = m.v && m.v.active; if (off || !claimed) return; if (a && a !== PAGE) standBy(); else if (!a) invoke('session-claim', PAGE).catch(() => {}); return; }
+      if (off) return;
       const list = listeners.get(m.ch) || [];
       list.forEach(cb => { try { cb(m.v); } catch (err) {} });
     };
@@ -180,13 +202,11 @@
     } catch (e) { return false; }
   }
 
-  let lang = boot.lang || 'it';
-  try { lang = localStorage.getItem('rc-lang') || lang; } catch (e) {}
 
   window.cabina = {
     lang,
     engine: o => invoke('engine-cmd', o),
-    loadCfg: () => invoke('cfg-load'),
+    loadCfg: async () => { connectEvents(); await claim(); return invoke('cfg-load'); },   // prima il comando, poi le impostazioni più recenti
     restoreCfg: () => invoke('cfg-restore'),
     saveCfg: s => invoke('cfg-save', s),
     backupCfg: tag => invoke('cfg-backup', tag),
@@ -249,7 +269,8 @@
     remoteState: () => {},
     remoteSnapshot: () => {},
     pulseSinks: () => invoke('pulse-sinks'),
-    pulseVirtual: d => invoke('pulse-virtual', d),
+    camRemember: o => invoke('cam-remember', o).catch(() => false),
+    pulseVirtual: (d, ch) => invoke('pulse-virtual', d, ch),
     aiModels: () => invoke('ai-models'),
     aiChat: req => invoke('ai-chat', req),
     on

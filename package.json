@@ -95,6 +95,12 @@
       "artifactName": "RoomCurve-${version}-${arch}.${ext}",
       "maintainer": "RoomCurve contributors"
     },
+    "deb": {
+      "recommends": [
+        "libappindicator3-1",
+        "libasound2-plugins"
+      ]
+    },
     "rpm": {
       "compression": "xz"
     },

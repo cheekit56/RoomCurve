@@ -409,7 +409,7 @@ c'è nei passi:
    Correzione: tipo (FIR a fase mista, minima, lineare o EQ parametrica), intensità, aumento e
    taglio massimi, fino a che frequenza correggere la fase e ritardo aggiunto.
    Curva: salvare, importare ed esportare curve, Annulla/Ripeti, «Solo bassi» (fino a 300 o 500
-   Hz) o tutta la gamma, tende automatiche, rinforzo bassi e inclinazione degli alti con valori a
+   Hz) o tutta la gamma, zona corretta scelta da sola e scritta sotto il grafico, rinforzo bassi e inclinazione degli alti con valori a
    scelta.
    Misure: importazione da REW (.mdat, WAV, REW aperto), misure per punto, verifica e
    controllo dei collegamenti.
@@ -945,7 +945,7 @@ time with a click on the title, so the page fits one screen. Besides what is in 
    Correction: type (mixed, minimum or linear phase FIR, or parametric EQ), intensity,
    maximum boost and cut, up to which frequency the phase is corrected and added delay.
    Curve: save, import and export curves, Undo/Redo, “Bass only” (up to 300 or 500 Hz) or full
-   range, automatic curtains, bass boost and treble tilt with your own values.
+   range, corrected range chosen automatically and written below the graph, bass boost and treble tilt with your own values.
    Measurements: import from REW (.mdat, WAV, open REW), measurements per point, check
    and connection test.
 

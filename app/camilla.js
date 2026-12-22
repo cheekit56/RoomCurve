@@ -145,10 +145,12 @@
     }
     // 6) canali RoomCurve -> ordine della scheda d'uscita; i sub in più sui canali scelti
     const route = new Array(nOut).fill(-1);
+    // con PulseAudio/PipeWire via ALSA l'ordine è L R Ls Rs C LFE: le uscite dei sub in più restano quelle scelte (numerate L R C LFE Ls Rs)
+    const outAt = d => o.pulse && d >= 2 && d <= 5 && nOut >= 6 ? [4, 5, 2, 3][d - 2] : d;
     for (let j = 0; j < nOut; j++) { const k = outOrd[j]; if (k >= 0 && k < used) route[j] = k; }
-    if (chN > 8) for (const [d, k] of cfg.SubOut || []) if (d >= 0 && d < nOut) route[d] = k;
+    if (chN > 8) for (const [d0, k] of cfg.SubOut || []) { const d = outAt(d0); if (d >= 0 && d < nOut) route[d] = k; }
     // misura di un sub in più (DSP in passante): il segnale LFE esce solo da quel sub
-    if (cfg.Bypass && cfg.BypassSub >= 8) { const d = (cfg.SubOut || []).find(x => x[1] === cfg.BypassSub); if (d && d[0] < nOut) { for (let j = 0; j < nOut; j++) if (route[j] === 3) route[j] = -1; route[d[0]] = 3; } }
+    if (cfg.Bypass && cfg.BypassSub >= 8) { const d0 = (cfg.SubOut || []).find(x => x[1] === cfg.BypassSub), d = d0 && [outAt(d0[0])]; if (d && d[0] < nOut) { for (let j = 0; j < nOut; j++) if (route[j] === 3) route[j] = -1; route[d[0]] = 3; } }
     const omap = route.map((k, j) => k >= 0 ? { dest: j, sources: [{ channel: k, gain: 0, inverted: false }] } : null).filter(Boolean);
     mixers.rc_uscita = { description: 'Canali RoomCurve -> uscita / RoomCurve channels -> output', channels: { in: chN, out: nOut }, mapping: omap };
     pipeline.push({ type: 'Mixer', name: 'rc_uscita' });
@@ -157,7 +159,7 @@
     // PulseAudio/PipeWire: la scheda virtuale va con lo stesso orologio della scheda vera; ALSA Loopback si regola da solo;
     // CoreAudio (BlackHole) e Wasapi (VB-CABLE) hanno un orologio diverso: serve il ricampionatore
     const ownClock = o.capture.type !== 'Pulse' && o.capture.type !== 'Alsa';
-    const devices = { samplerate: o.samplerate || 48000, chunksize: o.chunksize || 1024, enable_rate_adjust: o.capture.type !== 'Pulse', capture: dev(o.capture), playback: dev(o.playback) };
+    const devices = { samplerate: o.samplerate || 48000, chunksize: o.chunksize || 1024, enable_rate_adjust: o.capture.type !== 'Pulse' && !o.pulse, capture: dev(o.capture), playback: dev(o.playback) };
     if (ownClock) devices.resampler = { type: 'AsyncSinc', profile: 'Balanced' };
     const out = { title: o.title || 'RoomCurve', description: 'RoomCurve ' + (o.version || '') + ' - ' + new Date().toISOString().slice(0, 10), devices, filters, mixers };
     if (Object.keys(processors).length) out.processors = processors;
@@ -218,7 +220,16 @@
     return state.mode;
   }
 
-  const api = { build, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC, detectAllChannels };
+  /* PulseAudio/PipeWire: CamillaDSP passa dal modulo ALSA «pulse» (app/pulse-linux.js), che mette ogni canale sulla sua cassa.
+     Ordine dei canali di ALSA; blocchi da almeno 2048 campioni: con 1024 il computer molto carico poteva interrompere il suono. */
+  function pulseOpts(o, map) {
+    if (!o.capture.device) o.capture.device = 'roomcurve.monitor';
+    if (!map) return o;
+    const q = d => ({ type: 'Alsa', device: 'rc_pulse:DEV="' + String(d.device || '').replace(/["\\]/g, '') + '"', channels: d.channels, name: d.device });
+    return Object.assign(o, { pulse: true, inOrder: 'alsa', outOrder: 'alsa', chunksize: Math.max(2048, o.chunksize || 0), capture: q(o.capture), playback: q(o.playback) });
+  }
+
+  const api = { build, pulseOpts, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC, detectAllChannels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCamilla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

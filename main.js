@@ -300,6 +300,7 @@ ipcMain.handle('install-vbcable', () => new Promise(res => {
 ipcMain.handle('quit',() => { quitting = true; app.quit(); });
 
 /* ---------- CamillaDSP (Linux, macOS, e Windows se scelto): il programma esterno che elabora il suono ---------- */
+const Pulse = require('./app/pulse-linux.js');
 let cam = null, camWanted = false, camArgs = null, camRestarts = 0;
 const camDir = () => path.join(userDir(), 'camilladsp');
 const exeName = IS_WIN ? 'camilladsp.exe' : 'camilladsp';
@@ -314,9 +315,9 @@ function camFind(pref) {
 function camStart(exe, port) {
   camStop(); camWanted = true; camArgs = [exe, port];
   // -w: aspetta la configurazione dal websocket (la manda l'interfaccia); solo su questo PC (127.0.0.1)
-  try { cam = spawn(exe, ['-w', '-p', String(port), '-a', '127.0.0.1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  try { cam = spawn(exe, ['-w', '-p', String(port), '-a', '127.0.0.1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Pulse.camEnv(camDir()) }); }
   catch (e) { send('cam', { ev: 'error', msg: e.message }); return false; }
-  const lg = d => String(d).split(/\r?\n/).filter(Boolean).forEach(l => { log('[camilladsp] ' + l.slice(0, 400)); if (/ERROR|panicked/i.test(l)) send('cam', { ev: 'log', msg: l.slice(0, 300) }); });
+  const lg = d => String(d).split(/\r?\n/).filter(l => l && !Pulse.noisy(l)).forEach(l => { log('[camilladsp] ' + l.slice(0, 400)); if (/ERROR|panicked/i.test(l)) send('cam', { ev: 'log', msg: l.slice(0, 300) }); });
   cam.stdout.on('data', lg); cam.stderr.on('data', lg);
   cam.on('error', e => { log('[camilladsp] ' + e.message); send('cam', { ev: 'error', msg: e.message }); });
   cam.on('exit', code => {
@@ -326,11 +327,7 @@ function camStart(exe, port) {
   log('[camilladsp] avviato ' + exe + ' porta ' + port);
   return true;
 }
-function camStop() { camWanted = false; if (cam) { try { cam.kill(); } catch (e) {} cam = null; } }
-function run(cmd, args) {
-  return new Promise(res => { let out = '', err = ''; let p; try { p = spawn(cmd, args, { windowsHide: true }); } catch (e) { return res({ code: -1, out: '', err: e.message }); }
-    p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; }); p.on('error', e => res({ code: -1, out, err: e.message })); p.on('exit', code => res({ code, out, err })); });
-}
+function camStop() { camWanted = false; if (cam) { Pulse.stop(cam, quitting); cam = null; } }
 ipcMain.handle('cam-find', (e, pref) => camFind(pref));
 ipcMain.handle('cam-start', (e, exe, port) => camStart(exe, port || 1234));
 ipcMain.handle('cam-stop', () => { camStop(); return true; });
@@ -345,24 +342,8 @@ ipcMain.handle('cam-files', (e, files) => {
   return (files || []).map(f => { const p = path.join(d, path.basename(f.name)); fs.writeFileSync(p, Buffer.from(f.b64, 'base64')); return p; });
 });
 // PulseAudio / PipeWire: elenco delle uscite e scheda virtuale "RoomCurve" a 8 canali
-ipcMain.handle('pulse-sinks', async () => {
-  const r = await run('pactl', ['list', 'short', 'sinks']);
-  if (r.code !== 0) return { ok: false, msg: r.err || 'pactl non trovato' };
-  const def = (await run('pactl', ['get-default-sink'])).out.trim();
-  return { ok: true, def, sinks: r.out.split('\n').filter(Boolean).map(l => { const c = l.split('\t'); const m = /(\d+)ch\s+(\d+)Hz/.exec(c[3] || ''); return { name: c[1], ch: m ? +m[1] : 2, rate: m ? +m[2] : 48000 }; }) };
-});
-ipcMain.handle('pulse-virtual', async (e, makeDefault) => {
-  const l = await run('pactl', ['list', 'short', 'sinks']);
-  if (l.code !== 0) return { ok: false, msg: l.err || 'pactl non trovato' };
-  if (!l.out.split('\n').some(x => x.split('\t')[1] === 'roomcurve')) {
-    const r = await run('pactl', ['load-module', 'module-null-sink', 'sink_name=roomcurve', 'sink_properties=device.description=RoomCurve', 'channels=8',
-      'channel_map=front-left,front-right,front-center,lfe,rear-left,rear-right,side-left,side-right']);
-    if (r.code !== 0) return { ok: false, msg: r.err };
-    log('[pulse] creata la scheda virtuale roomcurve');
-  }
-  if (makeDefault) await run('pactl', ['set-default-sink', 'roomcurve']);
-  return { ok: true };
-});
+ipcMain.handle('pulse-sinks', () => Pulse.sinks());
+ipcMain.handle('pulse-virtual', (e, makeDefault, ch) => Pulse.virtual(makeDefault, log, ch));
 
 /* ---------- controllo completo da browser: specchio vivo dell'interfaccia sulla rete di casa (solo con codice segreto) ---------- */
 const http = require('http'), os = require('os');

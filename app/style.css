@@ -811,8 +811,6 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .wzfil .leg i.sw{width:14px;height:14px}.leg i.sw.dot{border-radius:50%}
 .leg i.ln{display:inline-block;width:20px;vertical-align:middle;border-top:1.5px solid var(--ink)}.leg i.ln.thick{border-top-width:4px}
 .wzfilhelp{font-size:13.5px;margin:6px 0 0}
-.wzfilhelp .zp{display:inline-block;width:14px;height:12px;background:rgba(255,77,77,.22);vertical-align:middle;margin-right:5px}
-.wzfilhelp .zh{display:inline-block;width:6px;height:14px;background:#ff4d4d;border-radius:2px;vertical-align:middle;margin:0 5px 0 10px}
 .wzroomb{border:1.5px solid #7cc4ff!important;font-weight:600}
 .rbwhyc{font-size:13px}
 /* Misura e Posizione */

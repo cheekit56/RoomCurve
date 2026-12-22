@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
       libgbm1 libasound2 libpango-1.0-0 libcairo2 libgtk-3-0 \
-      alsa-utils pulseaudio-utils xauth \
+      alsa-utils pulseaudio-utils libasound2-plugins xauth \
     && rm -rf /var/lib/apt/lists/*
 
 # CamillaDSP 4 (audio engine on Linux). Pin a known 4.x release;
