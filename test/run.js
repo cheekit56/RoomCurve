@@ -1062,24 +1062,20 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
     const run = (cfg, Mx, k) => new Function('C', 'M', 'ARR', 'arrBase', zd2 + ';' + zsrc + ';return zWeights')(() => cfg, Mx, { chair: { pts } }, x => String(x || '').split(':')[0])(k);
     const Z = { arr: 0.1, lz: 20, fp: 'A' }, e = (d, fp = 'A') => ({ arr: 0.1 + d / 343, lz: 20, fp });
     const mm = (d1, d2, d3, fp) => ({ arr: 'chair', positions: [{ ch: { 0: e(d1, fp), 3: e(d1, fp) } }, { ch: { 0: e(d2, fp), 3: e(d2, fp) } }, { ch: { 0: e(d3, fp), 3: e(d3, fp) } }] });
-    const w1 = run({ zero: Z, arr: 'chair' }, mm(1, 1.1, 0.95), 0);
-    near(w1.w[1], (20 * Math.log10(1 + .3 / 3)) / (20 * Math.log10(1 + .3 / 1)), 0.01, 'peso: a 1 m un punto a 30 cm conta circa il 36 %');
-    ok(w1.w[0] === 1, 'peso: il punto 1 non cambia');
-    ok(run({ zero: Z, arr: 'chair' }, mm(3.5, 3.4, 3.6), 0).w.every(v => v === 1), 'peso: da 3 m in su nessun cambiamento');
-    const w05 = run({ zero: Z, arr: 'chair' }, mm(0.4, 0.5, 0.45), 0); ok(w05.w[1] >= 0.25 - 1e-9 && w05.min >= 0.25 - 1e-9, 'peso: mai sotto il 25 %');
-    ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1), 3) === null, 'peso: il sub resta standard');
+    // 3.16.16: zero, centratura e null test tolti (Mauro, near field): anche con uno zero salvato i punti pesano tutti in modo standard
+    ok(run({ zero: Z, arr: 'chair' }, mm(1, 1.1, 0.95), 0) === null && run({ zero: Z, arr: 'chair' }, mm(0.4, 0.5, 0.45), 0) === null, '3.16.16: zero tolto, anche con uno zero salvato pesi standard per tutti i punti');
     ok(run({ arr: 'chair' }, mm(1, 1, 1), 0) === null, 'peso: senza zero = calibrazione classica');
     // sequenza standard (Mauro): zero → centraggio → null test 1 kHz, ognuno con «Salta» non bloccante; niente tendine facoltative
-    ok(!/<details class="xp zbox"/.test(CU) && /<div class="zbox seq">/.test(CU) && !/data-v="zw"/.test(CU), 'sequenza: riquadro sempre visibile, senza tendine né interruttore');
-    ok(/case'meas':\{if\(c\.hasMic!==false&&!seqDone\(\)&&!measured\(\)\.length\)/.test(CU) && /data-c="sqskip" data-k="zero"/.test(CU) && /data-k="center"/.test(CU) && /data-k="null"/.test(CU), 'sequenza: chiesta una volta sola, prima del primo punto (non a ogni cambio di punto), con «Salta» per ogni passo');
+    { const zb = CU.match(/function zeroBox\(\)\{[^\n]*/)[0];
+      ok(/layerBC\(\)/.test(zb) && !/zeroBoxFull|seqDone|nullt|mccen/.test(zb), '3.16.16: niente zero, centratura e null test prima dei punti; restano i controlli automatici di centrale, surround e sub');
+      ok(/case'meas':\{const T=/.test(CU) && !/Prima fai i 3 passi sopra/.test(CU), '3.16.16: si misura subito, senza passi obbligatori prima'); }
     { // Goertzel e null test: il minimo si cerca in ±0,5 ms attorno alla differenza d'arrivo
       const gz = new Function(CU.match(/function goertzel\(x,fs,f\)\{[^\n]*\}/)[0] + ';return goertzel')();
       const fs = 48000, x = new Float32Array(8192); for (let i = 0; i < x.length; i++) x[i] = 0.5 * Math.sin(2 * Math.PI * 1000 * i / fs);
       near(gz(x, fs, 1000), 0.5, 0.02, 'null test: Goertzel legge l\'ampiezza a 1 kHz');
       ok(gz(x, fs, 3000) < 0.02, 'null test: Goertzel ignora le altre frequenze');
       ok(/const NT_F=1000,NT_RANGE=0\.5,NT_TOL=0\.12;/.test(CU) && /gR\.gain\.value=-g;/.test(CU), 'null test: 1 kHz, fase di R invertita, intervallo ridotto ±0,5 ms');
-      ok(/delay\[0\]=m-nt\.ms\/2;delay\[1\]=m\+nt\.ms\/2;/.test(CU) && /if\(mn<0\)for\(const k of chs\)delay\[k\]-=mn/.test(CU), 'null test: fissa R − L nei ritardi, mai ritardi negativi');
-      ok(/fpNow\(nt\.fp\)/.test(CU), 'null test: vale solo con la stessa scheda e lo stesso microfono');
+      ok(/let ntUse=null;const nt=null;/.test(CU) && /if\(mn<0\)for\(const k of chs\)delay\[k\]-=mn/.test(CU), '3.16.16: il null test non tocca più i ritardi (L e R dagli arrivi delle misure), mai ritardi negativi');
       { // 3.16.11: impronta stabile (senza frequenza), compatibile con quelle salvate prima
         const fs2 = new Function(FPS + ';return fpSame')();
         ok(fs2('v2|out|in|asio||umik', 'v2|out|in|asio||umik') && !fs2('v2|out|in|asio||umik', 'v2|out2|in|asio||umik'), 'impronta: uguale con la stessa scheda, diversa cambiando scheda');
@@ -1087,8 +1083,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(fs2('Altoparlanti|CABLE|asio||umik|48000', 'v2|{id-out}|{id-in}|asio||umik') && !fs2('Altoparlanti|CABLE|asio||umik|48000', 'v2|x|y|asio||altro-mic'), 'impronta vecchia contro nuova: conta modo, CamillaDSP e microfono');
         ok(!/function zfp\(\)\{[^\n]*\n[^\n]*sampleRate/.test(CU), 'impronta: niente frequenza di campionamento');
       }
-      ok(/ntUse=\{ms:nt\.ms,dA,ok:Math\.abs\(nt\.ms-dA\)<=NT_TOL\}/.test(CU) && /if\(ntUse&&ntUse\.ok\)\{/.test(CU) && /Null test non usato/.test(CU), 'null test: usato solo se coerente con gli arrivi del punto 1 (altrimenti avviso, L/R sugli arrivi: niente centro perso)');
-      ok(/function zeroBox\(\)\{const h=zeroBoxFull\(\)\.trim\(\);if\(!\(seqDone\(\)\|\|measured\(\)\.length\)\)return h;/.test(CU), 'sequenza: fatta (o con punti già misurati) resta chiusa in una riga');
+      { const mi = CU.slice(CU.indexOf('function wzMis'), CU.indexOf('function wzMis') + 6000) + CU.slice(CU.indexOf('<div class="misg">'), CU.indexOf('<div class="misg">') + 9000);
+        ok(!/data-c="mccen"/.test(mi.replace(/function zeroBoxFull[\s\S]*?\n\/\/ le 3/, '')) && (CU.match(/data-c="mccen"/g) || []).length === 1, '3.16.16: «Centra il microfono» non c\'è più tra i pulsanti della misura'); }
       { // 3.16.12: prima della calibrazione si parla di audio, non di correzione; durante la misura c'è «Annulla la misura»
         const AJ3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
         const hcSrc = AJ3.match(/function hasCorr\(p\)\{[^\n]*/)[0];
@@ -1158,10 +1154,11 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
       { const i = CU.indexOf('out.front=front'), j = CU.indexOf('out.warn=[...frontWarn]');
         ok(i > 0 && j > i && !/out\.warn\.push/.test(CU.slice(i, j)), 'Curva: gli avvisi dello strato B non usano la lista prima che esista (pagina Curva bloccata nella 3.16.1)'); }
       ok(/<h2>Subwoofer<\/h2><div class="wzseg">\$\{\[1,2,3,4,5,6\]\.map/.test(CU), 'Impianto: si possono scegliere da 1 a 6 sub (SW1–SW6), come nel pannello avanzato');
-      ok(/distanze reali/.test(CU) && /3 preparazioni, usate dalla calibrazione/.test(CU) && /data-k="center">Riprendi questo passo/.test(CU), 'Zero: distanze reali, preparazioni usate dalla calibrazione');
+      { const rf = CU.match(/function rangeFor\(g,k,pr\)\{[^\n]*\n[^\n]*/)[0], gp = CU.slice(CU.indexOf('function bindGraph'), CU.indexOf('function tipPt'));
+        ok(!/o\.lo!=null/.test(rf) && /fixed:false/.test(rf) && !/drag=\{t:'cu'/.test(gp) && !/Maniglie rosse/.test(CU) && !/#ff6b6b';g\.lineWidth=2;for\(const x of \[x1,x2\]\)/.test(CU), '3.16.16: maniglie rosse tolte, la gamma corretta è sempre quella automatica (le zone si vedono ancora)'); }
     }
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 1, 1, 'B'), 0) === null, 'peso: zero di un\'altra scheda o microfono = classica');
-    const wb = run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0); ok(wb.bad && wb.w === null, 'peso: distanze incoerenti tra i punti = standard');
+    ok(run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0) === null, 'peso: distanze incoerenti tra i punti = standard');
     ok(/W\.push\(\(i===0\?c\.firstWeight:1\)\*zwOf\(zw,i\)\)/.test(CU) && /function weightsFor\(k\)\{const zw=zWeights\(k\)/.test(CU), 'peso: usato nella media della correzione e dei livelli');
   }
   ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');

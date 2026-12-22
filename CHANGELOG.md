@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.16 — 2026-12-22
+- **Tolti zero, centratura del microfono e null test** (Mauro: in near field sbagliavano livelli e ritardi). Si misura subito, senza passi prima dei punti. Livelli e ritardi vengono solo dalle misure dei punti: ogni punto pesa allo stesso modo e L e R si allineano sugli arrivi misurati al punto 1.
+- Restano i controlli automatici dalle misure su centrale, surround e sub, in cima al passo Misura, con il loro «Salta».
+- **Tolte le maniglie rosse** del grafico di Curve e filtri, che tornavano al loro posto: la zona corretta è sempre quella automatica (le zone ai lati si vedono ancora).
+- Per chi non usava zero e null test il calcolo è identico. Le misure già fatte restano: non serve rifarle, basta ricalcolare la correzione.
+
 ## 3.16.15 — 2026-12-22
 - **Esportazioni delle misure tutte nella pagina Esporta** (Esperto), riquadro «Esporta le misure»: «Esporta per REW (prima e dopo)», «Invia a REW», «Per REW» ed «Esporta misure». Nel passo Misura restano le importazioni («Importa misure»).
 - **Esporta per REW (prima e dopo)**: cartella 1 con PRIMA (media dei punti) e **DOPO calcolato** (con la correzione di Curve e filtri), che c'è sempre anche senza rimisurare; cartella 2 con PRIMA e DOPO misurato dalla Misura di verifica; cartella 3 con le misure dei punti.

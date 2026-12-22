@@ -516,9 +516,8 @@ function serve(meas) {
       out.seen = seen;
       window.__calGo('mis'); await w(400); out.misBlocked = document.querySelector('.wznext').disabled;
       out.timer = !!document.querySelector('[data-v="wtimer"]');
-      document.querySelector('[data-c="mccen"]').click(); await w(300); const mb = document.querySelector('#mcBox');
-      out.mc = !!mb && !mb.hidden && !!mb.querySelector('#mcMeter') && !!mb.querySelector('[data-mc="go"]');
-      mb.querySelector('[data-mc="close"]').click(); await w(150); out.mcClosed = mb.hidden;
+      out.noMc = !document.querySelector('[data-c="mccen"]') && !document.querySelector('[data-c="zero"]') && !document.querySelector('[data-c="nullt"]');
+      out.misNow = !!document.querySelector('[data-c="meas"]') && !document.querySelector('[data-c="meas"]').disabled;
       out.classic = ![...document.querySelectorAll('button')].some(b => b.offsetParent && /Avanzate/.test(b.textContent));
       out.back = !!document.querySelector('.shsteps ol');
       location.hash = '#impostazioni'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
@@ -530,7 +529,7 @@ function serve(meas) {
     ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: 7 passi in verticale a sinistra (' + r.bar.join(', ') + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
     ok(r.shell, 'all\'avvio si apre la procedura guidata a tutto schermo con il pannello a sinistra');
-    ok(r.mc && r.mcClosed, 'Misura: «Centra il microfono» apre e chiude il pannello');
+    ok(r.noMc && r.misNow, '3.16.16 Misura: niente zero, centratura e null test; si misura subito');
     ok(r.about, 'Opzioni > Informazioni: crediti Alessandro, Mauro, Stefano Barucchi, cheekit56');
     ok(r.classic && r.back, 'niente finestre Avanzate nella procedura, passi a sinistra presenti');
     ok(r.wzoff, 'fuori da Calibra la pagina torna normale');
