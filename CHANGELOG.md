@@ -3,7 +3,7 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.16.19 — in arrivo
+## 3.16.19 — 2026-12-22
 - **Bassi coordinati più precisi**, di **Stefano Barucchi**: i conti ora si fanno sul filtro vero che suona, non su quello ideale. In 32 stanze simulate il miglioramento vero cresce di circa un quarto, e nessuna cassa d'aiuto supera più +6 dB rispetto al sub (prima fino a +7,8). Vale anche per l'EQ del sub.
 - **Bassi «Per canale (sperimentale)»: limiti rispettati davvero**, di Stefano Barucchi: le protezioni di sub e casse si controllano sui filtri finiti.
 - **Taratura a 85 dB più sicura**, di Stefano Barucchi: se il volume di registrazione del microfono è troppo basso la taratura non si salva, e RoomCurve dice di controllare il microfono invece di alzare l'amplificatore. Il fonometro si può usare sempre come controllo, con il pulsante «Annulla», e dopo la prova torna il volume di prima.
