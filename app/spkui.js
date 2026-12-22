@@ -49,7 +49,8 @@ function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.
   ${S.items.length?`<div class="spkrows">${ch.map(k=>`<label class="lbl">${NAMES[k]}<select id="spkSel-${k}" data-sel="${k}"><option value="">Non corretta</option>${S.items.map((it,i)=>`<option value="${i}"${S.sel[k]===i?' selected':''} data-no-i18n>${esc(it.name)}</option>`).join('')}</select></label>`).join('')}</div>`:''}
   <h4 class="sub">Microfono</h4><div class="row"><button data-s="mic">Apri il file del microfono</button>${hasCal?'<button data-s="miccal">Usa quello di Calibrazione</button>':''}${S.mic?'<button data-s="micoff">Togli</button>':''}</div>
   ${S.mic?`<p class="note">File del microfono: <b data-no-i18n>${esc(S.mic.name)}</b>. Se i WAV sono stati esportati con la calibrazione già dentro, toglilo: verrebbe applicata due volte.</p>`:'<p class="bad" id="spkMicWarn">Senza il file del microfono il filtro corregge anche gli errori del microfono, soprattutto sugli alti.</p>'}</div>
- <div class="panel"><h3>2 · Distanze</h3><div class="row spknums">${num('spkDist','Cassa – microfono',S.dist,0.2,5,0.01,'m')}${num('spkHs','Altezza tweeter',S.hs,0.1,3,0.01,'m')}${num('spkHm','Altezza microfono',S.hm,0.1,3,0.01,'m')}</div>
+ <div class="panel"><h3>2 · Distanze</h3><div class="row spknums">${num('spkDist','Cassa – microfono',S.dist,0.2,5,0.01,'m')}${num('spkHs','Altezza altoparlante più basso',S.hs,0.1,3,0.01,'m')}${num('spkHm','Altezza microfono',S.hm,0.1,3,0.01,'m')}</div>
+  <p class="note">Conta l'altoparlante più basso fra quelli che suonano sopra i 500 Hz: in una cassa a due vie il woofer, in una a tre vie il medio. Il suo rimbalzo arriva prima di quello del tweeter.</p>
   <p class="note" id="spkGeo">${geoHtml()}</p></div>
 </div><div>
  <div class="panel" id="spkRes"><h3>3 · Risultato calcolato</h3><div id="spkResIn">${resHtml()}</div></div>

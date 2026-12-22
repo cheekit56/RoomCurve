@@ -21,7 +21,8 @@
   };
   const lg = Math.log2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  // ritardo del rimbalzo sul pavimento rispetto al suono diretto, in secondi (altezze e distanza in metri)
+  // ritardo del rimbalzo sul pavimento rispetto al suono diretto, in secondi (altezze e distanza in metri).
+  // hSpk = l'altoparlante più basso che suona nella zona da correggere: il suo rimbalzo arriva prima di quello del tweeter
   function floorDelay(hSpk, hMic, dist) {
     if (!(hSpk > 0 && hMic > 0 && dist > 0)) throw new Error('Altezze e distanza devono essere positive.');
     return (Math.hypot(dist, hSpk + hMic) - Math.hypot(dist, hSpk - hMic)) / C.SOUND;

@@ -124,5 +124,23 @@ console.log('Correzione della cassa: ogni slot ricorda con che cosa è stato mis
   }
 }
 
+{
+  console.log('Correzione della cassa: due vie, il rimbalzo del woofer arriva prima di quello del tweeter');
+  // tweeter a 1 m, woofer a 0,6 m, microfono a 1 m di altezza e 1 m di distanza, incrocio LR4 a 2 kHz, pavimento 0,8 (sorgente immagine)
+  const SF = require('../app/speakerfir.js'), CAL = require('../app/calmath.js'), FS = 48000, N = 32768, HT = 1, HW = 0.6, HM = 1, D = 1;
+  const make = floor => {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let k = 1; k < N / 2; k++) {
+      const f = k * FS / N, u = f / 2000, d1 = 1 - u * u, d2 = Math.SQRT2 * u, q = d1 * d1 + d2 * d2, r = (d1 * d1 - d2 * d2) / (q * q), i = -2 * d1 * d2 / (q * q); let a = 0, b = 0;   // r + j i = 1/(1 + √2 s + s²)²
+      for (const [h, g] of [[HW, 1], [HT, u ** 4]]) for (const [m, z] of [[1, h - HM], ...(floor ? [[0.8, h + HM]] : [])]) {
+        const l = Math.hypot(D, z), p = -2 * Math.PI * f * ((l - D) / SF.C.SOUND + 0.01), c = Math.cos(p) * g * m / l, s = Math.sin(p) * g * m / l; a += r * c - i * s; b += r * s + i * c; }
+      re[k] = re[N - k] = a; im[k] = b; im[N - k] = -b; }
+    CAL.fft(re, im, true); return re; };
+  const room = make(true), free = make(false), worst = h => { const delay = SF.floorDelay(h, HM, D), a = SF.design(room, FS, { delay }), b = SF.design(free, FS, { delay }); return Math.max(...SF.GRID.map((f, i) => f > a.range[0] && f < 16000 ? Math.abs(a.corr[i] - b.corr[i]) : 0)); };
+  const lowest = worst(HW), tweeter = worst(HT);
+  ok(lowest < 0.1, `con l'altezza dell'altoparlante più basso il pavimento non entra nel filtro (${lowest.toFixed(2)} dB)`);
+  ok(tweeter > 1, `con quella del tweeter entrerebbe: per questo la pagina chiede il più basso (${tweeter.toFixed(2)} dB)`);
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);
