@@ -1339,9 +1339,11 @@
       const fromTaps = tp => { const S = {}; for (const s of outs) S[s] = spec(tp[s]); return (s, n) => S[s](n); };
       // i limiti valgono sul filtro finito: accorciarlo può farlo salire di qualche dB. Si riporta la risposta sotto il limite e si
       // riaccorcia, finché ci sta (0,1 dB di tolleranza); se non basta si abbassa il filtro intero di quel che manca.
-      const TOL = Math.pow(10, 0.1 / 20), over = (s, S) => { let m = 0; for (let n = 1; n <= nTop; n++) m = Math.max(m, Math.hypot(...S(n)) / Math.max(lim(s, n), 1e-6)); return m; };
+      // Dove la partenza (i bassi coordinati di oggi) è già sopra il limite, il limite è la partenza: nell'LFE le casse d'aiuto ricevono +10 dB
+      // come il sub (standard dei film), e tagliarle faceva scartare sempre quel canale.
+      const TOL = Math.pow(10, 0.1 / 20), limF = memo((s, n) => Math.max(lim(s, n), Math.hypot(...G0(s, n)))), over = (s, S) => { let m = 0; for (let n = 1; n <= nTop; n++) m = Math.max(m, Math.hypot(...S(n)) / Math.max(limF(s, n), 1e-6)); return m; };
       const within = tp => { const o2 = {}; for (const s of outs) { let t = tp[s], S = spec(t), m = over(s, S);
-        for (let it = 0; it < 12 && m > TOL; it++) { const S0 = S; t = toTaps(n => { const v = S0(n), q = n >= 1 && n <= nTop ? Math.min(1, lim(s, n) / (Math.hypot(v[0], v[1]) + 1e-30)) : 1; return [v[0] * q, v[1] * q]; }); S = spec(t); m = over(s, S); }
+        for (let it = 0; it < 12 && m > TOL; it++) { const S0 = S; t = toTaps(n => { const v = S0(n), q = n >= 1 && n <= nTop ? Math.min(1, limF(s, n) / (Math.hypot(v[0], v[1]) + 1e-30)) : 1; return [v[0] * q, v[1] * q]; }); S = spec(t); m = over(s, S); }
         o2[s] = m > TOL ? t.map(v => v * TOL / m) : t; } return o2; };
       const tap0 = {}; for (const s of outs) tap0[s] = toTaps(n => G0(s, n));
       const before = metr(fromTaps(tap0));
