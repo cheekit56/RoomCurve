@@ -34,6 +34,8 @@ do not forward router ports.
 expert starting point with host networking and `/dev/snd` access:
 `docker compose -f server/docker-compose.yml up --build`. Multichannel USB audio in Docker must be field-tested;
 systemd is recommended for the first trial.
+Log: `docker logs roomcurve-server`. To use the PC's PulseAudio or PipeWire outputs, uncomment the two
+“pulseaudio” lines in `docker-compose.yml`. Docker fixes by Jordan Koehn (jordankoehn): thank you!
 
 ## Honest limits
 - USB 5.1/7.1 devices must be verified on the real model: channel count,

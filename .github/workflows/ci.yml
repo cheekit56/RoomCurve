@@ -45,6 +45,25 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Il programma si usa come un utente (profili, conversione 5.1, volume, calibrazione)
         run: node test/ui.js
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: RoomCurve Server, il container si costruisce
+        run: docker build -f server/Dockerfile -t roomcurve-server:local .
+      - name: Il container parte, risponde solo con il codice, scrive il registro e tiene le impostazioni
+        run: |
+          docker compose -f server/docker-compose.yml config -q
+          docker run -d --name rc --init --network host -e ROOMCURVE_SERVER_KEY=provaci12345 -v rcdata:/home/roomcurve/.config/RoomCurve roomcurve-server:local
+          for i in $(seq 1 45); do c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=provaci12345" || true); [ "$c" = 200 ] && break; sleep 2; done
+          docker logs rc 2>&1 | tail -30
+          echo "con codice: $c"; [ "$c" = 200 ]
+          b=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=sbagliato123"); echo "codice sbagliato: $b"; [ "$b" != 200 ]
+          docker logs rc 2>&1 | grep -q '\[server\] RoomCurve Server'
+          if docker logs rc 2>&1 | grep -q provaci12345; then echo "ERRORE: il codice segreto finisce nel registro"; exit 1; fi
+          docker exec rc test -s /home/roomcurve/.config/RoomCurve/server.json
+          docker exec rc camilladsp --version
+          docker restart -t 10 rc; sleep 12; [ "$(docker inspect -f '{{.State.Running}}' rc)" = true ]
   ffmpeg:
     runs-on: ubuntu-latest
     steps:

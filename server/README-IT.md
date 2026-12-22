@@ -30,6 +30,8 @@ Comandi esatti nella guida inglese, uguali per tutti.
 per utenti esperti: rete host e accesso a `/dev/snd`:
 `docker compose -f server/docker-compose.yml up --build`. Docker su Raspberry Pi e schede USB multicanale va provato
 sul campo; systemd è la strada consigliata per la prima prova.
+Registro: `docker logs roomcurve-server`. Per le uscite PulseAudio o PipeWire del PC togli il commento alle due righe
+«pulseaudio» in `docker-compose.yml`. Correzioni per Docker di Jordan Koehn (jordankoehn): grazie!
 
 ## Limiti onesti
 - Schede USB 5.1/7.1: canali, ordine e frequenza vanno verificati sul

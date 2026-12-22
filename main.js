@@ -31,6 +31,8 @@ function serverCfg() {
   return { port, key };
 }
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
+// RoomCurve Server scrive il registro anche su stdout (docker logs): se chi legge si chiude, il programma deve continuare
+if (SERVER) process.stdout.on('error', () => {});
 function log(line) {
   const stamp = new Date().toISOString() + ' ' + line;
   try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), stamp + '\r\n'); } catch (e) {}
