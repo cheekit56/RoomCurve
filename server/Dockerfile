@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
       libgbm1 libasound2 libpango-1.0-0 libcairo2 libgtk-3-0 \
-      alsa-utils \
+      alsa-utils pulseaudio-utils xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 
 # CamillaDSP 4 (audio engine on Linux). Pin a known 4.x release;
@@ -18,8 +18,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ARG CAMILLADSP_VERSION=4.1.3
 RUN arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
-         amd64) asset="camilladsp-linux-amd64.tar.gz" ;; \
-         arm64) asset="camilladsp-linux-aarch64.tar.gz" ;; \
+         amd64) asset="camilladsp-linux-pulseaudio-amd64.tar.gz" ;; \
+         arm64) asset="camilladsp-linux-pulseaudio-aarch64.tar.gz" ;; \
          *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; \
        esac \
     && curl -fsSL "https://github.com/HEnquist/camilladsp/releases/download/v${CAMILLADSP_VERSION}/${asset}" -o /tmp/camilladsp.tar.gz \
@@ -27,7 +27,7 @@ RUN arch="$(dpkg --print-architecture)" \
     && chmod +x /usr/local/bin/camilladsp \
     && rm /tmp/camilladsp.tar.gz
 
-RUN useradd --create-home --uid 1000 roomcurve
+RUN userdel -r node && useradd --create-home --uid 1000 roomcurve
 WORKDIR /opt/roomcurve
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund \
@@ -40,6 +40,7 @@ RUN chown -R roomcurve:roomcurve /opt/roomcurve /home/roomcurve
 USER roomcurve
 ENV ROOMCURVE_SERVER=1 \
     HOME=/home/roomcurve
+RUN mkdir -p /home/roomcurve/.config/RoomCurve
 # Browser control: http://MINI-PC-ADDRESS:8780/?k=CODE
 # Stable port/code are saved in ~/.config/RoomCurve/server.json
 # (persisted by the roomcurve-data volume in docker-compose.yml).
