@@ -10,7 +10,6 @@ Type=simple
 ExecStart=/usr/bin/node /opt/roomcurve/server/headless.js
 Restart=on-failure
 RestartSec=5
-Environment=ROOMCURVE_SERVER=1
 
 [Install]
 WantedBy=default.target

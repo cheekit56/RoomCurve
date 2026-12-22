@@ -34,8 +34,7 @@ COPY LICENSE.txt THIRD-PARTY.txt LEGGIMI.txt ./
 RUN chown -R roomcurve:roomcurve /opt/roomcurve /home/roomcurve
 
 USER roomcurve
-ENV ROOMCURVE_SERVER=1 \
-    HOME=/home/roomcurve
+ENV HOME=/home/roomcurve
 RUN mkdir -p /home/roomcurve/.config/RoomCurve
 # Browser control: http://MINI-PC-ADDRESS:8780/?k=CODE
 # Stable port/code are saved in ~/.config/RoomCurve/server.json

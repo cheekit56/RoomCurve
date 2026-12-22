@@ -16,10 +16,14 @@ casa, apri il browser e comandi tutto RoomCurve.
 - Prima prova a volume basso.
 
 ## Avvio diretto
+Dalla cartella del progetto:
 ```bash
-npm run server
-# oppure: ROOMCURVE_SERVER=1 node server/headless.js
+npm install                 # una volta sola
+npm run server              # oppure: node server/headless.js
 ```
+Variabili facoltative: `ROOMCURVE_SERVER_PORT` (predefinita 8780),
+`ROOMCURVE_SERVER_KEY` (codice segreto) e `ROOMCURVE_DATA_DIR`
+(predefinita `~/.config/RoomCurve`).
 Porta e codice stabile sono salvati in `~/.config/RoomCurve/server.json`;
 apri dal telefono `http://INDIRIZZO-DEL-MINI-PC:8780/?k=CODICE`.
 Solo rete di casa: non aprire porte sul router.
