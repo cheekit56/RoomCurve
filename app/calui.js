@@ -82,7 +82,15 @@ const measured=()=>(M&&M.positions||[]).map((p,i)=>p?i:-1).filter(i=>i>=0);
 
 /* ---------- uscita di misura: direttamente sulla scheda vera, il motore resta muto ---------- */
 let outM=null;
-function measOut(){const AC=A.AC;if(!outM||outM.context!==AC||outM.numberOfInputs<Math.min(32,Math.max(8,AC.destination.channelCount))){outM=AC.createChannelMerger(Math.min(32,Math.max(8,AC.destination.channelCount)));try{AC.destination.channelInterpretation='discrete'}catch(e){}outM.connect(AC.destination)}return outM}
+function measOut(){const AC=A.AC;if(!outM||outM.context!==AC||outM.numberOfInputs<Math.min(32,Math.max(8,AC.destination.channelCount))){outM=AC.createChannelMerger(Math.min(32,Math.max(8,AC.destination.channelCount)));try{AC.destination.channelInterpretation='discrete'}catch(e){}outM.connect(AC.destination)}return A.viaVirt()?outM:spkStage(outM)}
+/* scheda condivisa: le misure vanno dritte alla scheda, senza passare dal motore. Se la correzione della cassa è accesa va messa qui,
+   con lo stesso filtro e lo stesso abbassamento di volume del motore: la stanza si misura con la cassa già corretta */
+let spkM=null;
+function spkStage(out){const AC=A.AC,key=A.spkKey();if(!key)return out;if(spkM&&spkM.key===key&&spkM.out===out)return spkM.mer;
+ const n=out.numberOfInputs,F=A.spkFirs(AC.sampleRate),by={},mer=AC.createChannelMerger(n),sp=AC.createChannelSplitter(n),g=Math.pow(10,-A.spkHR()/20);for(const k in F)by[A.wch(AC,+k)]=F[k];
+ mer.connect(sp);for(let i=0;i<n;i++){const v=AC.createGain();v.gain.value=g;v.connect(out,0,i);if(!by[i]){sp.connect(v,i);continue}
+  const b=AC.createBuffer(1,by[i].length,AC.sampleRate),c=AC.createConvolver();b.getChannelData(0).set(by[i]);c.normalize=false;c.buffer=b;sp.connect(c,i);c.connect(v)}
+ spkM={key,out,mer};return mer}
 const chDb=k=>(+C().chGain[k]||0);
 // livello d'uscita del segnale di prova: mai sopra 0 dBFS (oltre si taglierebbe lo sweep)
 const outDb=k=>Math.min(0,C().level+chDb(k)),outGain=k=>Math.pow(10,outDb(k)/20);
@@ -381,7 +389,10 @@ function repCheck(AR,chs){const main=chs.filter(k=>k!==3),ref=main.length?main:c
 async function measure(pi,only){
  if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();render();   // 3.16.12: subito «Annulla la misura» al posto di «Misura» (prima restava il pulsante di partenza)
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;
+ // i punti di una stessa calibrazione devono avere tutti la stessa correzione della cassa
+ const spk=A.spkKey(),spkOld=RCSpeakerFir.measKey(M),spkNew=spkOld!==null&&spkOld!==spk;
  try{
+  if(spkNew&&only!=null){msg='La correzione della cassa è cambiata dalle altre misure: rimisura il punto intero (le misure vecchie si azzerano).';A.toast(msg);return}
   await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();
   const sweep=(C().sig==='pink'?CAL.makePink:CAL.makeSweep)(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
   const recs=recordAll();await sleep(400);
@@ -394,8 +405,8 @@ async function measure(pi,only){
   const outs=recs.map(r=>r.stop());progress=0;
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
-  if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey())M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};
-  const warn=[],fail=[],notes=[];
+  if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey()||spkNew)M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};
+  const warn=[],fail=[],notes=[];if(spkNew)warn.push('la correzione della cassa è cambiata: le misure di prima non valgono più, rifai tutti i punti');
   outs.forEach(({data,first},mi)=>{
    const p=pi+mi;if(p>=pts.length||!c.mics[mi])return;const cal=c.mics[mi].pts;
    let clip=0;for(let j=0;j<data.length;j++)if(Math.abs(data[j])>0.98)clip++;if(clip>10)warn.push(`microfono ${mi+1}: segnale saturato, abbassa il volume`);
@@ -430,7 +441,7 @@ async function measure(pi,only){
    // rimisura di una sola cassa: il resto del punto resta com'era (stessa scala dei tempi: ogni risposta è riferita all'inizio del suo sweep)
    if(only!=null&&M.positions[p]){const pos=M.positions[p];pos.ch[only]=repArr(fixArr(chData(irs[only],only,pos.t0,cal,fs),only),only);pos.date=new Date().toISOString();if(tr)pos.tref={ms:tr.ms,ppm:tr.ppm,ok:tr.ok};repPos(pos);return}
    const start=Math.min(...chs.map(k=>irs[k].o.onset))-Math.round(fs*0.002);
-   const pos={ch:{},mic:mi,date:new Date().toISOString(),t0:Math.max(0,start)};if(tr)pos.tref={ms:tr.ms,ppm:tr.ppm,ok:tr.ok};
+   const pos={ch:{},mic:mi,spk,date:new Date().toISOString(),t0:Math.max(0,start)};if(tr)pos.tref={ms:tr.ms,ppm:tr.ppm,ok:tr.ok};
    for(const k of chs)pos.ch[k]=repArr(fixArr(chData(irs[k],k,pos.t0,cal,fs),k),k);repPos(pos);
    M.positions[p]=pos});
   if(fail.length){const f=fail[0],more=fail.length>1?` (anche ${fail.length-1} altro microfono)`:'';
@@ -907,7 +918,7 @@ async function exportSlot(n){
   let a;try{a=artPerCh(p,fir)}catch(e){a={err:'Calcolo dei bassi per canale non riuscito: '+e.message}}
   if(a.art){p.artch=a.art;p.bassSup=[];p.subOwn=0;p.bassMimo=false;for(const x of [16,17,18,19,20,21,22,23,24,25,26,27,28])fir[x]=null;p.useFir=c.mode!=='peq'}
   c.artMsg=a.err||null;c.artStats=a.art?a.art.stats:a.stats||null}
- p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,bassFew:!!R.artFew,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):c.mode==='lin'?Math.round(LINTAPS/2/R.fs*1000):0,summary:CAL.summary(R)};
+ p.spk=RCSpeakerFir.measKey(M)||'';if(p.geo)p.geo=false;p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,bassFew:!!R.artFew,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):c.mode==='lin'?Math.round(LINTAPS/2/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda
  p.calib.eqLevel=Math.round(CAL.loudDiff(R,[0,1,2,4,5,6,7].filter(k=>R.ch[k]))*10)/10;p.calib.eqLevelV=2;
@@ -1253,7 +1264,7 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <div class="wzslots" title="Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.">${[0,1,2,3].map(card).join('')}</div>
   <table class="wztab"><thead><tr><th>Cassa</th><th>Livello</th><th>Ritardo</th></tr></thead><tbody>
   ${Object.entries(R.ch).map(([k,r])=>`<tr><td><b style="color:${COL[k]}">${A.LBL[k]}</b> ${NAMES[k]}</td><td class="tc">${r.trim>0?'+':''}${String(r.trim).replace('.',',')} dB</td><td class="tc">${String(r.delay).replace('.',',')} ms</td></tr>`).join('')}</tbody></table>
-  <h4 class="sub">Esporta per altri programmi</h4>${expTapsRow()}<div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="rewba" title="PRIMA e DOPO la correzione in file .txt e .wav da aprire in REW">Esporta per REW (prima e dopo)</button></div>
+  <h4 class="sub">Esporta per altri programmi</h4>${expTapsRow()}${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}<div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="rewba" title="PRIMA e DOPO la correzione in file .txt e .wav da aprire in REW">Esporta per REW (prima e dopo)</button></div>
 </div>`}
 
 /* ---------- 3.13: Curve e filtri ed Esporta (Avanzate) senza scorrere: i pannelli laterali si aprono uno alla volta ---------- */
@@ -1734,7 +1745,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="row"><button class="sm" data-c="torew" title="Con REW aperto e l'API attiva (Preferenze › API): manda a REW tutte le misure dei punti">Invia a REW</button><button class="sm" data-c="rew" title="Media dei punti della cassa scelta in Misura, in un file .txt">Per REW</button><button class="sm" data-c="export" title="Tutte le misure in un file di RoomCurve, da riaprire con «Importa misure»">Esporta misure</button></div></div>`:''}
  <div class="panel adv"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
   <p class="note">${T(c.mode==='peq'?'Esporta i coefficienti biquad 5.23 per SigmaStudio / ADAU170x alla frequenza di campionamento della calibrazione.':'Modo FIR/misto: SigmaStudio esporta solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.')}</p>
-  <div class="row"><button data-c="expfilt">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="expsigma">${T('Esporta SigmaStudio…')}</button></div></div></div>`}
+  ${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}<div class="row"><button data-c="expfilt">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="expsigma">${T('Esporta SigmaStudio…')}</button></div></div></div>`}
 
 /* ---------- storico dei voti e versioni precedenti ---------- */
 function histPanel(){const H=(A.D.history||[]).slice(-20);if(!H.length)return'';const W=520,Hh=150,x=i=>30+i*(W-50)/Math.max(1,H.length-1),y=v=>Hh-22-(v/100)*(Hh-40);

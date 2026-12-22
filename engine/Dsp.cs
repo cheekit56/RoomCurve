@@ -401,6 +401,7 @@ public sealed class ChannelConfig
     public double DelayMs { get; set; }
     public double[][] Peq { get; set; }
     public string Fir { get; set; }                      // Float32 in base64 (opzionale)
+    public string Spk { get; set; }                      // correzione della cassa: Float32 in base64, attiva anche in passante (opzionale)
     public double[][] BmHp { get; set; }                 // incrocio di questo canale: passa-alto (null = quello generale)
     public double[][] BmLp { get; set; }                 // incrocio di questo canale: passa-basso verso il sub (null = quello generale)
     public bool Large { get; set; }                      // diffusore "grande": nessun taglio, niente bassi al sub
@@ -417,7 +418,7 @@ public sealed class Graph
     readonly Chain[] upPost = new Chain[CH]; readonly DelayLine[] upDelay = new DelayLine[CH];
     readonly Chain[] bmHp = new Chain[CH], bmLp = new Chain[CH]; readonly bool[] large = new bool[CH]; readonly Chain bmLfe; readonly double[] bass;
     readonly Chain[] peq = new Chain[CH]; readonly DelayLine[] delay = new DelayLine[CH];
-    readonly PartConvolver[] fir = new PartConvolver[CH];
+    readonly PartConvolver[] fir = new PartConvolver[CH], spk = new PartConvolver[CH];
     readonly Dynamics[] night = new Dynamics[CH];
     readonly LinkedLimiter limAll;   // limitatore unico per tutti i canali: un picco su una cassa abbassa tutte insieme (il centro non si sposta)
     readonly double[] gain = new double[CH];
@@ -465,6 +466,7 @@ public sealed class Graph
                 }
                 catch { fir[k] = null; }
             }
+            if (!string.IsNullOrEmpty(ch.Spk)) spk[k] = SpkConv(ch.Spk, k);
             if (c.Night) night[k] = new Dynamics(-32, 12, 4, 0.01, 0.35, fs);
         }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
@@ -481,6 +483,15 @@ public sealed class Graph
         if (c.Art != null && c.Art.Taps != null && c.BmOn) { art = new ArtProc(c.Art, CH, B); for (int j = 0; j < 8; j++) { artIn[j] = new double[B]; artPre[j] = Chain.From(c.Art.Pre); } }
         Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
         UpActive = c.Upmix == "on"; upMix = UpActive ? 1 : 0;
+    }
+    // correzione della cassa: se il filtro non si legge si dice (e resta la configurazione di prima), non si suona senza in silenzio
+    PartConvolver SpkConv(string b64, int k)
+    {
+        float[] h;
+        try { var b = Convert.FromBase64String(b64); if (b.Length == 0 || b.Length % 4 != 0) throw new FormatException(); h = new float[b.Length / 4]; Buffer.BlockCopy(b, 0, h, 0, b.Length); }
+        catch (FormatException) { throw new InvalidOperationException($"correzione della cassa: filtro del canale {k + 1} non leggibile"); }
+        foreach (var v in h) if (!float.IsFinite(v)) throw new InvalidOperationException($"correzione della cassa: filtro del canale {k + 1} non valido");
+        return new PartConvolver(h, B);
     }
     static double[][] Fix(double[][] m)
     {
@@ -499,6 +510,7 @@ public sealed class Graph
             if (used == 6) for (int i = 0; i < n; i++) { output[4][i] += input[6][i] * 0.7071 * Master; output[5][i] += input[7][i] * 0.7071 * Master; }
             // misura di un sub in più: il segnale del canale LFE va solo a quel sub
             if (cfg.BypassSub >= IN && cfg.BypassSub < CH) { Array.Copy(output[3], output[cfg.BypassSub], n); Array.Clear(output[3], 0, n); }
+            for (int k = 0; k < used; k++) spk[k]?.Process(output[k], n);   // la correzione della cassa resta: la stanza si misura con lei
             return;
         }
         // 1) matrice (con passaggio graduale, ~40 ms, quando l'upmix si accende o si spegne)
@@ -568,11 +580,46 @@ public sealed class Graph
                 if (m0 == m1) for (int i = 0; i < n; i++) w[i] += a[i] * m1;
                 else for (int i = 0; i < n; i++) w[i] += a[i] * (m0 + (m1 - m0) * (i + 1) / n);
             }
+            spk[k]?.Process(w, n);   // sul segnale completo della cassa, bassi aggiunti compresi
             night[k]?.Process(w, n);
             Array.Copy(w, o, n);
         }
         limAll?.Process(output, n, CH);
         curMaster = m1;
+    }
+
+    // autoverifica (RoomCurveEngine.exe --test-upmix): la correzione della cassa esce uguale con e senza passante, solo sulla sua cassa
+    public static bool SpkSelfTest(Action<string> say)
+    {
+        bool ok = true; const int B = 512, N = 5120; void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
+        var h = new float[1000]; for (int i = 0; i < h.Length; i++) h[i] = (float)(Math.Cos(i * 0.7) * Math.Exp(-i / 200.0));
+        var raw = new byte[h.Length * 4]; Buffer.BlockCopy(h, 0, raw, 0, raw.Length); string b64 = Convert.ToBase64String(raw);
+        double[][] Run(bool bypass, string spk, double support)
+        {
+            var c = new GraphConfig { Layout = 6, Bypass = bypass, Upmix = "off", BmOn = false, Ch = new ChannelConfig[CH] }; for (int k = 0; k < CH; k++) c.Ch[k] = new ChannelConfig();
+            c.Ch[0].Spk = spk; if (support != 0) c.Sup = new[] { new BassSupport { Ch = 0, Gain = support } };
+            var g = new Graph(c, 48000, B); var y = new double[CH][]; var x = new double[IN][]; var o = new double[CH][];
+            for (int k = 0; k < CH; k++) { y[k] = new double[N]; o[k] = new double[B]; }
+            for (int s = 0; s < N; s += B)
+            {
+                for (int k = 0; k < IN; k++) { x[k] = new double[B]; if (s == 0 && k < 6) x[k][5] = 0.5; }
+                g.Process(x, o); for (int k = 0; k < CH; k++) Array.Copy(o[k], 0, y[k], s, B);
+            }
+            return y;
+        }
+        double Err(double[] y, double gain) { double e = 0; for (int i = 0; i < N; i++) e = Math.Max(e, Math.Abs(y[i] - (i >= 5 && i - 5 < h.Length ? gain * h[i - 5] : 0))); return e; }
+        foreach (bool by in new[] { false, true })
+        {
+            var y = Run(by, b64, 0); var y0 = Run(by, null, 0); double other = 0, off = 0;
+            for (int k = 1; k < CH; k++) for (int i = 0; i < N; i++) other = Math.Max(other, Math.Abs(y[k][i] - y0[k][i]));
+            for (int i = 0; i < N; i++) off = Math.Max(off, Math.Abs(y0[0][i] - (i == 5 ? 0.5 : 0)));
+            Check(Err(y[0], 0.5) < 1e-7, $"correzione della cassa{(by ? " in passante (misura)" : "")}: esce il filtro, senza ritardo in più"); Check(other == 0, "le altre casse non cambiano"); Check(off < 1e-12, "senza filtro esce il segnale com'è");
+        }
+        // i bassi aggiunti alla cassa passano anche loro dal filtro: cassa + sub (stesso impulso) = doppio
+        Check(Err(Run(false, b64, 1)[0], 1.0) < 1e-7, "correzione della cassa: anche sui bassi aggiunti alla cassa");
+        foreach (var bad in new[] { "non base64!", "AAA=", Convert.ToBase64String(BitConverter.GetBytes(float.NaN)) })
+        { string m = ""; try { Run(false, bad, 0); } catch (InvalidOperationException e) { m = e.Message; } Check(m.Contains("correzione della cassa"), "correzione della cassa: filtro rovinato = errore chiaro"); }
+        return ok;
     }
 }
 

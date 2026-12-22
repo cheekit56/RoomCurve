@@ -1159,7 +1159,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const tl = AJ4.match(/function toneLvl\(\)\{[^\n]*/)[0];
         const run2 = (on, meas, l) => new Function('D', 'E', tl + ';return toneLvl()')({ dsp: { on }, profile: 'film', tone: { film: { l } } }, { measuring: meas });
         ok(run2(true, false, -2.3) === -2.3 && run2(false, false, -2.3) === 0 && run2(true, true, -2.3) === 0 && run2(true, false, 9) === 6, 'livello: solo con la correzione, non in misura, tra -6 e +6 dB');
-        ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR;/.test(AJ4) && /\$\{row\('l','Livello',-6,6,0\.1\)\}/.test(AJ4), 'livello nelle regolazioni del profilo, passo 0,1 dB');
+        ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR-spkHR\(\);/.test(AJ4) && /\$\{row\('l','Livello',-6,6,0\.1\)\}/.test(AJ4), 'livello nelle regolazioni del profilo, passo 0,1 dB');
         ok(/id="volRange" min="-40" max="6" step="0\.1"/.test(IH) && /step="0\.1" min="-30" max="12" value="\$\{\+c\.gain\|\|0\}" data-syn/.test(AJ4), 'volume e livelli dei canali a passi di 0,1 dB');
       }
       { // 3.16.13: uscita codificata AC3 / E-AC-3 (sperimentale, Windows): spenta di serie, il percorso normale non cambia
@@ -1236,7 +1236,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
           const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
           ok(n18.it.length === 9 && n18.en.length === 9 && n18.de.length === 9, 'notizie 3.16.18 complete in italiano, inglese e tedesco');
           const n19 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.19':{"), AJ3.indexOf("'3.16.18':{")).trim().replace(/,$/, '') + '}')()['3.16.19'];
-          ok(n19.it.length === 9 && n19.en.length === 9 && n19.de.length === 9, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
+          ok(n19.it.length === 10 && n19.en.length === 10 && n19.de.length === 10, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
           ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
         ok(/lrOpp=\(out\.pol\|\|\[\]\)\.some\(q=>q\.k===0&&q\.k2===1\)/.test(CU) && /\|\|lrOpp\)continue;/.test(CU), 'polarità: con L e R opposte niente avvisi falsi su centrale e surround');
         const EN3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n.js'), 'utf8'), DE3 = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-de.js'), 'utf8');
