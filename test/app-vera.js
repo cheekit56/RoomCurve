@@ -20,7 +20,7 @@ const run = more => { const p = spawn(exe, [...extra, ...more], { stdio: ['ignor
   if (process.env.PROVA) chk(info.prova === true && /RoomCurve Prova/.test(info.data), 'versione di prova: dati separati da quelli del programma installato', info.data);
   if (process.platform === 'win32') { chk(info.engine, 'il motore audio è installato'); const log = await pg.evaluate(() => window.cabina.readLogs(1)); chk(/\[motore\] \{/.test(log.map(x => x.text).join('')), 'il motore audio risponde al programma'); }
   // guida e novità del primo avvio: si chiudono come farebbe una persona
-  const close = () => pg.evaluate(() => { for (const e of document.querySelectorAll('[data-a="news-x"],[data-a="g-skip"],[data-a="star-no"],.modal .x')) if (e.offsetParent) e.click(); });
+  const close = () => pg.evaluate(() => { for (const e of document.querySelectorAll('[data-a="news-x"],[data-a="g-skip"],[data-a="star-no"],[data-a="ui-first"][data-v="simple"],.modal .x')) if (e.offsetParent) e.click(); });
   for (const [lang, mode] of [['it', 'simple'], ['it', 'expert'], ['en', 'expert']]) {
     await pg.evaluate(l => { window.cabina.setLang(l); try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang); await pg.reload(); await wait(3000);
 await close(); const b0 = mode === 'expert' ? '#swE' : '#swS'; await pg.evaluate(q => { document.querySelector(q).click(); }, b0); await wait(700); await close(); chk(await pg.evaluate(() => document.body.classList.contains('simple')) === (mode === 'simple'), lang + ': si passa in ' + (mode === 'simple' ? 'Semplice' : 'Esperto'));
