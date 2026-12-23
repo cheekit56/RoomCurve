@@ -27,7 +27,7 @@ public static class Program
         Console.InputEncoding = System.Text.Encoding.UTF8;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args.Length > 0 && args[0] == "--test-bitstream") return Bitstream.SelfTest(args.Length > 1 ? args[1] : Bitstream.FindFfmpeg(), Console.WriteLine) ? 0 : 1;   // uscita codificata AC3 / E-AC-3, senza scheda audio
-        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Graph.SpkSelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) ? 0 : 1;
+        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Graph.SpkSelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) & ClockReg.SelfTest(Console.WriteLine) ? 0 : 1;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         var eng = new Engine(Emit);
         string lastIn = null, lastOut = null, lastInName = null, lastOutName = null, lastMode = "exclusive", lastAsio = null, lastBits = null; int[] lastAsioMap = null; bool want = false, lost = false;

@@ -157,16 +157,21 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
       const A = window.__app, C0 = AudioNode.prototype.connect; A.audio(); await A.AC.resume(); const d = A.AC.createMediaStreamDestination(); d.channelCount = 1;
       AudioNode.prototype.connect = function (t, ...a) { if (t === A.AC.destination) { const sp = A.AC.createChannelSplitter(8); C0.call(this, sp); for (let i = 0; i < 8; i++) { const g = A.AC.createGain(); g.gain.value = 0.5; C0.call(sp, g, i); C0.call(g, d); } } return C0.call(this, t, ...a); };
       navigator.mediaDevices.getUserMedia = async () => d.stream; A.D.calib.mics = [{ deviceId: 'finto', label: 'finto' }];
-      window.__calGo('mis'); await new Promise(r => setTimeout(r, 500)); document.querySelector('#calView [data-c="meas"]').click(); for (let i = 0; i < 160 && !(window.__calM() && window.__calM().positions[0]); i++) await new Promise(r => setTimeout(r, 250)); const M = window.__calM();
-      return { spk: M && M.positions[0] && M.positions[0].spk, mag: M && M.positions[0] && [0, 1].map(k => M.positions[0].ch[k].mag), msg: document.querySelector('#calView').innerText.slice(0, 1500), id: A.D.spk && A.D.spk.id };
+      window.__calGo('mis'); await new Promise(r => setTimeout(r, 500)); document.querySelector('#calView [data-c="meas"]').click(); await new Promise(r => setTimeout(r, 900)); const during = document.querySelector('.wznextpt, .misg .next').innerText; for (let i = 0; i < 160 && !(window.__calM() && window.__calM().positions[0]); i++) await new Promise(r => setTimeout(r, 250)); const M = window.__calM();
+      return { spk: M && M.positions[0] && M.positions[0].spk, rep: M && M.positions[0] && M.positions[0].rep, tref: M && M.positions[0] && M.positions[0].tref, mag: M && M.positions[0] && [0, 1].map(k => M.positions[0].ch[k].mag), during, msg: document.querySelector('#calView').innerText, id: A.D.spk && A.D.spk.id };
     });
     ok(!errs.length, 'misura: nessun errore: ' + errs.slice(0, 2).join(' | ')); return r;
   };
   const measure = async () => {
     console.log('Misura della stanza con la scheda condivisa: il filtro della cassa c\'è anche lì');
-    const [a, b] = await Promise.all([loop(false), loop(true)]);
+    /* Il suono passa dal vivo: se il computer è troppo carico il browser perde pezzi di audio (visto: buchi da 12 a 70 ms) e la misura non vale.
+       RoomCurve se ne accorge dai ritardi ripetuti e lo dice: qui si controlla che lo dica davvero, poi si rimisura come farebbe chi lo usa. */
+    const good = async f => { for (let i = 1; ; i++) { const r = await loop(f); if (!r.mag || (r.rep && r.rep.ok && r.tref && r.tref.ok)) return r;
+      ok(/rimisura il punto/.test(r.msg), `audio interrotto dal computer (${r.rep && r.rep.ms} ms persi): RoomCurve lo dice e chiede di rimisurare`); if (i === 4) { ok(false, 'computer troppo carico: 4 misure interrotte di fila'); return r; } } };
+    const a = await good(false), b = await good(true);
     ok(a.mag && b.mag, 'le due misure sono riuscite' + (a.mag && b.mag ? '' : ': ' + (a.mag ? b.msg : a.msg)));
     if (!a.mag || !b.mag) return;
+    ok(/ogni cassa suona 3 volte, a giro/.test(a.during) && /suona di nuovo/.test(a.during) && /Non è un errore/.test(a.during), 'mentre misura spiega perché la prima cassa suona di nuovo');
     ok(a.spk === '' && b.spk && b.spk === b.id, 'ogni misura ricorda se il filtro era acceso');
     const hr = SF.headroom({ 0: want });
     for (const k of [0, 1]) { let worst = 0; SF.GRID.forEach((f, i) => { if (f >= 100 && f <= 15000) worst = Math.max(worst, Math.abs(b.mag[k][i] - a.mag[k][i] - want.corr[i] + hr)); }); ok(worst < 0.3, `cassa ${k + 1}: con − senza = filtro calcolato (scarto massimo ${worst.toFixed(3)} dB)`); }
@@ -192,7 +197,11 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     ok(/Cassa 1 di 2: Sinistra/.test(await pg.innerText('#spkStepIn')) && !/Sub/.test(await pg.innerText('#spkStepIn')), 'comincia dalla sinistra; il sub non c\'è'); await shot(pg, '8-misura');
     // microfono che non sente: niente misura inventata
     await pg.evaluate(() => { window.__deaf.gain.value = 0; }); { const r = await done('nmeas'); ok(r.bad && /non sente Sinistra/.test(r.msg) && r.own[0] == null, 'microfono muto: lo dice e non salva niente'); } await pg.evaluate(() => { window.__deaf.gain.value = 1; });
-    let r = await done('nmeas'); ok(r.own[0] === 0 && r.now === 1 && /Sinistra misurata/.test(r.msg) && /Destra/.test(r.msg), 'misurata: va da sola sul canale giusto e passa alla prossima: ' + r.msg);
+    // il computer perde 60 ms di audio durante lo sweep: la prima volta si rifà da solo, se succede sempre lo dice e non salva
+    const holes = n => pg.evaluate(n => { const g = window.__deaf.gain, A = window.__app.AC; window.__holes = 0; clearInterval(window.__hi); window.__hi = setInterval(() => { const b = document.querySelector('#spkView'); if (window.__holes >= n || !/misur/i.test(b.innerText)) return; if (window.__swT && A.currentTime > window.__swT + 1.2) { window.__swT = 0; window.__holes++; const t = A.currentTime + 0.05; g.setValueAtTime(0, t); g.setValueAtTime(1, t + 0.06); } }, 40); if (!window.__swP) { window.__swP = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (t, ...a) { if (this.buffer && this.buffer.duration > 2) window.__swT = t; return window.__swP.call(this, t, ...a); }; } }, n);
+    await holes(9); { const r = await done('nmeas', 60000); ok(r.bad && /perso un pezzo di audio/.test(r.msg) && r.own[0] == null, 'audio interrotto ogni volta: lo dice e non salva: ' + r.msg.slice(0, 60)); }
+    await holes(1);
+    let r = await done('nmeas', 60000); ok(await pg.evaluate(() => { clearInterval(window.__hi); return window.__holes; }) === 1, 'audio interrotto una volta: rifà la misura da solo'); ok(r.own[0] === 0 && r.now === 1 && /Sinistra misurata/.test(r.msg) && /Destra/.test(r.msg), 'misurata: va da sola sul canale giusto e passa alla prossima: ' + r.msg);
     ok(r.mic === 'mio-microfono.txt' && r.res[0].cal, 'usa da solo il file del microfono di Calibrazione');
     ok(Math.abs(r.res[0].range[0] - wantN.range[0]) < 1 && diff(r.res[0].corr, wantN.corr, 20, 20000) < 0.35, 'filtro dalla misura = filtro della cassa vera, scarto massimo ' + diff(r.res[0].corr, wantN.corr, 20, 20000).toFixed(2) + ' dB'); await shot(pg, '9-misurata');
     // annullare non tocca le altre
@@ -252,7 +261,9 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
   };
 
   const jobs = { nearBy, high, main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
-  await Promise.all(Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0]))));
+  // le prove con il suono dal vivo (nearBy, measure) da sole e una alla volta: insieme a tutte le altre il computer perdeva pezzi di audio
+  const live = ['nearBy', 'measure'], run = ([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0])), list = Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k));
+  await Promise.all(list.filter(([k]) => !live.includes(k)).map(run)); for (const j of list.filter(([k]) => live.includes(k))) await run(j);
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

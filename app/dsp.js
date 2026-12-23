@@ -188,7 +188,7 @@
     if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
     const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
       Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
-    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
+    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, ...(o.measuring ? { Measuring: true } : {}), Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
       ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)

@@ -337,7 +337,7 @@ h4.sub{font-size:13px;margin:12px 0 4px;color:#cfd6de}
    giallo = selezione attiva · verde = fatto / tutto a posto · blu = azione principale · rosso = ferma, cancella, muto, picchi */
 .panel{padding:0 18px 18px;border-radius:10px}
 .panel h3{margin:0 -18px 14px;padding:12px 18px;color:#f3f4f6;font-size:14.5px;letter-spacing:.1px}
-.note{font-size:12px;line-height:1.5;margin:8px 0 4px;color:#98a2ae}
+.note{font-size:12px;line-height:1.5;margin:8px 0 4px;color:#b7c2d0}
 .lbl{color:#c2cad3}
 button.pri{background:var(--blue);border-color:var(--blue);color:#07131f;font-weight:600}
 .led.ok{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 70%,transparent)}
@@ -729,7 +729,7 @@ html:not(.light) body{background:var(--bg)}
    pulsanti arrotondati. Sostituisce l'aspetto precedente con la barra dei pallini in alto e i pulsanti a freccia.
    ========================================================================== */
 :root{--rc-y:#f2b632;--rc-yd:#2a1f00;--rc-b:#4992da}
-html:not(.light){--bg:#161a20;--side:#11151a;--p:#1f252e;--p2:#28303a;--ln:#323b47;--blue:#4992da}
+html:not(.light){--bg:#131924;--side:#0e131c;--p:#1b2433;--p2:#243042;--ln:#303e54;--blue:#4992da;--mu:#b7c2d0;--mut:#b7c2d0;--sel:#2a70b8}
 html.light{--bg:#f4f6f9;--side:#ffffff;--p:#ffffff;--p2:#eef2f6;--ln:#dde2e8;--blue:#2f7cc9}
 body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 /* colonna sinistra */
@@ -1137,3 +1137,57 @@ body.simple #nextPanel{order:-1}body.simple #engPanel{order:-2}
 /* Misura: lo spazio liberato dalla seconda fila di passi va ai disegni */
 @media(min-width:901px){.wz-mis .wzleft svg{max-height:clamp(118px,calc(100vh - 640px),330px)}.wz-mis .wzright .mgraph{height:clamp(130px,calc(100vh - 560px),420px)}
 #calView:has(.misg) .misg .seatp svg{max-height:clamp(118px,calc(100vh - 720px),300px)}#calView:has(.misg) .misg .graphp .mgraph{height:clamp(118px,calc(100vh - 720px),320px)}}
+
+/* ---------- 3.16.21: Microfono e Sinottico compatti, sfondo blu-grigio e immagine facoltativa ---------- */
+.wzmicg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch;max-width:1100px}
+.wzmicg>*{margin:0!important;max-width:none!important}.wzmicg>p,.wzmicg>.wznomic{grid-column:1/-1}
+.wzmicg .wzbox:only-of-type{grid-column:1/-1}
+.wzmicg h3{margin:0 0 10px;font-size:15px}.wzmicg .wzbox{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.wzmicg .wzcards{gap:10px}.wzmicg .wzcard{min-height:112px}.wzmicg .wzline{margin:0}.wzmicg .wzmeter{margin:auto 0 0;max-width:none}
+.wzcalr{display:flex;align-items:center;gap:16px}.wzcalr>div{display:flex;flex-direction:column;gap:10px;min-width:0;align-items:flex-start}.wzcalr>.wzmic svg{width:92px;height:92px;color:var(--blue)}
+.wzcalr button{overflow-wrap:anywhere}
+@media(max-width:900px){.wzmicg{grid-template-columns:minmax(0,1fr)}}
+#v-sinottico .panel{padding:0 14px 10px}#v-sinottico .panel>h3{padding-top:8px;padding-bottom:8px;margin-bottom:8px}
+#v-sinottico .syncol .bigvol{margin:0 0 4px;flex-wrap:wrap}#v-sinottico .syncol .bigvol output{font-size:26px;min-width:4.6em}
+#bigVol.fdr{display:flex;flex-direction:column;align-items:center;line-height:1}
+#v-sinottico .bigvol button{min-height:38px;min-width:42px;font-size:18px}#v-sinottico .bigvol #bMute{font-size:15px}
+.bigvol #volRange{flex:1 1 160px;width:auto;min-width:0}
+#v-sinottico .note{margin:4px 0 0}#v-sinottico .row{margin:6px 0 0;gap:8px}
+#v-sinottico .syncol .tone{margin:2px 0;grid-template-columns:6.4em minmax(0,1fr) 4.9em;gap:8px}#v-sinottico .tone input[type=range],#v-sinottico #volRange{min-height:30px;height:30px}
+.synprof{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 0}.synprof .lbl{margin:0}.synprof .row{margin:0!important}
+#v-sinottico .synprof button,#v-sinottico .synx button{min-height:38px}
+#v-sinottico .chk{min-height:32px;margin:4px 0 0}
+#v-sinottico .tones{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 18px;padding:8px 12px;margin:6px 0 0}
+/* nome e valore sopra, cursore largo tutto lo spazio sotto: più corto da scorrere, stessa precisione */
+#v-sinottico .tones .tone{grid-template-columns:minmax(0,1fr) auto;gap:0 8px;margin:0}#v-sinottico .tones .tone input{grid-row:2;grid-column:1/-1;min-height:26px;height:26px}
+.tones .loud,#v-sinottico .tones .tonenote{grid-column:1/-1}#v-sinottico .tones .tonenote{margin:0}.tones .tonesh{align-self:center}#v-sinottico .tones>button{min-height:32px;grid-row:1;grid-column:2;justify-self:end}
+#v-sinottico .tones .loud{margin-top:4px;padding-top:6px}#v-sinottico .tones .loud small{flex-basis:auto;padding-left:0;margin:0}
+.synmet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}.synmet>div{display:flex;flex-direction:column;justify-content:space-between}.synmet h4{margin:0 0 6px;font-size:13px;font-weight:600}
+#v-sinottico .syncol .met{height:92px!important;gap:3px}#v-sinottico .scorebadge{margin-top:8px;padding:6px 12px}
+#v-sinottico .syntab td{padding:1px 8px 1px 0;height:37px}#v-sinottico .syntab input{min-height:34px;height:34px}
+.synmore>summary{cursor:pointer;color:var(--mu);font-size:13.5px;margin-top:8px}
+@media(max-width:760px){#v-sinottico .tones,.synmet{grid-template-columns:minmax(0,1fr)}#v-sinottico .syntab input{min-height:42px;height:42px}#v-sinottico .bigvol button,#v-sinottico .synprof button,#v-sinottico .synx button{min-height:44px}#v-sinottico .bigvol #volRange{flex-basis:100%}}
+.bgrow{align-items:center}.bgrow span{color:var(--mu);font-size:14px;margin-right:4px}
+/* immagine leggerissima dietro ai riquadri: i riquadri restano pieni, quindi testi e grafici non cambiano */
+html.withbg{background:var(--bg)}html.withbg body,html.withbg body.wzon{background:transparent!important}
+html.withbg body::before{content:"";position:fixed;inset:0 0 0 232px;z-index:-1;pointer-events:none;background:url(sfondo-scuro.svg) center/cover no-repeat}
+html.withbg.light body::before{background-image:url(sfondo-chiaro.svg)}
+@media(max-width:900px){html.withbg body::before{left:0}}
+@media print{html.withbg body::before{display:none}}
+/* tema scuro: slot attivo e «Sostieni» con i colori delle pagine */
+html:not(.light) .side.shell .wzpslot.act{background:color-mix(in srgb,var(--blue) 22%,var(--p))!important}
+html:not(.light) .side.shell .kofi,html:not(.light) .side.shell .kofi:hover{background:var(--p2)!important;color:var(--ink)!important}
+/* Esperto: lo Stato su due colonne, così la pagina resta corta anche con l'audio acceso */
+@media(min-width:1200px){#v-sinottico #eInfo{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);gap:4px 12px;font-size:13.5px}#v-sinottico #eInfo dt:has(+dd.long){grid-column:1/-1}#v-sinottico #eInfo dd.long{min-height:0;margin:0}}
+/* con l'immagine: i testi fuori dai riquadri hanno sotto il colore pieno della pagina */
+html.withbg .wzside,html.withbg .wzhead,html.withbg .wzdis .wzline,html.withbg .wzchs,html.withbg .shotpad{background:var(--bg);border-radius:10px}
+html.withbg .wzside{box-shadow:0 0 0 8px var(--bg)}
+html:not(.light) button.warn.big{background:#7d2731!important;border-color:#c4505d!important;color:#fff!important}
+/* tema scuro: scritte piccole più chiare (contrasto almeno 6 a 1 sui riquadri) e testo bianco leggibile sulle voci scelte in blu */
+html:not(.light) .shsteps button.cur,html:not(.light) .wzcard.sel,html:not(.light) .wzseg button.act,html:not(.light) .wzab2 button.act,html:not(.light) .ptchips button.act,html:not(.light) .ptchips button.done.act,html:not(.light) .mzseg button.act,html:not(.light) .spkch button.act{background:var(--sel)!important;border-color:var(--sel)!important;color:#fff!important}
+html:not(.light) .wzcard.sel .ml{fill:#fff}html:not(.light) .wzcard.sel .ma{stroke:#fff}
+html:not(.light) .wzsteps .wzn{opacity:1}html:not(.light) .wzpnote,html:not(.light) .wzadv{opacity:1}
+html:not(.light) .glab{fill:#b7c2d0}
+html:not(.light) .gd a:not(.btn):not(.act){color:#8ec4f8}
+html:not(.light) ::placeholder{color:#9fadbf!important;opacity:1}
+html:not(.light) .avk:not(.act){opacity:.8}

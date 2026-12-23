@@ -47,7 +47,7 @@ async function measureNear(check){const k=check?S.tab:cur();if(k==null||S.busy||
  catch(e){const x=A.explain(e);S.busy=false;S.bad=true;S.prog=0;S.msg=x.t+(x.f?' '+x.f:'');A.ev('err','correzione della cassa: '+e.message);render();return}
  S.busy=false;S.prog=0;
  if(!r){S.msg='Misura annullata: le altre casse restano come sono.';render();return}
- if(r.fail){S.bad=true;S.msg=r.fail==='clip'?'Il microfono satura: abbassa il volume di ingresso del microfono o l\'amplificatore, poi riprova.':'Il microfono non sente '+NAMES[k]+': controlla che la cassa suoni, che il microfono scelto sia quello giusto e che sia davanti alla cassa, poi riprova.';render();return}
+ if(r.fail){S.bad=true;S.msg=r.fail==='gap'?'Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.':r.fail==='clip'?'Il microfono satura: abbassa il volume di ingresso del microfono o l\'amplificatore, poi riprova.':'Il microfono non sente '+NAMES[k]+': controlla che la cassa suoni, che il microfono scelto sia quello giusto e che sia davanti alla cassa, poi riprova.';render();return}
  if(check){try{S.ver[k]=SF.design(r.ir,r.fs,{delay:exact(k)/1000,maxBoost:S.boost,cal:S.mic&&S.mic.pts}).meas;S.msg='✓ Controllo fatto: la linea blu è la cassa misurata adesso con il filtro acceso.'}catch(e){S.bad=true;S.msg=e.message}render();return}
  autoMic();const it={name:NAMES[k]+' · misurata qui',own:k,ir:r.ir,fs:r.fs,snr:r.snr,date:new Date().toISOString(),dist:S.dist,hs:S.hs,ht:S.ht,hm:S.hm},j=S.items.findIndex(x=>x.own===k);
  if(j>=0){S.items[j]=it;S.sel[k]=j}else{S.items.push(it);S.sel[k]=S.items.length-1}

@@ -19,6 +19,7 @@ jobs:
         run: |
           node test/run.js
           node test/speakerfir.js
+          node test/clock.js
           node test/headless.js
           node test/server-mode.js
           node test/browser-control.js
@@ -138,3 +139,10 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx electron-builder --win nsis --publish never
+      # installer di prova da scaricare dalla pagina dei controlli (serve l'accesso a GitHub): non è una versione pubblicata
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoomCurve-prova-windows
+          path: installer/**/*.exe
+          if-no-files-found: error
+          retention-days: 14
