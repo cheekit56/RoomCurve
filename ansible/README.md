@@ -227,7 +227,7 @@ in the web UI; the services reconnect or restart automatically.
   is visible in `aplay -l` / `arecord -l`.
 - **OS check fails on a derivative:** only set
   `roomcurve_skip_os_check: true` when the base really is Debian 13.
-- **No sink when the watcher or receiver starts:** the sink is created when
+- **No sink when a receiver starts:** the sink is created when
   correction starts in RoomCurve. Start correction; the services will connect
   on the next retry or restart.
 - **`loginctl enable-linger` fails on DietPi:** DietPi masks
