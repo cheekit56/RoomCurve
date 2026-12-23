@@ -24,10 +24,15 @@ const LINTAPS=8192;   // «solo ampiezza»: FIR a fase lineare, ritardo = metà 
 let M=null,R=null,busy=false,cancel=false,msg='',selG='fr',view={spread:true,meas:true,target:true,pred:true,snap:true,time:false},snap=null,progress=0;
 let mimoKey='',mimoRes=null;
 let filTab='curve',selPt=null,undo={},redo={},mics=[],levelTest=null,meterT=null,autoVol=false,misPt=null,recalcT=null,drag=null,gbox=null;
-const C=()=>A.D.calib;
+let slotChoices=null;
+const C=()=>slotChoices||A.D.calib;
+// During a target calculation even layout comes from the saved measurement.
+// The entry guard compares it to the live output layout before switching.
+const calcLayout=()=>slotChoices?M.layout:A.D.dsp.layout;
+const calcChList=()=>A.LAYOUTS[calcLayout()]||A.LAYOUTS['5.1'];
 // sub in più (S2..S6 = canali 8..12): ci sono solo se l'impianto ha il sub
-const extraSubs=()=>{const c=C(),s=c.subs||{n:1};return A.chList().includes(3)&&!(c.excl||[]).includes(3)?Array.from({length:Math.max(0,Math.min(6,s.n||1)-1)},(_,j)=>8+j).filter(k=>(s.out||[])[k-8]!=null):[]};
-const chans=()=>A.chList().filter(k=>!(C().excl||[]).includes(k));
+const extraSubs=()=>{const c=C(),s=c.subs||{n:1};return calcChList().includes(3)&&!(c.excl||[]).includes(3)?Array.from({length:Math.max(0,Math.min(6,s.n||1)-1)},(_,j)=>8+j).filter(k=>(s.out||[])[k-8]!=null):[]};
+const chans=()=>calcChList().filter(k=>!(C().excl||[]).includes(k));
 const r3=a=>a.map(v=>Math.round(v*1000)/1000);
 const groupOf=k=>GROUPS.find(g=>g.ch.includes(k)).id;
 const liveGroups=()=>GROUPS.filter(g=>g.ch.some(k=>chans().includes(k)));
@@ -711,7 +716,7 @@ function zWeights(k){return null;   // 3.16.16: zero tolto, pesi standard per tu
 const zwOf=(zw,i)=>zw&&zw.w?zw.w[i]:1;
 function weightsFor(k){const zw=zWeights(k);return M.positions.map((p,i)=>p&&p.ch[k]?(i===0?C().firstWeight:1)*zwOf(zw,i):0)}
 // incrocio di un canale: numero in Hz oppure 'large' (nessun taglio); senza gestione bassi = 'large'
-function xoFor(k){const c=C();if(!c.bm.on||k===3||A.D.dsp.layout==='2.0')return'large';const v=(c.bmx||{})[groupOf(k)];return v==null?c.bm.xover:v}
+function xoFor(k){const c=C();if(!c.bm.on||k===3||calcLayout()==='2.0')return'large';const v=(c.bmx||{})[groupOf(k)];return v==null?c.bm.xover:v}
 function subTop(){const c=C(),xs=chans().filter(k=>k!==3).map(xoFor).filter(v=>typeof v==='number');return (xs.length?Math.max(...xs):(c.bm.on?c.bm.xover:90))*1.8}
 function rangeFor(g,k,pr){const c=C(),o=c.groups[g],isSub=k===3,x=xoFor(k);
  return{fmin:isSub?15:(x==='large'?20:x*0.7),fmax:isSub?subTop():20000,fixed:false}}
@@ -784,7 +789,7 @@ function compute(only){
  // più subwoofer e bassi coordinati: l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
  // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
  let art=null,artFew=false;const subPos=p=>p&&p.ch[3];
- if(chs.includes(3)&&A.D.dsp.layout!=='2.0'){
+ if(chs.includes(3)&&calcLayout()!=='2.0'){
   const xs=extraSubs().filter(k=>M.positions.some(p=>p&&p.ch[k]));
   const ms=c.art&&c.art.on?(c.art.set==='all'?chs.filter(k=>k!==3):[0,1].filter(k=>chs.includes(k))):[];
   const items=[...xs.map(k=>({k,hp:0,gmax:6})),...ms.map(k=>({k,hp:+c.art.hp||40,gmax:0}))],ks=items.map(x=>x.k);
@@ -799,7 +804,7 @@ function compute(only){
     const scl=(h,ref)=>{const d=[];GRID.forEach((f,j)=>{if(f>=25&&f<=200)d.push(ref.mag[j]-10*Math.log10(ref.re[j]*ref.re[j]+ref.im[j]*ref.im[j]+1e-24))});d.sort((x,y)=>x-y);const o=d.length?d[d.length>>1]:0;return{...h,mag:h.mag.map(v=>v+o)}};
     M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=scl(CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own),p.ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
     // bassi coordinati: i filtri delle casse di supporto diventano FIR calcolati su tutti i punti (si tengono solo se migliorano)
-    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,A.D.dsp.layout,c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
+    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,calcLayout(),c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
      if(key!==mimoKey){mimoKey=key;try{mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA})}catch(e){mimoRes=null}}
      if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{const h=scl(mimoRes.comb[j],M.positions[i].ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)})}}
     avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3);
@@ -881,7 +886,7 @@ function compute(only){
  // ricerca dell'incrocio (come i programmi di ottimizzazione): per ogni gruppo prova tutte le frequenze dal limite della cassa in su
  // e tiene quella con i bassi più uguali tra i posti e più lisci, sommando cassa (passa-alto) e sub (passa-basso) con i ritardi veri
  out.xoWhy={};
- if(chs.includes(3)&&A.D.dsp.layout!=='2.0'){const CANDS=[60,70,80,90,100,110,120,150];
+ if(chs.includes(3)&&calcLayout()!=='2.0'){const CANDS=[60,70,80,90,100,110,120,150];
   for(const gk of Object.keys(out.xoRec)){const ks2=chs.filter(k=>k!==3&&groupOf(k)===gk);if(!ks2.length)continue;
    const lim=out.xoRec[gk],L=[];M.positions.forEach((p,i)=>{if(!p||!p.ch[3])return;const sr=art&&art.comb&&art.comb[i]||p.ch[3];for(const k of ks2)if(p.ch[k])L.push({main:p.ch[k],sub:sr,w:i===0?c.firstWeight:1,mainMs:delay[k]||0,subMs:delay[3]||0})});
    if(!L.length)continue;let best=null;
@@ -937,13 +942,32 @@ async function backupPreset(p,slot){const D=A.D,id='bk'+A.uid(),cp=JSON.parse(JS
 async function restoreBackup(i){const D=A.D,c=C(),b=D.backups[i];if(!b)return;const n=b.slot||0,cur=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(cur)await backupPreset(cur,n);const p=DSP.normPreset(JSON.parse(JSON.stringify(b.preset)));p.id=A.uid();
  if(p.useFir){await A.saveFir(p.id,await A.loadFir(b.id))}
- if(cur)Object.assign(cur,p,{id:cur.id});else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
+ if(cur)Object.assign(cur,p,{id:cur.id,slotCurve:p.slotCurve||null});else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
  c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};if(!p.useFir)await A.saveFir(id,null);if(b.cal!=null)await A.X.saveBlob('cal-'+id+'.json',b.cal);A.setPreset(id,'backup');await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
+// Use the slot snapshot, never the measurements currently open in the wizard.
+// This scope must stay synchronous: restore the wizard and its MIMO cache before returning.
+window.__slotPEQ=(data,key)=>{
+ if(busy||slotChoices||data?.c?.mode!=='peq'||data?.M?.layout!==A.D.dsp.layout||!data.c.groups)return null;
+ const prev={M,mimoKey,mimoRes};
+ try{
+  slotChoices=JSON.parse(JSON.stringify(data.c));M=data.M;mimoKey='';mimoRes=null;
+  for(const g of Object.values(slotChoices.groups)){g.base=key;g.pts=CAL.targetPts(key)}
+  const result=compute();
+  if(!result)return null;
+  const ch={};
+  for(const [k,r] of Object.entries(result.ch))ch[k]={gain:r.trim,peq:r.peq};
+  const mains=[0,1,2,4,5,6,7].filter(k=>result.ch[k]);
+  return {ch,eqLevel:Math.round(CAL.loudDiff(result,mains)*10)/10};
+ }finally{
+  slotChoices=null;M=prev.M;mimoKey=prev.mimoKey;mimoRes=prev.mimoRes;
+ }
+};
 async function exportSlot(n){
  R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}
  const D=A.D,c=C(),old=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(old&&old.calib)await backupPreset(old,n);
  const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();p.listen=old&&old.listen?JSON.parse(JSON.stringify(old.listen)):A.listenSnapshot();p.bassCoord=A.bassCoordOf({bassCoord:c.art});p.calChoice=A.calChoiceOf({calChoice:c,bassCoord:p.bassCoord});p.bassSup=[];p.bassMimo=false;p.artch=null;p.subs={n:1,list:[]};p.subOwn=0;p.limiter={...p.limiter,on:false,auto:false};   // ogni nuova calibrazione parte con limitatore e margine automatico spenti (si accendono a mano in DSP)
+ p.slotCurve=null;
  const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name.split(' (')[0];
  {const Tr=window.RC_tr||(z=>z),own=(c.slotNames||{})[n]||(old&&!/^Slot \d/.test(old.name)?old.name:'');if(own)p.name=own;else p.name=`Slot ${n+1} · ${Tr(tn)}${c.mode==='mix'?' · '+Tr('fase mista'):c.mode==='fir'?' · '+Tr('fase minima'):c.mode==='lin'?' · '+Tr('fase lineare'):' · EQ'}`}   // nella lingua dell'interfaccia
  const fir=Array(29).fill(null);for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir[k]=null;continue}

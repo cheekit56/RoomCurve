@@ -411,6 +411,62 @@ function frame(){const CL=D?chList():LAYOUTS['5.1'];
  requestAnimationFrame(frame)}
 // nome breve della scheda: «CABLE Input (VB-Audio Virtual Cable)» → «CABLE Input», «Altoparlanti (DIYINHK USB Audio)» → «DIYINHK USB Audio»
 function shortDev(n){n=String(n||'');const m=n.match(/^(.*?)\s*\((.+)\)\s*$/);if(!m)return n;return/^(altoparlanti|speakers?|cuffie|headphones|uscita digitale|digital output|line|linea|realtek.*|output)$/i.test(m[1].trim())?m[2].replace(/\s+(high definition )?audio$/i,'').trim()||m[2]:m[1]}
+// Only gain and PEQ vary. The slot owns routing, delays, speaker correction and bass FIRs.
+const slotTargets=['saved','flat','music','harman','home'];
+let targetPending=null;
+function hasSlotTargets(p){
+ return p?.calib?.mode==='peq'&&p.calib.hasData&&!p.artch&&
+  savedSlots().some(s=>s.p===p);
+}
+function slotTargetAvailable(p){
+ return hasSlotTargets(p)&&!E.measuring&&!E.testSig&&!targetPending;
+}
+function targetPicker(p){
+ if(!hasSlotTargets(p))return '';
+ const labels=[volumeText('Salvata','Saved','Gespeichert'),'Flat','Music','Warm','Cinema'];
+ const current=p.slotCurve?.key||'saved',help=volumeText(
+  'Livelli ed EQ manuali restano con la loro curva; Salvata li ripristina. I ritardi sono comuni allo slot.',
+  'Manual levels and PEQ stay with their target; Saved restores its edits. Delays are shared within the slot.',
+  'Manuelle Pegel und PEQ bleiben bei ihrer Zielkurve; Gespeichert stellt ihre Änderungen wieder her. Verzögerungen gelten für den ganzen Speicherplatz.');
+ const calc=volumeText('Calcolo…','Calculating…','Berechnung…');
+ return `<small class="wzph" title="${esc(help)}">${volumeText('Curva di ascolto','Playback target','Zielkurve')}</small>`+
+  '<div class="slotTargets">'+slotTargets.map((k,i)=>{
+   const pending=targetPending?.p===p&&targetPending.key===k;
+   return `<button class="wzpslot${k===current?' act':''}" title="${esc(help)}" data-a="slot-target" data-v="${k}" aria-pressed="${k===current}"${pending?' aria-busy="true"':''} ${slotTargetAvailable(p)?'':'disabled'}><span>${pending?calc:labels[i]}</span></button>`;
+  }).join('')+'</div>';
+}
+async function selectSlotTarget(p,key){
+ if(!slotTargets.includes(key)||!slotTargetAvailable(p)||key===(p.slotCurve?.key||'saved'))return;
+ const date=p.calib.date,layout=D.dsp.layout;
+ const bank=p.slotCurve||{date,layout,key:'saved',originalLevel:p.calib.eqLevel,variants:{}};
+ let next=bank.variants[key];
+ if(!next){
+  targetPending={p,key};renderShell();
+  try{
+   // Give Chromium a paint between frames before the synchronous calculation.
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
+   const data=JSON.parse(await X.loadBlob('cal-'+p.id+'.json'));
+   if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
+   if(data?.date===date&&data.M?.layout===layout&&data.c&&key!=='saved')next=window.__slotPEQ(data,key);
+  }catch(e){ev('err',String(e))}
+  finally{targetPending=null;renderShell()}
+ }
+ if(curPreset()!==p||date!==p.calib?.date||!slotTargetAvailable(p))return;
+ if(!next||bank.date!==date||(key!=='saved'&&bank.layout!==D.dsp.layout)||!Number.isFinite(next.eqLevel)||
+    !next.ch||!Object.keys(next.ch).length||Object.entries(next.ch).some(([k,x])=>!p.ch[k]||!Number.isFinite(x.gain)||!Array.isArray(x.peq))){
+  toast(volumeText('Curva non disponibile','Target unavailable for this calibration','Zielkurve nicht verfügbar'));return;
+ }
+ // Keep manual edits with their target. Saved always returns to the initial choice.
+ const ch={};
+ for(const k of Object.keys(next.ch))ch[k]={gain:p.ch[k].gain,peq:p.ch[k].peq};
+ bank.variants[bank.key]={ch,eqLevel:p.calib.eqLevel};
+ for(const [k,x] of Object.entries(next.ch))Object.assign(p.ch[k],x);
+ delete bank.variants[key];bank.key=key;p.slotCurve=bank;p.calib.eqLevel=next.eqLevel;
+ save();renderStatus();
+ if(curView()==='dsp')window.__renderDsp?.();
+ await applyDSP();
+}
 function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  // percorso guidato: 1 Input (setta schede e uscite) -> 2 Calibrazione (misura, salva e attiva) -> 3 Sinottico (affina l'ascolto); sotto, le funzioni aggiuntive
  const it=[['motore','1 · Input'],['calibrazione','2 · Calibrazione'],(cal||camMode())&&['sinottico','3 · Sinottico']].filter(Boolean);
@@ -422,7 +478,7 @@ function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',
   +(fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="Confronta con e senza i filtri FIR">FIR ${fo?'spento · accendi':'acceso · spegni'}</button>`:'')+(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
  const steps=v==='calibrazione'&&window.RCWz?window.RCWz.side():'';
  const sl=cal?`<small class="wzph">Calibrazioni salvate</small>`+sv.map(({i,p})=>`<button class="wzpslot${p.id===D.dsp.cur?' act':''}" data-a="slot-use" data-v="${esc(p.id)}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(p.name)}</span>${p.id===D.dsp.cur?'<em>●</em>':''}</button>`).join(''):'';
- const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);put('#shSlots',v==='calibrazione'&&steps?'':sl);put('#shSteps',steps)}
+ const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);put('#shSlots',v==='calibrazione'&&steps?'':sl+targetPicker(fp));put('#shSteps',steps)}
 function renderStatus(){if(!D)return;syncVolumeKeys();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
@@ -714,6 +770,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'spk-off':await setSpk(false);break;
   case'spk-page':location.hash='#cassa';break;
   case'spk-meas':if(E.measuring){toast('Aspetta la fine della misura');break}location.hash='#calibrazione';setTimeout(()=>window.__calGo&&window.__calGo('mis'),60);break;
+  case'slot-target':await selectSlotTarget(p,b.dataset.v);break;
   case'slot-use':setPreset(b.dataset.v,'pannello');renderStatus();break;
   case'eng-start':E.running?stopEngine():startCorr();break;
   case'dev-ref':ENG({cmd:'devices'});break;
