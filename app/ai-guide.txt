@@ -466,8 +466,9 @@ circa 1 metro. È facoltativo e parte spento; le calibrazioni salvate non cambia
 suono che arriva prima del primo rimbalzo: sotto quella frequenza non tocca niente. Si misura
 dentro RoomCurve, REW non serve:
 1. Microfono e distanze: scegli il microfono e scrivi la distanza dalla cassa, l'altezza
-   dell'altoparlante più basso e quella del microfono. Il file del microfono caricato in
-   Calibrazione si usa da solo.
+   dell'altoparlante più basso, quella del più alto, quella del microfono e quella del
+   soffitto. Conta il rimbalzo che arriva prima: il pavimento, oppure il soffitto se la cassa è
+   in alto. Il file del microfono caricato in Calibrazione si usa da solo.
 2. Misura, una cassa alla volta: metti il microfono davanti alla cassa indicata e premi Misura
    questa cassa. Si sente un suono breve per scegliere il volume, poi uno lungo. La misura va
    da sola sul canale giusto e RoomCurve dice qual è la prossima. Una cassa difficile, per
@@ -475,8 +476,9 @@ dentro RoomCurve, REW non serve:
    non fa parte di questa funzione.
 3. Risultato e «Salva e accendi»: controlla il grafico e salva. Con il filtro acceso, Controlla:
    rimisura con il filtro acceso disegna in blu la cassa misurata davvero.
-Le misure restano salvate: puoi finire un altro giorno. Chi ha già le misure di REW può importarle
-(Apri file di REW (.mdat) o Apri WAV). Dopo aver acceso, spento o cambiato il filtro rimisura la
+Le misure restano salvate: puoi finire un altro giorno. Aggiungendo una cassa, i filtri già
+salvati delle altre restano: per toglierne uno, salta quella cassa e salva. Chi ha già le misure
+di REW può importarle (Apri file di REW (.mdat) o Apri WAV). Dopo aver acceso, spento o cambiato il filtro rimisura la
 stanza; RoomCurve lo ricorda. Il filtro non è ancora stato provato su casse vere.
 
 
@@ -1083,8 +1085,9 @@ made at about 1 metre. It is optional and starts off; saved calibrations do not 
 only the sound that arrives before the first reflection: below that frequency it changes nothing.
 You measure inside RoomCurve, REW is not needed:
 1. Microphone and distances: choose the microphone and enter the distance from the
-   speaker, the height of the lowest driver and the height of the microphone. The microphone
-   file loaded in Calibration is used automatically.
+   speaker, the height of the lowest driver, of the highest driver, of the microphone and of the
+   ceiling. The reflection that arrives first counts: the floor, or the ceiling if the speaker is
+   high up. The microphone file loaded in Calibration is used automatically.
 2. Measure, one speaker at a time: put the microphone in front of the speaker shown and
    press Measure this speaker. You hear a short sound to choose the volume, then a long one.
    The measurement goes to the right channel by itself and RoomCurve says which one is next.
@@ -1092,7 +1095,8 @@ You measure inside RoomCurve, REW is not needed:
    The subwoofer is not part of this feature.
 3. Result and “Save and turn on”: check the graph and save. With the filter on, Check:
    measure again with the filter on draws in blue the speaker as really measured.
-The measurements are kept: you can finish another day. If you already have REW
+The measurements are kept: you can finish another day. When you add a speaker, the filters
+already saved for the others stay: to remove one, skip that speaker and save. If you already have REW
 measurements you can import them (Open REW file (.mdat) or Open WAV). After turning the
 filter on, off or changing it, measure the room again; RoomCurve reminds you. The filter has not
 been tried on real speakers yet.

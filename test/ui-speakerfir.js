@@ -111,7 +111,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     ok(/microfono/.test(await pg.innerText('#spkMicWarn')), 'senza file del microfono lo dice');
     await pg.fill('#spkCut', '2'); await pg.dispatchEvent('#spkCut', 'change'); await pg.waitForTimeout(400); ok((await pg.innerText('#spkRes')).includes('1000 Hz'), 'taglio a 2 ms: vale da 1000 Hz');
     await pg.click('#spkView [data-s="tab"][data-k="1"]'); await pg.waitForTimeout(200); ok(await pg.inputValue('#spkCut') === '3.47', 'il taglio a mano vale solo per la cassa scelta');
-    { const r = await pg.locator('#spkTime').boundingBox(), p = await pg.evaluate(() => window.RCSpkUi.cutX()); await pg.mouse.move(r.x + p, r.y + 60); await pg.mouse.down(); await pg.mouse.move(r.x + p - 40, r.y + 60, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(400); const v = +await pg.inputValue('#spkCut'); ok(v < 3.4 && v > 0.5, 'la riga del rimbalzo si trascina (' + v + ' ms)'); }
+    { await pg.locator('#spkTime').scrollIntoViewIfNeeded(); const r = await pg.locator('#spkTime').boundingBox(), p = await pg.evaluate(() => window.RCSpkUi.cutX()); await pg.mouse.move(r.x + p, r.y + 60); await pg.mouse.down(); await pg.mouse.move(r.x + p - 40, r.y + 60, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(400); const v = +await pg.inputValue('#spkCut'); ok(v < 3.4 && v > 0.5, 'la riga del rimbalzo si trascina (' + v + ' ms)'); }
     await pg.click('#spkView [data-s="cutreset"]'); await pg.waitForTimeout(200); ok(await pg.inputValue('#spkCut') === '3.47', 'si torna al valore delle distanze');
     await pg.fill('#spkCut', '0.1'); await pg.dispatchEvent('#spkCut', 'change'); await pg.waitForTimeout(400); ok(/non resta niente da correggere/.test(await pg.innerText('#spkRes')), 'taglio impossibile: spiegato'); await shot(pg, '6-errore');
     await pg.fill('#spkDist', '0'); await pg.dispatchEvent('#spkDist', 'change'); await pg.waitForTimeout(300); ok(/positive/.test(await pg.innerText('#spkGeo')), 'distanza zero: spiegato');
@@ -140,7 +140,12 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
 
   const langs = async l => {
     const { pg, errs } = await open(l); await loadTwo(pg, { noMic: true }); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500);
-    const left = await pg.evaluate(() => { const re = /\b(cassa|casse|misura|stanza|filtro|rimbalzo|della|sono|senza|accend|spegn|altezza|distanza|calcolat|microfono|prima|dopo)\b/i, out = []; for (const id of ['#spkView', '#spkWarn', '#shNav', '#shState']) { const w = document.createTreeWalker(document.querySelector(id), NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) if (re.test(x.nodeValue)) out.push(x.nodeValue.trim()); document.querySelectorAll(id + ' [title],' + id + ' [aria-label]').forEach(e => { for (const a of ['title', 'aria-label']) { const v = e.getAttribute(a); if (v && re.test(v)) out.push(v); } }); } return out; });
+    const scan = () => pg.evaluate(() => { const re = /\b(cassa|casse|soffitto|salvato|misura|stanza|filtro|rimbalzo|della|sono|senza|accend|spegn|altezza|distanza|calcolat|microfono|prima|dopo)\b/i, out = []; for (const id of ['#spkView', '#spkWarn', '#shNav', '#shState']) { const w = document.createTreeWalker(document.querySelector(id), NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) if (re.test(x.nodeValue)) out.push(x.nodeValue.trim()); document.querySelectorAll(id + ' [title],' + id + ' [aria-label]').forEach(e => { for (const a of ['title', 'aria-label']) { const v = e.getAttribute(a); if (v && re.test(v)) out.push(v); } }); } return out; });
+    // microfono senza nome: anche la parola di riserva è tradotta
+    await pg.evaluate(async () => { navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'senzanome', label: '' }]; window.RCSpkUi.render(); await new Promise(r => setTimeout(r, 200)); }); ok(await pg.evaluate(() => [...document.querySelectorAll('#spkMicSel option')].some(o => o.value === 'senzanome')), l + ': il microfono senza nome è in elenco');
+    let left = await scan();
+    // riaperta, con una cassa in alto: soffitto e filtri già salvati
+    await pg.reload(); await pg.waitForTimeout(1200); for (const [i, v] of [['Hs', 2.2], ['Hm', 2.2]]) { await pg.fill('#spk' + i, String(v)); await pg.dispatchEvent('#spk' + i, 'change'); } left = left.concat(await scan()); await pg.fill('#spkHs', '2.8'); await pg.dispatchEvent('#spkHs', 'change'); left = left.concat(await scan());
     ok(!left.length, `${l}: testi rimasti in italiano: ${left.slice(0, 6).join(' | ')}`); ok(!errs.length, l + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await shot(pg, '7-' + l);
   };
 
@@ -210,7 +215,43 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
   };
 
-  const jobs = { nearBy, main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
+  // cassa in alto (soffitto) misurata quando altre due hanno già il filtro da file, senza le misure sul disco
+  const high = async () => {
+    console.log('Cassa in alto: conta il soffitto, e i filtri già salvati restano');
+    const { pg, errs } = await open('it', { calib: { arr: 'chair', level: -12, room: { h: 3.1 } }, top: { eng: { outName: 'Scheda USB', mode: 'shared', modeSet: true } } });
+    await loadTwo(pg); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500); const old = await cfgOf(pg); ok(old.Ch[0].Spk && old.Ch[1].Spk, 'sinistra e destra salvate da file');
+    await pg.reload(); await pg.waitForTimeout(1200);
+    await pg.evaluate(async sig => {
+      const A = window.__app, C0 = AudioNode.prototype.connect; A.audio(); await A.AC.resume(); const ac = A.AC, d = ac.createMediaStreamDestination(), ir = sig[ac.sampleRate], b = ac.createBuffer(1, ir.length, ac.sampleRate), sp = ac.createConvolver(), g = ac.createGain();
+      d.channelCount = 1; b.getChannelData(0).set(ir); sp.normalize = false; sp.buffer = b; g.gain.value = 0.6; C0.call(sp, g); C0.call(g, d);
+      AudioNode.prototype.connect = function (t, ...a) { if (t === ac.destination && this.numberOfInputs >= 8) { const s = ac.createChannelSplitter(8); C0.call(this, s); for (let i = 0; i < 8; i++) C0.call(s, sp, i); } return C0.call(this, t, ...a); };
+      navigator.mediaDevices.getUserMedia = async () => d.stream.clone(); A.D.calib.mics = [{ deviceId: 'finto', label: 'finto', orient: '0' }];
+    }, Object.fromEntries([44100, 48000, 96000].map(f => [f, Array.from(REF.signal(f))])));
+    const set = async (i, v) => { await pg.fill('#spk' + i, String(v)); await pg.dispatchEvent('#spk' + i, 'change'); }, geo = () => pg.innerText('#spkGeo');
+    ok(await pg.inputValue('#spkCeil') === '3.1', 'propone l\'altezza della stanza scritta in Calibrazione'); await set('Dist', 1); await set('Hs', 0.95); await set('Hm', 1); await set('Ceil', 2.7); ok(/pavimento/.test(await geo()) && /3,47 ms/.test(await geo()), 'cassa in basso: conta il pavimento, come prima');
+    await set('Hs', 2.2); await set('Hm', 2.2); { const g = await geo(); ok(/soffitto/.test(g) && /1,21 ms/.test(g) && /1656 Hz/.test(g), 'cassa in alto: conta il soffitto: ' + g); }
+    await set('Hs', 2.8); ok(/soffitto deve/.test(await geo()), 'cassa più alta del soffitto: lo dice'); await set('Hs', 2.2);
+    ok(await pg.inputValue('#spkHt') === '2.2', 'l\'altoparlante più alto parte uguale a quello più basso'); await set('Ht', 2.4); ok(/soffitto/.test(await geo()) && /0,76 ms/.test(await geo()), 'tweeter più vicino al soffitto: conta lui'); await set('Ht', 2); ok(/più alto non può/.test(await geo()), 'più alto scritto sotto il più basso: lo dice'); await set('Ht', 2.2);
+    ok(/filtro già salvato/i.test(await pg.innerText('#spkStepIn')), 'dice quali casse hanno già un filtro salvato');
+    await pg.click('#spkView [data-s="goto"][data-k="4"]'); await pg.click('#spkView [data-s="nmeas"]'); await pg.waitForFunction(() => window.RCSpkUi.state.busy, null, { timeout: 3000 }); await pg.waitForFunction(() => !window.RCSpkUi.state.busy, null, { timeout: 25000 }); await pg.waitForTimeout(200);
+    const r = await pg.evaluate(() => { const s = window.RCSpkUi.state, q = s.res[4]; return { msg: s.msg, cut: window.RCSpkUi.cut(4), range: q && q.range }; }); ok(r.range && Math.abs(r.cut - 1.2076) < 0.001 && Math.abs(r.range[0] - 1656) < 2, 'surround sinistra: taglio al soffitto, filtro da 1656 Hz: ' + JSON.stringify(r)); await shot(pg, '11-cassa-alta');
+    await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(600); let c = await cfgOf(pg); ok(c.Ch[4].Spk, 'surround sinistra salvata'); ok(c.Ch[0].Spk === old.Ch[0].Spk && c.Ch[1].Spk === old.Ch[1].Spk, 'sinistra e destra tengono il filtro di prima, identico'); ok(!c.Ch[2].Spk && !c.Ch[3].Spk && !c.Ch[5].Spk, 'le altre e il sub restano senza');
+    // riaperto il programma: soffitto e taglio sono quelli
+    await pg.evaluate(() => window.__app.save()); await pg.waitForTimeout(500); await pg.reload(); await pg.waitForTimeout(1200); ok(await pg.inputValue('#spkCeil') === '2.7' && await pg.evaluate(() => Math.abs(window.RCSpkUi.cut(4) - 1.2076) < 0.001), 'riaperto il programma il taglio resta al soffitto');
+    // togliere il filtro a una cassa sola: si salta
+    await pg.click('#spkView [data-s="goto"][data-k="1"]'); await pg.click('#spkView [data-s="nskip"]'); await pg.waitForTimeout(150); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(600); c = await cfgOf(pg); ok(c.Ch[0].Spk === old.Ch[0].Spk && !c.Ch[1].Spk && c.Ch[4].Spk, 'saltata la destra: perde il filtro solo lei');
+    // saltata tempo fa, poi rifatta da file: riaperto il programma il suo filtro resta
+    await loadTwo(pg, { noMic: true }); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500); const again = await cfgOf(pg); ok(again.Ch[0].Spk && again.Ch[1].Spk && again.Ch[4].Spk, 'destra rifatta da file: di nuovo tre filtri');
+    await pg.reload(); await pg.waitForTimeout(1200); { const s = await pg.innerText('#spkStepIn'); ok(/Destra · filtro già salvato/.test(s) && !/saltata/.test(s), 'riaperto: la destra non risulta più saltata'); }
+    await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500); c = await cfgOf(pg); ok(c.Ch[1].Spk === again.Ch[1].Spk && c.Ch[0].Spk === again.Ch[0].Spk && c.Ch[4].Spk, 'salvando di nuovo restano tutti e tre');
+    // con dei file caricati ogni riga dice se il filtro salvato resta, e «Non corretta» lo toglie davvero
+    await loadTwo(pg, { noMic: true }); const pick = async (k, v) => { await pg.evaluate(([k, v]) => { const e = document.querySelector('#spkSel-' + k); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, [k, v]); await pg.waitForTimeout(150); };
+    await pick(1, 'keep'); ok(await pg.inputValue('#spkSel-1') === 'keep' && /Destra · filtro già salvato/.test(await pg.innerText('#spkStepIn')), 'si può tenere il filtro salvato invece del file nuovo'); await pick(0, ''); await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(500);
+    c = await cfgOf(pg); ok(!c.Ch[0].Spk && c.Ch[1].Spk === again.Ch[1].Spk && c.Ch[4].Spk, '«Non corretta» toglie il filtro solo a quella cassa');
+    ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+  };
+
+  const jobs = { nearBy, high, main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
   await Promise.all(Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0]))));
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);
