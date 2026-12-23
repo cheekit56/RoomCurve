@@ -36,6 +36,12 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1 > /dev/null
           ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]") FOTO=foto node test/app-vera.js /Applications/RoomCurve.app/Contents/MacOS/RoomCurve
+      # i .dmg provati restano qui 14 giorni: servono a sapere, prima di pubblicare, che i file Mac si costruiscono e si aprono
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.os }}
+          path: installer/*/*.dmg
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
