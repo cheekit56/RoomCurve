@@ -11,8 +11,8 @@ const run = more => { const p = spawn(exe, [...extra, ...more], { stdio: ['ignor
   for (let i = 0; i < 60 && !b && exited === null; i++) { await wait(1000); b = await chromium.connectOverCDP('http://127.0.0.1:' + PORT).catch(() => null); }
   if (!b) { console.log(p.out.slice(-3000)); throw new Error('il programma non si apre (uscita ' + exited + ')'); }
   let pg = null; for (let i = 0; i < 30 && !pg; i++) { pg = b.contexts().flatMap(c => c.pages()).find(x => /index\.html/.test(x.url())); if (!pg) await wait(500); }
-  // la rete che manca (controllo aggiornamenti) non è un errore del programma
-  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  // la rete che manca (controllo aggiornamenti) e CamillaDSP non installato sulla macchina di prova non sono errori del programma
+  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource|WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/' failed/.test(m.text())) errs.push(m.text()); });
   await wait(4000);
   const ua = await pg.evaluate(() => navigator.userAgent), info = await pg.evaluate(() => window.cabina.appInfo());
   console.log('Electron ' + (/Electron\/(\S+)/.exec(ua) || [])[1] + ' su ' + info.platform + ' ' + info.arch + ', RoomCurve ' + info.version);
@@ -35,10 +35,10 @@ await close(); const b0 = mode === 'expert' ? '#swE' : '#swS'; await pg.evaluate
       if (foto) { fs.mkdirSync(foto, { recursive: true }); await pg.screenshot({ path: path.join(foto, [process.platform, lang, mode, v].join('-') + '.png') }).catch(() => 0); }
       // tutti i pulsanti visibili della pagina, tranne quelli che aprono finestre di sistema o siti, cambiano le uscite, suonano, cancellano o escono
       n += await pg.evaluate(async h => {
-        const NO = /^(url|vbcable|quit|cfg-|cam-|pr-|upd|logs|help-pack|cpl|eng-start|dsp-on|slot-use|g-|go-|ui|theme|bg|geo-save|rem-|fix|tch|tcyc|tstop|syn-|vlc-|p-|ady-|open|save|imp|exp|file|play|start|rec|del|rew|sound)/;
+        const NO = /^(url|vbcable|quit|cfg-|cam-|pr-|upd|logs|help-pack|cpl|eng-start|dsp-on|slot-use|g-|go-|ui|theme|bg|geo-save|rem-|fix|tch|tcyc|tstop|syn-|vlc-|p-|ady-|calfile|cvimp|mdat|wav|mic$|open|save|imp|exp|file|play|start|rec|del|rew|sound)/;
         const r = document.getElementById('v-' + h), seen = new Set(); let k = 0; if (!r || r.offsetParent === null) return 0;
         for (let giro = 0; giro < 60; giro++) {
-          const e = [...r.querySelectorAll('summary,button')].find(e => { const d = e.dataset, id = (d.a || d.d || d.c || d.k || '') + '|' + (d.v || '') + '|' + e.textContent.trim().slice(0, 30); if (seen.has(id) || e.disabled || !e.offsetParent) return false; seen.add(id); return !NO.test(d.a || d.d || d.c || d.k || '') && !/esporta|importa|salva|cancella|elimina|apri|misura|scarica|suona|prova|avvia|export|import|save|delete|open|measure|download|play|test|start/i.test(e.textContent); });
+          const e = [...r.querySelectorAll('summary,button')].find(e => { const d = e.dataset, id = (d.a || d.d || d.c || d.k || '') + '|' + (d.v || '') + '|' + e.textContent.trim().slice(0, 30); if (seen.has(id) || e.disabled || !e.offsetParent) return false; seen.add(id); return !NO.test(d.a || d.d || d.c || d.k || '') && !/carica|cambia|esporta|importa|salva|cancella|elimina|apri|misura|scarica|suona|prova|avvia|load|change|export|import|save|delete|open|measure|download|play|test|start/i.test(e.textContent); });
           if (!e) break; e.click(); k++; await new Promise(r => setTimeout(r, 60)); if (location.hash !== '#' + h) { location.hash = '#' + h; await new Promise(r => setTimeout(r, 200)); }
         }
         return k; }, v);
