@@ -1372,4 +1372,11 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   ok(/Torna a \$\{pv\[1\]\}/.test(CU) && /Vai a \$\{nx\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU) && /block=!wz\(\)\?''/.test(CU), 'calibrazione: Torna, Vai e Ricomincia in ogni passo; in Esperto niente blocchi');
   ok(/\+wzBar\(\)\+\(c\.step===.fil.\|\|c\.step===.esp.\?timeNote\(\):..\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
   ok(/<ol>\$\{STEPS\.map/.test(CU) && !/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && !/wzbacktop/.test(CU) && (CU.match(/Torna a \$\{pv\[1\]\}/g) || []).length === 1, 'calibrazione: i passi cliccabili e «Torna» ci sono una volta sola');
+  { // 3.17.0-beta.1: Electron 45, versioni di prova
+    const UP = require('../updater.js'), MJ = require('fs').readFileSync(require('path').join(__dirname, '../main.js'), 'utf8');
+    ok(UP.newer('v3.17.0', '3.17.0-beta.1') && !UP.newer('3.17.0-beta.1', '3.17.0') && !UP.newer('3.17.0-beta.1', '3.17.0-beta.1') && !UP.newer('3.17.0', '3.17.0') && !UP.newer('v3.16.21', '3.17.0-beta.1') && UP.newer('v3.17.1', '3.17.0'), 'aggiornamenti: chi ha la prova riceve la definitiva, e non torna indietro da solo');
+    ok(!/clipboard\.writeImage|[^t] clipboard\.readText\(\)\.slice/.test(MJ) && /await clipboard\.write\(\[new ClipboardItem/.test(MJ) && /await clipboard\.readText\(\)/.test(MJ), 'appunti: scritti per Electron 45');
+    ok((MJ.match(/dialog\.showOpenDialog\(/g) || []).length === 1 && /ultima-cartella\.txt/.test(MJ), 'finestre «Apri»: tutte ricordano l\'ultima cartella');
+    ok(/electron@(\d+\.\d+\.\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../server/Dockerfile'), 'utf8'))[1] === require('../package.json').devDependencies.electron, 'server Docker: stesso Electron del programma');
+  }
 }

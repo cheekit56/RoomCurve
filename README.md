@@ -89,7 +89,7 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 - **Linux:** PulseAudio or PipeWire (`pactl`) and [CamillaDSP 4](https://github.com/HEnquist/camilladsp/releases/tag/v4.1.3)
   — versions 4.0–4.1.x work, **4.1.3 is tested and recommended**; 5.x (beta) is not supported yet. Download
   `camilladsp-linux-pulseaudio-amd64` (or `-aarch64`): the plain `camilladsp-linux-amd64` has ALSA only. RoomCurve creates the virtual device "RoomCurve" by itself. Also install `libasound2-plugins` (Debian, Ubuntu, Raspberry Pi OS) or `alsa-plugins-pulseaudio` (Fedora), so that every channel goes to its own speaker.
-- **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (4.1.3 recommended, `camilladsp-macos-…`).
+- **macOS:** macOS 13 or later from version 3.17 (macOS 11 and 12: use 3.16.21). [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (4.1.3 recommended, `camilladsp-macos-…`).
 
 ## Install
 From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage`, `RoomCurve-Linux.deb`, or `RoomCurve-Linux.rpm` (Linux; Fedora users can use the RPM to avoid the AppImage FUSE 2 dependency),

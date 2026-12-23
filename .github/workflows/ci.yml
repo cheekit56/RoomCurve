@@ -2,7 +2,7 @@
 name: Controlli
 on:
   push:
-    branches: [main]
+    branches: [main, 'electron-*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Formule e traduzione per CamillaDSP
         run: |
           node test/run.js
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Prepara un browser senza finestra
         run: |
           npm install --no-save --no-audit --no-fund playwright@1
@@ -132,17 +132,96 @@ jobs:
         run: engine/bin/publish/RoomCurveEngine.exe --test-bitstream engine/bin/publish/ffmpeg.exe
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Anche l'installazione di Windows si crea
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npm install --no-audit --no-fund
           npx electron-builder --win nsis --publish never
+      # non basta che l'installer si crei: si aggiorna la versione pubblicata, si apre il programma, si usa, si controlla che i dati restino
+      - name: "Si installa sopra la versione pubblicata, tiene i dati, si apre e si usa"
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOTO: foto
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1 | Out-Null
+          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"; $u = "$env:APPDATA\RoomCurve"
+          $env:ATTESO = (node -p "require('./package.json').devDependencies.electron.split('.')[0]")
+          gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -D vecchia
+          Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait
+          for ($i = 0; $i -lt 90 -and !(Test-Path "$d\resources\engine\RoomCurveEngine.exe"); $i++) { Start-Sleep 1 }
+          $p = Start-Process "$d\RoomCurve.exe" -PassThru; Start-Sleep 20; Get-Process RoomCurve | Stop-Process -Force
+          New-Item -ItemType Directory -Force "$u\dati" | Out-Null; Set-Content "$u\dati\prova-ci.json" '{"calibrazione":"resta"}' -NoNewline
+          $prima = (Get-Item "$d\RoomCurve.exe").VersionInfo.FileVersion
+          $new = (Get-ChildItem installer -Recurse -Filter 'RoomCurve Setup*.exe' | Select-Object -First 1).FullName
+          Start-Process $new -ArgumentList '/S','/currentuser','--updated' -Wait; Start-Sleep 20
+          if ((Get-Content "$u\dati\prova-ci.json" -Raw) -ne '{"calibrazione":"resta"}') { throw "i dati non sono rimasti" }
+          "dati rimasti dopo l'aggiornamento (prima era la $prima)"
+          node test/app-vera.js "$d\RoomCurve.exe"
+          if ($LASTEXITCODE) { throw "prova del programma vero non superata" }
+      # versione da provare a mano senza toccare quella installata: cartella a parte, dati separati, niente aggiornamenti (prova.flag)
+      - name: Versione di prova che non tocca quella installata
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        shell: pwsh
+        run: |
+          Set-Content prova.flag 'prova'
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));p.build.files.push('prova.flag');p.build.directories.output='prova';fs.writeFileSync('prova.json',JSON.stringify(p.build))"
+          npx electron-builder --win dir --publish never --config prova.json
+          if (!(Test-Path prova\win-unpacked\RoomCurve.exe)) { throw "versione di prova non creata" }
+          Rename-Item prova\win-unpacked 'RoomCurve Prova'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoomCurve-Prova-senza-installazione
+          path: prova/RoomCurve Prova
+          include-hidden-files: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-windows
+          path: foto
+          retention-days: 14
       # installer di prova da scaricare dalla pagina dei controlli (serve l'accesso a GitHub): non è una versione pubblicata
       - uses: actions/upload-artifact@v4
         with:
           name: RoomCurve-prova-windows
           path: installer/**/*.exe
           if-no-files-found: error
+          retention-days: 14
+  # il programma vero su Linux: pacchetti .deb e AppImage, installati sopra la versione pubblicata, aperti e usati
+  programma-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Costruisci
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --linux AppImage deb --x64 --publish never
+      - name: Si installa sopra la versione pubblicata, tiene i dati, si apre e si usa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true
+          sudo apt-get install -y -qq libfuse2 xvfb pulseaudio-utils weston xwayland x11-utils > /dev/null
+          npm install --no-save --no-audit --no-fund playwright@1 > /dev/null
+          export ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]")
+          gh release download -R $GITHUB_REPOSITORY -p RoomCurve-Linux.deb -D vecchia
+          sudo apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb > /dev/null
+          (timeout 20 xvfb-run -a roomcurve > /dev/null 2>&1 || true); mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
+          sudo apt-get install -y -qq --allow-downgrades --reinstall ./installer/*/*.deb > /dev/null
+          grep -qx resta ~/.config/RoomCurve/dati/prova-ci.json && echo "dati rimasti dopo l'aggiornamento"
+          grep Exec= /usr/share/applications/roomcurve.desktop
+          echo "== .deb"; FOTO=foto xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve
+          echo "== AppImage"; chmod +x installer/*/*.AppImage; XDG_CONFIG_HOME=$HOME/.config-ai xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-linux
+          path: foto
           retention-days: 14

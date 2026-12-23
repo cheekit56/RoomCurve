@@ -23,8 +23,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh api repos/${{ github.repository }}/releases/latest -q .tag_name)
-          names=$(gh api repos/${{ github.repository }}/releases/latest -q '.assets[].name')
+          # appena esce una versione (anche di prova) si lavora su quella; ogni ora solo sull'ultima stabile
+          tag="${{ github.event.release.tag_name }}"
+          [ -n "$tag" ] || tag=$(gh api repos/${{ github.repository }}/releases/latest -q .tag_name)
+          names=$(gh api "repos/${{ github.repository }}/releases/tags/$tag" -q '.assets[].name')
           need=false
           echo "$names" | grep -qx 'RoomCurve-Mac-AppleSilicon.dmg' || need=true
           echo "$names" | grep -qx 'RoomCurve-Mac-Intel.dmg' || need=true
@@ -59,7 +61,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.s.outputs.skip != 'true'
         with:
-          node-version: 20
+          node-version: 22
       - if: steps.s.outputs.skip != 'true'
         run: node test/run.js
       - if: steps.s.outputs.skip != 'true'

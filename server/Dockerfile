@@ -3,7 +3,7 @@
 #   docker build -f server/Dockerfile -t roomcurve-server:local .
 # Or simply: docker compose -f server/docker-compose.yml up --build
 # Host networking and /dev/snd are set in docker-compose.yml.
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl xvfb \
@@ -31,7 +31,8 @@ RUN (! id node >/dev/null 2>&1 || userdel -r node) && useradd --create-home --ui
 WORKDIR /opt/roomcurve
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund \
-    && npm install --no-audit --no-fund electron@33.4.11
+    && npm install --no-audit --no-fund electron@45.8.2 \
+    && npx install-electron --no
 COPY main.js preload.js updater.js ./
 COPY app ./app
 COPY LICENSE.txt THIRD-PARTY.txt LEGGIMI.txt ./

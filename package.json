@@ -1,7 +1,7 @@
 {
   "name": "roomcurve",
   "productName": "RoomCurve",
-  "version": "3.16.21",
+  "version": "3.17.0-beta.1",
   "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X - Windows, Linux e macOS",
   "main": "main.js",
   "author": {
@@ -19,7 +19,7 @@
     "build:mac": "electron-builder --mac dmg"
   },
   "devDependencies": {
-    "electron": "33.4.11",
+    "electron": "45.8.2",
     "electron-builder": "25.1.8",
     "rcedit": "4.0.1"
   },
@@ -93,7 +93,10 @@
       "category": "Audio",
       "synopsis": "Room correction for the PC audio",
       "artifactName": "RoomCurve-${version}-${arch}.${ext}",
-      "maintainer": "RoomCurve contributors"
+      "maintainer": "RoomCurve contributors",
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ]
     },
     "deb": {
       "recommends": [
@@ -110,6 +113,7 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.music",
+      "minimumSystemVersion": "13.0",
       "identity": null,
       "hardenedRuntime": false,
       "artifactName": "RoomCurve-${version}-mac-${arch}.${ext}",

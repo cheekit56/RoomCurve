@@ -2,7 +2,7 @@
 const fs = require('fs');
 const crypto = require('crypto');
 const vnum = v => String(v || '').replace(/^v/, '').split('.').map(x => parseInt(x) || 0);
-const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return !/-/.test(a || '') && /-/.test(b || ''); };   // a numeri uguali la definitiva (3.17.0) viene dopo la prova (3.17.0-beta.1)
 // verifica che il file sha256 corrisponda al file scaricato (formato: "hash  nomefile")
 function verifySha256(file, shaFile) {
   try {

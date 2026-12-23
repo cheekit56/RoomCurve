@@ -3,6 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.17.0-beta.1 — versione di prova per i tester / test version
+- **Versione di prova per i tester.** Non è la versione normale: la stabile per tutti resta la 3.16.21. Serve a controllare che il nuovo Electron funzioni bene su computer diversi. Puoi tornare alla 3.16.21 reinstallandola: calibrazioni, profili e slot restano.
+- **Electron aggiornato dalla 33 alla 45**: è la base che apre la finestra del programma, e la 33 non riceve più correzioni di sicurezza. Il motore audio e i calcoli non cambiano. Provata nelle macchine virtuali; con schede audio e microfoni veri è da provare.
+- **Cosa provare**: apertura, pagine e pulsanti, avvio dell'audio, volume e tasti multimediali, una misura completa con il microfono, salvataggio in uno slot, importa ed esporta, copia e incolla, chiusura e riapertura dall'icona vicino all'orologio.
+- **Restano come prima**: le finestre «Apri» ripartono dall'ultima cartella usata, «Copia» e «Incolla» funzionano, e su Linux con Wayland il programma continua a usare X11 (XWayland) quando c'è, così il riquadro e i tasti del volume lavorano come prima.
+- **Mac: serve macOS 13 Ventura o successivo.** Con macOS 11 o 12 resta sulla 3.16.21: il nuovo Electron lì non parte.
+- **EQ parametrica: «Aumento max» ora vale davvero**, di **Stefano Barucchi**, dalle osservazioni di Mauro Ottonello. Il limite valeva per ogni filtro e non per la somma: più filtri vicini potevano alzare molto oltre. Ora vale per la correzione intera, come nel FIR; anche il taglio massimo vale per la somma, con 0,5 dB di tolleranza. Le calibrazioni salvate suonano come prima finché non le ricalcoli; ricalcolando, i filtri parametrici saranno diversi. Sono calcoli: non è ancora stata provata all'ascolto.
+- **Avviso «Ritardi non sicuri» su tutti i punti**, di Stefano Barucchi: prima guardava solo il punto 1, quindi rimisurando solo quello l'avviso spariva anche se gli altri punti erano vecchi.
+
 ## 3.16.21 — 2026-12-23
 - **Ritardi e fase giusti con WASAPI esclusivo e ASIO** (trovato grazie alle misure di Mauro Ottonello): mentre si misurava, il motore cambiava di pochissimo la velocità del suono per seguire i due orologi. Così sinistra e destra potevano risultare sfasate di circa 3 ms o più anche a distanza uguale, e la fase della misura si sporcava. Ora durante le misure la velocità è fissa. L'ascolto non cambia. **Se hai calibrato in WASAPI esclusivo o ASIO, rimisura i punti e salva di nuovo.** In WASAPI condiviso le misure non passano dal motore. Provato in simulazione e con le autoverifiche del motore; la prova d'ascolto è in corso.
 - **Avviso «Ritardi non sicuri»**: se il tempo salta durante la misura, se gli arrivi di sinistra e destra cambiano in modo impossibile da un punto all'altro, o se le misure sono state fatte in esclusivo o ASIO con una versione precedente, RoomCurve lo scrive in Curva e in Salva e attiva.

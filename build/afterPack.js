@@ -16,8 +16,8 @@ module.exports = async ctx => {
     await rcedit(exe, {
       icon: path.join(__dirname, 'icon.ico'),
       'version-string': { ProductName: 'RoomCurve', FileDescription: 'RoomCurve - correzione audio', CompanyName: 'RoomCurve', LegalCopyright: '' },
-      'file-version': ctx.packager.appInfo.version,
-      'product-version': ctx.packager.appInfo.version
+      'file-version': ctx.packager.appInfo.version.split('-')[0],   // Windows vuole solo numeri: 3.17.0-beta.1 → 3.17.0
+      'product-version': ctx.packager.appInfo.version.split('-')[0]
     });
     console.log('  • icona applicata a ' + path.basename(exe));
   } catch (e) {
