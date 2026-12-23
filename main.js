@@ -84,7 +84,7 @@ function engineCmd(o) { if (eng && eng.stdin.writable) { eng.stdin.write(JSON.st
 /* ---------- finestra e icona nella barra ---------- */
 function createWindow() {
   win = new BrowserWindow({
-    width: 1360, height: 880, minWidth: 900, minHeight: 600, backgroundColor: '#121418', title: 'RoomCurve', show: !hidden,
+    width: 1360, height: 880, minWidth: 900, minHeight: 600, backgroundColor: '#131924', title: 'RoomCurve', show: !hidden,
     icon: path.join(__dirname, 'app', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });

@@ -572,8 +572,8 @@ aumento massimo 2 dB per banda).
 
 
 9. Opzioni
-  Lingua (italiano, inglese, tedesco), tema chiaro o scuro, immagine di sfondo sì o no,
-  Semplice o Esperto, guida passo passo.
+  Lingua (italiano, inglese, tedesco), tema chiaro o scuro e immagine di sfondo sì o no (di
+  partenza: scuro con immagine), Semplice o Esperto, guida passo passo.
   Avvio con Windows: RoomCurve parte nascosto nella barra vicino all'orologio, senza aprire
   la finestra.
   Aggiornamenti automatici: scaricati da soli e installati al riavvio successivo.
@@ -1196,8 +1196,8 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
 
 
 9. Options
-  Language (Italian, English, German), light or dark theme, background image yes or no,
-  Simple or Expert, step-by-step guide.
+  Language (Italian, English, German), light or dark theme and background image yes or no (at
+  first: dark with image), Simple or Expert, step-by-step guide.
   Start with Windows: RoomCurve starts hidden in the tray next to the clock, without opening
   its window.
   Automatic updates: downloaded by themselves and installed at the next start.

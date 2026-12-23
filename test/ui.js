@@ -589,6 +589,7 @@ function serve(meas) {
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
+    await pg.evaluate(() => { localStorage.setItem('rc-theme', 'light'); location.reload(); }); await pg.waitForTimeout(1500); await pg.evaluate(() => { const m = document.getElementById('modal'); if (m) m.hidden = true; });   // qui si prova il tema chiaro
     await pg.evaluate(() => { location.hash = '#dsp'; }); await pg.waitForTimeout(1500);
     ok(await pg.locator('#hrNote').count() === 1 && await pg.locator('#lmA').count() === 1, 'c\'è il margine automatico con la sua nota');
     ok(/è calcolata/.test(await pg.locator('#dsNote').innerText()), 'grafico con le misure: dice che il risultato è un calcolo');
@@ -671,10 +672,12 @@ function serve(meas) {
   console.log('6c) 3.16.21: immagine di sfondo e tema, due scelte separate');
   {
     const { pg, errs } = await open('it'); const st = () => pg.evaluate(() => ({ bg: document.documentElement.classList.contains('withbg'), light: document.documentElement.classList.contains('light'), img: getComputedStyle(document.body, '::before').backgroundImage, pe: getComputedStyle(document.body, '::before').pointerEvents, z: getComputedStyle(document.body, '::before').zIndex, y: document.querySelector('#bgY').classList.contains('act'), save: JSON.stringify([window.__app.D.calib.slots, window.__app.D.dsp.presets, window.__app.D.tone]) }));
-    await pg.evaluate(() => { location.hash = '#impostazioni'; }); await pg.waitForTimeout(500); const a = await st(); ok(!a.bg && !a.y && a.img === 'none', 'di serie: nessuna immagine');
-    await pg.click('#bgY'); await pg.waitForTimeout(200); const b = await st(); ok(b.bg && b.y && /sfondo-chiaro/.test(b.img) && b.pe === 'none' && b.z === '-1' && b.light, 'con l\'immagine il tema resta chiaro; l\'immagine sta dietro e non prende i clic');
-    await pg.click('#thD'); await pg.waitForTimeout(1500); await pg.evaluate(() => { const m = document.getElementById('modal'); if (m) m.hidden = true; location.hash = '#impostazioni'; }); await pg.waitForTimeout(500); const c = await st(); ok(c.bg && !c.light && /sfondo-scuro/.test(c.img), 'tema scuro: l\'immagine scelta resta');
-    await pg.click('#bgN'); await pg.waitForTimeout(200); const d = await st(); ok(!d.bg && !d.light && d.img === 'none', 'scuro senza immagine'); ok(b.save === a.save && d.save === c.save, 'accendere e spegnere l\'immagine non cambia profili e slot');
+    const opz = async () => { await pg.evaluate(() => { const m = document.getElementById('modal'); if (m) m.hidden = true; location.hash = '#impostazioni'; }); await pg.waitForTimeout(500); };
+    await opz(); const a = await st(); ok(a.bg && a.y && !a.light && /sfondo-scuro/.test(a.img) && a.pe === 'none' && a.z === '-1', 'di partenza: scuro con immagine; l\'immagine sta dietro e non prende i clic');
+    await pg.click('#bgN'); await pg.waitForTimeout(200); const b = await st(); ok(!b.bg && !b.y && b.img === 'none' && !b.light, 'senza immagine il tema resta scuro');
+    await pg.click('#thL'); await pg.waitForTimeout(1500); await opz(); const c = await st(); ok(!c.bg && c.light, 'tema chiaro: la scelta «senza immagine» resta');
+    await pg.click('#bgY'); await pg.waitForTimeout(200); const d = await st(); ok(d.bg && d.light && /sfondo-chiaro/.test(d.img), 'chiaro con immagine'); ok(b.save === a.save && d.save === c.save, 'accendere e spegnere l\'immagine non cambia profili e slot');
+    { const q = await pg.evaluate(async () => { localStorage.setItem('rc-theme', 'light'); localStorage.removeItem('rc-bg'); location.reload(); }); await pg.waitForTimeout(1500); const e = await st(); ok(e.light, 'chi aveva già scelto il chiaro tiene il chiaro'); }
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
   }
 

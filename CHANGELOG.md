@@ -3,12 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.16.21 — in preparazione
+## 3.16.21 — 2026-12-23
 - **Ritardi e fase giusti con WASAPI esclusivo e ASIO** (trovato grazie alle misure di Mauro Ottonello): mentre si misurava, il motore cambiava di pochissimo la velocità del suono per seguire i due orologi. Così sinistra e destra potevano risultare sfasate di circa 3 ms o più anche a distanza uguale, e la fase della misura si sporcava. Ora durante le misure la velocità è fissa. L'ascolto non cambia. **Se hai calibrato in WASAPI esclusivo o ASIO, rimisura i punti e salva di nuovo.** In WASAPI condiviso le misure non passano dal motore. Provato in simulazione e con le autoverifiche del motore; la prova d'ascolto è in corso.
 - **Avviso «Ritardi non sicuri»**: se il tempo salta durante la misura, se gli arrivi di sinistra e destra cambiano in modo impossibile da un punto all'altro, o se le misure sono state fatte in esclusivo o ASIO con una versione precedente, RoomCurve lo scrive in Curva e in Salva e attiva.
 - **Misura spiega cosa succede**: alla fine di ogni punto la prima cassa suona di nuovo per controllare il tempo tra microfono e scheda. Ora è scritto mentre succede: non è un errore.
 - **Pagine più corte**: in Calibrazione «Torna» e «Vai» ci sono una volta sola, sempre in vista in fondo. Microfono è su due riquadri. Nel Sinottico il volume c'è una volta sola e la pagina è più corta di un terzo, con tutte le funzioni di prima.
-- **Tema scuro blu-grigio e immagine di sfondo**: in Opzioni scegli chiaro o scuro e, a parte, se vuoi un disegno leggerissimo della stanza dietro ai riquadri. Di serie l'immagine è spenta.
+- **Tema scuro blu-grigio e immagine di sfondo**: in Opzioni scegli chiaro o scuro e, a parte, se vuoi un disegno leggerissimo della stanza dietro ai riquadri. Si parte con scuro e immagine; chi aveva già scelto un tema tiene il suo. Sul tema scuro le scritte piccole sono più chiare.
 - **Correzione della cassa**: conta anche il soffitto. Ci sono due campi nuovi, altezza dell'altoparlante più alto e altezza del soffitto. I filtri già salvati delle altre casse restano quando ne aggiungi una. **Se con la 3.16.20 hai salvato il filtro di una cassa in alto**, controlla le altezze, salva di nuovo e rimisura la stanza. Se il computer perde un pezzo di audio durante la misura da vicino, RoomCurve la rifà da solo e, se succede ancora, lo dice.
 - **Linux e Mac con CamillaDSP**: se CamillaDSP si ferma perché il computer è troppo carico, i tentativi di farlo ripartire tornano a zero dopo un minuto di funzionamento.
 - **Manuali aggiornati** in italiano e inglese. Calibrazioni, profili e slot salvati restano e suonano come prima.
