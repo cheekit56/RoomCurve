@@ -13,3 +13,10 @@ roomcurve_server_port: 8780
 # For a fixed code, store it in an Ansible Vault-encrypted file and use at
 # least 8 URL-safe characters.
 roomcurve_server_key: ""
+
+# Optional audio receivers (ansible/receivers.yml): AirPlay 2 and Spotify
+# Connect. This name is advertised to phones and computers.
+roomcurve_receiver_name: "RoomCurve"
+# Per-service overrides are available, e.g.:
+# roomcurve_airplay_name: "Living Room"
+# roomcurve_spotify_name: "Living Room"
