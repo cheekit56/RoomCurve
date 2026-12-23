@@ -11,7 +11,8 @@ const run = more => { const p = spawn(exe, [...extra, ...more], { stdio: ['ignor
   for (let i = 0; i < 60 && !b && exited === null; i++) { await wait(1000); b = await chromium.connectOverCDP('http://127.0.0.1:' + PORT).catch(() => null); }
   if (!b) { console.log(p.out.slice(-3000)); throw new Error('il programma non si apre (uscita ' + exited + ')'); }
   let pg = null; for (let i = 0; i < 30 && !pg; i++) { pg = b.contexts().flatMap(c => c.pages()).find(x => /index\.html/.test(x.url())); if (!pg) await wait(500); }
-  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errs.push(m.text());   // la rete che manca (controllo aggiornamenti) non è un errore del programma });
+  // la rete che manca (controllo aggiornamenti) non è un errore del programma
+  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await wait(4000);
   const ua = await pg.evaluate(() => navigator.userAgent), info = await pg.evaluate(() => window.cabina.appInfo());
   console.log('Electron ' + (/Electron\/(\S+)/.exec(ua) || [])[1] + ' su ' + info.platform + ' ' + info.arch + ', RoomCurve ' + info.version);
