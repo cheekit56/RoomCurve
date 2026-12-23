@@ -10,7 +10,7 @@ const path = require('path');
 const os = require('os');
 const http = require('http');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { createBrowserServer } = require('../app/browser-server.js');
 const Pulse = require('../app/pulse-linux.js');
 const AICore = require('../app/ai-core.js');
@@ -86,7 +86,7 @@ function broadcast(ch, v) {
    Every page keeps its own copy of the settings: only the last opened page is in control, the others cannot write. */
 let active = null;
 const wsOpen = new Map();   // collegamenti a CamillaDSP di ogni pagina / CamillaDSP links of each page
-const WRITE = new Set(['cfg-save', 'cfg-backup', 'blob-save', 'cam-start', 'cam-stop', 'cam-files', 'cam-remember', 'pulse-virtual', 'set-lang', 'quit']);
+const WRITE = new Set(['cfg-save', 'cfg-backup', 'blob-save', 'cam-start', 'cam-stop', 'cam-files', 'cam-remember', 'pulse-virtual', 'set-lang', 'quit', 'bluetooth-pairing']);
 const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
 const allowed = id => !active || id === active;
 function claim(id) {
@@ -366,9 +366,94 @@ async function aiChat(input) {
   }
 }
 
+
+/* ---------- ricevitore Bluetooth: modalità abbinamento (solo RoomCurve OS) / Bluetooth receiver: pairing mode (RoomCurve OS only) ----------
+   L'abbinamento è opt-in: il demone di sistema roomcurve-bluetooth-pairing gestisce
+   agente di abbinamento, discoverability e il timer di 120 s; il server lo comanda
+   dal socket locale (nessuna rete). Fuori da RoomCurve OS (ROOMCURVE_OS!=1) il
+   riquadro e l'API non sono disponibili.
+   Pairing is opt-in: the system daemon roomcurve-bluetooth-pairing owns the pairing
+   agent, discoverability and the 120 s timer; the server talks to it over a local
+   socket (no network). Outside RoomCurve OS (ROOMCURVE_OS!=1) the panel and API
+   are unavailable. */
+const btSocketPath = () => process.env.ROOMCURVE_BLUETOOTH_SOCKET || '/run/roomcurve-bluetooth/control.sock';
+const btStateFile = () => process.env.ROOMCURVE_BLUETOOTH_STATE || '/run/roomcurve-bluetooth/pairing.json';
+const BT_TIMEOUT = 120;
+// Il riquadro Bluetooth è una funzione di RoomCurve OS (ROOMCURVE_OS=1).
+// The Bluetooth box is a RoomCurve OS feature (ROOMCURVE_OS=1).
+const isRoomcurveOs = () => process.env.ROOMCURVE_OS === '1';
+function btOffState(available) {
+  return { available: !!available, on: false, mode: 'off', always: false, deadline: 0, remaining: 0, timeout: BT_TIMEOUT, updated: 0, name: '', adapter: 'hci0', adapterPresent: true };
+}
+function bluetoothCall(cmd, extra) {
+  return new Promise(resolve => {
+    let sock;
+    try { sock = require('net').createConnection(btSocketPath()); } catch (e) { resolve({ ok: false, error: e.message }); return; }
+    let buf = '', done = false;
+    const finish = v => { if (done) return; done = true; try { sock.destroy(); } catch (e) {} resolve(v); };
+    sock.setTimeout(15000, () => finish({ ok: false, error: 'timeout' }));
+    sock.on('error', e => finish({ ok: false, error: e.message }));
+    sock.on('connect', () => sock.write(JSON.stringify({ cmd, ...(extra || {}) }) + '\n'));
+    sock.on('data', d => { buf += d.toString('utf8'); const i = buf.indexOf('\n'); if (i >= 0) { let j = null; try { j = JSON.parse(buf.slice(0, i)); } catch (e) { j = { ok: false, error: 'risposta non valida' }; } finish(j); } });
+    sock.on('end', () => finish({ ok: false, error: 'connessione chiusa' }));
+  });
+}
+const BT_NOT_INSTALLED = 'ricevitore Bluetooth non installato (roomcurve_bluetooth)';
+function btMissingSocket(serr) {
+  // The pairing daemon socket is only created by the roomcurve_bluetooth
+  // Ansible role: if it is missing and there is no state file, the receiver
+  // is not installed on this machine.
+  return /ENOENT|ECONNREFUSED/.test(String(serr || ''));
+}
+async function bluetoothStatus() {
+  if (!isRoomcurveOs()) return btOffState(false);
+  let r = null;
+  try { r = await bluetoothCall('status'); } catch (e) {}
+  let st = null;
+  if (r && !r.error && r.on !== undefined) st = r;
+  else { try { st = JSON.parse(fs.readFileSync(btStateFile(), 'utf8')); } catch (e) {} }
+  if (!st) {
+    const serr = (r && r.error) || '';
+    if (btMissingSocket(serr)) return { ...btOffState(false), installed: false, error: BT_NOT_INSTALLED };
+    return { ...btOffState(true), error: 'servizio di abbinamento Bluetooth non attivo' };
+  }
+  const now = Date.now();
+  const deadline = st.deadline ? Math.round(+st.deadline * 1000) : 0;
+  return {
+    available: true,
+    on: !!st.on,
+    mode: st.mode || (st.on ? (st.always ? 'always' : 'timed') : 'off'),
+    always: !!st.always,
+    deadline,
+    remaining: st.on && st.mode === 'timed' && deadline > now ? Math.ceil((deadline - now) / 1000) : 0,
+    timeout: BT_TIMEOUT,
+    updated: +st.updated || 0,
+    name: st.name || '',
+    adapter: st.adapter || 'hci0',
+    adapterPresent: st.adapterPresent !== false
+  };
+}
+async function bluetoothPairing(mode) {
+  if (!isRoomcurveOs()) return { ...btOffState(false), error: 'ricevitore Bluetooth non disponibile (solo RoomCurve OS)' };
+  const cur = await bluetoothStatus();
+  if (!cur.available) return cur;
+  let r;
+  if (mode === 'timed' || mode === 'on' || mode === true) r = await bluetoothCall('enable', { mode: 'timed' });
+  else if (mode === 'always') r = await bluetoothCall('enable', { mode: 'always' });
+  else if (mode === 'off' || mode === 'disable' || mode === false) r = await bluetoothCall('disable');
+  else return { ...cur, error: 'modalità non valida' };
+  if (r && r.error && btMissingSocket(r.error)) return { ...btOffState(false), installed: false, error: BT_NOT_INSTALLED };
+  if (r && r.error) log('[bluetooth] ' + r.error);
+  const st = await bluetoothStatus();
+  broadcast('bluetooth', st);
+  return st;
+}
+
 /* ---------- API per il browser / browser API ---------- */
 function makeHandlers() {
   return {
+    'bluetooth-status': () => bluetoothStatus(),
+    'bluetooth-pairing': mode => bluetoothPairing(mode),
     'engine-cmd': () => false,
     'cfg-load': () => cfgLoad(),
     'cfg-save': s => cfgSave(s),
@@ -382,7 +467,7 @@ function makeHandlers() {
     'set-login': () => true,
     'get-login': () => false,
     'app-info': () => ({
-      version: VERSION, prova: false, server: null, headless: true, data: userDir(), engine: false,
+      version: VERSION, prova: false, server: null, headless: true, roomcurveOs: isRoomcurveOs(), data: userDir(), engine: false,
       platform: process.platform, arch: process.arch, appimage: false, packageType: 'deb'
     }),
     'open-sound': () => true,
@@ -555,9 +640,13 @@ function startHeadless(opts) {
     return false;
   };
 
+  // ROOMCURVE_OS=1 (impostato dal servizio RoomCurve OS) dice al frontend che
+  // questo è il sistema dedicato: mostra solo le funzioni di RoomCurve OS.
+  // ROOMCURVE_OS=1 (set by the RoomCurve OS service) tells the frontend this is
+  // the dedicated system: only RoomCurve OS features are shown.
   const boot = {
     v: 1, key, lang: LANG, version: VERSION, platform: process.platform,
-    arch: process.arch, data: userDir(), headless: true
+    arch: process.arch, data: userDir(), headless: true, roomcurveOs: isRoomcurveOs()
   };
   const injectHtml = '<script>window.__RC_BOOT=' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';</script>' +
     '<script src="cabina.js"></script>';
@@ -578,6 +667,17 @@ function startHeadless(opts) {
     const ips = lanIps();
     log('[server] RoomCurve Server headless pronto sulla porta ' + p + ' (codice in server.json, solo rete di casa)');
     if (opts.auto !== false) autoStart(opts.ensureSink === true).catch(e => log('[server] ' + e.message));
+    // Solo su RoomCurve OS: aggiorna i browser quando la modalità abbinamento scade.
+    if (isRoomcurveOs()) {
+      let btLast = null;
+      const btT = setInterval(async () => {
+        if (quitting) return;
+        const st = await bluetoothStatus();
+        const k = JSON.stringify(st);
+        if (k !== btLast) { btLast = k; broadcast('bluetooth', st); }
+      }, 2000);
+      if (btT.unref) btT.unref();
+    }
     for (const ip of ips) log('[server] apri http://' + ip + ':' + p + '/?k=CODICE');   // il codice non si scrive nel registro / never log the code
     return {
       port: p, key, ips,

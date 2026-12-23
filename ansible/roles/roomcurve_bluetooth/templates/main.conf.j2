@@ -1,0 +1,12 @@
+# Managed by Ansible.
+# Advertise as an audio/video receiver. Discoverability and pairability are
+# turned on only while RoomCurve Bluetooth pairing mode is active (the
+# roomcurve-bluetooth-pairing helper sets them through bluetoothctl), so the
+# adapter is not pairable at boot by default.
+[General]
+Class = 0x200414
+DiscoverableTimeout = 0
+JustWorksRepairing = always
+
+[Policy]
+AutoEnable = true

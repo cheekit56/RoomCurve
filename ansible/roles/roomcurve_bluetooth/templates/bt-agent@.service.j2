@@ -1,0 +1,20 @@
+# Managed by Ansible. Accept Just Works pairing on the configured adapter.
+# Started only while RoomCurve Bluetooth pairing mode is active (see
+# roomcurve-bluetooth-pairing); not started at boot unless always-on mode is
+# saved.
+[Unit]
+Description=RoomCurve Bluetooth pairing agent
+Requires=bluetooth.service
+After=bluetooth.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/roomcurve-bluetooth-prepare %I
+ExecStart=/usr/bin/bt-agent --capability=NoInputNoOutput
+RestartSec=5
+Restart=always
+KillSignal=SIGUSR1
+
+# No install target on purpose: the unit must not start at boot (it would
+# open pairing without pairing mode). roomcurve-bluetooth-pairing.service
+# starts and stops it with systemctl when pairing mode is enabled or disabled.

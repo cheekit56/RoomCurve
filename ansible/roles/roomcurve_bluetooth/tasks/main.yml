@@ -1,0 +1,474 @@
+---
+- name: Detect a USB Bluetooth controller
+  ansible.builtin.shell:
+    cmd: |
+      for d in /sys/bus/usb/devices/*; do
+        [ -e "$d" ] || continue
+        c=$(cat "$d/bDeviceClass" 2>/dev/null)
+        s=$(cat "$d/bDeviceSubClass" 2>/dev/null)
+        p=$(cat "$d/bDeviceProtocol" 2>/dev/null)
+        if [ "$c" = "e0" ] && [ "$s" = "01" ] && [ "$p" = "01" ]; then
+          basename "$(readlink -f "$d")"
+          exit 0
+        fi
+        c=$(cat "$d/bInterfaceClass" 2>/dev/null)
+        s=$(cat "$d/bInterfaceSubClass" 2>/dev/null)
+        p=$(cat "$d/bInterfaceProtocol" 2>/dev/null)
+        if [ "$c" = "e0" ] && [ "$s" = "01" ] && [ "$p" = "01" ]; then
+          basename "$(readlink -f "$d")"
+          exit 0
+        fi
+      done
+      exit 1
+  register: roomcurve_bluetooth_usb_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Decide whether to use the onboard Bluetooth controller
+  ansible.builtin.set_fact:
+    roomcurve_bluetooth_usb_present: "{{ roomcurve_bluetooth_usb_probe.rc == 0 }}"
+    roomcurve_bluetooth_use_onboard: >-
+      {{ (roomcurve_bluetooth_usb_probe.rc != 0)
+         or not (roomcurve_bluetooth_prefer_usb | bool) }}
+
+- name: Check for the DietPi hardware helper
+  ansible.builtin.stat:
+    path: /boot/dietpi/func/dietpi-set_hardware
+  register: roomcurve_bluetooth_dietpi_helper
+
+- name: Check whether DietPi has Bluetooth disabled
+  ansible.builtin.stat:
+    path: /etc/modprobe.d/dietpi-disable_bluetooth.conf
+  register: roomcurve_bluetooth_dietpi_disabled
+
+# On Orange Pi Zero 2W/Zero 3/3B and similar boards, DietPi blacklists the
+# onboard UNISOC/Spreadtrum HCI module until its hardware setup enables it.
+# This installs sprd-bluetooth, removes the blacklist, loads sprdbt_tty and
+# writes /etc/modules-load.d/dietpi-enable_bluetooth.conf.
+- name: Enable onboard Bluetooth through DietPi
+  ansible.builtin.command:
+    cmd: /boot/dietpi/func/dietpi-set_hardware bluetooth enable
+  register: roomcurve_bluetooth_dietpi_enable
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - roomcurve_bluetooth_dietpi_helper.stat.exists
+    - roomcurve_bluetooth_dietpi_disabled.stat.exists
+    - roomcurve_bluetooth_use_onboard | bool
+
+- name: Install the Bluetooth receiver packages
+  ansible.builtin.apt:
+    name: "{{ roomcurve_bluetooth_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The distro's system bluealsa-aplay.service and RoomCurve's user receiver
+# both open the same BlueALSA PCM; the second opener gets EBUSY. Keep the
+# distro player stopped and masked so only RoomCurve's receiver runs.
+- name: Disable the conflicting system BlueALSA player
+  ansible.builtin.systemd_service:
+    name: bluealsa-aplay.service
+    enabled: false
+    state: stopped
+    masked: true
+  when: not ansible_check_mode
+
+- name: Check for the UNISOC/Spreadtrum Bluetooth attachment unit
+  ansible.builtin.stat:
+    path: /lib/systemd/system/sprd-bluetooth.service
+  register: roomcurve_bluetooth_sprd_unit
+
+- name: Enable the UNISOC/Spreadtrum Bluetooth attachment service
+  ansible.builtin.systemd_service:
+    name: sprd-bluetooth.service
+    enabled: true
+    state: started
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - roomcurve_bluetooth_sprd_unit.stat.exists
+    - roomcurve_bluetooth_use_onboard | bool
+
+- name: Give the Bluetooth adapter time to appear
+  ansible.builtin.wait_for:
+    path: "/sys/class/bluetooth/{{ roomcurve_bluetooth_adapter }}"
+    timeout: 15
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Check for the Bluetooth adapter
+  ansible.builtin.stat:
+    path: "/sys/class/bluetooth/{{ roomcurve_bluetooth_adapter }}"
+  register: roomcurve_bluetooth_adapter_stat
+
+- name: Remember whether the Bluetooth adapter is present
+  ansible.builtin.set_fact:
+    roomcurve_bluetooth_adapter_present: "{{ roomcurve_bluetooth_adapter_stat.stat.exists }}"
+
+- name: Configure the Bluetooth adapter for audio reception
+  ansible.builtin.template:
+    src: main.conf.j2
+    dest: /etc/bluetooth/main.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for Bluetooth receivers
+    - Restart Bluetooth service
+
+- name: Set the advertised Bluetooth name
+  ansible.builtin.lineinfile:
+    path: /etc/machine-info
+    regexp: '^PRETTY_HOSTNAME='
+    line: 'PRETTY_HOSTNAME="{{ roomcurve_bluetooth_name }}"'
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for Bluetooth receivers
+    - Restart Bluetooth service
+
+- name: Create the BlueALSA systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/bluealsa.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure BlueALSA as an A2DP sink only
+  ansible.builtin.template:
+    src: bluealsa-override.conf.j2
+    dest: /etc/systemd/system/bluealsa.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for Bluetooth receivers
+    - Restart BlueALSA service
+
+- name: Install the Bluetooth adapter preparation helper
+  ansible.builtin.copy:
+    src: roomcurve-bluetooth-prepare
+    dest: /usr/local/bin/roomcurve-bluetooth-prepare
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Bluetooth pairing agent when pairing is on
+
+- name: Install the paired-device trust daemon
+  ansible.builtin.copy:
+    src: roomcurve-bluetooth-trust.py
+    dest: /usr/local/bin/roomcurve-bluetooth-trust.py
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart RoomCurve Bluetooth trust service
+
+- name: Install the paired-device trust service
+  ansible.builtin.template:
+    src: roomcurve-bluetooth-trust.service.j2
+    dest: /etc/systemd/system/roomcurve-bluetooth-trust.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart RoomCurve Bluetooth trust service
+
+- name: Install the Bluetooth pairing agent unit
+  ansible.builtin.template:
+    src: bt-agent@.service.j2
+    dest: /etc/systemd/system/bt-agent@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for Bluetooth receivers
+    - Restart Bluetooth pairing agent when pairing is on
+
+- name: Expose the RoomCurve sink as an ALSA Pulse device
+  ansible.builtin.template:
+    src: roomcurve-pulse.conf.j2
+    dest: /etc/alsa/conf.d/60-roomcurve-bluetooth.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart RoomCurve Bluetooth receiver
+
+- name: Install the Bluetooth discoverability udev helper
+  ansible.builtin.template:
+    src: roomcurve-bluetooth-udev.j2
+    dest: /usr/local/bin/roomcurve-bluetooth-udev
+    owner: root
+    group: root
+    mode: "0755"
+  notify:
+    - Reload udev rules for Bluetooth
+    - Trigger udev input devices for Bluetooth
+
+- name: Install the Bluetooth discoverability udev rule
+  ansible.builtin.template:
+    src: 99-roomcurve-bluetooth.rules.j2
+    dest: /etc/udev/rules.d/99-roomcurve-bluetooth.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload udev rules for Bluetooth
+    - Trigger udev input devices for Bluetooth
+
+- name: Install the RoomCurve Bluetooth receiver user unit
+  ansible.builtin.template:
+    src: roomcurve-bluetooth.service.j2
+    dest: /etc/systemd/user/roomcurve-bluetooth.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload RoomCurve user manager
+    - Restart RoomCurve Bluetooth receiver
+
+- name: Reload systemd for Bluetooth receiver units
+  ansible.builtin.command:
+    cmd: systemctl daemon-reload
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable Bluetooth and BlueALSA
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+  loop:
+    - bluetooth.service
+    - bluealsa.service
+  when: not ansible_check_mode
+
+- name: Start Bluetooth and BlueALSA
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop:
+    - bluetooth.service
+    - bluealsa.service
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start the paired-device trust service
+  ansible.builtin.systemd_service:
+    name: roomcurve-bluetooth-trust.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Create the Bluetooth pairing state directory
+  ansible.builtin.file:
+    path: /var/lib/roomcurve-bluetooth
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Remember the configured Bluetooth adapter
+  ansible.builtin.copy:
+    content: "{{ roomcurve_bluetooth_adapter }}\n"
+    dest: /etc/roomcurve-bluetooth.adapter
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Remember the configured Bluetooth name
+  ansible.builtin.copy:
+    content: "{{ roomcurve_bluetooth_name }}\n"
+    dest: /etc/roomcurve-bluetooth.name
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Bluetooth pairing daemon
+
+- name: Install the Bluetooth pairing mode daemon
+  ansible.builtin.copy:
+    src: roomcurve-bluetooth-pairing
+    dest: /usr/local/bin/roomcurve-bluetooth-pairing
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Bluetooth pairing daemon
+
+- name: Install the Bluetooth pairing daemon unit
+  ansible.builtin.template:
+    src: roomcurve-bluetooth-pairing.service.j2
+    dest: /etc/systemd/system/roomcurve-bluetooth-pairing.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for Bluetooth receivers
+    - Restart Bluetooth pairing daemon
+
+- name: Install the Bluetooth pairing auto-off timer unit
+  ansible.builtin.template:
+    src: roomcurve-bluetooth-pairing-off.timer.j2
+    dest: /etc/systemd/system/roomcurve-bluetooth-pairing-off.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for Bluetooth receivers
+
+- name: Install the Bluetooth pairing auto-off service unit
+  ansible.builtin.template:
+    src: roomcurve-bluetooth-pairing-off.service.j2
+    dest: /etc/systemd/system/roomcurve-bluetooth-pairing-off.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for Bluetooth receivers
+
+- name: Reload systemd for the Bluetooth pairing daemon
+  ansible.builtin.command:
+    cmd: systemctl daemon-reload
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start the Bluetooth pairing daemon
+  ansible.builtin.systemd_service:
+    name: roomcurve-bluetooth-pairing.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Check whether Bluetooth and BlueALSA are active
+  ansible.builtin.command:
+    cmd: "systemctl is-active --quiet {{ item }}"
+  loop:
+    - bluetooth.service
+    - bluealsa.service
+  register: roomcurve_bluetooth_system_services
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Read the Bluetooth pairing state
+  ansible.builtin.slurp:
+    src: /run/roomcurve-bluetooth/pairing.json
+  register: roomcurve_bluetooth_pairing_state
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Remember whether the Bluetooth stack is ready
+  ansible.builtin.set_fact:
+    roomcurve_bluetooth_ready: >-
+      {{ (roomcurve_bluetooth_adapter_present | bool)
+         and (roomcurve_bluetooth_system_services.results[0].rc == 0) }}
+    roomcurve_bluetooth_pairing_on: >-
+      {{ ((roomcurve_bluetooth_pairing_state.content | default('') | b64decode | from_json).on | default(false) | bool)
+         if (roomcurve_bluetooth_pairing_state.content | default('')) else false }}
+
+# The pairing agent is started on demand by roomcurve-bluetooth-pairing.service
+# only while pairing mode is on; it must neither start at boot nor stay enabled.
+- name: Disable the Bluetooth pairing agent at boot
+  ansible.builtin.systemd_service:
+    name: "bt-agent@{{ roomcurve_bluetooth_adapter }}.service"
+    enabled: false
+    state: stopped
+  failed_when: false
+  when: not ansible_check_mode
+
+# Pairing mode is opt-in (toggled from the RoomCurve web UI and started by the
+# pairing daemon): after provisioning the adapter is set up without pairing,
+# unless always-on pairing mode was saved before the run. The daemon also does
+# this at boot.
+- name: Restore the saved Bluetooth pairing mode
+  ansible.builtin.command:
+    cmd: /usr/local/bin/roomcurve-bluetooth-pairing boot-only
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+# Pairing mode is opt-in: at the end of provisioning, restore the pairing state
+# from before the run (always-on mode, or off). This also makes sure the adapter
+# is not left discoverable after a first install.
+- name: Warn when the Bluetooth stack is not ready yet
+  ansible.builtin.debug:
+    msg: >-
+      Bluetooth is not ready (adapter {{ roomcurve_bluetooth_adapter }} present:
+      {{ roomcurve_bluetooth_adapter_present }}; bluetooth.service active:
+      {{ roomcurve_bluetooth_system_services.results[0].rc == 0 }}). The pairing
+      agent is enabled but was not started. Check bluetooth.service,
+      bluealsa.service and, on DietPi boards with onboard Bluetooth such as
+      Orange Pi Zero 2W, sprd-bluetooth.service, then rerun this playbook.
+  when:
+    - not ansible_check_mode
+    - not (roomcurve_bluetooth_ready | bool)
+
+- name: Reload RoomCurve user systemd units
+  ansible.builtin.command:
+    cmd: systemctl --user daemon-reload
+  become: true
+  become_user: "{{ roomcurve_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ roomcurve_uid }}"
+    HOME: "{{ roomcurve_home }}"
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start the RoomCurve Bluetooth receiver
+  ansible.builtin.command:
+    cmd: systemctl --user enable --now roomcurve-bluetooth.service
+  become: true
+  become_user: "{{ roomcurve_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ roomcurve_uid }}"
+    HOME: "{{ roomcurve_home }}"
+  register: roomcurve_bluetooth_enable_result
+  changed_when: "'Created symlink' in (roomcurve_bluetooth_enable_result.stdout ~ roomcurve_bluetooth_enable_result.stderr)"
+  when: not ansible_check_mode
+
+- name: Apply pending Bluetooth receiver changes
+  ansible.builtin.meta: flush_handlers
+
+# BlueZ advertises the adapter Alias, which it keeps in its persistent
+# settings once set; PRETTY_HOSTNAME alone is not enough if an older alias
+# exists. Apply the configured name to the adapter as well.
+- name: Apply the advertised Bluetooth name to the adapter
+  ansible.builtin.command:
+    cmd: "bluetoothctl system-alias {{ roomcurve_bluetooth_name | quote }}"
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+# BlueZ's main.conf has no Class option on Debian 13 (BlueZ 5.82), and some
+# controllers default to Major Class "Computer" (Android shows a PC icon). Set
+# Audio/Video, Loudspeaker so phones list it as an audio device. The pairing
+# daemon re-applies it at boot and whenever pairing mode is turned on (the class
+# is reset when bluetoothd starts or the adapter is powered).
+- name: Advertise the adapter as an audio device
+  ansible.builtin.command:
+    cmd: "hciconfig {{ roomcurve_bluetooth_adapter }} class 0x200414"
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Check the RoomCurve Bluetooth receiver
+  ansible.builtin.command:
+    cmd: systemctl --user is-active --quiet roomcurve-bluetooth.service
+  become: true
+  become_user: "{{ roomcurve_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ roomcurve_uid }}"
+    HOME: "{{ roomcurve_home }}"
+  register: roomcurve_bluetooth_service_active
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Warn when the Bluetooth receiver is not ready yet
+  ansible.builtin.debug:
+    msg: >-
+      The Bluetooth receiver is enabled but not active yet. Check the adapter,
+      bluealsa.service and the log with:
+      journalctl _SYSTEMD_USER_UNIT=roomcurve-bluetooth.service -f
+  when:
+    - not ansible_check_mode
+    - roomcurve_bluetooth_service_active.rc != 0

@@ -1102,3 +1102,9 @@ html.light .spkwarn{background:#fdeaea;color:#5f1212}
 .spknums{gap:4px 18px;align-items:flex-end}.spkn{display:grid;gap:4px}.spkn input{width:5.6em}.spkcv{display:block;width:100%;height:320px;border-radius:8px}.spkcv.spkt{height:190px;touch-action:none}.spkcut{align-items:flex-end}
 .spklegs{gap:4px 18px;margin:8px 0}.spkleg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin:0 6px 0 2px;vertical-align:middle}.l-meas{background:#c8ccd2}.l-corr{background:#ffcf5c}.l-pred{background:#3fcf8e}html.light .l-meas{background:#3d4754}html.light .l-corr{background:#d18f00}.spkerr{padding:12px 0}
 @media(max-width:760px){.spkwarn{position:static}}
+/* RoomCurve - modalità abbinamento Bluetooth (RoomCurve OS) / Bluetooth pairing mode */
+.btstate{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--p2);font-size:13px;color:var(--mu)}
+.btstate i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b7280}
+.btstate.on i{background:#3fcf8e;box-shadow:0 0 0 3px color-mix(in srgb,#3fcf8e 30%,transparent)}
+.btstate b{color:#cfd6de;font-variant-numeric:tabular-nums}
+.btname{margin-top:8px}.btname b{color:#cfd6de;font-weight:500}

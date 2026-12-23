@@ -14,9 +14,17 @@ roomcurve_server_port: 8780
 # least 8 URL-safe characters.
 roomcurve_server_key: ""
 
-# Optional audio receivers (ansible/receivers.yml): AirPlay 2 and Spotify
-# Connect. This name is advertised to phones and computers.
+# Optional audio receivers (ansible/receivers.yml): Bluetooth, AirPlay 2 and
+# Spotify Connect. This name is advertised to phones and computers.
 roomcurve_receiver_name: "RoomCurve"
+roomcurve_bluetooth_adapter: "hci0"
+# Pairing mode is opt-in from the RoomCurve web UI: timed pairing turns off
+# after this many seconds; always-on pairing is saved across restarts.
+roomcurve_bluetooth_pairing_timeout: 120
+# Prefer a USB Bluetooth dongle when present; set false to enable DietPi's
+# onboard controller even with a USB dongle attached.
+roomcurve_bluetooth_prefer_usb: true
 # Per-service overrides are available, e.g.:
 # roomcurve_airplay_name: "Living Room"
 # roomcurve_spotify_name: "Living Room"
+# roomcurve_bluetooth_name: "Living Room"

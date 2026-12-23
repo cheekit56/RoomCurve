@@ -274,6 +274,8 @@
     pulseVirtual: (d, ch) => invoke('pulse-virtual', d, ch),
     aiModels: () => invoke('ai-models'),
     aiChat: req => invoke('ai-chat', req),
+    bluetoothStatus: () => invoke('bluetooth-status'),
+    bluetoothPairing: mode => invoke('bluetooth-pairing', mode),
     on
   };
 })();

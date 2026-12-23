@@ -1,0 +1,340 @@
+#!/usr/bin/python3
+"""RoomCurve Bluetooth pairing mode daemon.
+
+Pairing is opt-in. By default the Bluetooth adapter is powered but not
+discoverable or pairable, the pairing agent (bt-agent@<adapter>.service) is
+not running and no device is trusted, so phones cannot pair. The RoomCurve web
+UI turns pairing mode on and off over a small root-owned local socket:
+
+  {"cmd": "enable", "mode": "timed"}   pairing on for 120 s
+  {"cmd": "enable", "mode": "always"}  pairing on until turned off; persisted
+                                       in /var/lib/roomcurve-bluetooth/
+                                       pairing-always and restored at boot
+  (the adapter name is fixed by Ansible: /etc/roomcurve-bluetooth.name)
+  {"cmd": "disable"}                   pairing off (forgets always mode)
+  {"cmd": "status"}                    current state (JSON)
+
+While pairing mode is on: the agent accepts Just Works pairing, the adapter is
+discoverable, and roomcurve-bluetooth-trust.py marks newly paired devices
+trusted (they stay trusted after pairing mode is turned off). A timed pairing
+is stopped by roomcurve-bluetooth-pairing-off.timer, which sends "timeout"
+to this daemon.
+
+At boot roomcurve-bluetooth-pairing-boot.service sends {"cmd": "boot"}: the
+adapter is powered on without pairing, and pairing mode is re-enabled only if
+always mode was saved before the restart.
+"""
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+AGENT_UNIT = "bt-agent@%s.service"
+TIMER_UNIT = "roomcurve-bluetooth-pairing-off.timer"
+BLUETOOTHCTL = "/usr/bin/bluetoothctl"
+HCICONFIG = "/usr/bin/hciconfig"
+SYSTEMCTL = "/usr/bin/systemctl"
+STATE_DIR = os.environ.get("ROOMCURVE_BLUETOOTH_STATE_DIR", "/run/roomcurve-bluetooth")
+STATE_FILE = os.path.join(STATE_DIR, "pairing.json")
+SOCKET_PATH = os.path.join(STATE_DIR, "control.sock")
+ALWAYS_FILE = os.environ.get("ROOMCURVE_BLUETOOTH_ALWAYS_FILE", "/var/lib/roomcurve-bluetooth/pairing-always")
+TIMED_SECONDS = 120  # ROOMCURVE_BLUETOOTH_PAIRING_TIMEOUT overrides this for tests
+TIMED_SECONDS = int(os.environ.get("ROOMCURVE_BLUETOOTH_PAIRING_TIMEOUT", str(TIMED_SECONDS)))
+
+
+def read_text(path, default=""):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return default
+
+
+def read_adapter():
+    return read_text("/etc/roomcurve-bluetooth.adapter") or "hci0"
+
+
+ADAPTER = os.environ.get("ROOMCURVE_BLUETOOTH_ADAPTER") or read_adapter()
+AGENT = AGENT_UNIT % ADAPTER
+BLUETOOTHCTL = os.environ.get("ROOMCURVE_BLUETOOTHCTL", BLUETOOTHCTL)
+HCICONFIG = os.environ.get("ROOMCURVE_HCICONFIG", HCICONFIG)
+SYSTEMCTL = os.environ.get("ROOMCURVE_SYSTEMCTL", SYSTEMCTL)
+NAME_FILE = "/etc/roomcurve-bluetooth.name"
+
+
+def default_name():
+    return read_text(NAME_FILE) or "RoomCurve"
+
+
+def run(cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode
+    except OSError as exc:
+        print("roomcurve-bluetooth-pairing: %s: %s" % (cmd[0], exc), flush=True)
+        return 1
+
+
+
+def write_atomic(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def always_on():
+    return read_text(ALWAYS_FILE) == "1"
+
+
+def set_always(on):
+    try:
+        write_atomic(ALWAYS_FILE, "1\n" if on else "0\n")
+    except OSError as exc:
+        print("roomcurve-bluetooth-pairing: cannot save always mode: %s" % exc, flush=True)
+
+
+def adapter_present():
+    return os.environ.get("ROOMCURVE_BLUETOOTH_FORCE_ADAPTER") == "1" or os.path.exists("/sys/class/bluetooth/%s" % ADAPTER)
+
+
+def unblock_and_power():
+    # On Orange Pi Zero 2W and similar boards the HCI rfkill switch can stay
+    # soft-blocked after the Bluetooth service starts; clear it before power.
+    rfk = "/sys/class/rfkill"
+    for name in sorted(os.listdir(rfk)) if os.path.isdir(rfk) else []:
+        base = os.path.join(rfk, name)
+        if read_text(os.path.join(base, "type")) != "bluetooth":
+            continue
+        try:
+            with open(os.path.join(base, "soft"), "w", encoding="ascii") as fh:
+                fh.write("0")
+        except OSError:
+            pass
+    for _ in range(20):
+        run([BLUETOOTHCTL, "power", "on"])
+        try:
+            out = subprocess.run([BLUETOOTHCTL, "show"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, text=True, check=False).stdout
+        except OSError:
+            out = ""
+        if "Powered: yes" in out:
+            break
+        time.sleep(1)
+
+
+class Pairing:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.timer = None
+        self.on = False
+        self.mode = "off"
+        self.deadline = 0
+        self.name = default_name()
+        self._write_state()
+
+    def _write_state(self):
+        doc = {
+            "on": bool(self.on),
+            "mode": self.mode if self.on else "off",
+            "always": always_on(),
+            "deadline": self.deadline if self.on and self.mode == "timed" else 0,
+            "updated": int(time.time()),
+            "name": self.name,
+            "adapter": ADAPTER,
+            "adapterPresent": adapter_present(),
+        }
+        try:
+            write_atomic(STATE_FILE, json.dumps(doc) + "\n")
+        except OSError as exc:
+            print("roomcurve-bluetooth-pairing: cannot write state: %s" % exc, flush=True)
+        return doc
+
+    def _cancel_timer(self):
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+
+    def _schedule_timeout(self):
+        self._cancel_timer()
+        if self.on and self.mode == "timed":
+            delay = max(0.0, self.deadline - time.time())
+            self.timer = threading.Timer(delay, self._timeout)
+            self.timer.daemon = True
+            self.timer.start()
+            # Also arm the systemd timer so a restart of this daemon still ends
+            # the pairing window.
+            run([SYSTEMCTL, "stop", TIMER_UNIT])
+            run([SYSTEMCTL, "start", TIMER_UNIT])
+
+    def _adapter_off(self):
+        run([SYSTEMCTL, "stop", AGENT])
+        if adapter_present():
+            run([BLUETOOTHCTL, "discoverable", "off"])
+            run([BLUETOOTHCTL, "pairable", "off"])
+
+    def _turn_off(self, clear_always):
+        self._cancel_timer()
+        run([SYSTEMCTL, "stop", TIMER_UNIT])
+        if clear_always:
+            set_always(False)
+        self._adapter_off()
+        self.on = False
+        self.mode = "off"
+        self.deadline = 0
+        return self._write_state()
+
+    def _timeout(self):
+        self._cancel_timer()
+        with self.lock:
+            # A timeout only ends a timed window; always mode is unaffected.
+            if self.on and self.mode == "timed":
+                self._turn_off(clear_always=False)
+            return self._write_state()
+
+    def _apply_class(self):
+        # Some Bluetooth controllers default to Major Class "Computer" instead
+        # of an audio class, which makes Android show a PC icon. Advertise
+        # Audio/Video, Loudspeaker (BlueZ 5.82's main.conf has no Class option).
+        # The class is reset whenever bluetoothd starts or the adapter is
+        # powered, so apply it after every power-on (boot and pairing enable).
+        hciconfig = os.environ.get("ROOMCURVE_HCICONFIG", HCICONFIG)
+        run([hciconfig, ADAPTER, "class", os.environ.get("ROOMCURVE_BLUETOOTH_CLASS", "0x200414")])
+
+    def _apply_alias(self):
+        # BlueZ advertises the adapter Alias, and keeps it in its persistent
+        # settings once set. The advertised name is provisioned by Ansible
+        # (roomcurve_bluetooth_name, /etc/roomcurve-bluetooth.name): re-apply
+        # it so a stale alias (e.g. from an earlier name) never wins.
+        name = default_name()
+        if name:
+            run([BLUETOOTHCTL, "system-alias", name])
+        self.name = name
+
+    def _enable(self, mode):
+        if mode not in ("timed", "always"):
+            mode = "timed"
+        self._cancel_timer()
+        set_always(mode == "always")
+        if not adapter_present():
+            self.on = False
+            self.mode = "off"
+            self.deadline = 0
+            return self._write_state(), 1
+        unblock_and_power()
+        self._apply_class()
+        self._apply_alias()
+        run([SYSTEMCTL, "start", AGENT])
+        run([BLUETOOTHCTL, "pairable", "on"])
+        run([BLUETOOTHCTL, "discoverable", "on"])
+        run([HCICONFIG, ADAPTER, "piscan"])
+        run([HCICONFIG, ADAPTER, "sspmode", "1"])
+        self.on = True
+        self.mode = mode
+        if mode == "timed":
+            self.deadline = int(time.time()) + TIMED_SECONDS
+            self._schedule_timeout()
+        else:
+            run([SYSTEMCTL, "stop", TIMER_UNIT])
+            self.deadline = 0
+        return self._write_state(), 0
+
+    def _boot(self):
+        self._cancel_timer()
+        run([SYSTEMCTL, "stop", TIMER_UNIT])
+        if not adapter_present():
+            self.on = False
+            self.mode = "off"
+            self.deadline = 0
+            return self._write_state(), 0
+        unblock_and_power()
+        self._apply_class()
+        self._apply_alias()
+        if always_on():
+            return self._enable("always")
+        run([BLUETOOTHCTL, "pairable", "off"])
+        run([BLUETOOTHCTL, "discoverable", "off"])
+        run([SYSTEMCTL, "stop", AGENT])
+        self.on = False
+        self.mode = "off"
+        self.deadline = 0
+        return self._write_state(), 0
+
+    def handle(self, req):
+        cmd = str(req.get("cmd", "status"))
+        with self.lock:
+            if cmd == "enable":
+                return self._enable(str(req.get("mode", "timed")))
+            if cmd == "disable":
+                rc = 0
+                return self._turn_off(clear_always=True), rc
+            if cmd == "timeout":
+                if always_on() and self.mode == "always":
+                    return self._enable("always")
+                return self._turn_off(clear_always=False), 0
+            if cmd == "boot":
+                return self._boot()
+            if cmd == "status":
+                return self._write_state(), 0
+        return {"ok": False, "error": "unknown command"}, 2
+
+
+def serve(pairing):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    try:
+        os.unlink(SOCKET_PATH)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(SOCKET_PATH)
+    # The roomcurve user (server) must be able to connect; only this root
+    # daemon writes the socket directory. State file is world-readable.
+    os.chmod(SOCKET_PATH, 0o666)
+    srv.listen(8)
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *a: stop.set())
+    signal.signal(signal.SIGINT, lambda *a: stop.set())
+    srv.settimeout(0.5)
+    while not stop.is_set():
+        try:
+            conn, _ = srv.accept()
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        with conn:
+            try:
+                data = conn.recv(65536).decode("utf-8", "replace").strip()
+                req = json.loads(data) if data else {}
+                res, rc = pairing.handle(req if isinstance(req, dict) else {})
+                if isinstance(res, dict) and rc:
+                    res = dict(res, ok=False)
+                conn.sendall((json.dumps(res) + "\n").encode("utf-8"))
+            except (OSError, ValueError) as exc:
+                try:
+                    conn.sendall((json.dumps({"ok": False, "error": str(exc)}) + "\n").encode("utf-8"))
+                except OSError:
+                    pass
+    try:
+        os.unlink(SOCKET_PATH)
+    except OSError:
+        pass
+
+
+def main():
+    pairing = Pairing()
+    # Boot setup runs always: adapter on, pairing off unless always mode saved.
+    pairing.handle({"cmd": "boot"})
+    if len(sys.argv) > 1 and sys.argv[1] == "boot-only":
+        return 0
+    serve(pairing)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+# Managed by Ansible. Paired with roomcurve-bluetooth-pairing-off.timer; asks
+# the pairing daemon to end the timed pairing window if it still runs.
+[Unit]
+Description=Turn off RoomCurve Bluetooth pairing mode after the timed window
+After=roomcurve-bluetooth-pairing.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -c 'import json, socket; s = socket.socket(socket.AF_UNIX); s.connect("/run/roomcurve-bluetooth/control.sock"); s.sendall(b"{\\"cmd\\": \\"timeout\\"}"); s.recv(65536); s.close()'
