@@ -57,7 +57,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: node test/run.js
       - name: Dipendenze per i pacchetti RPM
         if: runner.os == 'Linux'

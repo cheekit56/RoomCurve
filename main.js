@@ -1,5 +1,5 @@
 // RoomCurve - processo principale: finestra, icona nella barra, avvio automatico, motore audio (nativo su Windows, CamillaDSP su Linux e macOS)
-const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -12,6 +12,11 @@ const { createBrowserServer } = require('./app/browser-server.js');
 const PROVA = fs.existsSync(path.join(__dirname, 'prova.flag'));
 app.setName(PROVA ? 'RoomCurve Prova' : 'RoomCurve');
 if (PROVA) app.setPath('userData', path.join(app.getPath('appData'), 'RoomCurve Prova'));
+// Linux: Electron 45 sceglierebbe da solo Wayland, dove il programma non può mettere il riquadro del volume al suo posto né prendere i tasti del volume.
+// Come prima si usa X11 (XWayland) quando c'è: dal menu il comando ha già --ozone-platform=x11, negli altri casi si riparte una volta sola.
+if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv.some(a => /^--ozone-platform/.test(a))) {
+  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), '--ozone-platform=x11'] }); app.exit(0); process.exit(0);
+}
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 const IS_WIN = process.platform === 'win32';
@@ -97,7 +102,7 @@ function createWindow() {
     if (tray && !app.__notified) { app.__notified = true; tray.displayBalloon && tray.displayBalloon({ title: 'RoomCurve', content: T('La correzione audio resta attiva qui. Clic sull\'icona per riaprire.', 'The audio correction keeps running here. Click the icon to reopen.', 'Die Audiokorrektur läuft hier weiter. Klick auf das Symbol zum erneuten Öffnen.') }); }
   });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F12' && i.control) win.webContents.toggleDevTools(); });
-  win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('[console] ' + msg); });
+  win.webContents.on('console-message', d => { if (d.level === 'error') log('[console] ' + d.message); });
   win.webContents.on('did-finish-load', () => log('[avvio] interfaccia caricata'));
   win.webContents.on('render-process-gone', (e, d) => log('[console] interfaccia chiusa: ' + d.reason));
 }
@@ -166,21 +171,29 @@ ipcMain.handle('rew-send', async (e, files) => {
   log('[rew] inviate ' + n + ' misure');
   return { ok: true, n, dir };
 });
+// finestre «Apri»: Electron 45 ripartirebbe sempre da Download, qui si riparte dall'ultima cartella usata (anche dopo un riavvio), come faceva Windows
+const lastDirFile = () => path.join(userDir(), 'ultima-cartella.txt');
+async function openDialog(o) {
+  let d = ''; try { d = fs.readFileSync(lastDirFile(), 'utf8').trim(); if (!fs.statSync(d).isDirectory()) d = ''; } catch (e) { d = ''; }
+  const r = await dialog.showOpenDialog(win, d ? { defaultPath: d, ...o } : o), f = !r.canceled && r.filePaths[0];
+  if (f) try { fs.writeFileSync(lastDirFile(), (o.properties || []).includes('openDirectory') ? f : path.dirname(f)); } catch (e) {}
+  return r;
+}
 ipcMain.handle('open-wavs', async () => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'WAV', extensions: ['wav'] }] });
+  const r = await openDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'WAV', extensions: ['wav'] }] });
   if (r.canceled) return [];
   return r.filePaths.slice(0, 64).map(p => ({ name: path.basename(p), b64: fs.readFileSync(p).toString('base64') }));
 });
 ipcMain.handle('open-mdat', async () => {
   // file .mdat di REW: solo lettura dei dati, il programma non esegue niente di quello che c'è dentro
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'REW (.mdat)', extensions: ['mdat'] }] });
+  const r = await openDialog({ properties: ['openFile'], filters: [{ name: 'REW (.mdat)', extensions: ['mdat'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   const f = r.filePaths[0], st = fs.statSync(f);
   if (st.size > 1024 * 1024 * 1024) return { name: path.basename(f), error: 'too-big' };
   return { name: path.basename(f), data: new Uint8Array(fs.readFileSync(f)) };
 });
 ipcMain.handle('save-bundle', async (e, b) => {
-  const r = await dialog.showOpenDialog(win, { title: (b && typeof b.title === 'string' && b.title) || T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
+  const r = await openDialog({ title: (b && typeof b.title === 'string' && b.title) || T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return null;
   let dir = path.join(r.filePaths[0], String(b.folder || 'RoomCurve').replace(/[<>:"/\\|?*]/g, '-')), i = 2;
   while (fs.existsSync(dir)) dir = path.join(r.filePaths[0], String(b.folder).replace(/[<>:"/\\|?*]/g, '-') + ' (' + (i++) + ')');
@@ -248,7 +261,7 @@ ipcMain.handle('text-save', async (e, name, text) => {
   fs.writeFileSync(r.filePath, text); return r.filePath;
 });
 ipcMain.handle('text-open', async (e, exts) => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files', 'Alle Dateien'), extensions: ['*'] }] });
+  const r = await openDialog({ properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files', 'Alle Dateien'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   try { const b = fs.readFileSync(r.filePaths[0]); // anche file in UTF-16 (alcuni programmi su Windows)
     const text = b[0] === 0xFF && b[1] === 0xFE ? b.slice(2).toString('utf16le') : b[0] === 0xFE && b[1] === 0xFF ? Buffer.from(b.slice(2)).swap16().toString('utf16le') : b.toString('utf8');
@@ -271,11 +284,14 @@ ipcMain.handle('app-info', () => {
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
 // grafico negli appunti (se la copia dal programma non riesce)
-ipcMain.handle('copy-image', (e, d) => { if (typeof d !== 'string' || !d.startsWith('data:image/png;base64,')) return false; clipboard.writeImage(nativeImage.createFromDataURL(d)); return true; });
-ipcMain.handle('clipboard-read-text', () => clipboard.readText().slice(0, 20000));
-ipcMain.handle('clipboard-write-text', (e, text) => {
+ipcMain.handle('copy-image', async (e, d) => {
+  if (typeof d !== 'string' || !d.startsWith('data:image/png;base64,')) return false;
+  try { await clipboard.write([new ClipboardItem({ 'image/png': new Blob([Buffer.from(d.slice(22), 'base64')], { type: 'image/png' }) })]); return true; } catch (err) { log('[appunti] ' + err.message); return false; }
+});
+ipcMain.handle('clipboard-read-text', async () => String(await clipboard.readText() || '').slice(0, 20000));
+ipcMain.handle('clipboard-write-text', async (e, text) => {
   if (typeof text !== 'string' || text.length > 20000) return false;
-  clipboard.writeText(text);
+  await clipboard.writeText(text);
   return true;
 });
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
@@ -334,7 +350,7 @@ ipcMain.handle('cam-start', (e, exe, port) => camStart(exe, port || 1234));
 ipcMain.handle('cam-stop', () => { camStop(); return true; });
 ipcMain.handle('cam-running', () => !!cam);
 ipcMain.handle('cam-pick', async () => {
-  const r = await dialog.showOpenDialog(win, { title: T('Dov\'è il programma camilladsp?', 'Where is the camilladsp program?', 'Wo ist das Programm camilladsp?'), properties: ['openFile'] });
+  const r = await openDialog({ title: T('Dov\'è il programma camilladsp?', 'Where is the camilladsp program?', 'Wo ist das Programm camilladsp?'), properties: ['openFile'] });
   return r.canceled ? null : r.filePaths[0];
 });
 // scrive i FIR in file WAV che CamillaDSP legge; restituisce i percorsi completi
