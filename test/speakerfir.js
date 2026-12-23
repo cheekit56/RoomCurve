@@ -142,5 +142,35 @@ console.log('Correzione della cassa: ogni slot ricorda con che cosa è stato mis
   ok(tweeter > 1, `con quella del tweeter entrerebbe: per questo la pagina chiede il più basso (${tweeter.toFixed(2)} dB)`);
 }
 
+{
+  console.log('Correzione della cassa: casse alte, il soffitto arriva prima del pavimento');
+  const SF = require('../app/speakerfir.js'), FS = 48000, c = 343, H = 2.7;
+  { const b = SF.firstBounce({ dist: 1, hs: 0.95, hm: 1, ceil: H }); ok(b.from === 'pavimento', 'rimbalzo: cassa in basso, vince il pavimento'); near(b.t * 1000, 3.470004, 1e-4, 'rimbalzo: uguale al conto di prima (ms)'); }
+  { const b = SF.firstBounce({ dist: 1, hs: 2.2, hm: 2.2, ceil: H }); ok(b.from === 'soffitto', 'rimbalzo: surround alta, vince il soffitto'); near(b.t * 1000, (Math.SQRT2 - 1) / c * 1000, 1e-6, 'rimbalzo: soffitto a 50 cm da cassa e microfono (ms)'); }
+  for (const x of [0, null, undefined, NaN]) ok(SF.firstBounce({ dist: 1, hs: 2.2, hm: 2.2, ceil: x }).from === 'pavimento', `rimbalzo: soffitto non indicato (${x}), conta il pavimento come prima`);
+  for (const g of [{ hs: 2.8, hm: 1 }, { hs: 1, hm: 2.8 }]) { let e = ''; try { SF.firstBounce({ dist: 1, ceil: H, ...g }); } catch (q) { e = q.message; } ok(/soffitto/.test(e), 'rimbalzo: cassa o microfono più alti del soffitto, lo dice'); }
+  // woofer in basso e tweeter in alto: conta il primo dei quattro rimbalzi (sorgenti immagine calcolate qui, a parte)
+  { let worst = 0, k = 0; const img = (h, m, p) => (Math.hypot(1, 2 * p - h - m) - Math.hypot(1, h - m)) / c; for (const hs of [0.4, 0.95, 1.2, 1.8, 2.1]) for (const ht of [hs, hs + 0.2, hs + 0.5]) for (const hm of [1, 1.5, 2.2]) { if (ht >= H) continue; k++; const b = SF.firstBounce({ dist: 1, hs, ht, hm, ceil: H }), all = [img(hs, hm, 0), img(ht, hm, 0), img(hs, hm, H), img(ht, hm, H)]; worst = Math.max(worst, Math.abs(b.t - Math.min(...all))); }
+    ok(k > 35 && worst < 1e-12, `rimbalzo: due altoparlanti, conta sempre il primo dei quattro (${k} casi)`); }
+  { let e = ''; try { SF.firstBounce({ dist: 1, hs: 1.2, ht: 1, hm: 1, ceil: H }); } catch (q) { e = q.message; } ok(/più alto non può/.test(e), 'rimbalzo: altoparlante più alto scritto sotto quello più basso, lo dice'); }
+  { let e = ''; try { SF.firstBounce({ dist: 1, hs: 2.5, ht: 2.75, hm: 1, ceil: H }); } catch (q) { e = q.message; } ok(/soffitto/.test(e), 'rimbalzo: tweeter sopra il soffitto, lo dice'); }
+  // cassa inventata a 2,2 m con pavimento e soffitto: il filtro giusto è quello della cassa da sola
+  const spk = Float64Array.from({ length: 4096 }, (_, m) => { const t = m / FS; return (m ? 0 : 1) + 0.10 * Math.exp(-t / 0.00125) * Math.cos(2 * Math.PI * 2000 * t) + 0.06 * Math.exp(-t / 0.0006) * Math.cos(2 * Math.PI * 6000 * t + 0.7); });
+  const add = (x, at, a) => { const i0 = Math.floor(at), r = at - i0; spk.forEach((v, i) => { if (i0 + i + 1 < x.length) { x[i0 + i] += a * (1 - r) * v; x[i0 + i + 1] += a * r * v; } }); };
+  const alone = new Float64Array(9600), room = new Float64Array(9600); add(alone, 960, 1); add(room, 960, 1);
+  for (const d of [2.2, H - 2.2]) { const extra = Math.hypot(1, 2 * d) - 1; add(room, 960 + extra / c * FS, 0.9 / (1 + extra)); }
+  const off = delay => { const a = SF.design(room, FS, { delay }), b = SF.design(alone, FS, { delay }); return Math.max(...SF.GRID.map((f, i) => f > a.range[0] * 1.42 && f < 11000 ? Math.abs(a.corr[i] - b.corr[i]) : 0)); };
+  const eF = off(SF.floorDelay(2.2, 2.2, 1)), eC = off(SF.firstBounce({ dist: 1, hs: 2.2, hm: 2.2, ceil: H }).t);
+  ok(eF > 3, `cassa alta: contando solo il pavimento il soffitto entra nel filtro (errore ${eF.toFixed(1)} dB)`); ok(eC < 0.05, `cassa alta: contando il soffitto il filtro è quello della cassa da sola (errore ${eC.toFixed(3)} dB)`);
+}
+
+{
+  console.log('Correzione della cassa: salvare una cassa non toglie le altre');
+  const SF = require('../app/speakerfir.js'), A = { peakDb: 1 }, B = { peakDb: 2 }, X = { peakDb: 3 }, eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m);
+  eq(SF.merge({ 0: A, 1: B }, { 2: X }, {}), { 0: A, 1: B, 2: X }, 'salva: le casse già salvate restano'); eq(SF.merge({ 0: A, 1: B }, { 1: X }, {}), { 0: A, 1: X }, 'salva: la misura nuova prende il posto della vecchia');
+  eq(SF.merge({ 0: A, 1: B }, { 0: X }, { 1: true }), { 0: X }, 'salva: una cassa saltata o «Non corretta» perde il filtro, le altre no'); eq(SF.merge(null, { 0: X }, {}), { 0: X }, 'salva: la prima volta ci sono solo i filtri nuovi');
+  { const a = { 0: A }; SF.merge(a, { 0: X }, {}); ok(a[0] === A, 'salva: i filtri in uso non cambiano finché non si salva'); }
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

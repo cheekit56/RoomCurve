@@ -17,6 +17,7 @@
     MAX_BOOST: 3,        // aumento massimo proposto in dB (scelta nostra)
     UPPER: 16000,        // sopra, la posizione del microfono conta troppo (scelta nostra)
     FIR_S: 8192 / 48000, // durata del filtro: 8192 coefficienti a 48 kHz
+    CEIL: 2.7,           // altezza del soffitto proposta, in m: la stessa usata in Calibrazione quando manca quella della stanza
     MIN_FFT: 32768, FLOOR: 1e-12
   };
   const lg = Math.log2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -27,6 +28,18 @@
     if (!(hSpk > 0 && hMic > 0 && dist > 0)) throw new Error('Altezze e distanza devono essere positive.');
     return (Math.hypot(dist, hSpk + hMic) - Math.hypot(dist, hSpk - hMic)) / C.SOUND;
   }
+
+  // primo rimbalzo fra pavimento e soffitto: { t: secondi, from }. Con una cassa in alto il soffitto arriva molto prima del pavimento.
+  // hs = l'altoparlante più basso (il più vicino al pavimento), ht = il più alto (il più vicino al soffitto; se manca, lo stesso),
+  // ceil = altezza del soffitto in metri; se manca conta solo il pavimento
+  function firstBounce({ dist, hs, ht, hm, ceil }) {
+    const top = ht ?? hs, t = floorDelay(hs, hm, dist); if (top < hs) throw new Error('L\'altoparlante più alto non può stare sotto quello più basso.');
+    if (!(ceil > 0)) return { t, from: 'pavimento' };
+    if (!(ceil > top && ceil > hm)) throw new Error('Il soffitto deve essere più alto della cassa e del microfono.');
+    const c = floorDelay(ceil - top, ceil - hm, dist); return c < t ? { t: c, from: 'soffitto' } : { t, from: 'pavimento' };
+  }
+  // filtri da salvare: quelli già salvati, meno le casse tolte, più quelli nuovi
+  function merge(saved, fresh, drop) { const r = {}; for (const [k, x] of Object.entries(saved || {})) if (!drop[k]) r[k] = x; return Object.assign(r, fresh); }
 
   function direct(ir, fs, delay) {
     const peak = CAL.peakIndex(ir).k, stop = peak + Math.round(delay * fs);
@@ -141,6 +154,6 @@
     return r;
   }
 
-  const api = { C, GRID, floorDelay, design, envelope, keyOf, measKey, mismatch, headroom, pack, unpack };
+  const api = { C, GRID, floorDelay, firstBounce, merge, design, envelope, keyOf, measKey, mismatch, headroom, pack, unpack };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RCSpeakerFir = api;
 })(typeof window !== 'undefined' ? window : globalThis);

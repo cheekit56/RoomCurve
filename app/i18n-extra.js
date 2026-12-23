@@ -707,3 +707,27 @@ Object.assign(window.RC_I18N_DE,{
 "Calibra › Misura": "Kalibrieren › Messen",
 "Calibra › Salva e attiva": "Kalibrieren › Speichern und aktivieren"
 });
+
+// Correzione della cassa: casse in alto e filtri già salvati
+Object.assign(window.RC_I18N_EN_EXTRA,{
+"Altezza soffitto": "Ceiling height",
+"Il primo rimbalzo, quello del soffitto, arriva": "The first reflection, from the ceiling, arrives",
+"Altezza altoparlante più alto": "Height of the highest driver",
+"L'altoparlante più alto non può stare sotto quello più basso.": "The highest driver cannot be below the lowest one.",
+"Per il rimbalzo del soffitto conta invece l'altoparlante più alto, di solito il tweeter: nelle casse appese scrivi la sua altezza.": "For the ceiling reflection the highest driver counts instead, usually the tweeter: for wall or ceiling speakers enter its height.",
+"Filtro già salvato": "Filter already saved",
+"Il soffitto deve essere più alto della cassa e del microfono.": "The ceiling must be higher than the speaker and the microphone.",
+"{} · filtro già salvato": "{} · filter already saved",
+"Questa cassa ha già un filtro salvato: resta com'è. Per toglierlo, saltala e salva.": "This speaker already has a saved filter: it stays as it is. To remove it, skip this speaker and save."
+});
+Object.assign(window.RC_I18N_DE,{
+"Altezza soffitto": "Deckenhöhe",
+"Il primo rimbalzo, quello del soffitto, arriva": "Die erste Reflexion, die von der Decke, kommt",
+"Altezza altoparlante più alto": "Höhe des obersten Chassis",
+"L'altoparlante più alto non può stare sotto quello più basso.": "Das oberste Chassis kann nicht unter dem untersten liegen.",
+"Per il rimbalzo del soffitto conta invece l'altoparlante più alto, di solito il tweeter: nelle casse appese scrivi la sua altezza.": "Für die Reflexion an der Decke zählt dagegen das oberste Chassis, meist der Hochtöner: Bei hängenden Lautsprechern seine Höhe eintragen.",
+"Filtro già salvato": "Filter schon gespeichert",
+"Il soffitto deve essere più alto della cassa e del microfono.": "Die Decke muss höher sein als Lautsprecher und Mikrofon.",
+"{} · filtro già salvato": "{} · Filter schon gespeichert",
+"Questa cassa ha già un filtro salvato: resta com'è. Per toglierlo, saltala e salva.": "Dieser Lautsprecher hat schon einen gespeicherten Filter: Er bleibt, wie er ist. Zum Entfernen den Lautsprecher überspringen und speichern."
+});
