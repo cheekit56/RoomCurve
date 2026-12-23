@@ -121,15 +121,6 @@
 # DietPi masks systemd-logind and does not ship libpam-systemd, so loginctl
 # linger cannot work there. Start user@<uid> from a normal system unit at boot
 # instead, with a per-UID drop-in that clears PAMName.
-- name: Create the user manager drop-in directory
-  ansible.builtin.file:
-    path: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  when: not (roomcurve_base_use_linger | bool)
-
 - name: Install the user manager drop-in for systems without logind
   ansible.builtin.template:
     src: user@.service.conf.j2
@@ -137,7 +128,35 @@
     owner: root
     group: root
     mode: "0644"
+  register: roomcurve_user_manager_dropin
   when: not (roomcurve_base_use_linger | bool)
+
+# A systemd user manager is not root and has no capabilities of its own, so a
+# user unit's AmbientCapabilities= (needed for roomcurve_server_port below
+# 1024, e.g. 80) fails with "Failed to apply ambient capabilities (before UID
+# change): Operation not permitted". Keep CAP_NET_BIND_SERVICE in the user
+# manager's own permitted set (and bounding set, and able to change to the
+# roomcurve uid/gid) so it can hand it to user units. This applies whether the
+# manager was started by logind/linger or by the fallback unit below.
+- name: Create the user manager drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow the RoomCurve user manager to delegate CAP_NET_BIND_SERVICE
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d/roomcurve-caps.conf"
+    content: |
+      [Service]
+      AmbientCapabilities=CAP_NET_BIND_SERVICE
+      CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SETPCAP CAP_SETUID CAP_SETGID
+    owner: root
+    group: root
+    mode: "0644"
+  register: roomcurve_user_manager_caps
 
 - name: Install the boot unit that starts the RoomCurve user manager
   ansible.builtin.template:
@@ -148,13 +167,15 @@
     mode: "0644"
   when: not (roomcurve_base_use_linger | bool)
 
-- name: Reload systemd for the fallback user manager unit
+- name: Reload systemd for the user manager drop-ins
   ansible.builtin.command:
     cmd: systemctl daemon-reload
   changed_when: false
   when:
     - not ansible_check_mode
-    - not (roomcurve_base_use_linger | bool)
+    - >-
+      not (roomcurve_base_use_linger | bool)
+      or (roomcurve_user_manager_caps.changed | default(false))
 
 - name: Enable the fallback user manager at boot
   ansible.builtin.systemd_service:
@@ -179,7 +200,10 @@
     state: restarted
   when:
     - not ansible_check_mode
-    - roomcurve_user_result.changed
+    - >-
+      roomcurve_user_result.changed
+      or (roomcurve_user_manager_dropin.changed | default(false))
+      or (roomcurve_user_manager_caps.changed | default(false))
 
 - name: Wait for the RoomCurve user manager socket
   ansible.builtin.wait_for:

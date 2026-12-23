@@ -1,0 +1,17 @@
+# Managed by Ansible.
+# RoomCurve Server runs as the unprivileged {{ roomcurve_user }} user. Ports below
+# 1024 (e.g. 80) need CAP_NET_BIND_SERVICE. systemd grants it as an ambient
+# capability; it survives execve() (in particular Node's spawn of CamillaDSP).
+#
+# On user units systemd can implement PrivateTmp= / ProtectSystem= by entering
+# an unprivileged user namespace when the user manager has no logind/PAM
+# session (DietPi fallback). A capability held in that namespace is not valid
+# for the host network namespace (bind() fails with EACCES) and group access to
+# devices such as /dev/snd is lost. Disable those two sandboxing options when
+# a privileged port is configured; NoNewPrivileges=yes still applies.
+{% if (roomcurve_server_port | int) < 1024 %}
+[Service]
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+PrivateTmp=no
+ProtectSystem=no
+{% endif %}

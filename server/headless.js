@@ -62,7 +62,7 @@ function serverCfg(opts) {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) {}
   const envPort = opts.port != null ? String(opts.port) : process.env.ROOMCURVE_SERVER_PORT;
-  const port = envPort === '0' ? 0 : Math.min(65535, Math.max(1024, +envPort || +c.port || 8780));
+  const port = envPort === '0' ? 0 : Math.min(65535, Math.max(1, +envPort || +c.port || 8780));
   let key = String(opts.key || process.env.ROOMCURVE_SERVER_KEY || c.key || '');
   if (key.length < 8) key = crypto.randomBytes(9).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
   try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ port, key }), { mode: 0o600 }); } catch (e) {}

@@ -81,7 +81,12 @@ The main settings live in `ansible/group_vars/all.yml`:
   - `release`: fetch `roomcurve_version` from `roomcurve_repo` on the target.
     Set `roomcurve_version` to a tag or commit that includes
     `server/headless.js`.
-- `roomcurve_server_port`: browser port, default `8780`.
+- `roomcurve_server_port`: browser port, default `8780`. Any port from `1` to
+  `65535` is accepted, including privileged ports such as `80`. For a port
+  below `1024`, the role gives the unprivileged `roomcurve` service
+  `CAP_NET_BIND_SERVICE` and disables its `PrivateTmp`/`ProtectSystem`
+  sandboxing (which would otherwise strip the capability on systems without
+  `systemd-logind`, such as DietPi).
 - `roomcurve_server_key`: optional fixed secret code. Leave empty and
   RoomCurve will generate a stable code in `server.json`. If set, use at least
   8 URL-safe characters and keep it in an Ansible Vault file.

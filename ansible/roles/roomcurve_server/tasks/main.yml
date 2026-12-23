@@ -3,14 +3,15 @@
   ansible.builtin.assert:
     that:
       - roomcurve_source_mode in ['local', 'release']
-      - (roomcurve_server_port | int) >= 1024 and (roomcurve_server_port | int) <= 65535
+      - (roomcurve_server_port | int) >= 1 and (roomcurve_server_port | int) <= 65535
       - >-
         roomcurve_server_key == ''
         or (roomcurve_server_key | length >= 8 and roomcurve_server_key is match('^[A-Za-z0-9._~-]+$'))
       - roomcurve_source_mode != 'release' or roomcurve_version | length > 0
     fail_msg: >-
       Check roomcurve_source_mode, roomcurve_version, roomcurve_server_port and
-      roomcurve_server_key. A custom key must be at least 8 URL-safe characters.
+      roomcurve_server_key. roomcurve_server_port must be 1-65535. A custom key
+      must be at least 8 URL-safe characters.
     quiet: true
 
 - name: Check the local RoomCurve checkout
@@ -150,6 +151,40 @@
     owner: root
     group: root
     mode: "0755"
+
+# Ports below 1024 (e.g. 80 for a plain http:// address) need CAP_NET_BIND_SERVICE
+# for the unprivileged roomcurve user. systemd grants the capability to the
+# service process itself (no logind/polkit involvement, so this also works on
+# DietPi). The capability survives execve() and is inherited by child processes
+# (Node starts CamillaDSP, which only listens on a high loopback port).
+- name: Create the RoomCurve Server systemd user drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/user/roomcurve-server.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow RoomCurve Server to bind its configured port
+  ansible.builtin.template:
+    src: roomcurve-server-bind.conf.j2
+    dest: "/etc/systemd/user/roomcurve-server.service.d/10-bind-port.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload RoomCurve user manager
+    - Restart RoomCurve Server
+  when: (roomcurve_server_port | int) < 1024
+
+- name: Remove the port capability drop-in when the port is unprivileged
+  ansible.builtin.file:
+    path: "/etc/systemd/user/roomcurve-server.service.d/10-bind-port.conf"
+    state: absent
+  notify:
+    - Reload RoomCurve user manager
+    - Restart RoomCurve Server
+  when: (roomcurve_server_port | int) >= 1024
 
 - name: Reload RoomCurve user systemd units
   ansible.builtin.command:

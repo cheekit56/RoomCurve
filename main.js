@@ -24,7 +24,7 @@ let hidden = SERVER || process.argv.includes('--nascosto');   // avvio con Windo
 function serverCfg() {
   const f = path.join(userDir(), 'server.json'); let c = {};
   try { c = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) {}
-  const port = Math.min(65535, Math.max(1024, +process.env.ROOMCURVE_SERVER_PORT || +c.port || 8780));
+  const port = Math.min(65535, Math.max(1, +process.env.ROOMCURVE_SERVER_PORT || +c.port || 8780));
   let key = String(process.env.ROOMCURVE_SERVER_KEY || c.key || '');
   if (key.length < 8) key = require('crypto').randomBytes(9).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
   try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ port, key }), { mode: 0o600 }); } catch (e) {}
