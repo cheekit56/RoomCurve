@@ -194,6 +194,7 @@ jobs:
   # il programma vero su Linux: pacchetti .deb e AppImage, installati sopra la versione pubblicata, aperti e usati
   programma-linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -206,19 +207,23 @@ jobs:
       - name: Si installa sopra la versione pubblicata, tiene i dati, si apre e si usa
         env:
           GH_TOKEN: ${{ github.token }}
+          DEBIAN_FRONTEND: noninteractive
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true
-          sudo apt-get install -y -qq libfuse2 xvfb pulseaudio-utils weston xwayland x11-utils > /dev/null
+          sudo -E apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
           npm install --no-save --no-audit --no-fund playwright@1 > /dev/null
           export ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]")
           gh release download -R $GITHUB_REPOSITORY -p RoomCurve-Linux.deb -D vecchia
           sudo apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb > /dev/null
-          (timeout 20 xvfb-run -a roomcurve > /dev/null 2>&1 || true); mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
+          echo '== prima apertura della versione pubblicata'
+          xvfb-run -a roomcurve > vecchia.out 2>&1 &
+          sleep 20; pkill -9 -f /opt/RoomCurve/roomcurve || true; sleep 2; pkill -9 Xvfb || true
+          mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
           sudo apt-get install -y -qq --allow-downgrades --reinstall ./installer/*/*.deb > /dev/null
           grep -qx resta ~/.config/RoomCurve/dati/prova-ci.json && echo "dati rimasti dopo l'aggiornamento"
           grep Exec= /usr/share/applications/roomcurve.desktop
-          echo "== .deb"; FOTO=foto xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve
-          echo "== AppImage"; chmod +x installer/*/*.AppImage; XDG_CONFIG_HOME=$HOME/.config-ai xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox
+          echo "== .deb"; FOTO=foto timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve
+          echo "== AppImage"; chmod +x installer/*/*.AppImage; XDG_CONFIG_HOME=$HOME/.config-ai timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -22,6 +22,8 @@ const run = more => { const p = spawn(exe, [...extra, ...more], { stdio: ['ignor
   for (const [lang, mode] of [['it', 'simple'], ['it', 'expert'], ['en', 'expert']]) {
     await pg.evaluate(l => { window.cabina.setLang(l); try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang); await pg.reload(); await wait(3000);
 await close(); const b0 = mode === 'expert' ? '#swE' : '#swS'; await pg.evaluate(q => { document.querySelector(q).click(); }, b0); await wait(700); await close(); chk(await pg.evaluate(() => document.body.classList.contains('simple')) === (mode === 'simple'), lang + ': si passa in ' + (mode === 'simple' ? 'Semplice' : 'Esperto'));
+    // uno slot salvato finto (solo in memoria): su Windows Sinottico e Analizzatore si aprono dopo la prima calibrazione
+    await pg.evaluate(() => { const D = window.__app.D, p = D.dsp.presets[0], date = new Date().toISOString(); p.calib = p.calib || { date, mode: 'peq', target: 'music', positions: 1, eqLevel: 0 }; D.calib.slots[0] = D.calib.slots[0] || { id: p.id, name: 'Prova', date }; });
     let n = 0, vuote = [];
     for (const v of ['motore', 'calibrazione', 'sinottico', 'cassa', 'rta', 'guida', 'impostazioni']) {
       await close(); await pg.evaluate(h => { location.hash = '#' + h; }, v); await wait(900);
