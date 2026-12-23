@@ -1307,7 +1307,8 @@ function timeBad(){if(!M||!M.positions||M.src==='REW')return'';const P=M.positio
  const pts=(ARR[(M.arr||'').split('|')[0]]||ARR[C().arr]||{pts:[]}).pts,df=p=>p&&p.ch[0]&&p.ch[1]&&p.ch[0].arr!=null&&p.ch[1].arr!=null?p.ch[1].arr-p.ch[0].arr:null,d0=df(p0);
  // limite: 2 volte lo spostamento diviso la velocità del suono, con metà in più per chi mette il microfono a occhio
  if(d0!=null&&P.some((p,i)=>{if(!i||!p||!pts[i])return false;const d=df(p);return d!=null&&Math.abs(d-d0)>3*Math.hypot(...pts[i].slice(0,3))/343+0.0008}))return'points';
- if(!p0.clk&&!sure(p0,0)){const e=p0.ch[0]||Object.values(p0.ch)[0],v=String(e&&e.fp||'').split('|');if(v[0]==='v2'&&/^(asio|exclusive)$/.test(v[3])&&v[4]!=='cam')return'old'}
+ // vale per ogni punto, non solo il primo: anche gli altri contano nella fase corretta e nell'allineamento del sub
+ if(P.some((p,i)=>{if(!p||p.clk||sure(p,i))return false;const e=p.ch[0]||Object.values(p.ch)[0],v=String(e&&e.fp||'').split('|');return v[0]==='v2'&&/^(asio|exclusive)$/.test(v[3])&&v[4]!=='cam'}))return'old';
  return''}
 const TIMEBAD={jump:'Ritardi non sicuri: durante le misure il tempo tra microfono e scheda è saltato. Rimisura il punto 1 prima di usare questa correzione.',
  points:'Ritardi non sicuri: tra un punto e l\'altro gli arrivi di sinistra e destra cambiano più di quanto è possibile. Rimisura tutti i punti.',

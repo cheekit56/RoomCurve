@@ -382,6 +382,15 @@ console.log('3.6.7: alti (sopra 8 kHz), finestra FDW, aumenti larghi, margine an
   const bumpy = G.map(f => f > 6000 ? 5 * Math.sin(Math.log2(f / 6000) * 9) - 4 : 0), p3 = CAL.autoPEQ(bumpy, opts);
   ok(p3.filters.filter(x => x.f >= 5000).every(x => x.q <= 2 && x.g <= 3 && x.g >= -6), 'PEQ sopra 5 kHz: solo campane larghe (Q ≤ 2), al massimo +3 / −6 dB');
   ok(p3.filters.filter(x => x.g > 0).every(x => x.q <= 3), 'PEQ: gli aumenti sono sempre larghi (Q ≤ 3), i tagli possono essere stretti');
+  // limiti sulla correzione TOTALE: prima valevano per ogni filtro, e più campane sulla stessa frequenza li superavano
+  { const room = (fc, g, q) => DSP.peqResponse([{ on: true, type: 'peaking', f: fc, g, q }], G, fs), o = { target: 'flat', fs, maxCut: 12, maxFilters: 12, fmin: 20, limit: 500, deadband: 1 };
+    let bad = [], many = [];
+    for (const [g, q] of [[-4, 1], [-6, 1], [-6, 0.7], [-8, 1.5]]) for (const mb of [2, 3, 6]) { const r = CAL.autoPEQ(room(120, g, q), { ...o, maxBoost: mb }), t = Math.max(...DSP.peqResponse(r.filters, G, fs)); if (t > mb + 0.1) bad.push(`${g} dB, limite ${mb}: ${t.toFixed(1)}`); if (r.filters.length > 2) many.push(r.filters.length); }
+    ok(!bad.length, 'PEQ: «Aumento max» vale per la somma dei filtri' + (bad.length ? ' (' + bad.join('; ') + ')' : ''));
+    ok(!many.length, 'PEQ: un avvallamento largo si riempie con 1 o 2 filtri, non con una pila sulla stessa frequenza' + (many.length ? ' (' + many + ')' : ''));
+    const hump = DSP.peqResponse([{ on: true, type: 'peaking', f: 8000, g: 14, q: 0.7 }], G, fs), h = DSP.peqResponse(CAL.autoPEQ(hump, { ...opts, limit: 20000 }).filters, G, fs);
+    ok(Math.min(...h.filter((v, i) => G[i] >= 9000)) >= -6.6, `PEQ sopra 8 kHz: anche i tagli sommati si fermano a circa −6 dB (${Math.min(...h.filter((v, i) => G[i] >= 9000)).toFixed(1)})`);
+    const pk = CAL.autoPEQ(room(60, 9, 4), { ...o, maxBoost: 2 }), e = DSP.peqResponse(pk.filters, G, fs).map((v, i) => v + room(60, 9, 4)[i]); ok(Math.max(...e.filter((v, i) => G[i] < 400)) < 1.6, 'PEQ: un picco della stanza si taglia come prima'); }
   const f3 = CAL.designFIR(bumpy, opts); ok(f3.correction.every((c, i) => G[i] < 8000 || (c <= 3.001 && c >= -6.001)), 'FIR sopra 8 kHz: correzione tra −6 e +3 dB');
   const big = CAL.designFIR(G.map(f => f > 9000 ? -6 : 0), { ...opts, maxBoost: 9 }); ok(Math.max(...big.correction.filter((c, i) => G[i] > 7000)) <= 3.001, 'FIR: anche con «Aumento max» a 9 dB, sopra i 6 kHz alza al massimo 3 dB');
   // finestra FDW: una riflessione a 4 ms crea un pettine in alto; con la finestra corta i dettagli seguono il suono diretto
