@@ -172,6 +172,9 @@ jobs:
           npx electron-builder --win dir --publish never --config prova.json
           if (!(Test-Path prova\win-unpacked\RoomCurve.exe)) { throw "versione di prova non creata" }
           Rename-Item prova\win-unpacked 'RoomCurve Prova'
+          $env:ATTESO = (node -p "require('./package.json').devDependencies.electron.split('.')[0]"); $env:PROVA = '1'
+          node test/app-vera.js "prova\RoomCurve Prova\RoomCurve.exe"
+          if ($LASTEXITCODE) { throw "versione di prova non superata" }
       - uses: actions/upload-artifact@v4
         with:
           name: RoomCurve-Prova-senza-installazione
@@ -204,7 +207,8 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx electron-builder --linux AppImage deb --x64 --publish never
-      - name: Si installa sopra la versione pubblicata, tiene i dati, si apre e si usa
+      - name: Prepara
+        timeout-minutes: 6
         env:
           GH_TOKEN: ${{ github.token }}
           DEBIAN_FRONTEND: noninteractive
@@ -212,18 +216,30 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true
           sudo -E apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
           npm install --no-save --no-audit --no-fund playwright@1 > /dev/null
-          export ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]")
           gh release download -R $GITHUB_REPOSITORY -p RoomCurve-Linux.deb -D vecchia
-          sudo apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb > /dev/null
-          echo '== prima apertura della versione pubblicata'
-          xvfb-run -a roomcurve > vecchia.out 2>&1 &
-          sleep 20; pkill -9 -f /opt/RoomCurve/roomcurve || true; sleep 2; pkill -9 Xvfb || true
+          echo "ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]")" >> "$GITHUB_ENV"
+      - name: La versione pubblicata, aperta una volta
+        timeout-minutes: 4
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb < /dev/null > /dev/null
+          (xvfb-run -a roomcurve < /dev/null > vecchia.out 2>&1 &)
+          sleep 20; pkill -9 -x roomcurve || true; sleep 2; ls ~/.config/RoomCurve | head -5
           mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
-          sudo apt-get install -y -qq --allow-downgrades --reinstall ./installer/*/*.deb > /dev/null
+      - name: La nuova si installa sopra e tiene i dati
+        timeout-minutes: 4
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades --reinstall ./installer/*/*.deb < /dev/null > /dev/null
           grep -qx resta ~/.config/RoomCurve/dati/prova-ci.json && echo "dati rimasti dopo l'aggiornamento"
           grep Exec= /usr/share/applications/roomcurve.desktop
-          echo "== .deb"; FOTO=foto timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve
-          echo "== AppImage"; chmod +x installer/*/*.AppImage; XDG_CONFIG_HOME=$HOME/.config-ai timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox
+      - name: "Il .deb si apre e si usa"
+        timeout-minutes: 6
+        run: FOTO=foto timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve < /dev/null
+      - name: "L'AppImage si apre e si usa"
+        if: always()
+        timeout-minutes: 6
+        run: |
+          chmod +x installer/*/*.AppImage
+          XDG_CONFIG_HOME=$HOME/.config-ai timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox < /dev/null
       - uses: actions/upload-artifact@v4
         if: always()
         with:
