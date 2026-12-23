@@ -277,6 +277,7 @@ public sealed class GraphConfig
 {
     public int Layout { get; set; } = 6;                 // canali usati: 6 (5.1) o 8 (7.1)
     public bool Bypass { get; set; }
+    public bool Measuring { get; set; }                  // si sta misurando: orologio fisso (vedi ClockReg)
     public string Upmix { get; set; } = "auto";          // off | on | auto
     public double[][] MatPass { get; set; }              // [uscita][ingresso] 8x8
     public double[][] MatUp { get; set; }                // matrice All Channels per lo stereo

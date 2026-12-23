@@ -10,7 +10,14 @@
   root.style.colorScheme = t;
   window.RC_THEME = t;
   window.RC_setTheme = v => { try { localStorage.setItem('rc-theme', v); } catch (e) {} location.reload(); };
-  if (t !== 'light') return;
+  // immagine di sfondo (disegno nostro, sfondo-scuro.svg e sfondo-chiaro.svg): scelta a parte, spenta di serie
+  let bg = false;
+  try { bg = localStorage.getItem('rc-bg') === '1'; } catch (e) {}
+  const setBg = v => { bg = !!v; window.RC_BG = bg; root.classList.toggle('withbg', bg); };
+  setBg(bg);
+  window.RC_setBg = v => { try { localStorage.setItem('rc-bg', v ? '1' : '0'); } catch (e) {} setBg(v); };
+  // tema scuro: sfondi e griglie dei grafici nel blu-grigio delle pagine; curve e testi restano com'erano
+  const DARK = { '#0f1216': '#101621', '#0b0d10': '#0d121b', '#121418': '#131924', '#15181d': '#172030', '#20262d': '#212c3d', '#262c34': '#253045', '#2b313b': '#2b374c', '#2e353f': '#2e3a50' };
   const MAP = {
     // sfondi dei grafici
     '#0f1216': '#ffffff', '#0b0d10': '#ffffff', '#121418': '#f6f8fa', '#15181d': '#f2f4f7', '#20262d': '#e9edf1', '#1d2228': '#c9d1da',
@@ -25,8 +32,9 @@
     'rgba(255,255,255,.08)': 'rgba(0,0,0,.07)', 'rgba(255,255,255,.25)': 'rgba(0,0,0,.2)', 'rgba(160,168,178,.55)': 'rgba(80,90,105,.5)',
     'rgba(140,160,175,.7)': 'rgba(90,105,120,.6)', 'rgba(170,185,195,.9)': 'rgba(90,105,120,.8)', 'rgba(255,207,92,.07)': 'rgba(209,143,0,.08)'
   };
+  const USE = t === 'light' ? MAP : DARK;
   const norm = v => (typeof v === 'string' ? v.replace(/\s+/g, '').toLowerCase() : v);
-  const conv = v => { const k = norm(v); return (typeof k === 'string' && MAP[k]) || v; };
+  const conv = v => { const k = norm(v); return (typeof k === 'string' && USE[k]) || v; };
   for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
     if (!C) continue;
     for (const p of ['fillStyle', 'strokeStyle', 'shadowColor']) {

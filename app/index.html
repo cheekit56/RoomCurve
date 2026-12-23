@@ -15,7 +15,6 @@
   <button class="swapb" data-a="swap" title="Passa tra le ultime due calibrazioni usate (confronto veloce)" aria-label="Confronta le ultime due calibrazioni">⇄</button>
   <label class="slotq" title="Calibrazione attiva (slot)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
-  <div class="fader"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa">−</button><output class="tc" id="vv">0.0 dB</output><button data-a="v-up" aria-label="Alza">+</button><button data-a="mute" id="bMute">Muto</button></div>
 </header>
 <div class="wrap">
 <nav class="side" id="nav"></nav>
@@ -26,42 +25,35 @@
 <section class="view" id="v-sinottico"><div class="ovg2 syng">
   <div class="syncol">
   <div class="panel"><h3>Volume</h3>
-    <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute2">Muto</button></div>
-    <input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume">
-    <label class="tone"><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.5" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
-    <p class="note">Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione.</p>
-    <label class="lbl">Profilo d'ascolto</label>
-    <div class="row" style="margin:0" id="profRow"></div>
+    <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute">Muto</button><input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume"></div>
+    <label class="tone" title="Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione."><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.5" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
+    <p class="note">Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.</p>
+    <div class="synprof"><span class="lbl">Profilo d'ascolto</span><div class="row" id="profRow"></div></div>
     <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
     <div class="tones" id="tones"></div>
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
   </div>
   <div class="panel"><h3>Suono</h3>
     <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
-    <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
-    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button></div>
-    <p class="note" style="margin:6px 0 0">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
-    <div class="row adv" style="margin-top:10px"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
+    <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button><button class="adv" data-a="dsp-on" id="bDsp">DSP attivo</button></div></div>
+    <p class="note">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
+  </div>
+  <div class="panel synx"><h3>Analizzatore e prove</h3>
+    <div class="row"><a href="#rta"><button title="Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.">Apri l'Analizzatore</button></a><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
+    <details class="synmore"><summary>A cosa servono</summary><p class="note">Analizzatore: rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.</p><p class="note">Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></details>
   </div>
   </div><div class="syncol">
   <div class="panel"><h3>Livelli</h3>
-    <h3 class="sp" style="margin-top:0">Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h3><div class="met" data-met="in"></div>
-    <h3 class="sp">Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
+    <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
+    <div><h4>Uscita (verso la scheda audio, dopo il DSP)</h4><div class="met" data-met="out"></div></div></div>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
   </div>
   <div class="panel"><h3>Canali: livello e ritardo</h3>
-    <p class="note" style="margin-top:0">Valori dello slot attivo. Correggili a mano, poi premi «Sovrascrivi lo slot» per salvarli nel banco di memoria.</p>
+    <p class="note">Valori dello slot attivo. Correggili a mano, poi premi «Sovrascrivi lo slot» per salvarli nel banco di memoria.</p>
     <div id="synCh"></div>
     <div class="row"><button class="big" data-a="syn-save">Sovrascrivi lo slot</button><button data-a="syn-reset">Ripristina i valori dello slot</button></div>
-  </div>
-  <div class="panel synx"><h3>Analizzatore e prove</h3>
-    <p class="note" style="margin-top:0">Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.</p>
-    <div class="row" style="margin:0"><a href="#rta"><button>Apri l'Analizzatore</button></a></div>
-    <h3 class="sp">Test delle vibrazioni</h3>
-    <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
-    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p>
   </div>
   </div>
 </div></section>
@@ -138,6 +130,7 @@
   </div>
   <div class="panel"><h3>Interfaccia</h3>
     <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
+    <div class="row bgrow" style="margin:0 0 8px"><span>Immagine di sfondo</span><button data-a="bg" data-v="0" id="bgN">No</button><button data-a="bg" data-v="1" id="bgY">Sì</button></div>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
     <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.</p>
     <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>

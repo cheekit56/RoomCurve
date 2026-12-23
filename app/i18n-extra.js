@@ -731,3 +731,43 @@ Object.assign(window.RC_I18N_DE,{
 "{} · filtro già salvato": "{} · Filter schon gespeichert",
 "Questa cassa ha già un filtro salvato: resta com'è. Per toglierlo, saltala e salva.": "Dieser Lautsprecher hat schon einen gespeicherten Filter: Er bleibt, wie er ist. Zum Entfernen den Lautsprecher überspringen und speichern."
 });
+
+// 3.16.21: Sinottico compatto, sfondo, controllo del tempo in Misura, audio interrotto
+Object.assign(window.RC_I18N_EN_EXTRA,{
+"Immagine di sfondo": "Background image",
+"Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.": "Balance lowers the other side. 0 = centre, as calibrated.",
+"Test delle vibrazioni (20–120 Hz, 1 minuto)": "Vibration test (20–120 Hz, 1 minute)",
+"A cosa servono": "What they are for",
+"Analizzatore: rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.": "Analyzer: pink noise and third-octave bars, with channel cycling and the coherence check.",
+"Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.": "Vibration test: a slow tone rises from the deepest bass. Listen for anything that rattles or buzzes (furniture, glass, panels, shelves) and note the frequency shown above at that moment. Keep the volume as when you watch a film.",
+"È normale: al punto 1 ogni cassa suona {} volte, a giro, per controllare i ritardi.": "This is normal: at point 1 every speaker plays {} times, in turn, to check the delays.",
+"È normale: a questo punto ogni cassa suona una volta sola.": "This is normal: at this point every speaker plays only once.",
+"Alla fine la prima cassa ({}) suona di nuovo: controlla che microfono e scheda vadano allo stesso passo. Non è un errore.": "At the end the first speaker ({}) plays again: it checks that microphone and sound card keep the same pace. It is not an error.",
+"Punto {}: {} suona di nuovo, controllo del tempo (è normale)…": "Point {}: {} plays again, timing check (this is normal)…",
+"Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.": "The computer lost a piece of audio during the measurement: close the programs that keep it busy and try again. This measurement was not saved."
+});
+Object.assign(window.RC_I18N_DE,{
+"Immagine di sfondo": "Hintergrundbild",
+"Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.": "Die Balance senkt die andere Seite ab. 0 = Mitte, wie kalibriert.",
+"Test delle vibrazioni (20–120 Hz, 1 minuto)": "Vibrationstest (20–120 Hz, 1 Minute)",
+"A cosa servono": "Wofür sie da sind",
+"Analizzatore: rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.": "Analyzer: rosa Rauschen und Terzbalken, mit Kanaldurchlauf und Kohärenzprüfung.",
+"Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.": "Vibrationstest: Ein langsamer Ton steigt aus den tiefsten Bässen auf. Höre, ob etwas vibriert oder klappert (Möbel, Glas, Paneele, Regale), und notiere die Frequenz, die in dem Moment oben steht. Lautstärke wie beim Filmschauen.",
+"È normale: al punto 1 ogni cassa suona {} volte, a giro, per controllare i ritardi.": "Das ist normal: Am Punkt 1 spielt jeder Lautsprecher {}-mal, reihum, um die Verzögerungen zu prüfen.",
+"È normale: a questo punto ogni cassa suona una volta sola.": "Das ist normal: An diesem Punkt spielt jeder Lautsprecher nur einmal.",
+"Alla fine la prima cassa ({}) suona di nuovo: controlla che microfono e scheda vadano allo stesso passo. Non è un errore.": "Am Ende spielt der erste Lautsprecher ({}) noch einmal: Das prüft, ob Mikrofon und Soundkarte im gleichen Takt laufen. Es ist kein Fehler.",
+"Punto {}: {} suona di nuovo, controllo del tempo (è normale)…": "Punkt {}: {} spielt noch einmal, Zeitprüfung (das ist normal)…",
+"Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.": "Der Computer hat während der Messung ein Stück Audio verloren: Schließe Programme, die ihn auslasten, und versuche es erneut. Diese Messung wurde nicht gespeichert."
+});
+
+// 3.16.21: ritardi non sicuri
+Object.assign(window.RC_I18N_EN_EXTRA,{
+"Ritardi non sicuri: durante le misure il tempo tra microfono e scheda è saltato. Rimisura il punto 1 prima di usare questa correzione.": "Delays not reliable: the timing between microphone and sound card jumped during the measurements. Measure point 1 again before using this correction.",
+"Ritardi non sicuri: tra un punto e l'altro gli arrivi di sinistra e destra cambiano più di quanto è possibile. Rimisura tutti i punti.": "Delays not reliable: from one point to another the arrivals of left and right change more than is possible. Measure all points again.",
+"Ritardi non sicuri: queste misure sono state fatte in WASAPI esclusivo o ASIO con una versione precedente, che poteva sbagliare i ritardi. Rimisura i punti.": "Delays not reliable: these measurements were made in WASAPI exclusive or ASIO with an earlier version, which could get the delays wrong. Measure the points again."
+});
+Object.assign(window.RC_I18N_DE,{
+"Ritardi non sicuri: durante le misure il tempo tra microfono e scheda è saltato. Rimisura il punto 1 prima di usare questa correzione.": "Verzögerungen nicht sicher: Während der Messungen ist die Zeit zwischen Mikrofon und Soundkarte gesprungen. Punkt 1 neu messen, bevor du diese Korrektur nutzt.",
+"Ritardi non sicuri: tra un punto e l'altro gli arrivi di sinistra e destra cambiano più di quanto è possibile. Rimisura tutti i punti.": "Verzögerungen nicht sicher: Von Punkt zu Punkt ändern sich die Ankunftszeiten von links und rechts stärker als möglich. Alle Punkte neu messen.",
+"Ritardi non sicuri: queste misure sono state fatte in WASAPI esclusivo o ASIO con una versione precedente, che poteva sbagliare i ritardi. Rimisura i punti.": "Verzögerungen nicht sicher: Diese Messungen entstanden im exklusiven WASAPI- oder ASIO-Modus mit einer früheren Version, die die Verzögerungen falsch bestimmen konnte. Punkte neu messen."
+});

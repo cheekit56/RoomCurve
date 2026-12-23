@@ -6,6 +6,59 @@ using NAudio.Wave;
 
 namespace RoomCurve;
 
+// Regolatore dei due orologi (scheda virtuale e scheda vera): cambia di pochissimo la velocità di lettura per tenere la riserva a metà.
+// Per l'ascolto va bene: sinistra e destra cambiano insieme. Durante una MISURA no: le casse suonano una dopo l'altra, e una velocità che
+// cambia sposta gli arrivi (600-700 ppm nei primi 20 secondi = circa 3 ms falsi tra sinistra e destra, visti nelle misure di Mauro Ottonello)
+// e spalma la risposta all'impulso, quindi la fase. Mentre si misura la velocità resta fissa: rimane solo la differenza vera tra i due
+// orologi, piccola e costante, che la calibrazione misura e toglie (riferimento di tempo).
+public sealed class ClockReg
+{
+    double integ, errF; long blocks; bool hold;
+    public double Adj { get; private set; }
+    public double Drift => integ;   // solo la parte lenta = differenza vera tra i due orologi
+    public void Reset(bool all) { integ = 0; errF = 0; blocks = 0; if (all) { Adj = 0; hold = false; } }
+    // true se si entra o si esce dalla misura
+    public bool SetHold(bool h) { if (h == hold) return false; hold = h; Reset(false); return true; }
+    public double Next(int avail, int target, double outRate, int block)
+    {
+        // riserva quasi finita o tripla (orologi lontanissimi o computer bloccato): il regolatore riprende. La calibrazione se ne accorge
+        // dal riferimento di tempo e chiede di rimisurare
+        if (hold && avail > target * 0.25 && avail < target * 3) return Adj = 0;
+        // 3.12: la cattura arriva a pacchetti irregolari (10 ms e più): l'errore si filtra (~0,3 s) e la parte integrale è lenta,
+        // così la velocità non «insegue» i pacchetti (prima oscillava di ±0,1–0,2%). Nei primi 4 s l'integrale è più rapido per
+        // agganciare subito la differenza vera tra i due orologi. Simulato con pacchetti irregolari e derive da 0 a ±1500 ppm.
+        double err = (avail - target) / (double)target;
+        errF += 0.02 * (err - errF); blocks++;
+        double ki = blocks * block < outRate * 4 ? 2e-5 : 2e-6;
+        integ = Math.Clamp(integ + errF * ki, -0.002, 0.002);
+        return Adj = Math.Clamp(errF * 2e-3 + integ, -0.003, 0.003);
+    }
+    // autoverifica (RoomCurveEngine.exe --test-upmix): quanto si sposta il tempo tra uno sweep e quello dopo 4,6 s, all'inizio di una misura
+    public static bool SelfTest(Action<string> say)
+    {
+        bool ok = true; void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
+        (double ms, double spread, int holes, double tail) Run(bool hold, double ppm, double secs)
+        {
+            var g = new ClockReg(); g.SetHold(hold); const int B = 512, T = 2880, H = SincResampler.H; double fsI = 48000 * (1 + ppm * 1e-6), rp = H - 1, slip = 0, s1 = 0, s2 = 0, lo = 9, hi = -9; bool primed = false; int holes = 0; double adj = 0;
+            for (long n = 0; n * B < secs * 48000; n++)
+            {
+                double t = n * B / 48000.0; int got = (int)(t * fsI / 480) * 480, avail = got - (int)rp;   // pacchetti da 10 ms
+                if (!primed) { if (avail < T) continue; primed = true; }
+                adj = g.Next(avail, T, 48000, B); if (avail < B + H) holes++;
+                rp += (1 + adj) * B; slip += adj * B / 48.0;
+                if (t < 1.5) s1 = slip; if (t < 6.1) s2 = slip; if (t > 1.5 && t < 40) { lo = Math.Min(lo, adj); hi = Math.Max(hi, adj); }
+            }
+            return (s2 - s1, (hi - lo) * 1e6, holes, adj * 1e6);
+        }
+        var free = Run(false, 0, 60); Check(Math.Abs(free.ms) > 1, $"ascolto: il regolatore da solo sposterebbe la seconda cassa di {free.ms:0.00} ms (per questo in misura si ferma)");
+        foreach (double ppm in new[] { 0.0, 100, -100, 300, -300 })
+        { var m = Run(true, ppm, 90); Check(Math.Abs(m.ms) < 1e-9 && m.spread == 0 && m.holes == 0, $"misura con orologi diversi di {ppm} ppm: velocità fissa per 90 s, nessun buco"); }
+        var far = Run(true, -600, 45); Check(far.holes == 0, "misura con orologi molto lontani (-600 ppm, più di qualsiasi scheda): nessun buco per 45 s");
+        var after = Run(false, 100, 900); Check(after.holes == 0 && Math.Abs(after.tail - 100) < 60, $"ascolto: come prima, si aggancia alla differenza vera ({after.tail:0} ppm su 100)");
+        return ok;
+    }
+}
+
 public sealed class Engine : IDisposable
 {
     public const int Block = 256;
@@ -78,7 +131,7 @@ public sealed class Engine : IDisposable
     public Action<Action> Post = a => Task.Run(a);   // dove eseguire Stop quando la scheda si ferma (il programma usa il suo thread STA)
     // misure
     readonly double[] inPeak = new double[8], outPeak = new double[8];
-    double ratioAdj = 0, integ = 0, errF = 0; long pBlocks; bool primed;
+    readonly ClockReg reg = new ClockReg(); bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
     double stereoMs = 0, fillMs = 0;
@@ -186,7 +239,7 @@ public sealed class Engine : IDisposable
         inCh = inFmt.Channels; inRate = inFmt.SampleRate; inMap = MapByMask(inFmt);
         lock (lk)
         {
-            fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0; errF = 0; pBlocks = 0; rs = new SincResampler(inRate / outRate);
+            fifoLen = 0; readPos = 0; primed = false; reg.Reset(true); rs = new SincResampler(inRate / outRate);
             target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
             graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
         }
@@ -388,22 +441,15 @@ public sealed class Engine : IDisposable
     void Pull()
     {
         double baseRatio = inRate / outRate;
+        // si entra o si esce dalla misura: si riparte con la riserva piena (nessun suono in corso: gli sweep partono dopo più di mezzo secondo)
+        if (reg.SetHold(Config != null && Config.Measuring)) { fifoLen = 0; readPos = 0; primed = false; }
         int avail = fifoLen - (int)readPos;
         if (!primed)
         {
             if (avail < target) { ZeroIn(); return; }
-            primed = true; integ = 0; errF = 0; pBlocks = 0; fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
+            primed = true; reg.Reset(false); fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
-        // regolatore PI sul riempimento della FIFO
-        // 3.12: la cattura arriva a pacchetti irregolari (10 ms e più): l'errore si filtra (~0,3 s) e la parte integrale è lenta,
-        // così la velocità non «insegue» i pacchetti (prima oscillava di ±0,1–0,2%). Nei primi 4 s l'integrale è più rapido per
-        // agganciare subito la differenza vera tra i due orologi. Simulato con pacchetti irregolari e derive da 0 a ±1500 ppm.
-        double err = (avail - target) / (double)target;
-        errF += 0.02 * (err - errF); pBlocks++;
-        double ki = pBlocks * Block < outRate * 4 ? 2e-5 : 2e-6;
-        integ = Math.Clamp(integ + errF * ki, -0.002, 0.002);
-        ratioAdj = Math.Clamp(errF * 2e-3 + integ, -0.003, 0.003);
-        double r = baseRatio * (1 + ratioAdj);
+        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block));   // regolatore degli orologi (ClockReg)
         const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
         int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;
         bool starving = need >= fifoLen;
@@ -527,7 +573,7 @@ public sealed class Engine : IDisposable
                 ev = "meters",
                 inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
                 outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                fill = fifoLen - (int)readPos, target, adj = Math.Round(ratioAdj * 1e6, 1), drift = Math.Round(integ * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
+                fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };

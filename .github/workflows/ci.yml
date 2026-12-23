@@ -19,6 +19,7 @@ jobs:
         run: |
           node test/run.js
           node test/speakerfir.js
+          node test/clock.js
           node test/headless.js
           node test/server-mode.js
           node test/browser-control.js

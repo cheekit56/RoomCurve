@@ -301,7 +301,7 @@ ipcMain.handle('quit',() => { quitting = true; app.quit(); });
 
 /* ---------- CamillaDSP (Linux, macOS, e Windows se scelto): il programma esterno che elabora il suono ---------- */
 const Pulse = require('./app/pulse-linux.js');
-let cam = null, camWanted = false, camArgs = null, camRestarts = 0;
+let cam = null, camWanted = false, camArgs = null, camRestarts = 0, camT0 = 0;
 const camDir = () => path.join(userDir(), 'camilladsp');
 const exeName = IS_WIN ? 'camilladsp.exe' : 'camilladsp';
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } };
@@ -313,7 +313,7 @@ function camFind(pref) {
   return c.find(p => p && isFile(p)) || null;
 }
 function camStart(exe, port) {
-  camStop(); camWanted = true; camArgs = [exe, port];
+  camStop(); camWanted = true; camArgs = [exe, port]; camT0 = Date.now();
   // -w: aspetta la configurazione dal websocket (la manda l'interfaccia); solo su questo PC (127.0.0.1)
   try { cam = spawn(exe, ['-w', '-p', String(port), '-a', '127.0.0.1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Pulse.camEnv(camDir()) }); }
   catch (e) { send('cam', { ev: 'error', msg: e.message }); return false; }
@@ -322,6 +322,7 @@ function camStart(exe, port) {
   cam.on('error', e => { log('[camilladsp] ' + e.message); send('cam', { ev: 'error', msg: e.message }); });
   cam.on('exit', code => {
     log('[camilladsp] uscito con codice ' + code); cam = null; send('cam', { ev: 'exit', code });
+    if (Date.now() - camT0 > 60000) camRestarts = 0;   // come nel server: se ha retto un minuto, i tentativi ripartono da zero
     if (camWanted && !quitting && camRestarts++ < 20) setTimeout(() => { if (camWanted && !cam) { camStart(...camArgs); send('cam', { ev: 'restarted' }); } }, 1500);
   });
   log('[camilladsp] avviato ' + exe + ' porta ' + port);

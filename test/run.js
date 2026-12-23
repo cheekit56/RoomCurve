@@ -1148,7 +1148,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3) && /on\?\(hc&&dsp\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(CU), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
         ok(/<small class="wzpnote">Correzione non ancora fatta<\/small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione<\/button>/.test(AJ3), 'senza calibrazione: «Correzione non ancora fatta» e il tasto «Audio con correzione» spento');
         ok(/function startCorr\(\)\{if\(hasCorr\(\)&&!D\.dsp\.on\)\{D\.dsp\.on=true;/.test(AJ3) && /case'eng-start':E\.running\?stopEngine\(\):startCorr\(\);/.test(AJ3), 'avvio a mano con calibrazione: si sente la correzione');
-        ok(/async function measure\(pi,only\)\{\r?\n if\(busy\|\|camOff\(\)\)return;busy=true;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
+        ok(/async function measure\(pi,only\)\{\r?\n if\(busy\|\|camOff\(\)\)return;busy=true;misPt=pi;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
       }
       { // 3.16.12: salvare in qualsiasi slot anche da Curve e filtri; livello solo con la correzione, a passi di 0,1 dB
         const AJ4 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
@@ -1361,6 +1361,6 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   // navigazione calibrazione: Indietro/Avanti e passi cliccabili sempre, anche in Esperto (fix 2026-12-21)
 // 3.16.20: una sola fila di passi (a sinistra), stessi nomi nelle due modalità, Torna/Vai in fondo ovunque
   ok(/Torna a \$\{pv\[1\]\}/.test(CU) && /Vai a \$\{nx\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU) && /block=!wz\(\)\?''/.test(CU), 'calibrazione: Torna, Vai e Ricomincia in ogni passo; in Esperto niente blocchi');
-  ok(/\+wzBar\(\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
-  ok(/<ol>\$\{STEPS\.map/.test(CU) && !/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && /wzbacktop/.test(CU), 'calibrazione: i passi cliccabili ci sono una volta sola');
+  ok(/\+wzBar\(\)\+\(c\.step===.fil.\|\|c\.step===.esp.\?timeNote\(\):..\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
+  ok(/<ol>\$\{STEPS\.map/.test(CU) && !/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && !/wzbacktop/.test(CU) && (CU.match(/Torna a \$\{pv\[1\]\}/g) || []).length === 1, 'calibrazione: i passi cliccabili e «Torna» ci sono una volta sola');
 }

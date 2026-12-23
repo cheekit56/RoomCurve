@@ -623,12 +623,13 @@ function serve(meas) {
       const seen = []; for (const s of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) {
         await pg.click(`#shSteps button[data-v="${s}"]`); await pg.waitForTimeout(500);
         seen.push(await pg.evaluate(s => { const v = document.querySelector('#calView'), vis = e => e && e.offsetParent && (r => r.top >= 0 && r.bottom <= innerHeight + 1)(e.getBoundingClientRect()), b = v.querySelector('.wznav [data-c="step"]'), n = v.querySelector('.wznav .wznext'), t = v.querySelector('.wznav .wzback');
-          return { s, h: v.querySelector('.wzhead h1').textContent, step: window.__app.D.calib.step, nav: document.querySelectorAll('.wzsteps, nav.steps, .gsteps').length, back: s === 'imp' || (vis(t) && !t.disabled), next: s === 'esp' || vis(n) }; }, s));
+          return { s, tor: [...v.querySelectorAll('button')].filter(e => e.offsetParent && /^\W*Torna a /.test(e.textContent)).length, h: v.querySelector('.wzhead h1').textContent, step: window.__app.D.calib.step, nav: document.querySelectorAll('.wzsteps, nav.steps, .gsteps').length, back: s === 'imp' || (vis(t) && !t.disabled), next: s === 'esp' || vis(n) }; }, s));
         if (s === 'imp') ok(/Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56/.test(await pg.innerText('#calView')), L + ': crediti completi in Impianto');
       }
       ok(seen.every(x => x.step === x.s && x.nav === 1), L + ': una sola fila di passi, tutti cliccabili ' + JSON.stringify(seen.filter(x => x.step !== x.s || x.nav !== 1)));
       ok(seen.every(x => x.back && x.next), L + ': Torna e Vai in vista a 1280x720 in ogni passo ' + JSON.stringify(seen.filter(x => !x.back || !x.next)));
       ok(seen.map(x => x.h).join('|') === names[ui], L + ': il titolo della pagina è il nome del passo');
+      ok(seen.every(x => x.tor === (x.s === 'imp' ? 0 : 1)), L + ': «Torna» c\'è una volta sola in ogni passo ' + JSON.stringify(seen.map(x => x.tor)));
       for (let j = 0; j < 6; j++) { await pg.click('.wznav .wzback'); await pg.waitForTimeout(250); }
       ok(await pg.evaluate(() => window.__app.D.calib.step) === 'imp', L + ': con Torna si arriva fino al primo passo');
       ok(await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch)))) === M0, L + ': cambiando passo le misure restano');
@@ -657,10 +658,24 @@ function serve(meas) {
       await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
       const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'synCh', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
       ok(!sy.miss.length && sy.met === 16 && Math.min(...sy.c) / Math.max(...sy.c) > 0.82, L + ': Sinottico con tutte le funzioni e colonne piene ' + JSON.stringify(sy));
+      // 3.16.21: volume una volta sola, pagina corta, volume e muto funzionano
+      const vo = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), q = s => [...document.querySelectorAll('#v-sinottico ' + s)].filter(e => e.offsetParent), n = ['[data-a="v-up"]', '[data-a="v-dn"]', '[data-a="mute"]', '#volRange'].map(s => q(s).length), A = window.__app, v0 = A.D.vol; document.activeElement && document.activeElement.blur(); q('[data-a="v-dn"]')[0].click(); await W(250); const v1 = A.D.vol, t1 = document.querySelector('#bigVol').textContent; q('[data-a="mute"]')[0].click(); await W(250); const m = A.D.mute, tm = document.querySelector('#bMute').textContent; q('[data-a="mute"]')[0].click(); await W(100); q('[data-a="v-up"]')[0].click(); await W(100); return { n, v0, v1, t1, m, tm, v2: A.D.vol, mu: A.D.mute, h: document.documentElement.scrollHeight }; });
+      ok(vo.n.join() === '1,1,1,1' && vo.v1 < vo.v0 && vo.m && /Muto attivo/.test(vo.tm) && !vo.mu && Math.abs(vo.v2 - vo.v0) < 1e-9 && vo.t1.includes(vo.v1.toFixed(1)), L + ': volume e muto una volta sola nel Sinottico, e funzionano ' + JSON.stringify(vo));
+      ok(vo.h <= (ui === 'simple' ? 960 : 1200), L + ': Sinottico corto (prima 1378 px): ' + vo.h);
       ok(errs.length === 0, L + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
     }
     ok(names.simple === names.expert && names.simple === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva', 'stessi nomi dei passi in Semplice ed Esperto: ' + names.simple);
     ok(imp.simple === imp.expert && /\.mdat/.test(imp.simple) && /WAV/.test(imp.simple) && /Tutte le misure/.test(imp.simple), 'Misura: stessi import, subito in vista, nelle due modalità: ' + imp.simple);
+  }
+
+  console.log('6c) 3.16.21: immagine di sfondo e tema, due scelte separate');
+  {
+    const { pg, errs } = await open('it'); const st = () => pg.evaluate(() => ({ bg: document.documentElement.classList.contains('withbg'), light: document.documentElement.classList.contains('light'), img: getComputedStyle(document.body, '::before').backgroundImage, pe: getComputedStyle(document.body, '::before').pointerEvents, z: getComputedStyle(document.body, '::before').zIndex, y: document.querySelector('#bgY').classList.contains('act'), save: JSON.stringify([window.__app.D.calib.slots, window.__app.D.dsp.presets, window.__app.D.tone]) }));
+    await pg.evaluate(() => { location.hash = '#impostazioni'; }); await pg.waitForTimeout(500); const a = await st(); ok(!a.bg && !a.y && a.img === 'none', 'di serie: nessuna immagine');
+    await pg.click('#bgY'); await pg.waitForTimeout(200); const b = await st(); ok(b.bg && b.y && /sfondo-chiaro/.test(b.img) && b.pe === 'none' && b.z === '-1' && b.light, 'con l\'immagine il tema resta chiaro; l\'immagine sta dietro e non prende i clic');
+    await pg.click('#thD'); await pg.waitForTimeout(1500); await pg.evaluate(() => { const m = document.getElementById('modal'); if (m) m.hidden = true; location.hash = '#impostazioni'; }); await pg.waitForTimeout(500); const c = await st(); ok(c.bg && !c.light && /sfondo-scuro/.test(c.img), 'tema scuro: l\'immagine scelta resta');
+    await pg.click('#bgN'); await pg.waitForTimeout(200); const d = await st(); ok(!d.bg && !d.light && d.img === 'none', 'scuro senza immagine'); ok(b.save === a.save && d.save === c.save, 'accendere e spegnere l\'immagine non cambia profili e slot');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
   }
 
   console.log('7) 3.16.17: livelli con le casse vicine, sub dopo l\'EQ, Sinottico › Canali');
