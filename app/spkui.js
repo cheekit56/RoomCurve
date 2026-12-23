@@ -1,24 +1,67 @@
-/* RoomCurve - pagina «Correzione della cassa»: carica una misura da vicino per ogni cassa, trova il primo rimbalzo, mostra il risultato
-   calcolato e salva il filtro. Il calcolo è in speakerfir.js; accensione, volume e avviso di rimisurare la stanza sono in app.js. */
+/* RoomCurve - pagina «Correzione della cassa»: misura ogni cassa da vicino (o carica le misure di REW), trova il primo rimbalzo, mostra il
+   risultato calcolato e salva il filtro. La misura (sweep e microfono) è in calui.js, RCNear. Il calcolo è in speakerfir.js; accensione, volume e avviso di rimisurare la stanza sono in app.js. */
 {
 const A=window.__app,SF=window.RCSpeakerFir,CAL=window.CinemaCal,GRID=SF.GRID,$=s=>document.querySelector(s),esc=A.esc,T=s=>(window.RC_tr||(x=>x))(s);
 const NAMES=['Sinistra','Destra','Centrale','Sub','Surround sin.','Surround des.','Posteriore sin.','Posteriore des.'];
-const S={items:[],sel:{},cut:{},res:{},dist:1,hs:1,hm:1,boost:SF.C.MAX_BOOST,mic:null,tab:null,show:{meas:true,corr:true,pred:true}};
+const S={items:[],sel:{},cut:{},res:{},dist:1,hs:1,hm:1,boost:SF.C.MAX_BOOST,mic:null,tab:null,show:{meas:true,corr:true,pred:true,ver:true},now:null,skip:{},ver:{},busy:false,msg:'',bad:false,prog:0,loaded:false};
+const NEAR=()=>window.RCNear;
 const chans=()=>A.chList().filter(k=>k!==3),dec=(v,n)=>v.toFixed(n).replace('.',window.RC_LANG==='en'?'.':',');   // il sub resta fuori: da vicino e sotto i 500 Hz questa misura non dice niente di lui
-const geo=()=>{try{const t=SF.floorDelay(S.hs,S.hm,S.dist)*1000;return{t}}catch(e){return{err:e.message}}};
-const cutOf=k=>S.cut[k]??(geo().t?Math.round(geo().t*100)/100:0),exact=k=>S.cut[k]!=null?S.cut[k]:geo().t||0;
+const own=k=>{const it=S.items[S.sel[k]];return it&&it.own!=null?it:null};
+// le misure fatte qui ricordano le distanze di quella cassa: cambiarle per la cassa dopo non sposta quelle già fatte
+const geo=k=>{const q=k!=null&&own(k)||S;try{const t=SF.floorDelay(q.hs,q.hm,q.dist)*1000;return{t}}catch(e){return{err:e.message}}};
+const cutOf=k=>S.cut[k]??(geo(k).t?Math.round(geo(k).t*100)/100:0),exact=k=>S.cut[k]!=null?S.cut[k]:geo(k).t||0;
 const used=()=>chans().filter(k=>S.items[S.sel[k]]);
 const nameCh=n=>{const s=n.toLowerCase();if(/sinistr|\bsx\b/.test(s)&&!/surr|post/.test(s))return 0;if(/destr|\bdx\b/.test(s)&&!/surr|post/.test(s))return 1;return window.RCRew.guessCh(n)};
 
 function calc(k){const it=S.items[S.sel[k]];if(!it){delete S.res[k];return}try{S.res[k]=SF.design(it.ir,it.fs,{delay:exact(k)/1000,maxBoost:S.boost,cal:S.mic&&S.mic.pts})}catch(e){S.res[k]={err:e.message}}}
 const calcAll=()=>chans().forEach(calc);
-const good=()=>{const u=used();return u.length>0&&u.every(k=>S.res[k]&&!S.res[k].err)};
+const good=()=>{const u=used();return!S.busy&&u.length>0&&u.every(k=>S.res[k]&&!S.res[k].err)};
 // senza misure caricate si mostrano le curve del filtro salvato
 const shown=()=>used().length?S.res:A.SPK.r||{},tabs=()=>chans().filter(k=>shown()[k]);
 
 function addItems(list){if(!list||!list.length)return;const ch=chans();
  for(const it of list){S.items.push(it);const i=S.items.length-1,g=nameCh(it.name);let k=ch.includes(g)&&!S.items[S.sel[g]]?g:null;if(k==null&&(g==null||g<0))k=ch.find(c=>!S.items[S.sel[c]])??null;if(k!=null)S.sel[k]=i}
  if(S.tab==null||!used().includes(S.tab))S.tab=used()[0]??null;calcAll();render()}
+
+/* ---------- misura guidata, una cassa alla volta ---------- */
+const todo=()=>chans().filter(k=>!S.items[S.sel[k]]&&!S.skip[k]);
+const cur=()=>{const c=chans();if(S.now==null||!c.includes(S.now))S.now=todo()[0]??c[0]??null;return S.now};
+const nextAfter=k=>{const c=chans(),t=todo();return c.slice(c.indexOf(k)+1).find(x=>t.includes(x))??t[0]??null};
+// le misure restano sul disco (solo i primi 170 ms di ogni cassa): si possono finire un altro giorno
+async function keep(){const L=chans().filter(own).map(k=>{const it=own(k);return{k,fs:it.fs,ir:CAL.irEnc(it.ir),snr:it.snr,date:it.date,dist:it.dist,hs:it.hs,hm:it.hm,cut:S.cut[k]??null}});
+ try{await A.X.saveBlob('cassa-misure.json',JSON.stringify({v:1,skip:S.skip,items:L}))}catch(e){A.ev('err','correzione della cassa: '+e.message)}}
+async function loadKept(){if(S.loaded)return;S.loaded=true;try{const o=JSON.parse(await A.X.loadBlob('cassa-misure.json')||'null');if(!o||!Array.isArray(o.items))return;S.skip=o.skip||{};
+  for(const x of o.items){if(S.items[S.sel[x.k]])continue;const ir=CAL.irDec(x.ir);if(!(x.fs>0)||!ir.length)continue;S.items.push({name:NAMES[x.k]+' · misurata qui',own:x.k,ir,fs:x.fs,snr:x.snr,date:x.date,dist:x.dist,hs:x.hs,hm:x.hm});S.sel[x.k]=S.items.length-1;if(x.cut!=null)S.cut[x.k]=x.cut}
+  if(o.items.length){autoMic();S.tab=used()[0]??null;calcAll();render()}}catch(e){}}
+// file del microfono: si usa da solo quello già caricato in Calibrazione
+function autoMic(){if(S.mic)return;const m=((A.D.calib||{}).mics||[])[0];if(m&&m.pts&&m.pts.length)S.mic={name:m.file||m.calName||m.label||'Calibrazione',pts:m.pts}}
+function paintProg(){const p=$('#spkProg');if(p)p.style.width=Math.round(S.prog*100)+'%';const m=$('#spkMsg');if(m){m.textContent=S.msg;m.className='note'+(S.bad?' bad':'')}}
+async function measureNear(check){const k=check?S.tab:cur();if(k==null||S.busy||!NEAR())return;if(!check&&geo().err){A.toast(geo().err);return}
+ S.busy=true;S.bad=false;S.prog=0;S.msg='Preparo il microfono…';render();let r=null;
+ try{r=await NEAR().measure(k,{filter:!!check,say:(w,p)=>{S.prog=w==='vol'?p*0.2:0.2+p*0.8;S.msg=(w==='vol'?'Cerco il volume giusto':check?'Controllo con il filtro acceso':'Misuro')+': '+NAMES[k]+'…';paintProg()}})}
+ catch(e){const x=A.explain(e);S.busy=false;S.bad=true;S.prog=0;S.msg=x.t+(x.f?' '+x.f:'');A.ev('err','correzione della cassa: '+e.message);render();return}
+ S.busy=false;S.prog=0;
+ if(!r){S.msg='Misura annullata: le altre casse restano come sono.';render();return}
+ if(r.fail){S.bad=true;S.msg=r.fail==='clip'?'Il microfono satura: abbassa il volume di ingresso del microfono o l\'amplificatore, poi riprova.':'Il microfono non sente '+NAMES[k]+': controlla che la cassa suoni, che il microfono scelto sia quello giusto e che sia davanti alla cassa, poi riprova.';render();return}
+ if(check){try{S.ver[k]=SF.design(r.ir,r.fs,{delay:exact(k)/1000,maxBoost:S.boost,cal:S.mic&&S.mic.pts}).meas;S.msg='✓ Controllo fatto: la linea blu è la cassa misurata adesso con il filtro acceso.'}catch(e){S.bad=true;S.msg=e.message}render();return}
+ autoMic();const it={name:NAMES[k]+' · misurata qui',own:k,ir:r.ir,fs:r.fs,snr:r.snr,date:new Date().toISOString(),dist:S.dist,hs:S.hs,hm:S.hm},j=S.items.findIndex(x=>x.own===k);
+ if(j>=0){S.items[j]=it;S.sel[k]=j}else{S.items.push(it);S.sel[k]=S.items.length-1}
+ delete S.cut[k];delete S.ver[k];delete S.skip[k];S.tab=k;calcAll();await keep();const nx=nextAfter(k),weak=r.snr<25;S.bad=weak;if(nx!=null)S.now=nx;
+ S.msg=(weak?`${NAMES[k]} misurata, ma il segnale è debole (${r.snr} dB): meglio rifarla con meno rumore.`:`✓ ${NAMES[k]} misurata (segnale ${r.snr} dB).`)+(nx!=null?` Ora sposta il microfono davanti a: ${NAMES[nx]}.`:' Hai finito: guarda il risultato e premi «Salva e accendi».');
+ A.ev('info','Correzione della cassa: '+S.msg);render()}
+function skipNow(){const k=cur();if(k==null)return;S.skip[k]=true;const nx=nextAfter(k);S.msg=`${NAMES[k]} saltata: resta senza questo filtro.`;S.bad=false;if(nx!=null)S.now=nx;keep();render()}
+function stepHtml(){const c=chans(),k=cur(),m=((A.D.calib||{}).mics||[])[0]||{},t=todo();if(k==null)return'';
+ const chip=x=>{const d=!!S.items[S.sel[x]],sk=S.skip[x]&&!d;return`<button data-s="goto" data-k="${x}" class="sm${x===k?' act':''}${d?' done':''}${sk?' skip':''}"${S.busy?' disabled':''}>${NAMES[x]}${d?' ✓':sk?' · saltata':''}</button>`};
+ const has=!!S.items[S.sel[k]],d=own(k);
+ return`<div class="ptchips spkch" role="group" aria-label="Casse da misurare">${c.map(chip).join('')}</div>
+ <div class="spknow"><b>${t.length?`Cassa ${c.indexOf(k)+1} di ${c.length}: ${NAMES[k]}`:`✓ Casse finite. Scelta: ${NAMES[k]}`}</b>
+  <p>Metti il microfono davanti a questa cassa, a <b>${dec(S.dist,2)} m</b>, su un'asta e lontano da muri e mobili, ${m.orient==='0'?'puntato verso la cassa (file del microfono a 0°).':'con la punta verso il soffitto (file del microfono a 90°).'}</p>
+  ${k>=4?'<p class="note">Se è molto in alto o non riesci a metterti davanti a circa 1 metro, saltala: suona come prima.</p>':''}
+  ${has&&!S.busy?`<p class="note">Già misurata${d?` · segnale ${d.snr} dB`:' (importata)'}: se la rifai, la misura nuova prende il posto di quella vecchia.</p>`:''}</div>
+ <div class="row">${S.busy?'<button class="warn big" data-s="ncancel">Annulla la misura</button>':`<button class="big" data-s="nmeas">${has?'Rimisura':'Misura'} questa cassa</button>${has?'':`<button data-s="nskip"${S.skip[k]?' disabled':''}>Salta questa cassa</button>`}${chans().some(own)?'<button class="sm" data-s="nclear">Cancella le misure fatte qui</button>':''}`}</div>
+ <div class="prog"><i id="spkProg" style="width:${Math.round(S.prog*100)}%"></i></div><p class="note${S.bad?' bad':''}" id="spkMsg" aria-live="polite">${esc(S.msg||'Sentirai un suono breve per scegliere il volume, poi uno lungo per la misura. Fai silenzio in stanza.')}</p>`}
+async function fillMics(){const e=$('#spkMicSel');if(!e||!NEAR())return;const m=NEAR().mic(),L=await NEAR().devices();if(!$('#spkMicSel'))return;
+ e.innerHTML=`<option value="">— scegli —</option>${m.deviceId&&!L.some(d=>d.deviceId===m.deviceId)?`<option value="${esc(m.deviceId)}" selected data-no-i18n>${esc(m.label||'Microfono')}</option>`:''}${L.map(d=>`<option value="${esc(d.deviceId)}"${d.deviceId===m.deviceId?' selected':''} data-no-i18n>${esc(d.label||'Microfono')}</option>`).join('')}`}
 
 /* ---------- pagina ---------- */
 function stateHtml(){const D=A.D,s=D.spk,on=A.spkOn(),r=A.SPK.r;
@@ -32,26 +75,29 @@ function geoHtml(){const g=geo();return g.err?`<span class="bad">${esc(g.err)}</
 function resHtml(){const L=tabs();if(!L.length)return'<p class="note">Qui compaiono le curve dopo aver caricato almeno una misura.</p>';
  if(!L.includes(S.tab))S.tab=L[0];const k=S.tab,r=shown()[k],live=used().length>0,b=(id,t)=>`<label class="chk spkleg"><input type="checkbox" data-show="${id}"${S.show[id]?' checked':''}><i class="l-${id}"></i>${t}</label>`;
  return`<div class="chips">${L.map(i=>`<button data-s="tab" data-k="${i}" class="${i===k?'cur':''}">${NAMES[i]}</button>`).join('')}</div>
- ${r.err?`<p class="bad spkerr">${esc(r.err)}</p>`:`<div class="row spklegs">${b('meas','Cassa misurata')}${b('corr','Filtro calcolato')}${b('pred','Risultato calcolato')}</div><canvas id="spkGraph" class="spkcv"></canvas>
+ ${r.err?`<p class="bad spkerr">${esc(r.err)}</p>`:`<div class="row spklegs">${b('meas','Cassa misurata')}${b('corr','Filtro calcolato')}${b('pred','Risultato calcolato')}${S.ver[k]?b('ver','Misurato con il filtro'):''}</div><canvas id="spkGraph" class="spkcv"></canvas>
  <p class="note" id="spkTip">Zona grigia: non corretta. Passa sul grafico per leggere i valori.</p>
  <p class="note">Zona corretta: <b>${Math.round(r.range[0])} Hz – ${Math.round(r.range[1])} Hz</b>, aumento massimo <b>${dec(r.peakDb,1)} dB</b>. ${r.cal?'Il file del microfono è applicato.':'Senza il file del microfono.'}</p>`}
+ ${A.spkOn()&&(A.SPK.r||{})[k]&&own(k)?`<div class="row"><button data-s="ncheck"${S.busy?' disabled':''}>Controlla: rimisura con il filtro acceso</button></div><p class="note">Rimetti il microfono dov'era per questa cassa. È l'unico modo per vedere il risultato misurato e non solo calcolato.</p>`:''}
  ${live?`<h4 class="sub">Dove tagliare la misura</h4><canvas id="spkTime" class="spkcv spkt"></canvas>
  <div class="row spkcut">${num('spkCut','Taglio',cutOf(k),0.1,20,0.01,'ms')}<button data-s="cutreset"${S.cut[k]==null?' disabled':''}>Torna alle distanze</button></div>
  <p class="note">Trascina la riga appena prima del primo rimbalzo che si vede. Nel dubbio, tagliare prima: si corregge meno ma non si corregge la stanza.</p>`:''}`}
 function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.pts&&m0.pts.length;
  return`<div class="panel spkhead"><h3>Correzione della cassa <span class="badge">sperimentale</span></h3>
  <p>Corregge il suono della cassa da sola, prima della stanza. È un filtro a parte e facoltativo: parte spento e la correzione della stanza resta com'è.</p>
- <p class="note">Il risultato qui sotto è calcolato, non misurato: per verificarlo rimisura la cassa da vicino con il filtro acceso.</p>
+ <p class="note">Si misura direttamente da qui, una cassa alla volta: REW non serve. Il risultato mostrato è calcolato: dopo averla accesa puoi controllarlo con una misura vera.</p>
  <div id="spkState">${stateHtml()}</div></div>
 <div class="ovg2 spkg"><div>
- <div class="panel"><h3>1 · Misure</h3><p class="note" style="margin-top:0">Una misura per cassa, da circa 1 metro, microfono puntato sulla cassa e lontano da muri e mobili. Va bene un file di REW o un WAV con la risposta all'impulso.</p>
-  <div class="row"><button data-s="mdat">Apri file di REW (.mdat)</button><button data-s="wav">Apri WAV</button></div>
-  ${S.items.length?`<div class="spkrows">${ch.map(k=>`<label class="lbl">${NAMES[k]}<select id="spkSel-${k}" data-sel="${k}"><option value="">Non corretta</option>${S.items.map((it,i)=>`<option value="${i}"${S.sel[k]===i?' selected':''} data-no-i18n>${esc(it.name)}</option>`).join('')}</select></label>`).join('')}</div>`:''}
-  <h4 class="sub">Microfono</h4><div class="row"><button data-s="mic">Apri il file del microfono</button>${hasCal?'<button data-s="miccal">Usa quello di Calibrazione</button>':''}${S.mic?'<button data-s="micoff">Togli</button>':''}</div>
-  ${S.mic?`<p class="note">File del microfono: <b data-no-i18n>${esc(S.mic.name)}</b>. Se i WAV sono stati esportati con la calibrazione già dentro, toglilo: verrebbe applicata due volte.</p>`:'<p class="bad" id="spkMicWarn">Senza il file del microfono il filtro corregge anche gli errori del microfono, soprattutto sugli alti.</p>'}</div>
- <div class="panel"><h3>2 · Distanze</h3><div class="row spknums">${num('spkDist','Cassa – microfono',S.dist,0.2,5,0.01,'m')}${num('spkHs','Altezza altoparlante più basso',S.hs,0.1,3,0.01,'m')}${num('spkHm','Altezza microfono',S.hm,0.1,3,0.01,'m')}</div>
-  <p class="note">Conta l'altoparlante più basso fra quelli che suonano sopra i 500 Hz: in una cassa a due vie il woofer, in una a tre vie il medio. Il suo rimbalzo arriva prima di quello del tweeter.</p>
+ <div class="panel"><h3>1 · Microfono e distanze</h3>
+  <div class="row spkmic"><label class="lbl">Microfono<select id="spkMicSel"></select></label><button data-s="mic">Apri il file del microfono</button>${hasCal?'<button data-s="miccal">Usa quello di Calibrazione</button>':''}${S.mic?'<button data-s="micoff">Togli</button>':''}</div>
+  ${S.mic?`<p class="note">File del microfono: <b data-no-i18n>${esc(S.mic.name)}</b>. Se i WAV sono stati esportati con la calibrazione già dentro, toglilo: verrebbe applicata due volte.</p>`:'<p class="bad" id="spkMicWarn">Senza il file del microfono il filtro corregge anche gli errori del microfono, soprattutto sugli alti.</p>'}
+  <div class="row spknums">${num('spkDist','Cassa – microfono',S.dist,0.2,5,0.01,'m')}${num('spkHs','Altezza altoparlante più basso',S.hs,0.1,3,0.01,'m')}${num('spkHm','Altezza microfono',S.hm,0.1,3,0.01,'m')}</div>
+  <p class="note">Conta l'altoparlante più basso fra quelli che suonano sopra i 500 Hz: in una cassa a due vie il woofer, in una a tre vie il medio. Il suo rimbalzo arriva prima di quello del tweeter. Se una cassa sta a un'altezza diversa, cambia i numeri prima di misurarla.</p>
   <p class="note" id="spkGeo">${geoHtml()}</p></div>
+ <div class="panel" id="spkStep"><h3>2 · Misura, una cassa alla volta</h3><div id="spkStepIn">${stepHtml()}</div></div>
+ <div class="panel"><h3>Hai già le misure di REW?</h3><p class="note" style="margin-top:0">Facoltativo: una misura per cassa, da circa 1 metro. Va bene un file di REW o un WAV con la risposta all'impulso.</p>
+  <div class="row"><button data-s="mdat"${S.busy?' disabled':''}>Apri file di REW (.mdat)</button><button data-s="wav"${S.busy?' disabled':''}>Apri WAV</button></div>
+  ${S.items.some(x=>x.own==null)?`<div class="spkrows">${ch.map(k=>`<label class="lbl">${NAMES[k]}<select id="spkSel-${k}" data-sel="${k}"><option value="">Non corretta</option>${S.items.map((it,i)=>it.own!=null&&it.own!==k?'':`<option value="${i}"${S.sel[k]===i?' selected':''} data-no-i18n>${esc(it.own!=null?T(it.name):it.name)}</option>`).join('')}</select></label>`).join('')}</div>`:''}</div>
 </div><div>
  <div class="panel" id="spkRes"><h3>3 · Risultato calcolato</h3><div id="spkResIn">${resHtml()}</div></div>
  <div class="panel"><h3>4 · Salva</h3><div class="row spknums">${num('spkBoost','Aumento massimo',S.boost,0,6,0.5,'dB')}</div>
@@ -59,13 +105,13 @@ function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.
   <p class="note">Dopo averla accesa, la stanza va misurata di nuovo: la correzione della stanza si calcola sulla cassa già corretta. Se poi la cambi, RoomCurve ti avvisa.</p></div>
 </div></div>`}
 let draws=0,first=true;
-function render(){const v=$('#spkView');if(!v||!A.D||location.hash!=='#cassa')return;if(first){first=false;Object.assign(S,A.D.spk&&A.D.spk.geo)}v.innerHTML=html();draw()}
+function render(){const v=$('#spkView');if(!v||!A.D||location.hash!=='#cassa')return;if(first){first=false;Object.assign(S,A.D.spk&&A.D.spk.geo)}loadKept();v.innerHTML=html();fillMics();draw()}
 const redo=()=>{calcAll();refresh()};
 // aggiorna solo i risultati: i campi dove si sta scrivendo restano fermi
-function refresh(){const g=$('#spkGeo');if(!g)return;g.innerHTML=geoHtml();$('#spkResIn').innerHTML=resHtml();$('#spkState').innerHTML=stateHtml();$('#spkView [data-s="save"]').disabled=!good();draw()}
+function refresh(){const g=$('#spkGeo');if(!g)return;g.innerHTML=geoHtml();$('#spkResIn').innerHTML=resHtml();$('#spkStepIn').innerHTML=stepHtml();$('#spkState').innerHTML=stateHtml();$('#spkView [data-s="save"]').disabled=!good();draw()}
 
 /* ---------- grafici (stesso aspetto di quelli di Calibrazione) ---------- */
-const COL={meas:'#c8ccd2',corr:'#ffcf5c',pred:'#3fcf8e'},L0=46,R0=14,gx=(f,w)=>L0+Math.log(f/20)/Math.log(1000)*(w-L0-R0),fx=(x,w)=>20*Math.pow(1000,(x-L0)/(w-L0-R0));
+const COL={meas:'#c8ccd2',corr:'#ffcf5c',pred:'#3fcf8e',ver:'#4ba5ff'},L0=46,R0=14,gx=(f,w)=>L0+Math.log(f/20)/Math.log(1000)*(w-L0-R0),fx=(x,w)=>20*Math.pow(1000,(x-L0)/(w-L0-R0));
 function ctx(cv){const d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.font='11px IBM Plex Sans, sans-serif';return{g,w,h}}
 function draw(){const n=++draws;requestAnimationFrame(()=>{if(n!==draws)return;drawFreq();drawTime()})}
 function drawFreq(){const cv=$('#spkGraph');if(!cv)return;const r=shown()[S.tab],{g,w,h}=ctx(cv),all=[...r.pred,...r.meas].filter((v,i)=>GRID[i%GRID.length]>=r.range[0]),hi=Math.ceil((Math.max(3,...all)+2)/5)*5,lo=Math.max(hi-50,Math.floor((Math.min(-10,...all)-2)/5)*5),gy=v=>12+(hi-v)/(hi-lo)*(h-40);
@@ -73,11 +119,11 @@ function drawFreq(){const cv=$('#spkGraph');if(!cv)return;const r=shown()[S.tab]
  g.textAlign='right';for(let d=lo;d<=hi;d+=5){const y=gy(d);g.beginPath();g.moveTo(L0,y);g.lineTo(w-R0,y);g.stroke();g.fillText(d+' dB',42,y+4)}
  g.save();g.beginPath();g.rect(L0,12,w-L0-R0,h-40);g.clip();g.fillStyle='rgba(120,130,145,.22)';const x1=gx(r.range[0],w),x2=gx(r.range[1],w);g.fillRect(L0,12,x1-L0,h-40);g.fillRect(x2,12,w-R0-x2,h-40);
  const line=(a,c,wd,ds)=>{g.strokeStyle=c;g.lineWidth=wd;g.setLineDash(ds);g.beginPath();a.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])};
- if(S.show.meas)line(r.meas,COL.meas,1.5,[5,4]);if(S.show.corr)line(r.corr,COL.corr,2,[]);if(S.show.pred)line(r.pred,COL.pred,3,[]);g.restore();
+ if(S.show.meas)line(r.meas,COL.meas,1.5,[5,4]);if(S.show.corr)line(r.corr,COL.corr,2,[]);if(S.show.pred)line(r.pred,COL.pred,3,[]);if(S.show.ver&&S.ver[S.tab])line(S.ver[S.tab],COL.ver,2.2,[]);g.restore();
  cv.onpointermove=e=>{const x=e.clientX-cv.getBoundingClientRect().left,f=Math.min(20000,Math.max(20,fx(x,w)));let i=GRID.findIndex(q=>q>=f);if(i<0)i=GRID.length-1;const p=v=>(v>0?'+':'')+dec(v,1)+' dB',q=GRID[i];
   $('#spkTip').textContent=`${q>=1000?dec(q/1000,2)+' kHz':Math.round(q)+' Hz'} · cassa ${p(r.meas[i])} · filtro ${p(r.corr[i])} · risultato ${p(r.pred[i])}`}}
 const TMIN=-1;let tb={ms:10,w:0},drag=false;const tx=t=>L0+(t-TMIN)/(tb.ms-TMIN)*(tb.w-L0-R0);
-function drawTime(){const cv=$('#spkTime');if(!cv)return;const k=S.tab,it=S.items[S.sel[k]],{g,w,h}=ctx(cv),c=exact(k);tb.w=w;if(!drag)tb.ms=Math.max(10,Math.ceil(Math.max(geo().t||0,c)*2));   // mentre si trascina la scala resta ferma
+function drawTime(){const cv=$('#spkTime');if(!cv)return;const k=S.tab,it=S.items[S.sel[k]],{g,w,h}=ctx(cv),c=exact(k);tb.w=w;if(!drag)tb.ms=Math.max(10,Math.ceil(Math.max(geo(k).t||0,c)*2));   // mentre si trascina la scala resta ferma
  const lo=-60,gy=v=>12+v/lo*(h-40);g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.textAlign='center';const st=tb.ms>20?5:tb.ms>10?2:1;
  for(let t=0;t<=tb.ms;t+=st){const x=tx(t);g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillText(t+' ms',Math.min(x,w-16),h-12)}g.textAlign='right';for(let d=0;d>=lo;d-=20){g.beginPath();g.moveTo(L0,gy(d));g.lineTo(w-R0,gy(d));g.stroke();g.fillText(d+' dB',42,gy(d)+4)}
  g.save();g.beginPath();g.rect(L0,12,w-L0-R0,h-40);g.clip();g.fillStyle='rgba(120,130,145,.22)';g.fillRect(tx(c),12,w,h-40);g.strokeStyle=COL.meas;g.lineWidth=1.5;g.beginPath();SF.envelope(it.ir,it.fs,tb.ms,-TMIN).forEach((p,i)=>{const x=tx(p.t),y=gy(Math.max(lo,p.db));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
@@ -85,7 +131,7 @@ function drawTime(){const cv=$('#spkTime');if(!cv)return;const k=S.tab,it=S.item
  const pos=e=>e.clientX-cv.getBoundingClientRect().left;cv.style.touchAction='none';
  cv.onpointerdown=e=>{if(Math.abs(pos(e)-tx(exact(k)))>14)return;cv.setPointerCapture(e.pointerId);drag=true};
  cv.onpointermove=e=>{const near=Math.abs(pos(e)-tx(exact(k)))<=14;cv.style.cursor=drag||near?'ew-resize':'default';if(!drag)return;const m=TMIN+(pos(e)-L0)/(tb.w-L0-R0)*(tb.ms-TMIN);S.cut[k]=Math.round(Math.min(tb.ms,Math.max(0.1,m))*100)/100;const i=$('#spkCut');if(i)i.value=S.cut[k];drawTime()};
- cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;calc(k);refresh()}}
+ cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;calc(k);if(own(k))keep();refresh()}}
 window.addEventListener('resize',()=>{if(location.hash==='#cassa')draw()});
 
 /* ---------- comandi ---------- */
@@ -97,7 +143,14 @@ async function act(a,b){
   case'miccal':{const m=A.D.calib.mics[0];S.mic={name:m.calName||m.label||'Calibrazione',pts:m.pts};calcAll();render();return}
   case'micoff':S.mic=null;calcAll();render();return;
   case'tab':S.tab=+b.dataset.k;refresh();return;
-  case'cutreset':delete S.cut[S.tab];calc(S.tab);refresh();return;
+  case'cutreset':delete S.cut[S.tab];calc(S.tab);if(own(S.tab))keep();refresh();return;
+  case'nmeas':await measureNear(false);return;
+  case'ncheck':await measureNear(true);return;
+  case'ncancel':NEAR().cancel();return;
+  case'nskip':skipNow();return;
+  case'goto':{const k=+b.dataset.k;S.now=k;delete S.skip[k];S.msg='';S.bad=false;if(shown()[k])S.tab=k;refresh();return}
+  case'nclear':{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=T('Sicuro? Premi di nuovo');return}for(const k of chans())if(own(k)){delete S.items[S.sel[k]].ir;S.items[S.sel[k]].gone=true;delete S.sel[k];delete S.cut[k];delete S.res[k];delete S.ver[k]}
+   {const map={},L=[];S.items.forEach((x,i)=>{if(!x.gone){map[i]=L.length;L.push(x)}});S.items=L;for(const k in S.sel)S.sel[k]=map[S.sel[k]]}S.skip={};S.now=null;S.msg='Misure cancellate. Il filtro già salvato resta com\'è.';S.bad=false;S.tab=null;await keep();render();return}
   case'save':{if(!good())return;const r={};for(const k of used())r[k]=S.res[k];await A.saveSpk(r,{dist:S.dist,hs:S.hs,hm:S.hm,boost:S.boost});refresh();return}
   case'exp':{const r=A.SPK.r;if(!r)return;const b64=ab=>{const u=new Uint8Array(ab);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},f=Object.entries(r).map(([k,x])=>({name:`cassa_${A.LBL[k]}_${x.fs}.wav`,b64:b64(window.RCRew.wavEncode([x.fir],x.fs))}));
    f.push({name:'LEGGIMI.txt',text:T('Filtri della correzione della cassa: FIR a fase minima, WAV mono a 32 bit, uno per cassa.')+'\n'+T('Vanno messi alla fine della catena, dopo la correzione della stanza. Alzano al massimo di')+' '+Object.entries(r).map(([k,x])=>A.LBL[k]+' '+x.peakDb.toFixed(1)+' dB').join(', ')});
@@ -106,11 +159,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#spkView [
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#spkView'))return;const v=parseFloat(t.value);
  if(t.dataset.show){S.show[t.dataset.show]=t.checked;draw();return}
  if(t.dataset.sel!=null){const k=+t.dataset.sel;if(t.value==='')delete S.sel[k];else S.sel[k]=+t.value;delete S.cut[k];calc(k);if(used().includes(k))S.tab=k;refresh();return}
+ if(t.id==='spkMicSel'){if(t.value)NEAR().setMic(t.value,t.options[t.selectedIndex].text);render();return}
  const n=isFinite(v)?v:0;
- if(t.id==='spkDist')S.dist=n;else if(t.id==='spkHs')S.hs=n;else if(t.id==='spkHm')S.hm=n;else if(t.id==='spkBoost')S.boost=n;else if(t.id==='spkCut'){S.cut[S.tab]=n;calc(S.tab);refresh();return}else return;
+ if(t.id==='spkDist')S.dist=n;else if(t.id==='spkHs')S.hs=n;else if(t.id==='spkHm')S.hm=n;else if(t.id==='spkBoost')S.boost=n;else if(t.id==='spkCut'){S.cut[S.tab]=n;calc(S.tab);if(own(S.tab))keep();refresh();return}else return;
  redo()});
 window.__spkChanged=()=>{if(location.hash==='#cassa'&&$('#spkState')){$('#spkState').innerHTML=stateHtml()}};
-const prev=window.__routed;window.__routed=v=>{prev&&prev(v);if(v==='cassa')render()};
+// cambiando pagina la misura in corso si ferma e il microfono si libera
+const prev=window.__routed;window.__routed=v=>{prev&&prev(v);if(v==='cassa')render();else if(NEAR()&&S.busy)NEAR().cancel()};
 window.RCSpkUi={render,cutX:()=>tx(exact(S.tab)),state:S};
 if(location.hash==='#cassa')render();
 }

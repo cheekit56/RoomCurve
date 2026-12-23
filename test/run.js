@@ -812,7 +812,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     const CU = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), MJ = require('fs').readFileSync(require('path').join(__dirname, '../main.js'), 'utf8');
     const vsrc = CU.slice(CU.indexOf('async function verify(){'), CU.indexOf('M.verify=v;'));
     ok(/ir:CAL\.irEnc\(Float32Array\.from\(ir\.slice\(ia,ia\+Math\.round\(fs\*IR_MS\/1000\)\),v=>v\*gv\)\)/.test(vsrc) && /A\.D\.dsp\.on=false;await A\.applyDSP\(\)/.test(vsrc) && /pass\('senza correzione'\)/.test(vsrc) && /pass\('con la correzione'\)/.test(vsrc), 'Misura di verifica: salva anche la risposta all\'impulso, prima e dopo, con la stessa procedura di prima');
-    const mis = CU.slice(CU.indexOf('<details class="zdet adv"><summary>Importa misure</summary>'), CU.indexOf('function drawMeas('));
+    const mis = CU.slice(CU.indexOf('function impRow()'), CU.indexOf('function curPt()')) + CU.slice(CU.indexOf('function vMis()'), CU.indexOf('function drawMeas('));
     const esp = CU.slice(CU.indexOf('<h3>Esporta le misure</h3>'), CU.indexOf('<h3>Filtri per altri programmi</h3>'));
     ok(mis.length > 0 && !/data-c="(rewba|export|rew|torew)"/.test(mis) && /data-c="clear"/.test(mis) && /data-c="import"/.test(mis) && /data-c="fromrewmdat"/.test(mis), 'passo Misura: restano importazioni e «Cancella tutto», niente esportazioni');
     ok(/data-c="rewba"/.test(esp) && /data-c="torew"/.test(esp) && /data-c="rew"/.test(esp) && /data-c="export"/.test(esp) && !/allp[^]*data-c="rewba"/.test(CU.slice(CU.indexOf('function allPanel'), CU.indexOf('function allPanel') + 4000)), 'pagina Esporta: Esporta per REW (prima e dopo), Invia a REW, Per REW ed Esporta misure; niente pulsante in Curve e filtri');
@@ -1235,6 +1235,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
           ok(nw.it.length === 10 && nw.en.length === 10 && nw.de.length === 10 && !/risolt[ao].*centro|centro.*risolt/i.test(JSON.stringify(nw)), 'notizie 3.16.17 complete in italiano, inglese e tedesco');
           const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
           ok(n18.it.length === 9 && n18.en.length === 9 && n18.de.length === 9, 'notizie 3.16.18 complete in italiano, inglese e tedesco');
+const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.indexOf("'3.16.19':{")).trim().replace(/,$/, '') + '}')()['3.16.20'];
+          ok(n20.it.length === 8 && n20.en.length === 8 && n20.de.length === 8, 'notizie 3.16.20 complete in italiano, inglese e tedesco');
           const n19 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.19':{"), AJ3.indexOf("'3.16.18':{")).trim().replace(/,$/, '') + '}')()['3.16.19'];
           ok(n19.it.length === 11 && n19.en.length === 11 && n19.de.length === 11, 'notizie 3.16.19 complete in italiano, inglese e tedesco');
           ok(/all\.slice\(0,Math\.max\(8,n0\)\)/.test(AJ3), 'finestra delle novità: quelle della versione installata si vedono tutte'); }
@@ -1357,7 +1359,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
     ok(JSON.stringify(freeOld) !== JSON.stringify(free), 'sub: con ingresso virtuale a 6 canali il vecchio calcolo dava uscite diverse (conflitto corretto)');
   }
   // navigazione calibrazione: Indietro/Avanti e passi cliccabili sempre, anche in Esperto (fix 2026-12-21)
-  ok(/Torna a \$\{STEPS\[i-1\]\[1\]\}/.test(CU) && /Vai a \$\{STEPS\[i\+1\]\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU), 'calibrazione: Indietro, Avanti e Ricomincia in ogni passo');
-  ok(/\+stepper\(\)\+body\+navBtns\(\)/.test(CU) && !/g\?'':stepper/.test(CU), 'calibrazione: passi cliccabili sempre visibili nella vista completa/Esperto');
-  ok(/const L=wz\(\)\?WZ:STEPS/.test(CU) && /wzsteps-top/.test(CU) && /wzbacktop/.test(CU), 'calibrazione: passi cliccabili a sinistra e in alto, Indietro anche in alto');
+// 3.16.20: una sola fila di passi (a sinistra), stessi nomi nelle due modalità, Torna/Vai in fondo ovunque
+  ok(/Torna a \$\{pv\[1\]\}/.test(CU) && /Vai a \$\{nx\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU) && /block=!wz\(\)\?''/.test(CU), 'calibrazione: Torna, Vai e Ricomincia in ogni passo; in Esperto niente blocchi');
+  ok(/\+wzBar\(\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
+  ok(/<ol>\$\{STEPS\.map/.test(CU) && !/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && /wzbacktop/.test(CU), 'calibrazione: i passi cliccabili ci sono una volta sola');
 }

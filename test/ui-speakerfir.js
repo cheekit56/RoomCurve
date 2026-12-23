@@ -167,7 +167,50 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     for (const k of [0, 1]) { let worst = 0; SF.GRID.forEach((f, i) => { if (f >= 100 && f <= 15000) worst = Math.max(worst, Math.abs(b.mag[k][i] - a.mag[k][i] - want.corr[i] + hr)); }); ok(worst < 0.3, `cassa ${k + 1}: con − senza = filtro calcolato (scarto massimo ${worst.toFixed(3)} dB)`); }
   };
 
-  const jobs = { main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
+// misura dentro RoomCurve: l'uscita del browser rientra nel microfono passando da una cassa inventata di cui si sa la risposta
+  const nearBy = async () => {
+    console.log('Misura da vicino dentro RoomCurve, senza REW');
+    const MIC = REF.cal.concat(Array.from({ length: 12 }, (_, i) => [9000 + i * 1000, 2 - i * 0.3125])).sort((a, b) => a[0] - b[0]);
+    const { pg, errs } = await open('it', { calib: { arr: 'chair', level: -12 }, top: { eng: { outName: 'Scheda USB', mode: 'shared', modeSet: true }, dsp: { layout: '2.0', on: true, cur: room.id, presets: [room] } } });
+    const fs = await pg.evaluate(async () => { const A = window.__app; A.audio(); await A.AC.resume(); return A.AC.sampleRate; });
+    await pg.evaluate(async ({ ir, mic }) => {
+      const A = window.__app, C0 = AudioNode.prototype.connect, d = A.AC.createMediaStreamDestination(); d.channelCount = 1; window.__deaf = A.AC.createGain(); C0.call(window.__deaf, d);
+      const b = A.AC.createBuffer(1, ir.length, A.AC.sampleRate); b.getChannelData(0).set(ir); window.__peaks = [];
+      AudioNode.prototype.connect = function (t, ...a) { if (t === A.AC.destination) { const sp = A.AC.createChannelSplitter(8); C0.call(this, sp); for (let i = 0; i < 2; i++) { const c = A.AC.createConvolver(), g = A.AC.createGain(); c.normalize = false; c.buffer = b; g.gain.value = i ? -0.3 : 0.6; C0.call(sp, c, i); C0.call(c, g); C0.call(g, window.__deaf); } } return C0.call(this, t, ...a); };
+      navigator.mediaDevices.getUserMedia = async () => d.stream.clone(); A.D.calib.mics = [{ deviceId: 'finto', label: 'finto', orient: '0', file: 'mio-microfono.txt', pts: mic }]; window.__calGo('mis'); await new Promise(r => setTimeout(r, 300)); location.hash = 'cassa';
+    }, { ir: Array.from(REF.signal(fs)), mic: MIC }); await pg.waitForTimeout(500);
+    for (const [i, v] of [['Dist', 1], ['Hs', 0.95], ['Hm', 1]]) { await pg.fill('#spk' + i, String(v)); await pg.dispatchEvent('#spk' + i, 'change'); }
+    const wantN = SF.design(REF.signal(fs), fs, { delay: T, cal: MIC }), st = () => pg.evaluate(() => { const s = window.RCSpkUi.state; return { now: s.now, msg: s.msg, bad: s.bad, busy: s.busy, own: [0, 1].map(k => { const i = s.items[s.sel[k]]; return i ? i.own : null; }), res: [0, 1].map(k => s.res[k] && { corr: s.res[k].corr, meas: s.res[k].meas, range: s.res[k].range, cal: s.res[k].cal, err: s.res[k].err }), ver: s.ver[s.tab], mic: s.mic && s.mic.name }; });
+    const done = async (sel, ms = 25000) => { await pg.click('#spkView [data-s="' + sel + '"]'); await pg.waitForFunction(() => window.RCSpkUi.state.busy, null, { timeout: 3000 }); await pg.waitForFunction(() => !window.RCSpkUi.state.busy, null, { timeout: ms }); await pg.waitForTimeout(200); return st(); };
+    const diff = (a, b, lo, hi) => Math.max(...SF.GRID.map((f, i) => f >= lo && f <= hi ? Math.abs(a[i] - b[i]) : 0));
+    const before = await pg.evaluate(() => JSON.stringify([window.__app.D.calib.slots, window.__app.D.dsp.presets, window.__blobs['misure.json'] || null]));
+    ok(/Cassa 1 di 2: Sinistra/.test(await pg.innerText('#spkStepIn')) && !/Sub/.test(await pg.innerText('#spkStepIn')), 'comincia dalla sinistra; il sub non c\'è'); await shot(pg, '8-misura');
+    // microfono che non sente: niente misura inventata
+    await pg.evaluate(() => { window.__deaf.gain.value = 0; }); { const r = await done('nmeas'); ok(r.bad && /non sente Sinistra/.test(r.msg) && r.own[0] == null, 'microfono muto: lo dice e non salva niente'); } await pg.evaluate(() => { window.__deaf.gain.value = 1; });
+    let r = await done('nmeas'); ok(r.own[0] === 0 && r.now === 1 && /Sinistra misurata/.test(r.msg) && /Destra/.test(r.msg), 'misurata: va da sola sul canale giusto e passa alla prossima: ' + r.msg);
+    ok(r.mic === 'mio-microfono.txt' && r.res[0].cal, 'usa da solo il file del microfono di Calibrazione');
+    ok(Math.abs(r.res[0].range[0] - wantN.range[0]) < 1 && diff(r.res[0].corr, wantN.corr, 20, 20000) < 0.35, 'filtro dalla misura = filtro della cassa vera, scarto massimo ' + diff(r.res[0].corr, wantN.corr, 20, 20000).toFixed(2) + ' dB'); await shot(pg, '9-misurata');
+    // annullare non tocca le altre
+    await pg.click('#spkView [data-s="nmeas"]'); await pg.waitForTimeout(700); await pg.click('#spkView [data-s="ncancel"]'); await pg.waitForFunction(() => !window.RCSpkUi.state.busy); r = await st(); ok(r.own[0] === 0 && r.own[1] == null && /annullata/.test(r.msg), 'annullata: la sinistra resta');
+    // cambiare pagina ferma il suono
+    await pg.click('#spkView [data-s="nmeas"]'); await pg.waitForTimeout(500); await pg.evaluate(() => { location.hash = 'sinottico'; }); await pg.waitForTimeout(900); ok(await pg.evaluate(() => !window.RCSpkUi.state.busy && !window.__app.E.measuring && !window.__app.E.spkOff), 'cambiando pagina la misura si ferma e l\'audio torna normale'); await pg.evaluate(() => { location.hash = 'cassa'; }); await pg.waitForTimeout(300);
+    // salta e salva
+    await pg.click('#spkView [data-s="nskip"]'); await pg.waitForTimeout(200); r = await st(); ok(/saltata/.test(await pg.innerText('#spkStepIn')) && r.own[1] == null, 'cassa saltata');
+    await pg.click('#spkView [data-s="save"]'); await pg.waitForTimeout(600); { const c = await cfgOf(pg); ok(c.Ch[0].Spk && !c.Ch[1].Spk, 'salvata: filtro solo sulla cassa misurata, quella saltata suona come prima'); }
+    ok(await pg.evaluate(() => JSON.stringify([window.__app.D.calib.slots, window.__app.D.dsp.presets, window.__blobs['misure.json'] || null])) === before, 'calibrazioni, slot e misure della stanza non cambiano');
+    // controllo con il filtro acceso, e misura della cassa nuda anche a filtro acceso
+    await pg.evaluate(() => { window.RCSpkUi.state.tab = 0; window.RCSpkUi.render(); }); r = await done('ncheck'); ok(r.ver && diff(r.ver, wantN.pred, wantN.range[0] * 1.5, 12000) < 0.6, 'controllo: la cassa misurata con il filtro è come il risultato calcolato, scarto ' + (r.ver ? diff(r.ver, wantN.pred, wantN.range[0] * 1.5, 12000).toFixed(2) : '?') + ' dB'); await shot(pg, '10-controllo');
+    await pg.evaluate(() => { window.RCSpkUi.state.now = 0; window.RCSpkUi.render(); }); r = await done('nmeas'); ok(diff(r.res[0].corr, wantN.corr, 20, 20000) < 0.35, 'rifatta a filtro acceso: misura sempre la cassa nuda');
+    // motore esclusivo: durante la misura passante e senza filtro, dopo torna
+    { const c = await pg.evaluate(async () => { const A = window.__app, W = ms => new Promise(r => setTimeout(r, ms)); A.D.eng.mode = 'exclusive'; A.E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'Scheda', ch: 8, rate: 48000, mode: 'exclusive' } }; A.E.running = true; window.__cmds.length = 0; const p = window.RCNear.measure(0, {}); await W(900); const c = window.__cmds.filter(x => x.cmd === 'config').pop(); const warn = !document.querySelector('#spkWarn').hidden && /non sta agendo/.test(document.querySelector('#spkWarn').innerText); window.RCNear.cancel(); await p; await A.applyDSP(); const d = window.__cmds.filter(x => x.cmd === 'config').pop(); A.E.running = false; A.E.st = null; A.D.eng.mode = 'shared'; return { by: c && c.cfg.Bypass, spk: !!(c && c.cfg.Ch[0].Spk), warn, by2: d.cfg.Bypass, spk2: !!d.cfg.Ch[0].Spk }; });
+      ok(c.by && !c.spk && !c.warn && !c.by2 && c.spk2, 'WASAPI esclusivo e ASIO: mentre misura il motore è in passante e senza filtro, poi torna: ' + JSON.stringify(c)); }
+    // si riprende un altro giorno
+    await pg.evaluate(() => { window.__app.save(); }); await pg.waitForTimeout(500); await pg.reload(); await pg.waitForTimeout(1200); r = await st(); ok(r.own[0] === 0 && r.res[0] && !r.res[0].err && diff(r.res[0].corr, wantN.corr, 20, 20000) < 0.35, 'riaperto il programma le misure ci sono ancora');
+    await pg.click('#spkView [data-s="nclear"]'); await pg.click('#spkView [data-s="nclear"]'); await pg.waitForTimeout(300); r = await st(); ok(r.own[0] == null && (await cfgOf(pg)).Ch[0].Spk, 'cancellate le misure, il filtro salvato resta');
+    ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+  };
+
+  const jobs = { nearBy, main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
   await Promise.all(Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0]))));
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);

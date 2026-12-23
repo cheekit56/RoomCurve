@@ -1102,3 +1102,38 @@ html.light .spkwarn{background:#fdeaea;color:#5f1212}
 .spknums{gap:4px 18px;align-items:flex-end}.spkn{display:grid;gap:4px}.spkn input{width:5.6em}.spkcv{display:block;width:100%;height:320px;border-radius:8px}.spkcv.spkt{height:190px;touch-action:none}.spkcut{align-items:flex-end}
 .spklegs{gap:4px 18px;margin:8px 0}.spkleg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin:0 6px 0 2px;vertical-align:middle}.l-meas{background:#c8ccd2}.l-corr{background:#ffcf5c}.l-pred{background:#3fcf8e}html.light .l-meas{background:#3d4754}html.light .l-corr{background:#d18f00}.spkerr{padding:12px 0}
 @media(max-width:760px){.spkwarn{position:static}}
+
+/* ---------- 3.16.20: grafica più ordinata, stesse funzioni ---------- */
+/* una sola fila di passi (a sinistra); Torna e Vai sempre in vista in fondo, anche in Esperto */
+.wzsteps button .warnb{margin-left:auto}
+.wznav{position:sticky;bottom:0;z-index:6;background:var(--bg)!important;border-top:1px solid var(--ln);padding:8px 6px!important;margin-top:10px}
+#calView>.wzhead{margin:0 2px 8px}#calView>.wzhead h1{display:inline;font-size:19px;margin:0 10px 0 0}#calView>.wzhead .wzeye{display:inline;margin-right:8px}#calView>.wzhead p{display:inline;font-size:14px}#calView>.wzhead .wzbacktop{min-height:36px}
+.rngh{font-size:14px!important;color:var(--ink)!important;margin:4px 0 6px!important}
+/* Misura: import e grafico sempre in vista */
+.wzimp{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;margin:10px 0 0!important;padding:8px 12px!important;background:var(--p);border:1px solid var(--ln);border-radius:10px;font-size:14px!important;color:var(--ink)!important;width:auto}
+.wzimp b{font-weight:600}.wzimp .sp1{flex:1}.wzimp button{min-height:38px!important}.wzimp .allmb{border-color:var(--blue);font-weight:600}
+.wznextpt small,.misg .next small{color:var(--mu);font-size:13px}
+/* Input: righe da aprire in Semplice */
+.inmore>summary{cursor:pointer;margin:10px 0 2px;font-size:14px;color:var(--mu)}.inmore>summary b{color:var(--ink);font-weight:600}
+body:not(.simple) .inmore>summary{display:none}
+body.simple .simhide{display:none}
+#v-motore .acc>h3{cursor:pointer}
+@media(min-width:901px){#v-motore .ovg2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:repeat(5,max-content) 1fr}
+ #engPanel{grid-column:1;grid-row:1/span 6}#v-motore .ovg2>.panel:not(#engPanel){grid-column:2}}
+body.simple #nextPanel{order:-1}body.simple #engPanel{order:-2}
+/* Sinottico: due colonne piene */
+.syng{align-items:start}.syncol{display:grid;gap:12px;min-width:0}
+#v-sinottico .syncol .met{height:96px!important}
+#v-sinottico .syncol .bigvol{margin:10px 0}#v-sinottico .syncol .bigvol output{font-size:34px}
+#v-sinottico .syncol .tone{margin:6px 0}
+/* correzione della cassa: misura guidata */
+.spkmic{align-items:flex-end}.spkmic .lbl{flex:1 1 220px;margin:0}.spkmic select{width:100%}
+.spkch{display:flex;flex-wrap:wrap;gap:6px}.spkch .done{border-color:var(--ok)}.spkch .skip{opacity:.6}
+.spknow{margin:12px 0;padding:12px 14px;border:1px solid var(--blue);border-radius:10px}.spknow>b{font-size:18px}.spknow p{margin:6px 0 0;font-size:15px}.spknow p.note{font-size:13.5px}
+.l-ver{background:#4ba5ff}
+#v-motore .panel.acc.closed>h3{border-bottom:0;margin-bottom:0}
+.wzsteps .wzn{margin-left:auto;opacity:.85}
+.wztimer select{min-width:126px}
+/* Misura: lo spazio liberato dalla seconda fila di passi va ai disegni */
+@media(min-width:901px){.wz-mis .wzleft svg{max-height:clamp(118px,calc(100vh - 640px),330px)}.wz-mis .wzright .mgraph{height:clamp(130px,calc(100vh - 560px),420px)}
+#calView:has(.misg) .misg .seatp svg{max-height:clamp(118px,calc(100vh - 720px),300px)}#calView:has(.misg) .misg .graphp .mgraph{height:clamp(118px,calc(100vh - 720px),320px)}}

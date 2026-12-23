@@ -3,6 +3,16 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.16.20 — in arrivo
+- **Stesso percorso in Semplice ed Esperto**: i 7 passi hanno gli stessi nomi (Impianto, Microfono, Livelli, Posizione, Misura, Curva, Salva e attiva) e ci sono una volta sola, a sinistra. «Torna» e «Vai» sono sempre in vista e le misure fatte restano.
+- **Correzione della cassa: ora si misura dentro RoomCurve** (sperimentale). Una cassa alla volta, a circa 1 metro, senza REW: RoomCurve sceglie il volume, mette la misura sul canale giusto e passa alla prossima. Le casse difficili si saltano, il sub resta fuori. Con il filtro acceso puoi rimisurare per controllo. L'import da REW c'è ancora. Sempre facoltativa e spenta di serie; non ancora provata su casse vere.
+- **Misura più chiara**: gli import da REW e «Tutte le misure» sono subito in vista, uguali nelle due modalità. RoomCurve dice quale punto tocca adesso; a punti finiti la rimisura del punto 1 è un controllo facoltativo. Prima, con misure importate o riaperte, poteva scrivere «Prossimo, punto 1» anche se era già fatto.
+- **Curva: scritto giusto fin dove si corregge**. Con «Correggi fino a 500 Hz» sotto il grafico c'era scritto fino a 20 kHz: era la scritta sbagliata, il filtro si ferma a 500 Hz. Ora le due cose coincidono, e una riga dice dove corregge forte e dove solo l'andamento largo. Il suono non cambia.
+- **Input più semplice in Semplice**: in vista scheda virtuale, scheda vera, avvio e passo successivo. Collegamento, uscite ASIO, prova canali e taratura a 85 dB si aprono con un clic. In Esperto è tutto visibile.
+- **Sinottico più ordinato**, senza colonna vuota, ed etichetta dei 20 kHz intera nel grafico DSP.
+- **Crediti completi** anche in Impianto: Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56.
+- **I calcoli audio non cambiano**: calibrazioni, profili e slot salvati suonano come prima.
+
 ## 3.16.19 — 2026-12-22
 - **Bassi coordinati più precisi**, di **Stefano Barucchi**: i conti ora si fanno sul filtro vero che suona, non su quello ideale. In 32 stanze simulate il miglioramento vero cresce di circa un quarto, e nessuna cassa d'aiuto supera più +6 dB rispetto al sub (prima fino a +7,8). Vale anche per l'EQ del sub.
 - **Bassi «Per canale (sperimentale)»: limiti rispettati davvero**, di Stefano Barucchi: le protezioni di sub e casse si controllano sui filtri finiti.

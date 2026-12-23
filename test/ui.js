@@ -611,6 +611,58 @@ function serve(meas) {
   }
 
 
+  console.log('6b) 3.16.20: percorso uguale in Semplice ed Esperto, Input, Misura, Curva, Sinottico');
+  {
+    const names = {}, imp = {};
+    for (const ui of ['simple', 'expert']) {
+      const { pg, errs } = await open('it'); const L = ui === 'simple' ? 'Semplice' : 'Esperto';
+      await pg.evaluate(u => { window.__app.D.ui = u; window.__app.D.guide.on = true; window.__app.save(); location.hash = '#calibrazione'; }, ui); await pg.waitForTimeout(900);
+      await pg.setViewportSize({ width: 1280, height: 720 });
+      const M0 = await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch))));
+      names[ui] = await pg.evaluate(() => [...document.querySelectorAll('#shSteps li span')].map(e => e.textContent).join('|'));
+      const seen = []; for (const s of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) {
+        await pg.click(`#shSteps button[data-v="${s}"]`); await pg.waitForTimeout(500);
+        seen.push(await pg.evaluate(s => { const v = document.querySelector('#calView'), vis = e => e && e.offsetParent && (r => r.top >= 0 && r.bottom <= innerHeight + 1)(e.getBoundingClientRect()), b = v.querySelector('.wznav [data-c="step"]'), n = v.querySelector('.wznav .wznext'), t = v.querySelector('.wznav .wzback');
+          return { s, h: v.querySelector('.wzhead h1').textContent, step: window.__app.D.calib.step, nav: document.querySelectorAll('.wzsteps, nav.steps, .gsteps').length, back: s === 'imp' || (vis(t) && !t.disabled), next: s === 'esp' || vis(n) }; }, s));
+        if (s === 'imp') ok(/Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56/.test(await pg.innerText('#calView')), L + ': crediti completi in Impianto');
+      }
+      ok(seen.every(x => x.step === x.s && x.nav === 1), L + ': una sola fila di passi, tutti cliccabili ' + JSON.stringify(seen.filter(x => x.step !== x.s || x.nav !== 1)));
+      ok(seen.every(x => x.back && x.next), L + ': Torna e Vai in vista a 1280x720 in ogni passo ' + JSON.stringify(seen.filter(x => !x.back || !x.next)));
+      ok(seen.map(x => x.h).join('|') === names[ui], L + ': il titolo della pagina è il nome del passo');
+      for (let j = 0; j < 6; j++) { await pg.click('.wznav .wzback'); await pg.waitForTimeout(250); }
+      ok(await pg.evaluate(() => window.__app.D.calib.step) === 'imp', L + ': con Torna si arriva fino al primo passo');
+      ok(await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch)))) === M0, L + ': cambiando passo le misure restano');
+      // Misura: import in vista e ordine dei punti
+      const say = async (keep, cur) => pg.evaluate(async ([keep, cur]) => { const m = JSON.parse(JSON.stringify(window.__M9 || (window.__M9 = window.__calM()))); m.positions = m.positions.map((p, i) => keep.includes(i) ? p : null); await window.__calSetM(m); window.__app.D.calib.cur = cur; window.__calGo('imp'); window.__calGo('mis'); await new Promise(r => setTimeout(r, 600)); return { t: document.querySelector('.wznextpt, .misg .next').innerText, b: document.querySelector('#calView [data-c="meas"]').textContent, cur: window.__app.D.calib.cur }; }, [keep, cur]);
+      { const r = await say([0, 1, 2, 3, 4], 0); ok(/punto 6/.test(r.t) && /punto 6/.test(r.b) && r.cur === 5, L + ': 5 punti fatti su 9, tocca al 6 e non all\'1: ' + r.t.replace(/\n/g, ' ')); }
+      { const r = await say([0, 2, 3], 1); ok(/punto 2/.test(r.b), L + ': un punto che manca in mezzo resta quello scelto'); }
+      { const r = await say([0, 1, 2, 3, 4, 5, 6, 7, 8], 4); ok(/Tutti i 9 punti sono misurati/.test(r.t) && /non si ricomincia/.test(r.t) && /per controllo/.test(r.b), L + ': a punti finiti la rimisura è detta «per controllo»'); }
+      { const r = await say([], 3); ok(/punto 4/.test(r.b), L + ': senza misure resta il punto scelto dall\'utente'); }
+      await say([0, 1, 2, 3, 4, 5, 6, 7, 8], 0);
+      imp[ui] = await pg.evaluate(() => [...document.querySelectorAll('#calView .wzimp button')].filter(e => e.offsetParent).map(e => e.textContent).join('|'));
+      await pg.click('#calView .wzimp [data-c="allmeas"]'); await pg.waitForTimeout(300); ok(await pg.isVisible('#mzBox canvas'), L + ': «Tutte le misure» apre il grafico'); await pg.click('#mzBox [data-mz="close"]');
+      // Curva: la zona scritta è quella che il filtro corregge davvero
+      const zr = await pg.evaluate(async () => { const c = window.__app.D.calib, out = []; for (const lim of [300, 500, 1000, 20000]) { c.limit = lim; c.mode = 'fir'; await window.__calSetM(window.__calM()); window.__calGo('imp'); window.__calGo('fil'); await new Promise(r => setTimeout(r, 900)); const R = window.__calR(), k = 0, G = window.CinemaCal.GRID, q = R.ch[k]; let top = 0; q.corr.forEach((v, i) => { if (Math.abs(v) > 0.05) top = G[i]; }); out.push({ lim, kept: !!q.kept, top, t: (document.querySelector('.rngh') || {}).textContent || '', z: (document.querySelector('#calView .leg').textContent.match(/zona corretta: [^–]*– ([\d.,]+ k?Hz)/) || [])[1] || '' }); } return out; });
+      ok(zr.every(x => x.kept ? /già a posto/.test(x.t) && !x.z : x.lim >= 20000 ? /20 kHz/.test(x.z) : x.top <= x.lim * 1.25 && /non si tocca/.test(x.t) && x.z.replace(/[^\d]/g, '').startsWith(String(x.lim)[0])), L + ': fin dove corregge è scritto giusto ' + JSON.stringify(zr));
+      // Input
+      await pg.evaluate(() => { location.hash = '#motore'; window.__app.D.eng.kind = 'native'; window.__app.D.eng.mode = 'asio'; window.__app.D.eng.modeSet = true; window.__app.renderDevs(); }); await pg.waitForTimeout(400);
+      const iv = await pg.evaluate(() => Object.fromEntries(['#eIn', '#eOut', '#bEng', '#nextPanel .big', '#eMode', '#asioMapBox', '#tBtns', '#refBox'].map(s => [s, !!(document.querySelector(s) && document.querySelector(s).checkVisibility({ contentVisibilityAuto: true, opacityProperty: false }) && !(d => d && !d.open)(document.querySelector(s).closest('details')) && document.querySelector(s).getBoundingClientRect().height > 0)])));
+      if (ui === 'simple') {
+        ok(iv['#eIn'] && iv['#eOut'] && iv['#bEng'] && iv['#nextPanel .big'] && !iv['#eMode'] && !iv['#asioMapBox'] && !iv['#tBtns'] && !iv['#refBox'], 'Input Semplice: in vista solo le quattro cose che servono ' + JSON.stringify(iv));
+        for (const [p, x] of [['#asioMapPanel', '#asioMapBox'], ['#testPanel', '#tBtns'], ['#refPanel', '#refBox']]) { await pg.click(p + ' > h3'); await pg.waitForTimeout(150); ok(await pg.isVisible(x), 'Input Semplice: ' + p + ' si apre'); }
+        await pg.click('#inMode > summary'); await pg.waitForTimeout(150); ok(await pg.isVisible('#eMode'), 'Input Semplice: il collegamento si apre');
+        await pg.evaluate(() => window.__app.renderDevs()); ok(await pg.isVisible('#tBtns') && await pg.isVisible('#eMode'), 'Input Semplice: quello che apri resta aperto');
+      } else ok(Object.values(iv).every(Boolean), 'Input Esperto: tutto in vista ' + JSON.stringify(iv));
+      // Sinottico: le due colonne finiscono quasi insieme
+      await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
+      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'synCh', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
+      ok(!sy.miss.length && sy.met === 16 && Math.min(...sy.c) / Math.max(...sy.c) > 0.82, L + ': Sinottico con tutte le funzioni e colonne piene ' + JSON.stringify(sy));
+      ok(errs.length === 0, L + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
+    }
+    ok(names.simple === names.expert && names.simple === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva', 'stessi nomi dei passi in Semplice ed Esperto: ' + names.simple);
+    ok(imp.simple === imp.expert && /\.mdat/.test(imp.simple) && /WAV/.test(imp.simple) && /Tutte le misure/.test(imp.simple), 'Misura: stessi import, subito in vista, nelle due modalità: ' + imp.simple);
+  }
+
   console.log('7) 3.16.17: livelli con le casse vicine, sub dopo l\'EQ, Sinottico › Canali');
   {
     const { pg, errs } = await open('it');
