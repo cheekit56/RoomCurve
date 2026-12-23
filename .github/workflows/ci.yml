@@ -139,3 +139,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx electron-builder --win nsis --publish never
+      # installer di prova da scaricare dalla pagina dei controlli (serve l'accesso a GitHub): non è una versione pubblicata
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoomCurve-prova-windows
+          path: dist/*.exe
+          retention-days: 14
