@@ -3,7 +3,7 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.16.20 — in arrivo
+## 3.16.20 — 2026-12-23
 - **Stesso percorso in Semplice ed Esperto**: i 7 passi hanno gli stessi nomi (Impianto, Microfono, Livelli, Posizione, Misura, Curva, Salva e attiva) e ci sono una volta sola, a sinistra. «Torna» e «Vai» sono sempre in vista e le misure fatte restano.
 - **Correzione della cassa: ora si misura dentro RoomCurve** (sperimentale). Una cassa alla volta, a circa 1 metro, senza REW: RoomCurve sceglie il volume, mette la misura sul canale giusto e passa alla prossima. Le casse difficili si saltano, il sub resta fuori. Con il filtro acceso puoi rimisurare per controllo. L'import da REW c'è ancora. Sempre facoltativa e spenta di serie; non ancora provata su casse vere.
 - **Misura più chiara**: gli import da REW e «Tutte le misure» sono subito in vista, uguali nelle due modalità. RoomCurve dice quale punto tocca adesso; a punti finiti la rimisura del punto 1 è un controllo facoltativo. Prima, con misure importate o riaperte, poteva scrivere «Prossimo, punto 1» anche se era già fatto.
