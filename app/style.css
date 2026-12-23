@@ -1191,3 +1191,6 @@ html:not(.light) .glab{fill:#b7c2d0}
 html:not(.light) .gd a:not(.btn):not(.act){color:#8ec4f8}
 html:not(.light) ::placeholder{color:#9fadbf!important;opacity:1}
 html:not(.light) .avk:not(.act){opacity:.8}
+/* Sinottico ordinato anche con caratteri più larghi (alcuni Linux): il nome non tocca il cursore, i due pulsanti restano sulla stessa riga */
+#v-sinottico .bigvol+.tone{grid-template-columns:max-content minmax(0,1fr) 4.9em;gap:10px}
+#v-sinottico .synx .row button{padding-inline:10px;font-size:14px}
