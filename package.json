@@ -99,12 +99,14 @@
       ]
     },
     "deb": {
+      "afterInstall": "build/after-install.tpl",
       "recommends": [
         "libappindicator3-1",
         "libasound2-plugins"
       ]
     },
     "rpm": {
+      "afterInstall": "build/after-install.tpl",
       "compression": "xz"
     },
     "mac": {

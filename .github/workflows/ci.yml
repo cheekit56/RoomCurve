@@ -223,7 +223,7 @@ jobs:
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb < /dev/null > /dev/null
           (xvfb-run -a roomcurve < /dev/null > vecchia.out 2>&1 &)
-          sleep 20; pkill -9 -x roomcurve || true; sleep 2; ls ~/.config/RoomCurve | head -5
+          sleep 20; pkill -9 -x roomcurve || true; sleep 2; ls ~/.config/RoomCurve 2>/dev/null | head -5 || true; grep -a FATAL vecchia.out | cut -c1-250 || true
           mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
       - name: La nuova si installa sopra e tiene i dati
         timeout-minutes: 4
