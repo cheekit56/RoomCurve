@@ -435,7 +435,13 @@
   function smoothDb(m, frac) { const w = Math.max(1, Math.round(48 / frac / 2)); return m.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(m.length - 1, i + w); j++) { s += m[j]; n++; } return s / n; }); }
   function naturalCurve(m) { let b = smoothDb(m, 1); for (let it = 0; it < 4; it++) b = smoothDb(m.map((v, i) => Math.min(v, b[i])), 1); return b; }
 
-  /* ---------- EQ parametrica automatica ---------- */
+  /* ---------- EQ parametrica automatica ----------
+     I limiti (aumento e taglio massimi) valgono per la correzione TOTALE, come nei FIR. Prima valevano per ogni filtro: con
+     «Aumento max» a 2 dB, un avvallamento largo di 6 dB prendeva 3 campane sulla stessa frequenza e +5,5 dB in tutto.
+     PEQ_FIT (scelte nostre, in dB): over e overCut = quanto si può passare il limite in su (solo arrotondamenti) e in giù (con campane
+     che si toccano, a zero tolleranza i picchi grossi si taglierebbero molto meno; tagliare non affatica le casse); rms e peak = quanto può peggiorare
+     il risultato, in media e nel punto peggiore, quando si toglie un filtro che non serve */
+  const PEQ_FIT = { over: 0.05, overCut: 0.5, rms: 0.1, peak: 0.25 };
   function autoPEQ(meas, opts) {
     const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxCut = opts.maxCut ?? 12;
     const sm0 = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6); let sm = sm0;
@@ -459,12 +465,31 @@
     if (!opts.isSub && opts.limit && opts.limit < 20000) hi = Math.min(hi, opts.limit * 1.2);   // limite della correzione
     const inR = GRID.map(f => f >= lo && f <= hi);
     const filters = [];
-    const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return sm.map((v, i) => v + h[i] - T[i]); };
-    const cost = () => { const e = err(); let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
+    // la correzione da raggiungere, già dentro i limiti: quello che i limiti non permettono non è un errore da inseguire
+    const goal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), T[i] - sm[i]))), done = new Set();
+    const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return h.map((v, i) => v - goal[i]); };
+    const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
+    // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
+    const up = GRID.map(f => boostCap(f, maxBoost) + PEQ_FIT.over), dn = GRID.map(f => -cutCap(f, maxCut) - PEQ_FIT.overCut);
+    const cost = () => { const e = err(); return e.some((v, i) => v + goal[i] > up[i] || v + goal[i] < dn[i]) ? Infinity : wsum(e); };
+    const worst = () => { let m = 0; err().forEach((v, i) => { if (inR[i]) m = Math.max(m, v > 0 ? v : -v * 0.6); }); return m; };
+    // affinamento: piccoli passi su guadagno, frequenza e Q
+    const refine = () => {
+      for (let pass = 0; pass < 3; pass++) for (const x of filters) for (const [k, steps] of [['g', [0.5, -0.5]], ['f', [1.03, 0.97]], ['q', [1.15, 0.87]]]) {
+        let best = cost();
+        for (const s of steps) {
+          const old = x[k], g0 = x.g; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), old + s)) : old * s;
+          if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= 500 ? 2 : x.g > 0 ? 3 : 15, x[k]));
+          if (k === 'f' && x.f > 19000) x.f = 19000;
+          if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), x.g));
+          const c = cost(); if (c < best - 1e-6) best = c; else { x[k] = old; x.g = k === 'g' ? old : g0; }
+        }
+      }
+    };
     for (let it = 0; it < maxF; it++) {
       const e = err();
       let bi = -1, bv = 0;
-      e.forEach((v, i) => { if (!inR[i] || (maxBoost <= 0 && v < 0)) return; const w = v > 0 ? v : v * 0.6; if (Math.abs(w) > Math.abs(bv)) { bv = w; bi = i; } });
+      e.forEach((v, i) => { if (!inR[i] || done.has(i) || (maxBoost <= 0 && v < 0)) return; const w = v > 0 ? v : v * 0.6; if (Math.abs(w) > Math.abs(bv)) { bv = w; bi = i; } });
       if (bi < 0 || Math.abs(e[bi]) < tol) break;
       const sgn = Math.sign(e[bi]), half = Math.abs(e[bi]) / 2;
       let a = bi, b = bi; while (a > 0 && sgn * e[a] > half) a--; while (b < GRID.length - 1 && sgn * e[b] > half) b++;
@@ -474,17 +499,20 @@
       // tagli anche stretti (risonanze della stanza), aumenti solo larghi (Q fino a 3): un buco stretto è una cancellazione e non si riempie
       const fb = GRID[bi], qTop = Math.min(fb < 300 ? 12 : fb >= 500 ? 2 : fb >= HF.qF ? HF.qMax : 6, sgn > 0 ? 99 : 3); // in alto solo campane larghe
       const f = { on: true, type: 'peaking', f: Math.round(fb * 10) / 10, g: Math.max(-cutCap(fb, maxCut), Math.min(boostCap(fb, maxBoost), -e[bi])), q: Math.max(0.5, Math.min(qTop, Math.sqrt(r) / (r - 1))) };
-      filters.push(f);
-      // affinamento: piccoli passi su guadagno, frequenza e Q
-      for (let pass = 0; pass < 3; pass++) for (const x of filters) for (const [k, steps] of [['g', [0.5, -0.5]], ['f', [1.03, 0.97]], ['q', [1.15, 0.87]]]) {
-        let best = cost();
-        for (const s of steps) {
-          const old = x[k]; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), old + s)) : old * s;
-          if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= 500 ? 2 : x.g > 0 ? 3 : 15, x[k]));
-          if (k === 'f' && x.f > 19000) x.f = 19000;
-          if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), x.g));
-          const c = cost(); if (c < best - 1e-6) best = c; else x[k] = old;
-        }
+      const before = cost(); filters.push(f);
+      // vicino ad altri filtri c'è meno spazio: si parte da quanto ne resta
+      while (Math.abs(f.g) >= 0.25 && cost() === Infinity) f.g += sgn * 0.25;
+      if (cost() < Infinity) refine();
+      if (!(cost() < before - 1e-6)) { filters.pop(); done.add(bi); }
+    }
+    // si tolgono i filtri che non servono: gli altri si riaffinano e il risultato deve restare praticamente lo stesso
+    if (filters.length > 1) {
+      const n = inR.filter(Boolean).length || 1, rms = Math.sqrt(cost() / n) + PEQ_FIT.rms, peak = Math.max(tol, worst()) + PEQ_FIT.peak;
+      for (let again = true; again && filters.length > 1;) {
+        again = false; const all = filters.map(x => ({ ...x })), set = l => { filters.length = 0; filters.push(...l.map(x => ({ ...x }))); };
+        const order = all.map((_, k) => { set(all.filter((x, m) => m !== k)); return [cost(), k]; }).filter(x => x[0] < Infinity).sort((a, b) => a[0] - b[0]);
+        for (const [, k] of order.slice(0, 3)) { set(all.filter((x, m) => m !== k)); refine(); if (Math.sqrt(cost() / n) <= rms && worst() <= peak) { again = true; break; } }
+        if (!again) set(all);
       }
     }
     filters.forEach(x => { x.f = Math.round(x.f * 10) / 10; x.g = Math.round(x.g * 10) / 10; x.q = Math.round(x.q * 100) / 100; });
