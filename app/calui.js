@@ -939,8 +939,8 @@ const bigOn=()=>C().bigBoost===true;
 // quanto alza già la «Correzione della cassa» di quel canale, sulla griglia delle misure
 function spkUp(k){const s=A.spkOn&&A.spkOn()&&A.SPK&&A.SPK.r&&A.SPK.r[k];if(!s||!s.corr)return null;const P=RCSpeakerFir.GRID.map((f,i)=>[f,s.corr[i]||0]);return GRID.map(f=>f<P[0][0]||f>P[P.length-1][0]?0:Math.max(0,CAL.interpLog(P,f)))}
 // di quanto scende il volume, e quanto alza davvero la correzione calcolata
-function bigCut(r){if(!r||!bigOn())return 0;const c=C(),ch=Array.from({length:8},()=>({})),fir=Array(8).fill(null);for(const [k,x] of Object.entries(r.ch))if(+k<8){ch[k]={gain:x.trim,peq:c.mode==='peq'?x.peq:[]};fir[k]=c.mode==='peq'?null:x.fir}
- return DSP.headroomDb({safeBoost:true,ch,bm:{on:!!c.bm.on,xover:c.bm.xover,subGain:(+c.bassTrim||0)-(+c.subOffset||0)}},{layout:A.D.dsp.layout,fs:r.fs,fir})}
+function bigCut(r){if(!r||!bigOn())return 0;const c=C(),ch=Array.from({length:8},()=>({})),fir=Array(8).fill(null);for(const [k,x] of Object.entries(r.ch))if(+k<8){ch[k]={gain:x.trim,peq:c.mode==='peq'?x.peq:[]};fir[k]=c.mode==='peq'?null:x.fir}const sup=(r.art&&r.art.sup||[]).filter(x=>x.ch<8),mm=r.art&&r.art.mimo;if(mm)for(const x of sup)fir[16+x.ch]=mm.fir[x.ch]||null;for(const k of Object.keys(ch))ch[k].xo=+k===3?null:((c.bmx||{})[groupOf(+k)]??null);
+ return DSP.headroomDb({safeBoost:true,bassSup:sup,bassMimo:!!mm,ch,bm:{on:!!c.bm.on,xover:c.bm.xover,subGain:(+c.bassTrim||0)-(+c.subOffset||0)}},{layout:A.D.dsp.layout,fs:r.fs,fir})}
 function bigUsed(r){let v=0,f=0,k0=null;if(r)for(const [k,x] of Object.entries(r.ch))if(x.corr)x.corr.forEach((y,i)=>{if(y>v){v=y;f=GRID[i];k0=+k}});return{v,f,k:k0}}
 // per gli altri programmi il volume non lo abbassa nessuno: i livelli dei file esportati partono già più bassi
 const expR=()=>{const h=bigCut(R);return h?{...R,ch:Object.fromEntries(Object.entries(R.ch).map(([k,x])=>[k,{...x,trim:Math.round(((x.trim||0)-h)*10)/10}]))}:R};

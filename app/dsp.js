@@ -287,6 +287,14 @@
     if (CL.includes(3) && !p.noSub && s && !s.mute && (!anySolo || s.solo)) {
       const eq = peqResponse(allPeq(s), HR_F, fs), fr = o.fir && o.fir[3] ? firPeakDb(o.fir[3], fs) : null, lv = p.bm && p.bm.on ? Math.max(0, (+s.gain || 0) + (+p.bm.subGain || 0)) : 0, more = Math.max(0, ...subsOf(p).map(x => x.gainDb));
       for (let i = 0; i < HR_F.length; i++) top = Math.max(top, lv + more + eq[i] + (fr ? fr[i] : 0));
+      // bassi coordinati: alla cassa d'aiuto arrivano i suoi suoni e, sommato, il sub già corretto (qui nel caso peggiore: tutto in fase)
+      const db = l => HR_F.map(f => l.reduce((t, c) => { const h = biquadH(c, f, fs); return t + 10 * Math.log10(h[0] * h[0] + h[1] * h[1] + 1e-30); }, 0)), lin = v => Math.pow(10, v / 20);
+      if (p.bm && p.bm.on && !p.artch) for (const x of p.bassSup || []) {
+        const c = p.ch[x.ch]; if (!x || !CL.includes(x.ch) || x.ch === 3 || !c || c.mute) continue;
+        const xo = c.xo === 'large' ? null : typeof c.xo === 'number' && c.xo >= 20 ? c.xo : p.bm.xover, hp = xo ? db(lr4('highpass', xo, fs)) : HR_F.map(() => 0), lp = xo ? db(lr4('lowpass', xo, fs)) : HR_F.map(() => -300);
+        const own = peqResponse(allPeq(c), HR_F, fs), ff = o.fir && o.fir[x.ch] ? firPeakDb(o.fir[x.ch], fs) : null, sf = p.bassMimo && o.fir && o.fir[16 + x.ch] ? firPeakDb(o.fir[16 + x.ch], fs) : null, prot = db([biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)]);
+        for (let i = 0; i < HR_F.length; i++) top = Math.max(top, 20 * Math.log10(lin((+c.gain || 0) + own[i] + (ff ? ff[i] : 0) + hp[i]) + lin((+s.gain || 0) + (+p.bm.subGain || 0) + eq[i] + (fr ? fr[i] : 0) + lp[i] + prot[i] + (sf ? sf[i] : (+x.gainDb || 0)))));
+      }
       // bassi per canale: i filtri veri di ogni canale verso ogni cassa (tolto l'LFE, come sopra)
       const A = p.artch; if (A && A.taps && A.fs === fs && p.bm && p.bm.on) for (let j = 0; j < 8; j++) if (j !== 3 && A.taps[j]) for (const t of Object.values(A.taps[j])) if (t && t.length) { const w = HR_F.filter(f => f <= 200).map(f => { const a = 2 * Math.PI * f * A.dec / fs; let re = 0, im = 0; for (let n = 0; n < t.length; n++) { re += t[n] * Math.cos(a * n); im -= t[n] * Math.sin(a * n); } return 10 * Math.log10(re * re + im * im + 1e-30); }); top = Math.max(top, ...w); }
     }
