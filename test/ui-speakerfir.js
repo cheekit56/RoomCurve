@@ -37,6 +37,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     pg.on('pageerror', e => errs.push(String(e.stack || e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
     await pg.route(u => !u.href.startsWith(host), r => r.fulfill({ status: 404, body: '{}' }));
     await pg.addInitScript(({ l, c }) => { localStorage.setItem('rc-lang', l); window.__cfg0 = c; window.__noWzBoot = true; window.__keepHash = true; window.__noTabs = true; /* pannelli tutti aperti: le schede si provano in ui-strada.js */ }, { l: lang, c: cfg0(x) });
+    await pg.addLocatorHandler(pg.locator('#lavoro.ok .lvt'), async () => { await pg.locator('#lavoro.ok .lvt').click(); });   // con i caratteri larghi «Fatto» può coprire un pulsante: si chiude toccandolo, come fa una persona
     await pg.goto(host + 'index.html#cassa'); await pg.waitForTimeout(900);
     return { pg, errs, ctx };
   };
@@ -262,7 +263,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
 
   const jobs = { nearBy, high, main, cut, memory, en: () => langs('en'), de: () => langs('de'), measure }, only = process.env.ONLY;
   // le prove con il suono dal vivo (nearBy, measure) da sole e una alla volta: insieme a tutte le altre il computer perdeva pezzi di audio
-  const live = ['nearBy', 'measure'], run = ([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n')[0])), list = Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k));
+  const live = ['nearBy', 'measure'], run = ([k, f]) => f().catch(e => ok(false, k + ': ' + String(e.message).split('\n').slice(0, 1).concat((String(e.message).match(/<[^\n]*intercepts pointer events/) || [])).join(' '))), list = Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k));
   await Promise.all(list.filter(([k]) => !live.includes(k)).map(run)); for (const j of list.filter(([k]) => live.includes(k))) await run(j);
   await browser.close(); srv.close();
   console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);

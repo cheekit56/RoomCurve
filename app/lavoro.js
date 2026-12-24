@@ -16,7 +16,7 @@
   const NO = 'Annullato: non è cambiato niente.', KEY = 'rc-registro', MAX = 200;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const isPro = m => /…\s*$/.test(m);   // «Preparo i filtri…»: è un avanzamento, non un risultato
-  let job = null, hideT = 0, tickT = 0;
+  let job = null, hideT = 0, tickT = 0, since = 0;
   const doc = root.document, $ = q => doc && doc.querySelector(q);
   /* ---------- registro ---------- */
   let mem = [];
@@ -49,7 +49,7 @@
   const aspetta = v => { if (job) { job.wait = v; v ? draw(null) : draw({ k: 'on', ...job }); } };   // c'è una finestra dove deve scegliere l'utente
   // il messaggio in basso (toast) che arriva mentre si lavora diventa il risultato: così ogni azione ne ha uno
   function prendi(m) { if (!job) return false; m = String(m || ''); if (isPro(m)) { job.p = m; if (!job.wait) draw({ k: 'on', ...job }); } else (job.msg = job.msg || []).push(m); return true; }
-  function mostra(s, ms) { root.clearTimeout(hideT); draw(s); if (ms) hideT = root.setTimeout(() => { if (!job) draw(null); }, ms); }
+  function mostra(s, ms) { root.clearTimeout(hideT); since = Date.now(); draw(s); if (ms) hideT = root.setTimeout(() => { if (!job) draw(null); }, ms); }
   async function run(t, fn, o) {
     if (job) return fn();   // un lavoro dentro l'altro: vale il riquadro di fuori
     o = o || {}; root.clearTimeout(hideT); const me = job = { t, t0: Date.now() }; draw({ k: 'on', t }); let err = null, out;
@@ -65,7 +65,10 @@
   // avvolge il gestore dei clic di una pagina: le azioni della tabella passano dal riquadro, le altre restano come sono
   const su = (k, h) => e => { const b = e.target.closest && e.target.closest(({ s: '#spkView ', d: '#dspView ' }[k] || '') + `[data-${k}]`), t = b && W[k][b.dataset[k]]; if (!t) return h(e); if (job) return; return run(t, () => h(e)); };
   if (doc) {
-    doc.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lv]'); if (b) { if (b.dataset.lv === 'x') draw(null); else registro(); return; }
+    // il riquadro «Fatto» non deve restare sopra i pulsanti: si chiude toccandolo, o appena si fa altro (dopo un secondo e mezzo). Gli errori restano finché non li chiudi
+    const libera = () => { const e = $('#lavoro'); if (e && !e.hidden && !job && (e.className === 'ok' || e.className === 'no')) draw(null); };
+    doc.addEventListener('pointerdown', e => { if (Date.now() - since > 1500 && !(e.target.closest && e.target.closest('#lavoro'))) libera(); }, true);
+    doc.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lv]'); if (b) { if (b.dataset.lv === 'x') draw(null); else registro(); return; } if (e.target.closest && e.target.closest('#lavoro') && !e.target.closest('button,a')) { libera(); return; }
       if (e.target.closest && e.target.closest('#lavoro [data-aiu],#strada button,#avanti button,#shNav a') && !job) draw(null); }, true);
     root.addEventListener('hashchange', () => { if (!job) draw(null); });
   }
