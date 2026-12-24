@@ -31,13 +31,15 @@
   }
 
   function nameHtml(r) {
-    return '<p class="note btname">' + tx('Nome Bluetooth annunciato', 'Advertised Bluetooth name', 'Bekannter Bluetooth-Name') +
+    return '<p class="note btname">' + tx('Nome Bluetooth annunciato', 'Advertised Bluetooth name', 'Angezeigter Bluetooth-Name') +
       ': <b>' + esc(r.name || 'RoomCurve') + '</b></p>';
   }
 
   function paint(r) {
     const b = $('#btBox');
     if (!b) return;
+    const h = $('#btPanel h3');
+    if (h) h.textContent = tx('Bluetooth · modalità abbinamento', 'Bluetooth · pairing mode', 'Bluetooth · Kopplungsmodus');
     last = r || last;
     r = last;
     if (!r) { b.innerHTML = '<p class="note">' + tx('Controllo il ricevitore Bluetooth…', 'Checking the Bluetooth receiver…', 'Bluetooth-Empfänger wird geprüft…') + '</p>'; return; }
@@ -55,7 +57,7 @@
       return;
     }
     if (r.error && !r.on) {
-      b.innerHTML = '<p class="note bad">' + esc(r.error) + '</p><div class="row"><button data-bt="refresh">' + tx('Aggiorna', 'Refresh', 'Aktualisieren') + '</button></div>';
+      b.innerHTML = '<p class="note bad">' + (/non attivo/.test(r.error) ? tx('Il servizio di abbinamento Bluetooth non è attivo.', 'The Bluetooth pairing service is not running.', 'Der Bluetooth-Kopplungsdienst läuft nicht.') : esc(r.error)) + '</p><div class="row"><button data-bt="refresh">' + tx('Aggiorna', 'Refresh', 'Aktualisieren') + '</button></div>';
       return;
     }
     if (r.adapterPresent === false) {

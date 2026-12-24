@@ -153,7 +153,8 @@ jobs:
           $env:ATTESO = (node -p "require('./package.json').devDependencies.electron.split('.')[0]")
           gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -D vecchia
           Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait
-          for ($i = 0; $i -lt 90 -and !(Test-Path "$d\resources\engine\RoomCurveEngine.exe"); $i++) { Start-Sleep 1 }
+          for ($i = 0; $i -lt 90 -and !((Test-Path "$d\resources\engine\RoomCurveEngine.exe") -and (Test-Path "$d\RoomCurve.exe")); $i++) { Start-Sleep 1 }
+          Start-Sleep 5   # l'installazione silenziosa finisce di scrivere i file dopo essere tornata
           $p = Start-Process "$d\RoomCurve.exe" -PassThru; Start-Sleep 20; Get-Process RoomCurve | Stop-Process -Force
           New-Item -ItemType Directory -Force "$u\dati" | Out-Null; Set-Content "$u\dati\prova-ci.json" '{"calibrazione":"resta"}' -NoNewline
           $prima = (Get-Item "$d\RoomCurve.exe").VersionInfo.FileVersion
