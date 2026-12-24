@@ -61,7 +61,7 @@ The old PulseAudio (not PipeWire) spreads stereo music to all speakers by itself
 For a dedicated Debian 13 Raspberry Pi, Orange Pi or mini PC there are Ansible
 playbooks in [`../ansible/README.md`](../ansible/README.md). They install the
 same Node headless server as a systemd user service with PipeWire, plus optional
-AirPlay 2 and Spotify Connect receivers. If you do not use them, nothing changes
+Bluetooth (experimental, USB adapters not tested), AirPlay 2 and Spotify Connect receivers. If you do not use them, nothing changes
 in RoomCurve or in this server.
 
 ## Honest limits

@@ -1315,3 +1315,9 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 
 /* aumento fino a 12 dB (Esperto) */
 .bigb{margin:8px 0}.bigb.on{border:1px solid var(--cue);border-radius:8px;padding:8px 10px}.bigb p{margin:0 0 6px;font-size:13.5px;line-height:1.35}.side2.tabbed .bigb .sm{width:100%}
+/* RoomCurve - modalità abbinamento Bluetooth (RoomCurve OS) / Bluetooth pairing mode */
+.btstate{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--p2);font-size:13px;color:var(--mu)}
+.btstate i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b7280}
+.btstate.on i{background:#3fcf8e;box-shadow:0 0 0 3px color-mix(in srgb,#3fcf8e 30%,transparent)}
+.btstate b{color:#cfd6de;font-variant-numeric:tabular-nums}
+.btname{margin-top:8px}.btname b{color:#cfd6de;font-weight:500}

@@ -1,0 +1,11 @@
+# Managed by Ansible. Turns Bluetooth pairing mode off after the timed window.
+# Started by the roomcurve-bluetooth-pairing daemon when timed pairing begins.
+[Unit]
+Description=Turn off RoomCurve Bluetooth pairing mode after {{ roomcurve_bluetooth_pairing_timeout | int }} seconds
+
+[Timer]
+OnActiveSec={{ roomcurve_bluetooth_pairing_timeout | int }}
+Unit=roomcurve-bluetooth-pairing-off.service
+
+[Install]
+WantedBy=timers.target

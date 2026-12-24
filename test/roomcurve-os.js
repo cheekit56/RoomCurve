@@ -9,6 +9,10 @@ const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 
 const site = read('ansible', 'site.yml');
 const receiversPlay = read('ansible', 'receivers.yml');
+const bluetoothTasks = read('ansible', 'roles', 'roomcurve_bluetooth', 'tasks', 'main.yml');
+const bluetoothUnit = read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'roomcurve-bluetooth.service.j2');
+const bluetoothAlsa = read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'roomcurve-pulse.conf.j2');
+const bluetoothPrepare = read('ansible', 'roles', 'roomcurve_bluetooth', 'files', 'roomcurve-bluetooth-prepare');
 const airplayTasks = read('ansible', 'roles', 'roomcurve_airplay', 'tasks', 'main.yml');
 const airplayConfig = read('ansible', 'roles', 'roomcurve_airplay', 'templates', 'airplay.conf.j2');
 const airplayUnit = read('ansible', 'roles', 'roomcurve_airplay', 'templates', 'roomcurve-airplay.service.j2');
@@ -28,10 +32,40 @@ for (const role of ['roomcurve_base', 'roomcurve_audio', 'roomcurve_camilladsp',
   assert.match(site, new RegExp(`- ${role}`), `site.yml includes ${role}`);
 }
 
-for (const [role, tag] of [['roomcurve_airplay', 'airplay'], ['roomcurve_spotify', 'spotify']]) {
+for (const [role, tag] of [['roomcurve_bluetooth', 'bluetooth'], ['roomcurve_airplay', 'airplay'], ['roomcurve_spotify', 'spotify']]) {
   assert.match(receiversPlay, new RegExp(`role: ${role}[\\s\\S]{0,80}tags: \\[${tag}\\]`), `receivers.yml includes ${role} under tag ${tag}`);
 }
 assert.doesNotMatch(site, /roomcurve_(bluetooth|airplay|spotify)/, 'site.yml does not enable receivers by default');
+assert.match(bluetoothTasks, /bluealsa-aplay|roomcurve-bluetooth\.service/);
+assert.match(bluetoothUnit, /bluealsa-aplay --pcm=\{\{ roomcurve_bluetooth_alsa_pcm \}\}/);
+assert.match(bluetoothUnit, /WantedBy=default\.target/);
+assert.match(bluetoothAlsa, /type pulse/);
+assert.match(bluetoothAlsa, /device "\{\{ roomcurve_bluetooth_sink \}\}"/);
+assert.match(bluetoothTasks, /dietpi-set_hardware bluetooth enable/);
+assert.match(bluetoothTasks, /roomcurve_bluetooth_usb_probe/);
+assert.match(bluetoothTasks, /roomcurve_bluetooth_prefer_usb/);
+assert.match(bluetoothTasks, /sprd-bluetooth\.service/);
+assert.match(bluetoothPrepare, /\/sys\/class\/rfkill/);
+assert.match(bluetoothPrepare, /bluetoothctl power on/);
+assert.doesNotMatch(bluetoothPrepare, /discoverable on|pairable on|piscan/, 'preparing the adapter never opens pairing');
+const bluetoothPairing = read('ansible', 'roles', 'roomcurve_bluetooth', 'files', 'roomcurve-bluetooth-pairing');
+const bluetoothOffTimer = read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'roomcurve-bluetooth-pairing-off.timer.j2');
+const bluetoothTrust = read('ansible', 'roles', 'roomcurve_bluetooth', 'files', 'roomcurve-bluetooth-trust.py');
+assert.match(bluetoothTasks, /name: "bt-agent@\{\{ roomcurve_bluetooth_adapter \}\}\.service"[\s\S]{0,80}enabled: false[\s\S]{0,40}state: stopped/, 'bluetooth pairing agent is disabled and stopped by default');
+assert.doesNotMatch(read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'bt-agent@.service.j2'), /\[Install\]/, 'pairing agent unit does not start at boot');
+assert.match(bluetoothTasks, /roomcurve-bluetooth-pairing\.service/);
+assert.match(bluetoothOffTimer, /OnActiveSec=\{\{ roomcurve_bluetooth_pairing_timeout \| int \}\}/);
+assert.match(bluetoothPairing, /TIMED_SECONDS = 120/);
+for (const f of [bluetoothPairing, read('app', 'bluetoothui.js')]) assert.doesNotMatch(f, /always_on|pairing-always|data-bt="always"|'always'/, 'pairing can never be left always on');
+assert.match(read('ansible', 'README.md'), /USB Bluetooth adapters have not been tested yet/);
+assert.match(read('app', 'bluetoothui.js'), /adattatori Bluetooth USB non sono ancora provati/);
+assert.match(read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'main.conf.j2'), /^DiscoverableTimeout = 120\nPairableTimeout = 120$/m);
+assert.match(bluetoothPairing, /system-alias/, 'configured Bluetooth name is applied to the adapter alias');
+assert.match(bluetoothPairing, /hciconfig.*class|_apply_class/, 'adapter advertises Audio/Video class so Android shows an audio icon');
+assert.match(bluetoothTasks, /bluetoothctl system-alias/, 'Ansible applies the advertised name to the adapter');
+assert.match(bluetoothTrust, /pairing_on\(\)/, 'trust daemon only trusts while pairing mode is on');
+assert.match(read('ansible', 'roles', 'roomcurve_bluetooth', 'templates', 'main.conf.j2'), /JustWorksRepairing = always/, 're-pairing an already bonded phone works during pairing mode');
+assert.match(serverUnit, /Environment=ROOMCURVE_OS=1/);
 assert.match(airplayTasks, /--with-airplay-2 --with-apple-alac/);
 assert.match(airplayTasks, /--with-pa/);
 assert.match(airplayTasks, /shairport-sync -V/);
@@ -45,7 +79,7 @@ assert.match(spotifyUnit, /EnvironmentFile=/);
 assert.match(spotifyEnv, /LIBRESPOT_BACKEND=pulseaudio/);
 assert.match(spotifyEnv, /LIBRESPOT_DEVICE=\{\{ roomcurve_spotify_sink \}\}/);
 assert.match(spotifyEnv, /PULSE_SINK=\{\{ roomcurve_spotify_sink \}\}/);
-for (const [name, txt] of [['airplay', airplayTasks], ['spotify', spotifyTasks]]) {
+for (const [name, txt] of [['bluetooth', bluetoothTasks], ['airplay', airplayTasks], ['spotify', spotifyTasks]]) {
   assert.doesNotMatch(txt, /CamillaDSP|SetConfigFilePath/, `${name} role does not drive CamillaDSP directly`);
 }
 
@@ -69,11 +103,124 @@ assert.match(camillaTasks, /checksum: >-\s+sha256:/);
 // chi non usa RoomCurve OS non deve avere niente di diverso: scheda virtuale all'avvio e controllo dell'uscita solo con ROOMCURVE_OS=1
 const headless = read('server', 'headless.js');
 assert.match(serverUnit, /^Environment=ROOMCURVE_OS=1$/m);
-assert.match(headless, /const OS = process\.env\.ROOMCURVE_OS === '1';/);
-assert.match(headless, /startHeadless\(\{ ensureSink: OS \}\)/);
-assert.match(headless, /'pulse-route': \(target, fix\) => OS \? Pulse\.route/);
+assert.match(headless, /const isRoomcurveOs = \(\) => process\.env\.ROOMCURVE_OS === '1';/);
+assert.match(headless, /startHeadless\(\{ ensureSink: isRoomcurveOs\(\) \}\)/);
+assert.match(headless, /'pulse-route': \(target, fix\) => isRoomcurveOs\(\) \? Pulse\.route/);
 for (const f of ['main.js', 'preload.js']) assert.doesNotMatch(read(f), /pulse-route|pulseRoute/, `${f}: the desktop program keeps its behaviour`);
 // l'ingresso Toslink non c'è ancora: nessun testo deve prometterlo
 for (const f of [['server', 'README-EN.md'], ['server', 'README-IT.md'], ['ansible', 'README.md'], ['ansible', 'DEVELOPERS.md'], ['ansible', 'site.yml'], ['ansible', 'receivers.yml']]) assert.doesNotMatch(read(...f), /toslink|cm620\d/i, f.join('/') + ': no Toslink yet');
 
-console.log('roomcurve-os: PASS');
+// Bluetooth pairing mode is opt-in and toggled from the RoomCurve web UI only on
+// RoomCurve OS (ROOMCURVE_OS=1), for 120 s; it can never be left always on.
+(async () => {
+  const os = require('node:os');
+  const net = require('node:net');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roomcurve-bt-'));
+  const sockPath = path.join(dir, 'control.sock');
+  const stateFile = path.join(dir, 'pairing.json');
+  const calls = [];
+  let current = { on: false, mode: 'off', deadline: 0, updated: 0, name: 'RoomCurve', adapter: 'hci0', adapterPresent: true };
+  const writeState = () => fs.writeFileSync(stateFile, JSON.stringify(current));
+  writeState();
+  const fake = net.createServer(sock => {
+    let buf = '';
+    sock.on('data', d => {
+      buf += d.toString();
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const req = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
+        calls.push(req);
+        if (req.cmd === 'enable') {
+          current = { ...current, on: true, mode: 'timed',
+            deadline: Math.floor(Date.now() / 1000) + 120, updated: Math.floor(Date.now() / 1000) };
+          if (req.name) current.name = req.name;
+        } else if (req.cmd === 'disable') {
+          current = { ...current, on: false, mode: 'off', deadline: 0 };
+        }
+        writeState();
+        sock.write(JSON.stringify(current) + '\n');
+      }
+    });
+  });
+  await new Promise(r => fake.listen(sockPath, r));
+  process.env.ROOMCURVE_BLUETOOTH_SOCKET = sockPath;
+  process.env.ROOMCURVE_BLUETOOTH_STATE = stateFile;
+  const { startHeadless } = require('../server/headless.js');
+  const s = await startHeadless({ userDir: dir, port: 0, key: 'segreto-test', auto: false });
+  const base = 'http://127.0.0.1:' + s.port;
+  const api = async (name, ...args) => (await fetch(base + '/api/' + name + '?k=segreto-test', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args })
+  })).json();
+  const boot = html => JSON.parse((/window\.__RC_BOOT=(\{.*?\});/.exec(html) || [])[1] || '{}');
+  try {
+    // Generic server (no ROOMCURVE_OS): panel hidden and API reports unavailable.
+    const html = await (await fetch(base + '/?k=segreto-test')).text();
+    assert.match(html, /bluetoothui\.js/);
+    assert.match(html, /btPanel/);
+    assert.equal(boot(html).roomcurveOs, false, 'without ROOMCURVE_OS it is not RoomCurve OS');
+    let j = await api('bluetooth-status');
+    assert.equal(j.ok, true);
+    assert.equal(j.value.available, false, 'Bluetooth pairing box is unavailable without ROOMCURVE_OS');
+    j = await api('bluetooth-pairing', 'timed');
+    assert.match(String(j.value.error || j.value), /RoomCurve OS/);
+    assert.equal(calls.length, 0, 'without ROOMCURVE_OS the server does not command the daemon');
+
+    process.env.ROOMCURVE_OS = '1';
+    // RoomCurve OS without the Bluetooth receiver: no daemon socket, no state file ->
+    // a friendly "not installed" status instead of a raw ENOENT.
+    delete process.env.ROOMCURVE_BLUETOOTH_SOCKET;
+    delete process.env.ROOMCURVE_BLUETOOTH_STATE;
+    const jMissing = await api('bluetooth-status');
+    assert.equal(jMissing.value.available, false, 'Bluetooth receiver not installed is reported as unavailable');
+    assert.equal(jMissing.value.installed, false);
+    assert.match(String(jMissing.value.error || ''), /non installato/);
+    process.env.ROOMCURVE_BLUETOOTH_SOCKET = sockPath;
+    process.env.ROOMCURVE_BLUETOOTH_STATE = stateFile;
+    const sOs = await startHeadless({ userDir: dir, port: 0, key: 'segreto-test', auto: false });
+    const baseOs = 'http://127.0.0.1:' + sOs.port;
+    const apiOs = async (name, ...args) => (await fetch(baseOs + '/api/' + name + '?k=segreto-test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args })
+    })).json();
+    try {
+      const htmlOs = await (await fetch(baseOs + '/?k=segreto-test&x=1')).text();
+      assert.equal(boot(htmlOs).roomcurveOs, true, 'with ROOMCURVE_OS=1 the boot flag is set');
+      const info = await apiOs('app-info');
+      assert.equal(info.value.roomcurveOs, true, 'app-info reports roomcurveOs');
+
+      j = await apiOs('bluetooth-status');
+      assert.equal(j.value.available, true);
+      assert.equal(j.value.on, false, 'pairing is off at the start');
+      assert.equal(j.value.timeout, 120);
+
+      j = await apiOs('bluetooth-pairing', 'timed');
+      assert.equal(j.value.on, true, 'timed pairing turned on');
+      assert.equal(j.value.mode, 'timed');
+      assert.ok(j.value.remaining >= 115 && j.value.remaining <= 120, 'turns off after 120 s');
+      assert.equal(j.value.name, 'RoomCurve', 'name comes from the daemon config, not the request');
+      assert.deepEqual(calls.filter(c => c.cmd === 'enable').pop(), { cmd: 'enable' });
+      j = await apiOs('bluetooth-pairing', 'timed', 'Salotto');
+      assert.equal(calls.filter(c => c.cmd === 'enable').pop().name, undefined, 'name cannot be set from the API');
+
+      const prima = calls.length;
+      for (const m of ['always', 'on', true]) {
+        j = await apiOs('bluetooth-pairing', m);
+        assert.match(String(j.value.error || ''), /modalità non valida/, 'only the 120 s pairing exists');
+      }
+      assert.ok(!calls.slice(prima).some(c => c.cmd === 'enable'), 'an always-on request never reaches the daemon');
+
+      j = await apiOs('bluetooth-pairing', 'off');
+      assert.equal(j.value.on, false);
+      assert.ok(calls.some(c => c.cmd === 'disable'));
+
+      j = await apiOs('bluetooth-pairing', 'bogus');
+      assert.match(String(j.value.error || ''), /invalid mode|modalità non valida/);
+    } finally { await sOs.close(); delete process.env.ROOMCURVE_OS; }
+  } finally {
+    await s.close();
+    fake.close();
+    delete process.env.ROOMCURVE_BLUETOOTH_SOCKET;
+    delete process.env.ROOMCURVE_BLUETOOTH_STATE;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  console.log('roomcurve-os: PASS');
+})().catch(err => { console.error(err); process.exitCode = 1; });

@@ -99,8 +99,8 @@ uvx --from 'ansible-core>=2.19' ansible-playbook \
 - `ansible/site.yml` deploys the RoomCurve server/runtime code and the base
   audio stack. Use this when testing changes to `app/` or
   `server/headless.js`, including the CamillaDSP output-routing guard.
-- `ansible/receivers.yml` only manages the optional AirPlay 2 and Spotify
-  Connect receivers; it does not deploy RoomCurve application code.
+- `ansible/receivers.yml` only manages the optional Bluetooth, AirPlay 2 and
+  Spotify Connect receivers; it does not deploy RoomCurve application code.
 
 For persistent development settings, put `roomcurve_source_mode`,
 `roomcurve_repo` and `roomcurve_version` in `ansible/group_vars/all.yml`

@@ -149,7 +149,7 @@ service, copy the contents of its data directory (usually
 `~/.config/RoomCurve`) into `/var/lib/roomcurve`, fix ownership to
 `roomcurve:roomcurve`, then run `site.yml`.
 
-## Optional: AirPlay 2 and Spotify Connect receivers
+## Optional: Bluetooth, AirPlay 2 and Spotify Connect receivers
 
 `ansible/receivers.yml` adds network audio receivers that publish into the
 RoomCurve PipeWire/Pulse sink. RoomCurve and CamillaDSP then apply room
@@ -157,10 +157,11 @@ correction and send audio to the selected output. Run `site.yml` first, and
 start the correction in the RoomCurve web UI so the `roomcurve` sink exists.
 
 ```bash
-# Install both receivers
+# Install all three receivers
 ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml
 
 # Or choose one/more with tags
+ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml --tags bluetooth
 ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml --tags airplay
 ansible-playbook -i ansible/inventory/hosts.ini ansible/receivers.yml --tags spotify
 ```
@@ -170,12 +171,44 @@ per-service overrides):
 
 ```yaml
 roomcurve_receiver_name: "Living Room"
+roomcurve_bluetooth_adapter: "hci0"
 # roomcurve_airplay_name: "Living Room"
 # roomcurve_spotify_name: "Living Room"
+# roomcurve_bluetooth_name: "Living Room"
 ```
 
 What each role installs:
 
+- **Bluetooth receiver (`--tags bluetooth`, experimental)** — BlueZ, BlueALSA and a
+  `roomcurve-bluetooth` systemd user service running `bluealsa-aplay` as an
+  A2DP sink. The BlueALSA daemon is configured as an A2DP sink only. Pairing
+  is opt-in: by default the adapter is not discoverable or pairable and the
+  pairing agent is stopped. The RoomCurve web UI (RoomCurve OS sets
+  `ROOMCURVE_OS=1`, exposed as `window.__RC_BOOT.roomcurveOs`) shows a
+  **Bluetooth · pairing mode** box where pairing can be turned on for 120
+  seconds: it switches off by itself, and it is always off after a restart.
+  There is no "always on" setting. While pairing is on, a Just Works pairing
+  agent accepts devices;
+  discoverability is turned off while a device is connected and back on when
+  it disconnects (only while pairing is on). The server talks to a root
+  daemon, `roomcurve-bluetooth-pairing.service`, over a local socket. On
+  DietPi boards with
+  onboard UNISOC/Spreadtrum Bluetooth (Orange Pi Zero 2W, Zero 3 and similar),
+  the role runs DietPi's hardware setup to enable Bluetooth, installs
+  `sprd-bluetooth`, loads `sprdbt_tty`, and unblocks the HCI rfkill switch. 
+  **USB Bluetooth adapters have not been tested yet.** Only the built-in
+  Bluetooth of an Orange Pi Zero 2W and of an Intel Celeron mini PC has been
+  tried, by Jordan Koehn. The code below for USB adapters is there, but do not
+  count on it until someone confirms it on real hardware.
+  If a USB Bluetooth controller is already attached, the role leaves DietPi's
+  onboard controller disabled and uses the USB controller instead. Set
+  `roomcurve_bluetooth_prefer_usb: false` to force the onboard controller on
+  even when a USB dongle is present. The default adapter is `hci0`; set
+  `roomcurve_bluetooth_adapter` if the desired controller enumerates under a
+  different name. If no adapter is present yet, provisioning warns and leaves
+  the pairing agent enabled but stopped until the next run. The
+  `roomcurve-bluetooth-pairing.service` daemon unblocks and powers on the
+  adapter at boot without enabling pairing.
 - **AirPlay 2 receiver (`--tags airplay`)** — Builds Shairport Sync 4.3.2 with
   AirPlay 2 and PulseAudio support, NQPTP 1.2.4 and the Apple ALAC decoder from
   pinned sources, then runs Shairport Sync as the `roomcurve-airplay` user
@@ -195,19 +228,32 @@ What each role installs:
   the legacy audio key; see the troubleshooting entry below and
   [librespot issue #1649](https://github.com/librespot-org/librespot/issues/1649).
 
-Both receivers expose their service on the home network, so keep the
-server off the public internet.
+All three receivers expose their service on the home network, so keep the
+server off the public internet. Bluetooth pairing has no PIN while pairing
+mode is on, which is convenient on a trusted home network but not suitable
+for shared networks.
+
+BlueZ pairing and trust are separate. While pairing mode is on, the Just
+Works agent accepts pairing requests and a small
+`roomcurve-bluetooth-trust.service` D-Bus client marks newly paired devices
+trusted, so phones can reconnect and use their audio profiles without manual
+`bluetoothctl trust` or polling. Devices paired that way stay trusted after
+pairing mode is turned off; nothing is paired or trusted while pairing mode
+is off. Because this trusts anything that pairs during pairing mode, keep the
+server on a trusted home network.
 
 Useful checks on the target:
 
 ```bash
 UID_ROOMCURVE="$(id -u roomcurve)"
-for svc in roomcurve-airplay roomcurve-spotify; do
+for svc in roomcurve-bluetooth roomcurve-airplay roomcurve-spotify; do
   sudo -u roomcurve env XDG_RUNTIME_DIR="/run/user/$UID_ROOMCURVE" \
     systemctl --user status "$svc" --no-pager
 done
 sudo journalctl _SYSTEMD_USER_UNIT=roomcurve-airplay.service -f
 sudo journalctl _SYSTEMD_UNIT=nqptp.service -f
+sudo journalctl _SYSTEMD_UNIT=bluealsa.service -f
+sudo journalctl _SYSTEMD_UNIT=roomcurve-bluetooth-pairing.service -f
 ```
 
 If a receiver starts before RoomCurve has created its sink, start correction
@@ -247,6 +293,22 @@ in the web UI; the services reconnect or restart automatically.
   [roomcurve_os:vars]
   ansible_ssh_transfer_method=piped
   ```
+- **Bluetooth receiver is not active:** check that the adapter exists under
+  `/sys/class/bluetooth/` (default `hci0`) and that `bluetooth.service` is
+  active. On DietPi Orange Pi Zero 2W/Zero 3 boards also check
+  `sprd-bluetooth.service`, `/etc/modules-load.d/dietpi-enable_bluetooth.conf`
+  and `bluetoothctl show` (the controller should be `Powered: yes` and not
+  `off-blocked`). Run `sudo /usr/local/bin/roomcurve-bluetooth-prepare hci0`
+  to unblock and power it on. On Raspberry Pi boards the internal Bluetooth
+  chipset is often unreliable for audio. USB adapters are untested so far.
+- **Bluetooth pairing box is missing in the web UI:** it only appears on
+  RoomCurve OS (`ROOMCURVE_OS=1`, set by the RoomCurve Server systemd unit)
+  with the Bluetooth receiver role installed. Check the server log with
+  `journalctl --user -u roomcurve-server -f` and the pairing daemon with
+  `systemctl status roomcurve-bluetooth-pairing.service`; if pairing does not
+  turn off after 120 s, check
+  `systemctl list-timers roomcurve-bluetooth-pairing-off.timer`. To reset,
+  run `systemctl restart roomcurve-bluetooth-pairing.service`.
 - **AirPlay build fails:** the target needs network access to GitHub, the
   build packages listed in the role, and enough CPU/RAM. Check the failed
   `Build and install` task output, then rerun `receivers.yml --tags airplay`.
