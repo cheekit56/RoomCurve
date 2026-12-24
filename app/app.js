@@ -436,7 +436,7 @@ function slotTargetAvailable(p){
 }
 function targetPicker(p){
  if(!hasSlotTargets(p))return '';
- const labels=[volumeText('Salvata','Saved','Gespeichert'),'Flat','Music','Warm','Cinema'];
+ const labels=[volumeText('Salvata','Saved','Gespeichert'),volumeText('Piatta','Flat','Linear'),volumeText('Musica','Music','Musik'),volumeText('Calda','Warm','Warm'),volumeText('Cinema','Cinema','Kino')];
  const current=p.slotCurve?.key||'saved',help=volumeText(
   'Livelli ed EQ manuali restano con la loro curva; Salvata li ripristina. I ritardi sono comuni allo slot.',
   'Manual levels and PEQ stay with their target; Saved restores its edits. Delays are shared within the slot.',
