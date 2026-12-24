@@ -53,7 +53,7 @@ module.exports = function attachVolumeOsd(win, log) {
         overlay = new BrowserWindow({
           width: 384, height: 108, transparent: true, hasShadow: false, frame: false,
           show: false, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
-          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+          webPreferences: { partition: 'riquadro-volume', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
         });
         overlay.setIgnoreMouseEvents(true);
         ready = overlay.loadFile(path.join(__dirname, 'volume-osd.html'));

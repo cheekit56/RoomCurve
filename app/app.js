@@ -253,7 +253,7 @@ async function test(ch,keepCyc){stopTest(keepCyc);if(!E.testSig){E.testSig=true;
 function renderTest(){$('#tBtns').innerHTML=chList().map(i=>[LBL[i],i]).map(([l,i])=>`<button class="sm ${i===tCh?'act':''}" data-a="tch" data-i="${i}" style="min-width:56px;min-height:44px">${l}</button>`).join('');$('#bCyc').classList.toggle('act',!!cyc)}
 
 /* ---------- motore: comandi ed eventi ---------- */
-const isVirt=n=>/cable|vb-audio|voicemeeter|virtual/i.test(n||'');
+const isVirt=n=>/cable|vb-audio|voicemeeter|virtual/i.test(n||'');const isCab=n=>window.RCVbCable.isCable(n);   // isCab: solo quelle che portano l'audio dentro RoomCurve
 // driver ASIO della stessa scheda dell'uscita (per nome): se c'è è il collegamento migliore. I driver generici (ASIO4ALL, FlexASIO) no
 function asioFor(outName,list){const W=s=>String(s||'').toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/^(altoparlanti|speakers?|audio|device|output|digital|driver|asio|high|definition|usb2?|interface|line|uscita|realtek)$/.test(w));
  const o=new Set([...W(outName),...(String(outName||'').match(/\(([^)]+)\)/)||['',''])[1].toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)]);
@@ -294,7 +294,7 @@ function renderAsioMap(){const pan=$('#asioMapPanel');if(!pan)return;const show=
 function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  const opt=(sel,pick)=>R.map(d=>`<option value="${esc(d.id)}"${d.id===sel?' selected':''}>${esc(d.name)} · ${d.ch} canali · ${(d.rate/1000).toFixed(1)} kHz</option>`).join('');
  // scelta automatica solo alla prima configurazione: se la scheda scelta è scollegata si aspetta lei, non si cambia uscita da soli
- if(!D.eng.in&&!R.some(d=>d.id===D.eng.in)){const v=R.find(d=>isVirt(d.name));if(v){D.eng.in=v.id;D.eng.inName=v.name}}
+ if(!D.eng.in&&!R.some(d=>d.id===D.eng.in)){const v=R.find(d=>isCab(d.name));if(v){D.eng.in=v.id;D.eng.inName=v.name}}
  if(!D.eng.out&&!R.some(d=>d.id===D.eng.out)){const v=R.find(d=>isReal(d.name))||R.find(d=>!isVirt(d.name)&&d.ch>2);if(v){D.eng.out=v.id;D.eng.outName=v.name}}
  // uscita: se quella salvata non è nell'elenco ma il motore la sta usando (per esempio con ASIO), si mostra quella vera in uso;
  // se manca davvero lo si dice, invece di lasciare «— scegli —» con la correzione che sembra attiva
@@ -309,12 +309,25 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
   if(bn)bn.textContent=s71?'Disponibile solo con un impianto fino al 5.1: AC3 ed E-AC-3 qui portano al massimo 5.1 canali.':D.eng.bits?'Codificato: l\'uscita scelta sopra deve essere quella ottica o HDMI collegata all\'amplificatore. Il collegamento è sempre esclusivo; ASIO e condiviso non si usano. Aggiunge circa 100–150 ms di ritardo, già contati nel ritardo da dare al lettore video. Sperimentale: se senti scatti o silenzio, rimettilo su Spenta.':'Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull\'uscita scelta qui sopra (ottica o HDMI collegata all\'amplificatore), sempre in modo esclusivo. Aggiunge circa 100–150 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.'}}
  $('#eAsio').innerHTML=AS.length?AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
- if(!R.some(d=>isVirt(d.name))){checkVbc();msg=VBC==='broken'?'VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10): premi "Ripara VB-CABLE" e poi riavvia il PC.':'Non vedo la scheda virtuale VB-CABLE: installala con il pulsante qui sotto (vedi Guida).'}
- else if(vi&&vi.ch<6)msg='La scheda virtuale è impostata a '+vi.ch+' canali: mettila in 5.1 o 7.1 da Windows (vedi Guida), altrimenti i film arrivano in stereo.';
+ const vb=renderVbc();
+ if(vb)msg='';   // lo dice già il riquadro in alto, con il pulsante
+ else if(vi&&vi.ch<window.RCVbCable.need(D.dsp.layout))msg='La scheda virtuale è impostata a '+vi.ch+' canali: mettila in 5.1 o 7.1 da Windows (vedi Guida), altrimenti i film arrivano in stereo.';
  else if(vi&&!vi.isDefault)msg='Consiglio: rendi "'+vi.name+'" il dispositivo predefinito di Windows, così tutti i programmi passano dalla correzione.';
  const er=E.err||(E.running&&E.warn);$('#eMsg').innerHTML=er?errHtml(explain(er)):esc(msg);$('#eMsg').classList.toggle('errbox',!!er);
  const ar=$('#asioRec');if(ar){ar.hidden=!rec;ar.textContent=rec?(md==='asio'&&D.eng.asio===rec?'ASIO scelto da solo: è il driver della tua scheda ('+rec+'), il collegamento più diretto.':'Consiglio: la tua scheda ha il suo driver ASIO ('+rec+'), il collegamento più diretto.'):''}
- const vr=$('#vbcRow');if(vr){vr.hidden=R.some(d=>isVirt(d.name));const b=vr.querySelector('button');if(b)b.textContent=VBC==='broken'?'Ripara VB-CABLE (reinstalla)':'Scarica e installa VB-CABLE'}inputFold()}
+ inputFold()}
+/* VB-CABLE: il riquadro in cima a Input compare solo se manca, è guasto o è appena stato installato (vbcable.js) */
+const VB={run:'',err:0,from:''};
+function renderVbc(){const b=$('#vbcBox');if(!b||!D)return false;if(PLAT!=='win32'||camMode()){b.hidden=true;return false}
+ const has=E.devs.some(d=>isCab(d.name)),st=window.RCVbCable.state({ready:!!E.ready,devs:E.devs,inId:D.eng.in,layout:D.dsp.layout,status:VBC,run:VB.run,err:VB.err,wait:!!D.vbcNew,fresh:!savedSlots().length});
+ if(E.ready&&!has)checkVbc();if(has){VBC=null;vbcAsk=false}
+ if(E.ready&&!has&&VBC===null&&!VB.run&&X.vbcableStatus){b.hidden=true;return true}   // Windows sta ancora rispondendo: niente avvisi a metà
+ const h=window.RCVbCable.html(st,window.RC_tr);if(b.__h!==h){b.__h=h;b.innerHTML=h}b.hidden=!h;return !!h}
+async function vbcInstall(){if(!X.installVbcable){toast('Disponibile solo nel programma installato');return}if(VB.run)return;
+ if(location.hash!=='#motore')location.hash='#motore';VB.run='download';VB.err=0;renderDevs();let c=8;try{c=await X.installVbcable()}catch(e){}VB.run='';VB.err=c===0?0:c;
+ if(c===0){D.vbcNew=1;save()}vbcAgain()}
+function vbcAgain(){vbcAsk=false;VBC=null;ENG({cmd:'devices'});checkVbc()}
+X.on('vbc',m=>{if(m&&m.step&&VB.run){VB.run=m.step;renderDevs()}});
 /* ---------- CamillaDSP: impostazioni ---------- */
 let CAMDEV=null;
 /* Input in Semplice: in vista solo scheda virtuale, scheda vera, avvio e passo successivo. Collegamento, uscite ASIO, prova canali e taratura
@@ -355,7 +368,7 @@ function renderCam(){const b=$('#camBox');if(!b||!camMode())return;const c=D.cam
   <p class="note">${hint}</p><p class="note adv">Con CamillaDSP "All Channels" riconosce da solo lo stereo e i film 5.1 su impianto 7.1, come su Windows.</p>${L.msg?`<p class="note bad">${esc(L.msg)}</p>`:''}${L.spreads&&c.backend==='Pulse'?'<p class="note bad">Questo Linux usa il vecchio PulseAudio, che manda da solo la musica stereo a tutte le casse. Per tenerla davanti aggiungi la riga <b>remixing-use-all-sink-channels = no</b> al file ~/.config/pulse/daemon.conf e riavvia il computer. Con PipeWire non serve.</p>':''}`;
  $('#eMsg').innerHTML=E.err?errHtml(explain(E.err)):'';$('#eMsg').classList.toggle('errbox',!!E.err);const vr=$('#vbcRow');if(vr)vr.hidden=true}
 // stato del driver VB-CABLE (manca o guasto): chiesto a Windows una volta sola
-let VBC=null,vbcAsk=false;function checkVbc(){if(vbcAsk||!X.vbcableStatus)return;vbcAsk=true;X.vbcableStatus().then(v=>{VBC=v;renderDevs()}).catch(()=>{})}
+let VBC=null,vbcAsk=false;function checkVbc(){if(vbcAsk||!X.vbcableStatus)return;vbcAsk=true;X.vbcableStatus().then(v=>{VBC=v||'unknown';renderDevs()}).catch(()=>{VBC='unknown';renderDevs()})}
 function camPick(id){const c=D.cam;c.playback=id;const d=(CAMDEV&&CAMDEV.playback||[]).find(x=>x.id===id);if(d&&d.ch)c.outCh=d.ch>=8?8:d.ch>=6?6:2;camDefaults();save();renderCam();if(E.running)startEngine()}
 // 3.16.12: «Avvia l'audio con correzione» premuto a mano fa sentire la correzione anche se prima era rimasto «Audio senza correzione» (l'avvio automatico all'apertura invece rispetta l'ultima scelta)
 function startCorr(){if(hasCorr()&&!D.dsp.on){D.dsp.on=true;save();X.setTray&&X.setTray({profile:D.profile,dspOn:true})}startEngine()}
@@ -651,7 +664,7 @@ function welcome(){const m=$('#modal'),hasCal=D.calib.slots&&D.calib.slots.some(
   <p class="note" style="margin:6px 0 0">Puoi cambiare quando vuoi da Opzioni.</p>`;m.hidden=false}
 /* ---------- Guida: lista di controllo che si aggiorna da sola ---------- */
 function renderChecklist(){const ul=$('#gCheck');if(!ul||!D)return;const cs=(window.__calState&&window.__calState())||{},win=PLAT==='win32';
- const virt=E.devs.find(d=>isVirt(d.name)),need=D.dsp.layout==='7.1'?8:D.dsp.layout==='5.1'?6:2,m0=(D.calib&&D.calib.mics||[])[0]||{};
+ const virt=E.devs.find(d=>isCab(d.name)),need=D.dsp.layout==='7.1'?8:D.dsp.layout==='5.1'?6:2,m0=(D.calib&&D.calib.mics||[])[0]||{};
  const it=[
   win&&!camMode()?[!!virt,'Scheda virtuale VB-CABLE installata',virt?esc(virt.name):'Manca: installala da Input','motore']:[E.ready,'CamillaDSP trovato',E.ready?'pronto':'scegli il programma in Input','motore'],
   win&&!camMode()?[!!virt&&virt.ch>=need,'Scheda virtuale a '+D.dsp.layout,virt?virt.ch+' canali'+(virt.ch<need?': mettila in '+D.dsp.layout+' da Windows':''):'—','guida']:null,
@@ -705,6 +718,7 @@ async function renderSettings(){
  $('#sVolumeOsd').checked=D.volumeOsd===true;
  $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
  $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
+ {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
  {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
@@ -716,7 +730,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'spk-meas':if(E.measuring){toast('Aspetta la fine della misura');break}location.hash='#calibrazione';setTimeout(()=>window.__calGo&&window.__calGo('mis'),60);break;
   case'slot-use':setPreset(b.dataset.v,'pannello');renderStatus();break;
   case'eng-start':E.running?stopEngine():startCorr();break;
-  case'dev-ref':ENG({cmd:'devices'});break;
+  case'dev-ref':vbcAgain();break;
   case'rem-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Link copiato')}catch(e){toast(b.dataset.v)}break;
   case'rem-new':D.remote={...(D.remote||{}),key:remKeyNew()};save();await remoteApply();toast('Nuovo codice: riapri il link nel browser');break;
   case'geo-save':{const q=document.querySelector('[data-c="geosave"]');if(q)q.click();setTimeout(renderGuide,300);break}
@@ -734,6 +748,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'fir-tog':D.dsp.firOff=!D.dsp.firOff;save();await applyDSP();renderStatus();window.__dspGraph&&window.__dspGraph();if(window.RCWz)window.RCWz.refresh();toast((window.RC_tr||(x=>x))(D.dsp.firOff?'FIR spento: ascolti solo livelli e ritardi':'FIR acceso'));break;
   case'wzs':if(window.RCWz)window.RCWz.go(b.dataset.v);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Audio con correzione':'Audio senza correzione (passante, DSP spento)'));break;
+  case'fit':if(window.RC_setFit)window.RC_setFit(b.dataset.v);renderSettings();break;
   case'bg':if(window.RC_setBg)window.RC_setBg(b.dataset.v==='1');renderSettings();break;
   case'theme':if(window.RC_setTheme)window.RC_setTheme(b.dataset.v);break;
   case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
@@ -789,7 +804,9 @@ case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.p
   case'upd-inst':updInstall();break;
   case'cam-pick':{const f=await X.camPick();if(f){D.cam.path=f;save();renderCam();ENG({cmd:'devices'})}break}
   case'cam-yml':{try{camDefaults();const y=await window.CamEngine.exportYaml(await compile());const ok=await X.saveText('roomcurve-camilladsp.yml',y);if(ok)toast('Configurazione CamillaDSP salvata')}catch(err){toast('Errore: '+err.message)}break}
-  case'vbcable':{if(!X.installVbcable){toast('Disponibile solo nel programma installato');break}toast('Scarico VB-CABLE dal sito ufficiale…');const c=await X.installVbcable();toast(c===0?'Setup di VB-CABLE chiuso: riavvia il PC, poi imposta CABLE Input in 5.1':'VB-CABLE non installato: scaricalo da vb-audio.com/Cable');break}
+  case'vbcable':vbcInstall();break;
+  case'vbc-again':vbcAgain();toast('Controllo le schede audio…');break;
+  case'vbc-ok':D.vbcNew=0;save();renderDevs();break;
  }
  renderStatus()});
 document.addEventListener('input',e=>{const t=e.target;
@@ -896,7 +913,7 @@ window.__app={get SPK(){return SPK},spkOn,spkSet,spkKey,spkHR,spkFirs,spkWarn,sa
 
 // 3.11: nessun testo tagliato nelle tendine. Se il testo scelto non entra nella tendina, lo mostriamo intero sotto, su più righe.
 (function selFull(){
- const fix=()=>{document.querySelectorAll('select').forEach(s=>{const nx=s.nextElementSibling,has=nx&&nx.classList&&nx.classList.contains('selfull');
+ const fix=()=>{document.querySelectorAll('select:not(.nofull)').forEach(s=>{const nx=s.nextElementSibling,has=nx&&nx.classList&&nx.classList.contains('selfull');
   if(!s.getClientRects().length)return;
   const o=s.options[s.selectedIndex],t=o?o.textContent.trim():'';
   const cut=t&&(s.scrollWidth>s.clientWidth+1||(()=>{const c=fix.c||(fix.c=document.createElement('canvas').getContext('2d'));const cs=getComputedStyle(s);c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;return c.measureText(t).width>s.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-22})());

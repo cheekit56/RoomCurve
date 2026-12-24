@@ -40,11 +40,11 @@
   Pop $0
   ${If} $0 != "0"
     ${If} $1 == "de"
-      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve braucht VB-CABLE, eine kostenlose virtuelle Soundkarte von VB-Audio (nicht in RoomCurve enthalten). Sie fehlt auf diesem PC oder funktioniert nicht.$\r$\n$\r$\nJetzt von der offiziellen Seite (vb-audio.com) herunterladen und das Setup starten?" /SD IDNO IDNO rcVbSkip
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve braucht VB-CABLE, eine kostenlose virtuelle Soundkarte von VB-Audio (nicht in RoomCurve enthalten). Sie fehlt auf diesem PC oder funktioniert nicht.$\r$\n$\r$\nJetzt von der offiziellen Seite (vb-audio.com) herunterladen und das Setup starten? Danach wird ein Neustart des PCs empfohlen." /SD IDNO IDNO rcVbSkip
     ${ElseIf} $1 == "en"
-      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve). It is missing or not working on this PC.$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup?" /SD IDNO IDNO rcVbSkip
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve). It is missing or not working on this PC.$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup? Restarting the PC afterwards is recommended." /SD IDNO IDNO rcVbSkip
     ${Else}
-      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve). Su questo PC manca o non funziona.$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup?" /SD IDNO IDNO rcVbSkip
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve). Su questo PC manca o non funziona.$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup? Dopo l'installazione è consigliato riavviare il PC." /SD IDNO IDNO rcVbSkip
     ${EndIf}
     nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\vbcable.ps1" -lang $1`
     Pop $0

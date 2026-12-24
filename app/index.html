@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="dspapp.css">
 <link rel="stylesheet" href="ai.css">
 <link rel="stylesheet" href="light.css">
-<script src="theme.js"></script>
+<script src="theme.js"></script><script src="schermo.js"></script>
 </head><body>
 <header class="top">
   <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Impianto</dt><dd id="iDsp">—</dd></dl>
@@ -55,6 +55,7 @@
 
 <section class="view" id="v-motore"><div class="note updtop" id="updTop" hidden></div><div class="ovg2">
   <div class="panel" id="engPanel"><h3>Correzione</h3>
+    <div id="vbcBox" hidden></div>
     <p class="note adv" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
     <div id="engKindRow"><label class="lbl" for="eKind">Motore audio</label>
     <select id="eKind"><option value="native">RoomCurve (solo Windows)</option><option value="camilla">CamillaDSP (Linux, macOS; su Windows sperimentale)</option></select></div>
@@ -79,7 +80,6 @@
     <label class="chk"><input type="checkbox" id="eAuto"> Avvia l'audio da solo all'apertura (con la correzione, quando c'è)</label>
     <div class="vlc" id="vlcRow" hidden></div>
     <div class="note" id="eMsg"></div>
-    <div class="row" id="vbcRow" hidden><button data-a="vbcable">Scarica e installa VB-CABLE</button></div>
   </div>
   <div class="panel inacc" id="asioMapPanel" hidden><h3>Uscite ASIO: quale cassa su quale uscita</h3>
     <p class="note" style="margin-top:0">Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.</p>
@@ -126,6 +126,7 @@
   <div class="panel"><h3>Interfaccia</h3>
     <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row bgrow" style="margin:0 0 8px"><span>Immagine di sfondo</span><button data-a="bg" data-v="0" id="bgN">No</button><button data-a="bg" data-v="1" id="bgY">Sì</button></div>
+    <div class="row bgrow fitrow" style="margin:0 0 8px"><span>Grandezza</span><button data-a="fit" data-v="auto" id="ftA" title="La grafica si ingrandisce o si riduce con la finestra e riempie lo schermo, anche in 4K">Adatta allo schermo</button><button data-a="fit" data-v="std" id="ftS" title="Testi e comandi alla grandezza scelta in Windows, senza adattarsi">Normale</button></div>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
     <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.</p>
     <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
@@ -176,7 +177,7 @@
 <script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="camilla.js"></script>
-<script src="reconnect.js"></script>
+<script src="reconnect.js"></script><script src="vbcable.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
 <script src="speakerfir.js"></script>

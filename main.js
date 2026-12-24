@@ -87,13 +87,29 @@ function startEngine() {
 function engineCmd(o) { if (eng && eng.stdin.writable) { eng.stdin.write(JSON.stringify(o) + '\n'); return true; } return false; }
 
 /* ---------- finestra e icona nella barra ---------- */
+// la finestra si apre a tutto schermo la prima volta, poi com'era quando l'hai chiusa (finestra.json: solo posizione e grandezza)
+const winFile = () => path.join(userDir(), 'finestra.json');
+function winLoad() {
+  let s = {}; try { s = JSON.parse(fs.readFileSync(winFile(), 'utf8')) || {}; } catch (e) {}
+  const o = { width: 1360, height: 880, max: s.max !== false }, b = s.b;
+  if (b && [b.x, b.y, b.width, b.height].every(Number.isFinite) && b.width >= 900 && b.height >= 600) {
+    const { screen } = require('electron'), v = screen.getAllDisplays().some(d => b.x + b.width / 2 > d.workArea.x && b.x + b.width / 2 < d.workArea.x + d.workArea.width && b.y + 20 > d.workArea.y && b.y + 20 < d.workArea.y + d.workArea.height);
+    if (v) Object.assign(o, { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) });   // solo se quello schermo c'è ancora
+  }
+  return o;
+}
+let winT = null;
+function winSave() { clearTimeout(winT); winT = setTimeout(() => { try { if (!win || win.isDestroyed() || win.isMinimized() || !win.isVisible()) return; fs.writeFileSync(winFile(), JSON.stringify({ max: win.isMaximized() || win.isFullScreen(), b: win.getNormalBounds() })); } catch (e) {} }, 400); }
 function createWindow() {
+  const st = winLoad(), { max, ...size } = st;
   win = new BrowserWindow({
-    width: 1360, height: 880, minWidth: 900, minHeight: 600, backgroundColor: '#131924', title: 'RoomCurve', show: !hidden,
+    ...size, minWidth: 900, minHeight: 600, backgroundColor: '#131924', title: 'RoomCurve', show: !hidden,
     icon: path.join(__dirname, 'app', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.setMenuBarVisibility(false);
+  if (max) { if (hidden) win.once('show', () => win.maximize()); else win.maximize(); }   // nascosta all'avvio di Windows: maximize() la farebbe comparire
+  for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, winSave);
   require('./app/volume-osd')(win, log);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.on('close', e => {
@@ -310,7 +326,9 @@ ipcMain.handle('install-vbcable', () => new Promise(res => {
   const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
   const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
   if (!ps) return res(9);
-  const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps, '-lang', LANG], { windowsHide: true });
+  const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps, '-lang', LANG, '-quiet'], { windowsHide: true });
+  // i passi si vedono nella pagina Input, non in finestrelle che possono finire dietro
+  p.stdout.on('data', d => { for (const m of String(d).matchAll(/PASSO (\w+)([^\r\n]*)/g)) { log('[vbcable] ' + m[1] + m[2]); if (m[1] === 'download' || m[1] === 'setup') send('vbc', { step: m[1] }); } });
   p.on('exit', code => { log('[vbcable] uscita ' + code); res(code); }); p.on('error', () => res(8));
 }));
 ipcMain.handle('quit',() => { quitting = true; app.quit(); });

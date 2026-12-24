@@ -248,3 +248,30 @@ jobs:
           name: foto-linux
           path: foto
           retention-days: 14
+  # VB-CABLE come un utente nuovo, su un Windows pulito che non ce l'ha: si scarica davvero dal sito ufficiale, la firma è valida, e si installa
+  vbcable:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manca, si scarica dal sito ufficiale, la firma è valida
+        shell: powershell
+        run: |
+          $s = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -status; "stato: $s"
+          if ($s -ne 'missing') { throw "su un Windows pulito doveva mancare" }
+          $o = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -prova; $c = $LASTEXITCODE; $o; "uscita $c"
+          if ($c -ne 0) { throw "scaricamento o firma non riusciti" }
+          if (($o -join "`n") -notmatch 'PASSO download' -or ($o -join "`n") -notmatch 'PASSO firma Valid') { throw "passi mancanti" }
+      # il driver su queste macchine a volte non si installa (niente scheda audio, niente schermo): serve a sapere, non blocca
+      - name: Installazione vera e riconoscimento
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: powershell
+        run: |
+          Start-Service Audiosrv -ErrorAction SilentlyContinue
+          $e = Get-ChildItem "$env:TEMP\RoomCurve-VBCABLE" -Recurse -Filter VBCABLE_Setup_x64.exe | Select-Object -First 1
+          $c = (Get-AuthenticodeSignature $e.FullName).SignerCertificate; Get-ChildItem $e.DirectoryName -Filter *.cat | ForEach-Object { $k = (Get-AuthenticodeSignature $_.FullName).SignerCertificate; if ($k) { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher','LocalMachine'); $st.Open('ReadWrite'); $st.Add($k); $st.Close() } }
+          $p = Start-Process $e.FullName -ArgumentList '-i','-h' -WorkingDirectory $e.DirectoryName -PassThru; if (-not $p.WaitForExit(120000)) { $p.Kill(); 'setup fermo da 2 minuti' }
+          Start-Sleep 10; $s = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -status; "stato dopo l'installazione: $s"
+          Get-CimInstance Win32_SoundDevice | Format-List Name,Status,ConfigManagerErrorCode
+          if ($s -ne 'ok') { throw "non riconosciuto" }

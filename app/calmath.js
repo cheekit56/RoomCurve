@@ -456,7 +456,7 @@
     const T0 = tgt.map(v => v + off), T = nat || T0;
     // limiti naturali del diffusore: niente correzione dove il diffusore non arriva
     let lo = opts.fmin || 20, hi = opts.fmax || 20000;
-    if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
+    if (opts.fixedRange) { /* limite scelto a mano: nessun rilevamento automatico */ }
     else if (!opts.isSub) {
       for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm0[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm0[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
       // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
@@ -523,7 +523,7 @@
   /* ---------- FIR a fase minima per la correzione ---------- */
   function designFIR(meas, opts) {
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
-    const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e tende
+    const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e zona corretta
     const lo = peq.range[0], hi = peq.range[1];
     const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
     // per gli aumenti conta la risposta lisciata a 1/2 ottava (media di potenza): un buco stretto (cancellazione, riflessione

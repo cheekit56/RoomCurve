@@ -1,0 +1,85 @@
+/* RoomCurve - la grafica si adatta allo schermo. Tocca solo la grandezza di quello che si vede: nessun calcolo audio passa di qui.
+   1) tutta la grafica si ingrandisce o si riduce con la finestra: su un 4K riempie lo schermo, su un portatile Full HD ci sta senza barre
+      (mai più piccola di come si vedrebbe con Windows al 100%);
+   2) nelle pagine con poco contenuto lo spazio che avanza va a grafici, disegni e comandi.
+   In Opzioni > Interfaccia si può tornare alla grandezza normale. Nel browser (controllo da telefono o server) vale solo il punto 2. */
+(function (root, make) { const m = make(); if (typeof module === 'object' && module.exports) module.exports = m; else m.start(root); })(typeof window !== 'undefined' ? window : globalThis, function () {
+  const DW = 1912, DH = 1000, MIN = .94, MAX = 4;   // misura per cui sono disegnate le pagine
+  // w, h: finestra in punti prima dell'ingrandimento; dpr: ingrandimento di Windows (1 = 100%, 1,5 = 150%)
+  function factor(w, h, dpr) {
+    if (!(w > 0 && h > 0)) return 1;
+    const lo = Math.min(1, MIN / (dpr > 0 ? dpr : 1)), f = Math.min(w / DW, h / DH);
+    return Math.floor(Math.max(lo, Math.min(MAX, f)) * 200) / 200;
+  }
+  function start(win) {
+    const X = win.cabina || {}, doc = win.document, K = 'rc-fit';
+    let mode = 'auto'; try { mode = win.localStorage.getItem(K) === 'std' ? 'std' : 'auto'; } catch (e) {}
+    let last = 0, mine = true;
+    const can = typeof X.zoomSet === 'function';
+    function zoom() {
+      if (!can || !mine) return;
+      const z = X.zoomGet();
+      if (last && Math.abs(z - last) > .004) { mine = false; return; }   // ingrandimento scelto a mano (Ctrl + e Ctrl −): si rispetta
+      const f = mode === 'std' ? 1 : factor(win.innerWidth * z, win.innerHeight * z, win.devicePixelRatio / z);
+      if (Math.abs(f - z) > .004) { last = f; X.zoomSet(f); } else last = z;
+    }
+    win.RC_FIT = () => mode;
+    win.RC_setFit = v => { mode = v === 'std' ? 'std' : 'auto'; mine = true; last = 0; try { win.localStorage.setItem(K, mode); } catch (e) {} zoom(); soon(); };
+
+    /* spazio che avanza */
+    const $ = (q, e) => (e || doc).querySelector(q), vis = e => e && e.offsetParent !== null;
+    const KMAX = 1.25, seen = {};
+    // grafici e disegni che possono crescere in altezza, per pagina
+    const GROW = ['.wz-fil canvas.fgraph,.wz-fil canvas#cfGraph', '#calView .filg #cfGraph', '#calView .disg #seatZ svg.seat3d', '#rtGraph', '.dspg .d-eq .fig'];
+    let busy = false, t = 0;
+    const pad = () => { const m = $('main'); return Math.max(8, m ? parseFloat(win.getComputedStyle(m).paddingBottom) || 0 : 0); }, sy = () => win.scrollY || 0;
+    function parts() {
+      const v = $('main .view.cur'); if (!v) return null;
+      const w = $('.wzbody', v), nav = $('.wznav', v);
+      if (w && vis(w)) return { v, box: w, kids: [...w.children], limit: () => nav && vis(nav) ? nav.getBoundingClientRect().top + sy() - 10 : win.innerHeight - pad(), key: 's:' + w.className };
+      const c = v.id === 'v-calibrazione' ? $('#calView', v) : v;
+      const h1 = $('.wzhead h1', c);
+      return { v, box: c, nav: v.id === 'v-calibrazione' && vis(nav) ? nav : null, kids: [...c.children].filter(e => e !== nav), limit: () => win.innerHeight - pad() - (v.id === 'v-calibrazione' && vis(nav) ? nav.offsetHeight + 10 : 0), key: 'e:' + v.id + ':' + (h1 ? h1.textContent : '') };
+    }
+    const bottom = p => Math.max(0, ...p.kids.filter(vis).map(e => e.getBoundingClientRect().bottom + sy()));
+    const wide = p => doc.documentElement.scrollWidth > win.innerWidth + 1 || p.kids.some(e => vis(e) && (e.scrollWidth > e.clientWidth + 3 && win.getComputedStyle(e).overflowX !== 'visible' || e.getBoundingClientRect().right > win.innerWidth - 8));
+    const setK = (p, k) => { for (const e of p.kids) if (!e.matches('.wzhead,dialog,.modal,.toast')) e.style.zoom = k > 1 ? k : ''; };
+    function clear() { for (const e of doc.querySelectorAll('[data-cresce]')) { e.style.removeProperty(e.dataset.cresce); delete e.dataset.cresce; } const n = doc.querySelectorAll('.wznav'); n.forEach(e => { e.style.marginTop = ''; }); }
+    function fill() {
+      if (busy) return; const p = parts(); if (!p) return; busy = true;
+      try {
+        clear();
+        const y = sy(), big = win.innerWidth >= 1840 && win.innerHeight >= 940 && !$('dialog[open]');
+        if (!big) { setK(p, 1); return; }
+        const g = GROW.flatMap(q => [...p.v.querySelectorAll(q)]).filter(vis)[0], canvas = [...p.v.querySelectorAll('canvas')].some(vis), key = p.key + '|' + win.innerWidth + 'x' + win.innerHeight + '|' + doc.documentElement.lang + '|' + doc.body.className;
+        let k = 1; const fits = () => doc.documentElement.scrollHeight <= win.innerHeight + 1 && bottom(p) <= p.limit() && !wide(p);
+        if (!canvas && !g && !$('.ftabs', p.box)) {
+          k = seen[key] || KMAX; setK(p, k);
+          while (k > 1.001 && !fits()) { k = Math.max(1, Math.round((k - .05) * 100) / 100); setK(p, k); }
+          seen[key] = k;
+        } else setK(p, 1);
+        if (g) {
+          const free = Math.floor(p.limit() - bottom(p)), svg = g.tagName.toLowerCase() === 'svg', prop = svg ? 'max-height' : 'height', h = g.getBoundingClientRect().height;
+          if (free > 12) { const add = Math.min(free, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
+        }
+        if (p.nav) { const free = Math.floor(win.innerHeight - pad() - p.nav.getBoundingClientRect().bottom - sy()); if (free > 4) p.nav.style.marginTop = (parseFloat(win.getComputedStyle(p.nav).marginTop) || 0) + free + 'px'; }
+        if (g && g.dataset.cresce) { const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); }
+        if (y && Math.abs(sy() - y) > 1) win.scrollTo(0, y);   // i grafici si ridisegnano alla nuova altezza
+      } catch (e) {} finally { busy = false; }
+    }
+    function soon() { win.clearTimeout(t); t = win.setTimeout(fill, 60); }
+    win.RC_fill = fill;
+    zoom();
+    win.addEventListener('resize', e => { if (e.rc) return; zoom(); soon(); });
+    win.addEventListener('hashchange', () => { for (const k in seen) delete seen[k]; win.setTimeout(fill, 0); soon(); });
+    doc.addEventListener('DOMContentLoaded', () => {
+      const cal = doc.getElementById('calView');
+      if (cal && win.MutationObserver) new win.MutationObserver(() => { if (!busy) fill(); }).observe(cal, { childList: true });
+      // un riquadro aperto o chiuso, un testo che cambia: si rifanno i conti
+      const m = $('main'); if (m && win.ResizeObserver) { const ro = new win.ResizeObserver(() => { if (!busy) soon(); }); for (const v of doc.querySelectorAll('main .view')) ro.observe(v); }
+      doc.addEventListener('toggle', soon, true); doc.addEventListener('click', () => win.setTimeout(soon, 30));
+      win.setTimeout(fill, 300);
+    });
+  }
+  return { factor, start };
+});

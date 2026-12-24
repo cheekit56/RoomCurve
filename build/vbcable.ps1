@@ -2,7 +2,11 @@
 # VB-CABLE non e' incluso in RoomCurve: e' un prodotto di VB-Audio Software (donationware).
 # -check : esce con 0 se VB-CABLE funziona, 1 se manca, 2 se e' installato ma guasto (es. codice 10).
 # -status: scrive ok / missing / broken.
-param([switch]$check, [switch]$status, [string]$lang = 'it')
+# -quiet : usato dal programma: niente finestrelle, scrive i passi (PASSO download, PASSO setup) e li mostra la pagina Input.
+# -prova : come -quiet ma si ferma prima di aprire il setup (controlli automatici).
+# Uscita: 0 fatto, 3 non scaricato, 4 pacchetto diverso dal previsto, 5 annullato, 6 firma non valida.
+param([switch]$check, [switch]$status, [switch]$quiet, [switch]$prova, [string]$lang = 'it')
+if ($prova) { $quiet = $true }
 function T($it, $en, $de) { if ($lang -eq 'de' -and $de) { $de } elseif ($lang -eq 'en') { $en } else { $it } }
 function State {
   $d = @(Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*VB-Audio*' -or $_.Name -like '*CABLE*' })
@@ -14,10 +18,13 @@ function Installed { (State) -eq 'ok' }
 if ($status) { Write-Output (State); exit 0 }
 if ($check) { switch (State) { 'ok' { exit 0 } 'missing' { exit 1 } default { exit 2 } } }
 Add-Type -AssemblyName System.Windows.Forms
-function Box($msg, $icon = 'Information') { [void][System.Windows.Forms.MessageBox]::Show($msg, 'RoomCurve - VB-CABLE', 'OK', $icon) }
+function Box($msg, $icon = 'Information') { if ($quiet) { return }; $f = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }; [void][System.Windows.Forms.MessageBox]::Show($f, $msg, 'RoomCurve - VB-CABLE', 'OK', $icon); $f.Dispose() }   # sempre davanti alle altre finestre
+function Passo($t) { if ($quiet) { [Console]::Out.WriteLine('PASSO ' + $t); [Console]::Out.Flush() } }
 $st0 = State
-if ($st0 -eq 'ok') { Box (T 'VB-CABLE è già installato e funziona.' 'VB-CABLE is already installed and working.' 'VB-CABLE ist bereits installiert und funktioniert.'); exit 0 }
+if ($st0 -eq 'ok' -and -not $prova) { Box (T 'VB-CABLE è già installato e funziona.' 'VB-CABLE is already installed and working.' 'VB-CABLE ist bereits installiert und funktioniert.'); exit 0 }
 if ($st0 -eq 'broken') { Box (T "VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10).`n`nOra lo scarico di nuovo dal sito ufficiale e apro il suo setup per reinstallarlo." "VB-CABLE is installed but Windows cannot start it (Device Manager shows a yellow triangle, usually code 10).`n`nIt will now be downloaded again from the official site and its setup opened to reinstall it." "VB-CABLE ist installiert, aber Windows kann es nicht starten (im Geräte-Manager gelbes Dreieck, meist Code 10).`n`nEs wird jetzt erneut von der offiziellen Seite heruntergeladen und sein Setup zur Neuinstallation geöffnet.") 'Warning' }
+Passo 'download'
+$ProgressPreference = 'SilentlyContinue'
 $tmp = Join-Path $env:TEMP 'RoomCurve-VBCABLE'
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $tmp -Force | Out-Null
@@ -38,7 +45,13 @@ try {
 $name = if ([Environment]::Is64BitOperatingSystem) { 'VBCABLE_Setup_x64.exe' } else { 'VBCABLE_Setup.exe' }
 $exe = Get-ChildItem $tmp -Recurse -Filter $name | Select-Object -First 1
 if (-not $exe) { Box (T 'Il pacchetto di VB-CABLE non contiene il setup atteso.' 'The VB-CABLE package does not contain the expected setup.' 'Das VB-CABLE-Paket enthält nicht das erwartete Setup.') 'Warning'; exit 4 }
-Box (T "Ora si apre il setup ufficiale di VB-CABLE.`n`n1. Conferma la richiesta di Windows (amministratore).`n2. Premi 'Install Driver'.`n3. Alla fine riavvia il PC." "The official VB-CABLE setup will now open.`n`n1. Confirm the Windows prompt (administrator).`n2. Press 'Install Driver'.`n3. Restart the PC when it is done." "Jetzt öffnet sich das offizielle VB-CABLE-Setup.`n`n1. Bestätige die Windows-Abfrage (Administrator).`n2. Drücke 'Install Driver'.`n3. Starte den PC danach neu.")
+# il programma scaricato deve avere una firma digitale valida: se il file e' stato cambiato non si apre
+$sig = Get-AuthenticodeSignature $exe.FullName
+Passo ('firma ' + $sig.Status + ' ' + $sig.SignerCertificate.Subject + ' da ' + $url)
+if ($sig.Status -ne 'Valid') { Box (T 'Il setup di VB-CABLE scaricato non ha una firma valida: non lo apro. Scaricalo a mano da https://vb-audio.com/Cable/' 'The downloaded VB-CABLE setup has no valid signature: it will not be opened. Download it from https://vb-audio.com/Cable/' 'Das heruntergeladene VB-CABLE-Setup hat keine gültige Signatur und wird nicht geöffnet. Lade es von https://vb-audio.com/Cable/ herunter.') 'Warning'; exit 6 }
+if ($prova) { exit 0 }
+Passo 'setup'
+Box (T "Ora si apre il setup ufficiale di VB-CABLE.`n`n1. Conferma la richiesta di Windows (amministratore).`n2. Premi 'Install Driver'.`n3. Alla fine è consigliato riavviare il PC." "The official VB-CABLE setup will now open.`n`n1. Confirm the Windows prompt (administrator).`n2. Press 'Install Driver'.`n3. Restarting the PC afterwards is recommended." "Jetzt öffnet sich das offizielle VB-CABLE-Setup.`n`n1. Bestätige die Windows-Abfrage (Administrator).`n2. Drücke 'Install Driver'.`n3. Danach wird ein Neustart des PCs empfohlen.")
 try { Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -Verb RunAs -Wait }
 catch { Box (T 'Installazione di VB-CABLE annullata.' 'VB-CABLE installation cancelled.' 'Installation von VB-CABLE abgebrochen.') 'Warning'; exit 5 }
 if (Installed) {

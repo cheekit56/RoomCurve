@@ -1372,6 +1372,24 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok((MJ.match(/dialog\.showOpenDialog\(/g) || []).length === 1 && /ultima-cartella\.txt/.test(MJ), 'finestre «Apri»: tutte ricordano l\'ultima cartella');
     ok(/electron@(\d+\.\d+\.\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../server/Dockerfile'), 'utf8'))[1] === require('../package.json').devDependencies.electron, 'server Docker: stesso Electron del programma');
   }
+  { // VB-CABLE: chi non ce l'ha vede subito cosa fare, chi ce l'ha non vede niente
+    const V = require('../app/vbcable.js'), cab = (ch, d) => ({ id: 'c', name: 'CABLE Input (VB-Audio Virtual Cable)', ch, isDefault: d }), real = { id: 'r', name: 'Altoparlanti (Realtek)', ch: 8, isDefault: true }, st = o => V.state({ ready: true, devs: [real], inId: '', layout: '5.1', status: 'missing', ...o }).k;
+    ok(st() === 'missing' && st({ status: 'broken' }) === 'broken' && st({ status: 'ok' }) === 'reboot' && st({ status: 'unknown' }) === 'missing', 'VB-CABLE: manca, guasto, da riavviare');
+    ok(st({ devs: [real, { id: 'n', name: 'Speakers (NVIDIA Virtual Audio Device)', ch: 8 }] }) === 'missing' && st({ devs: [real, { id: 's', name: 'Speakers (Steam Streaming Speakers)', ch: 8 }], inId: 's' }) === 'missing', 'VB-CABLE: le schede virtuali di altri programmi non lo nascondono');
+    ok(st({ devs: [real, cab(8, true)] }) === 'none' && st({ devs: [real, cab(2, false)] }) === 'none' && st({ ready: false }) === 'none' && st({ devs: [real, { id: 'v', name: 'VoiceMeeter Input', ch: 8 }] }) === 'none', 'VB-CABLE: nessun avviso a chi usa già RoomCurve, né prima che Windows risponda');
+    ok(st({ devs: [real, cab(2, false)], wait: 1 }) === 'setup' && st({ devs: [real, cab(6, true)], wait: 1 }) === 'done' && st({ devs: [real, cab(6, true)], fresh: true }) === 'none' && st({ devs: [real, cab(2, true)], fresh: true, layout: '2.0' }) === 'none' && st({ devs: [real, cab(6, true)], wait: 1, layout: '7.1' }) === 'setup', 'VB-CABLE: dopo il riavvio dice i canali e il predefinito, solo se servono');
+    ok(/data-a="vbcable"/.test(V.html({ k: 'missing' })) && /consigliato riavviare/.test(V.html({ k: 'missing' })) && /vb-audio\.com\/Cable/.test(V.html({ k: 'missing', err: 3 })) && /Non riesco a scaricare/.test(V.html({ k: 'missing', err: 3 })), 'VB-CABLE: pulsante, riavvio consigliato e sito ufficiale se non si scarica');
+    const PS = require('fs').readFileSync(require('path').join(__dirname, '../build/vbcable.ps1'), 'utf8').replace(/\\/g, ''); ok(!/https?:\/\/(?!download\.vb-audio\.com|vb-audio\.com)/.test(PS) && /Get-AuthenticodeSignature/.test(PS), 'VB-CABLE: si scarica solo dal sito ufficiale e si apre solo se la firma è valida');
+  }
+  { // la grafica si adatta allo schermo (schermo.js): grandezza giusta dal portatile al 4K, mai testi più piccoli che al 100%
+    const F = require('../app/schermo.js').factor, U = (w, h, d) => { const z = F(w, h, d); return { z, w: w / z, h: h / z, testo: z * d }; };
+    const S = { 'Full HD 100%': [1920, 1000, 1], 'Full HD 125%': [1536, 785, 1.25], 'Full HD 150%': [1280, 641, 1.5], '4K 100%': [3840, 2080, 1], '4K 150%': [2560, 1360, 1.5], '4K 200%': [1920, 1000, 2], '4K 300%': [1280, 640, 3], '2K 100%': [2560, 1360, 1] };
+    for (const n in S) { const r = U(...S[n]); ok(r.w >= 1840 && r.h >= 995, 'schermo ' + n + ': la pagina ha tutto il posto che le serve (' + Math.round(r.w) + '×' + Math.round(r.h) + ')'); ok(r.testo >= .94, 'schermo ' + n + ': testi mai più piccoli che al 100%'); }
+    ok(F(3840, 2080, 1) >= 2, 'in 4K la grafica raddoppia'); ok(F(1100, 700, 1) >= .94 && F(1100, 700, 1) <= 1, 'finestra piccola: niente testi minuscoli'); ok(F(0, 0, 1) === 1 && F(NaN, 5, 1) === 1, 'finestra nascosta: grandezza normale');
+    const rd = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), CU = rd('app/calui.js');
+    ok(/schermo\.js/.test(rd('app/index.html')) && /zoomSet/.test(rd('preload.js')) && /partition: 'riquadro-volume'/.test(rd('app/volume-osd.js')), 'grandezza della grafica: collegata, e il riquadro del volume resta com\'è');
+    ok(!/cauto|Tende automatiche/.test(CU) && !/"Tende automatiche"/.test(rd('app/i18n.js') + rd('app/i18n-de.js')), 'Curva: il pulsante delle tende non c\'è più');
+  }
   { // disegni delle sei sedute: numeri mai sovrapposti, punti nel posto esatto, un solo giallo
     global.window = global.window || {}; const RA = require('../app/art.js') || 0, ART = globalThis.RCArt || (global.window && global.window.RCArt), cu = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
     const ARR = new Function('return {' + cu.slice(cu.indexOf('const ARR={') + 11, cu.search(/\};\r?\nconst MODES/)) + '}')();   // \r?: su Windows i file hanno le righe CRLF
