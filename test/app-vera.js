@@ -28,7 +28,7 @@ await close(); const b0 = mode === 'expert' ? '#swE' : '#swS'; await pg.evaluate
     await pg.evaluate(() => { const D = window.__app.D, p = D.dsp.presets[0], date = new Date().toISOString(); p.calib = p.calib || { date, mode: 'peq', target: 'music', positions: 1, eqLevel: 0 }; D.calib.slots[0] = D.calib.slots[0] || { id: p.id, name: 'Prova', date }; });
     let n = 0, vuote = [];
     for (const v of ['motore', 'calibrazione', 'sinottico', 'cassa', 'rta', 'guida', 'impostazioni']) {
-      await close(); await pg.evaluate(h => { location.hash = '#' + h; }, v); await wait(900);
+      await close(); await pg.evaluate(h => { location.hash = '#' + h; if (h === 'calibrazione') window.__calGo('imp'); /* dalla 3.19.0 in Esperto il passo «Schede audio» è la pagina #motore */ }, v); await wait(900);
       const t = await pg.evaluate(h => { const e = document.getElementById('v-' + h); return e && e.offsetParent !== null ? e.innerText : ''; }, v);
       if (t.length < 40) vuote.push(v);
       if (/\b(NaN|undefined|\[object)\b/.test(t)) errs.push(v + ': testo strano');
