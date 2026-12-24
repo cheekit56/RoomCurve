@@ -14,7 +14,7 @@ const GROUPS=[{id:'fr',name:'Frontali L/R',ch:[0,1]},{id:'c',name:'Centrale',ch:
 const ARR={
  chair:{name:'Poltrona · un posto, immagine precisa',seat:'chair',pts:[[0,0,0],[-.3,0,0],[.3,0,0],[0,-.3,0],[0,.3,0],[0,0,.15],[-.3,-.3,-.1],[.3,-.3,.1],[0,.3,-.15]]},
  sofa:{name:'Divano · 2-3 posti',seat:'sofa',pts:[[0,0,0],[-.45,0,0],[.45,0,0],[-.9,0,0],[.9,0,0],[0,-.35,.1],[-.45,-.35,-.1],[.45,-.35,-.1],[0,.3,-.1],[-.9,-.3,.1],[.9,-.3,.1],[-.45,.3,.15],[.45,.3,.15]]},
- desk:{name:'Scrivania o studio · ascolto ravvicinato',seat:'chair',pts:[[0,0,0],[-.15,0,0],[.15,0,0],[0,-.15,0],[0,.15,0],[0,0,.1],[0,0,-.1],[-.15,-.15,.05],[.15,-.15,.05]]},
+ desk:{name:'Scrivania o studio · ascolto ravvicinato',seat:'desk',pts:[[0,0,0],[-.15,0,0],[.15,0,0],[0,-.15,0],[0,.15,0],[0,0,.1],[0,0,-.1],[-.15,-.15,.05],[.15,-.15,.05]]},
  // a letto la testa sta contro la testiera: i punti girano intorno alla testa (lati, un po' avanti, sopra e sotto), niente punti verso i piedi
  bed1:{name:'Letto singolo · una persona',seat:'bed1',pts:[[0,0,0],[-.3,0,0],[.3,0,0],[0,-.25,0],[0,0,.15],[0,0,-.15],[-.25,-.2,0],[.25,-.2,0],[0,-.15,-.25]]},
  bed:{name:'Letto · due persone',seat:'bed',pts:[[0,0,0],[-.4,0,0],[.4,0,0],[-.7,0,0],[.7,0,0],[0,-.25,0],[-.4,-.25,0],[.4,-.25,0],[0,0,.15],[-.4,0,-.2],[.4,0,-.2]]},
@@ -971,7 +971,7 @@ async function exportSlot(n){
  {const sm=p.calib.summary;if(sm){D.history.push({date:p.calib.date,kind:'cal',score:sm.scoreAfter,before:sm.scoreBefore,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60)}}
  if(!A.D.starAsked){A.D.starAsked=true;setTimeout(()=>A.toast('Se RoomCurve ti è utile, una ⭐ su GitHub aiuta altre persone a trovarlo (Aiuto › Lascia una stella). Grazie!'),6000)}
  // dopo Salva e attiva la correzione parte da sola: DSP acceso, FIR acceso, motore avviato se è pronto
- D.dsp.on=true;D.dsp.firOff=false;c.justSaved={n,date:Date.now()};if(A.synClear)A.synClear();   // una prova non salvata nel Sinottico non deve coprire la calibrazione appena fatta
+ D.dsp.on=true;D.dsp.firOff=false;c.justSaved={n,date:Date.now()};   // una prova non salvata nel Sinottico non deve coprire la calibrazione appena fatta
  A.save();await A.applyDSP();if(A.E&&!A.E.running&&(A.camMode()||(D.eng.in&&D.eng.out)))try{A.startEngine()}catch(e){}A.ev('info','Calibrazione esportata nello slot '+(n+1));A.toast((c.mics[0]&&c.mics[0].pts)?'Salvato nello slot '+(n+1)+' e attivato':'Salvato nello slot '+(n+1)+' · senza il file del microfono la correzione non compensa il microfono');render()}
 // intensità della correzione: «Delicata» = ritocco (curva naturale, solo tagli, livelli e ritardi come sono),
 // «Normale» segue la curva fino al limite, «Decisa» tutta la banda con 1 dB in più di aumento e 3 dB in più di taglio
@@ -1015,10 +1015,11 @@ function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===
 
 /* ---------- disegni ---------- */
 const V3={mode:'3d',yaw:145,pitch:24};let dragMoved=false;
-function seatInner(sel){const c=C(),o={cur:c.step==='mis'?c.cur:null,nm:c.mics.length,done:M&&M.arr===arrKey()?measured():[],sel,yaw:V3.yaw,pitch:V3.pitch};
- return V3.mode==='3d'?window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,o):window.RCArt.seat(ARR[c.arr].seat,ARR[c.arr].pts,o)}
+// il punto giallo è uno solo: quello da misurare adesso (in Posizione il primo che manca)
+function seatInner(sel){const c=C(),same=M&&(!M.arr||M.arr===arrKey()),done=same?measured():[],cur=c.step==='mis'?c.cur:ARR[c.arr].pts.findIndex((_,i)=>!done.includes(i));
+ return window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,{cur:cur<0?null:cur,done,sel,yaw:V3.yaw,pitch:V3.pitch})}
 function seatSvg(sel){const b=(k,l,y,p)=>`<button class="sm${(k==='art'?V3.mode==='art':V3.mode==='3d'&&V3.yaw===y&&V3.pitch===p)?' act':''}" data-c="v3" data-m="${k}"${y!=null?` data-y="${y}" data-p="${p}"`:''}>${l}</button>`;
- return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}<span class="xp">${b('art','Disegno')}</span><span class="note xp" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div class="seatz${seatBig?' big':''}" id="seatZ"><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div><p class="note seathint" id="seatHint">${seatHint()}</p></div>`}
+ return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}<span class="note xp" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div class="seatz${seatBig?' big':''}" id="seatZ"><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div><p class="note seathint" id="seatHint">${seatHint()}</p></div>`}
 // 3.16.11: doppio clic ingrandisce il disegno della poltrona (resta cliccabile e girevole), un clic lo riporta piccolo
 let seatBig=false;
 const seatHint=()=>seatBig?'Un clic per rimpicciolire il disegno':'Doppio clic sul disegno per ingrandirlo';
@@ -1116,7 +1117,7 @@ function tipPt(p){const t=$('#cfTip');if(t)t.textContent=`Punto: ${p.f>=1000?(p.
 const wz=()=>!C().classic&&!(A.D&&A.D.ui==='expert');   // Esperto: vista completa; Semplice: procedura guidata senza passo FIR (fase mista di serie)
 const WZT={imp:'Scegli la scheda audio e il tipo di impianto.',mic:'Scegli il microfono e il suo file di calibrazione.',
  vol:'Premi «Regola automaticamente»: RoomCurve imposta il volume di ogni cassa.',dis:'Dove ti siedi? Il punto 1 è il tuo posto.',
- mis:'Metti il microfono sul punto blu, all\'altezza delle orecchie, e premi Misura.',fil:'Scegli la curva e confronta prima e dopo. La correzione è FIR a fase mista.',
+ mis:'Metti il microfono sul punto giallo, all\'altezza delle orecchie, e premi Misura.',fil:'Scegli la curva e confronta prima e dopo. La correzione è FIR a fase mista.',
  esp:'Salva la correzione in uno slot: parte subito.'};
 function wzDone(k){const c=C(),n=measured().length;switch(k){
  case'imp':return!!A.D.dsp.layout&&!!(A.D.eng.out||A.camMode());case'mic':return!!(c.mics[0]&&c.mics[0].deviceId)||!!(M&&M.src==='REW');
@@ -1148,15 +1149,7 @@ function wzNav(){const c=C(),i=STEPS.findIndex(s=>s[0]===c.step),pv=STEPS[i-1],n
   ${nx?`<span class="wznextw">${block?`<span class="wzblock">${esc(block)}</span>`:''}<button class="wznext" data-c="step" data-s="${nx[0]}"${block?` disabled title="${esc(block)}"`:''}>Vai a ${nx[1]}</button></span>`:'<span></span>'}</div>`}   // ultimo passo: «Ascolta senza correzione» c'è solo a sinistra, sotto lo stato
 
 // disegni semplici delle sedute (fatti apposta per RoomCurve)
-function wzSeatArt(k){const s='class="wza"',P='fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"',H=(x,y)=>`<circle cx="${x}" cy="${y}" r="9" fill="currentColor"/>`;
- const art={
-  chair:`<rect x="38" y="30" width="44" height="36" rx="10" ${P}/><rect x="30" y="58" width="60" height="18" rx="7" ${P}/><path d="M42 76v12M78 76v12" stroke="currentColor" stroke-width="3"/>${H(60,22)}`,
-  sofa:`<rect x="14" y="34" width="92" height="30" rx="10" ${P}/><rect x="8" y="56" width="104" height="20" rx="8" ${P}/><path d="M18 76v10M102 76v10" stroke="currentColor" stroke-width="3"/>${H(40,26)}${H(60,26)}${H(80,26)}`,
-  desk:`<rect x="10" y="52" width="100" height="8" rx="3" ${P}/><path d="M18 60v26M102 60v26" stroke="currentColor" stroke-width="3"/><rect x="14" y="26" width="16" height="24" rx="3" ${P}/><rect x="90" y="26" width="16" height="24" rx="3" ${P}/><rect x="46" y="30" width="28" height="18" rx="2" ${P}/>${H(60,70)}`,
-  bed1:`<rect x="34" y="20" width="52" height="66" rx="8" ${P}/><rect x="40" y="24" width="40" height="14" rx="6" fill="currentColor" opacity=".35"/>${H(60,31)}`,
-  bed:`<rect x="20" y="20" width="80" height="66" rx="8" ${P}/><rect x="26" y="24" width="30" height="14" rx="6" fill="currentColor" opacity=".35"/><rect x="64" y="24" width="30" height="14" rx="6" fill="currentColor" opacity=".35"/>${H(41,31)}${H(79,31)}`,
-  room:`${[0,1].map(r=>`<rect x="14" y="${30+r*28}" width="92" height="18" rx="6" ${P}/>${[34,60,86].map(x=>H(x,24+r*28)).join('')}`).join('')}`};
- return`<svg viewBox="0 0 120 96" ${s} aria-hidden="true">${art[k]||art.chair}</svg>`}
+function wzSeatArt(k){const a=ARR[k]||ARR.chair;return window.RCArt.seat3d(a.seat,a.pts,{mini:true,yaw:145,pitch:24})}
 const WZDIS={chair:['Poltrona','Una persona, posto fisso'],sofa:['Divano','2–3 persone sul divano'],desk:['Scrivania','Studio o PC, casse vicine'],bed1:['Letto · uno','Una persona sul letto'],bed:['Letto · due','Due persone sul letto'],room:['Sala','Più file di posti, home theater']};
 
 // schede virtuali (VB-CABLE, Voicemeeter…): servono a far passare l'audio dentro RoomCurve, non vanno scelte come uscita verso le casse
@@ -1340,21 +1333,22 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
  const st=!slotOn?'':!run?`<div class="wzconf bad"><b>La correzione non è attiva</b><span>L'audio è fermo.</span><button class="big" data-c="wstart">Avvia l'audio con correzione</button></div>`
   :!A.D.dsp.on?`<div class="wzconf warn"><b>Stai ascoltando senza correzione</b><span>Per riaccenderla usa «Audio con correzione» a sinistra.</span></div>`
   :`<div class="wzconf ok"><b>✓ Correzione attiva, ${esc(MN[cp.calib.mode]||'')}${A.D.dsp.firOff&&cp.useFir?' (FIR spento dal pulsante a sinistra)':''}</b><span>${esc(cp.name)}</span></div>`;
- return`<div class="wzesp">${st}${timeNote()}<div class="wzscore big"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza (calcolato) · più alto è meglio</span></div>
+ return`<div class="wzesp">${st}${timeNote()}<div class="wzespg"><div class="wzespl"><div class="wzscore big"><b class="tc">${S.scoreBefore} → ${S.scoreAfter}</b><span>voto della stanza (calcolato) · più alto è meglio</span></div>
   <div class="wzslots" title="Puoi salvare fino a 4 versioni (es. Musica e Cinema) e passare dall'una all'altra dal menu in alto.">${[0,1,2,3].map(card).join('')}</div>
+  <h4 class="sub">Esporta per altri programmi</h4>${expTapsRow()}${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}<div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="rewba" title="PRIMA e DOPO la correzione in file .txt e .wav da aprire in REW">Esporta per REW (prima e dopo)</button></div></div>
   <table class="wztab"><thead><tr><th>Cassa</th><th>Livello</th><th>Ritardo</th></tr></thead><tbody>
-  ${Object.entries(R.ch).map(([k,r])=>`<tr><td><b style="color:${COL[k]}">${A.LBL[k]}</b> ${NAMES[k]}</td><td class="tc">${r.trim>0?'+':''}${String(r.trim).replace('.',',')} dB</td><td class="tc">${String(r.delay).replace('.',',')} ms</td></tr>`).join('')}</tbody></table>
-  <h4 class="sub">Esporta per altri programmi</h4>${expTapsRow()}${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}<div class="row wzexp"><button data-c="expfilt" title="FIR in WAV, EqualizerAPO, PEQ in txt e csv, miniDSP, CamillaDSP, pacchetto Roon, curva obiettivo">Esporta filtri…</button><button data-a="pr-exp" title="Per spostare filtri e impostazioni su un altro PC">Esporta preset RoomCurve…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l'app MultEQ Editor (in prova)">Curva per Audyssey (.ady)…</button><button data-c="rewba" title="PRIMA e DOPO la correzione in file .txt e .wav da aprire in REW">Esporta per REW (prima e dopo)</button></div>
+  ${Object.entries(R.ch).map(([k,r])=>`<tr><td><b style="color:${COL[k]}">${A.LBL[k]}</b> ${NAMES[k]}</td><td class="tc">${r.trim>0?'+':''}${String(r.trim).replace('.',',')} dB</td><td class="tc">${String(r.delay).replace('.',',')} ms</td></tr>`).join('')}</tbody></table></div>
 </div>`}
 
 /* ---------- 3.13: Curve e filtri ed Esporta (Avanzate) senza scorrere: i pannelli laterali si aprono uno alla volta ---------- */
 const ACC={fil:null,esp:null};
 function accPanels(step){const box=step==='fil'?document.querySelector('#calView .side2'):document.querySelector('#calView .ovg2');if(!box)return;
  const all=[...document.querySelectorAll(step==='fil'?'#calView .side2 > .panel':'#calView > .panel, #calView .ovg2 > .panel')].filter(p=>p.querySelector(':scope > h3'));
- if(step==='fil'){const cv=document.getElementById('cfGraph'),gp=cv&&cv.closest('.panel');if(cv&&gp){const r=cv.getBoundingClientRect(),pr=gp.getBoundingClientRect(),below=pr.bottom-r.bottom,avail=innerHeight-(r.top+scrollY)-below-14;
+ // 3.17: l'altezza si calcola DOPO aver chiuso i pannelli laterali, altrimenti il grafico restava al minimo
+ const filH=()=>{if(step!=='fil')return;const cv=document.getElementById('cfGraph'),gp=cv&&cv.closest('.panel');if(cv&&gp){const r=cv.getBoundingClientRect(),pr=gp.getBoundingClientRect(),below=pr.bottom-r.bottom,avail=innerHeight-(r.top+scrollY)-below-14;
   cv.style.height=Math.max(190,Math.min(520,Math.round(avail)))+'px';
-  {const over=document.scrollingElement.scrollHeight-innerHeight;if(over>0)cv.style.height=Math.max(190,parseFloat(cv.style.height)-over-2)+'px'}requestAnimationFrame(()=>{try{drawFil()}catch(e){}})}}
- if(all.length<2)return;const key=p=>p.querySelector(':scope > h3').textContent.trim();
+  {const over=document.scrollingElement.scrollHeight-innerHeight;if(over>0)cv.style.height=Math.max(190,parseFloat(cv.style.height)-over-2)+'px'}requestAnimationFrame(()=>{try{drawFil()}catch(e){}})}};
+ if(all.length<2){filH();return}const key=p=>p.querySelector(':scope > h3').textContent.trim();
  // Semplice: aperto il primo pannello; Esperto (tanti pannelli): tutti chiusi finché non se ne apre uno, così la pagina sta in uno schermo
  const simp=document.body.classList.contains('simple'),mk=step+(simp?'S':'E');
  if(ACC[mk]===undefined)ACC[mk]=simp||step==='esp'?key(all.find(p=>!(simp&&p.classList.contains('adv')))||all[0]):'';
@@ -1362,7 +1356,8 @@ function accPanels(step){const box=step==='fil'?document.querySelector('#calView
  for(const p of all){p.classList.add('acc');const h=p.querySelector(':scope > h3');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',key(p)===ACC[step]);
   p.classList.toggle('closed',key(p)!==ACC[step]);
   h.onclick=()=>{ACC[step]=ACC[mk]=key(p)===ACC[step]?'':key(p);for(const q of all){const o=key(q)===ACC[step];q.classList.toggle('closed',!o);q.querySelector(':scope > h3').setAttribute('aria-expanded',o)}if(step==='fil')requestAnimationFrame(()=>{try{drawFil()}catch(e){}})};
-  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}}
+  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}
+ filH()}
 
 /* ---------- 3.12: tutte le misure, come in REW: curve singole sovrapposte (punti × canali) e medie prima/dopo ---------- */
 const MZ={mode:'one',sm:12,lo:false,ch:null,pt:null};
@@ -1663,7 +1658,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="panel adv"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${view[k]?' checked':''}> ${l}</label>`).join('')}</div>
    <div class="row"><button class="sm" data-c="snap">Scatta istantanea</button></div></div>
   <div class="panel t-room"><h3>Risultato</h3>${(R.warn||[]).map(w=>`<p class="note bad">⚠ ${esc(w)}</p>`).join('')}<table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
-</div></div><div class="t-room">${roomPanel()}</div><div class="t-check"><div class="row" style="margin:0 0 10px"><button class="pri" data-c="saveimg">Salva immagine del risultato</button><button data-c="copyimg" title="Copia il grafico prima/dopo negli appunti, con la firma RoomCurve">Copia grafico</button></div>${baPanel()}${allPanel()}${decayPanel()}</div></div>${navBtnsInline()}`}
+</div></div><div class="t-room">${roomPanel()}</div><div class="t-check"><div class="row chkrow" style="margin:0 0 10px"><button class="pri" data-c="saveimg">Salva immagine del risultato</button><button data-c="copyimg" title="Copia il grafico prima/dopo negli appunti, con la firma RoomCurve">Copia grafico</button></div><div class="chkg">${baPanel()}${allPanel()}${decayPanel()}</div></div></div>${navBtnsInline()}`}
 function navBtnsInline(){return''}
 /* ---------- risultato in parole semplici, con un voto da 0 a 100 ---------- */
 function sumHtml(s,meta,live){if(!s)return'';const f=v=>(Math.round(v*10)/10).toFixed(1),L=[];

@@ -1194,3 +1194,89 @@ html:not(.light) .avk:not(.act){opacity:.8}
 /* Sinottico ordinato anche con caratteri più larghi (alcuni Linux): il nome non tocca il cursore, i due pulsanti restano sulla stessa riga */
 #v-sinottico .bigvol+.tone{grid-template-columns:max-content minmax(0,1fr) 4.9em;gap:10px}
 #v-sinottico .synx .row button{padding-inline:10px;font-size:14px}
+/* ---------- 3.18: sedute rifatte, Sinottico con un solo volume, tutte le pagine in 1920×1080 senza barre ---------- */
+/* disegno delle sedute: grigio = manca, verde = fatto, un solo giallo che pulsa = da misurare adesso */
+.seat3d.rot{background:linear-gradient(#1b2330,#121923);aspect-ratio:3/2;cursor:grab}
+.seat3d.mini{background:none;border-radius:0;max-height:none;display:block;pointer-events:none}
+.seat3d .fl3{fill:#18202b}.seat3d.mini .fl3{fill:none}.seat3d .gr3 line{stroke:#2b3646;stroke-width:.6}
+.seat3d .scrn{fill:#eef4fb;stroke:#8fb7e3;stroke-width:1.6;stroke-linejoin:round}.seat3d .scrn.bk{fill:none;stroke-dasharray:5 4;stroke-opacity:.75}
+.seat3d .scrp{stroke:#4a586b;stroke-width:4}
+.seat3d .scrt{fill:#1f3550;font-weight:700;font-family:"IBM Plex Sans",sans-serif;text-anchor:middle;letter-spacing:.12em;pointer-events:none}.seat3d .scrt.out{fill:#cfe3f8}
+.seat3d .stand{stroke:#ffcf5c;stroke-width:1.1;stroke-dasharray:3 2.4;stroke-opacity:.85}
+.seat3d .lead{stroke:#e8eef6;stroke-width:.8;stroke-opacity:.75}
+.seat3d .xpt{fill:#8b97a7;stroke:#0d131b;stroke-width:.6}.seat3d .xpt.ok{fill:#3fcf8e}.seat3d .xpt.cur{fill:#ffcf5c}
+.seat3d .pt circle.num{fill:#667384;stroke:#dfe6ef;stroke-width:.9;animation:none}.seat3d .pt text{fill:#fff;font-weight:700;font-family:"IBM Plex Sans",sans-serif;text-anchor:middle;pointer-events:none}.seat3d .pt{cursor:pointer}
+.seat3d .pt.ok circle.num{fill:#1f9d64;stroke:#c9f5e0}.seat3d .pt.ok text{fill:#fff}
+.seat3d .pt.cur circle.num{fill:#ffcf5c;stroke:#fff;stroke-width:1.2;animation:none}.seat3d .pt.cur text{fill:#1c1503}
+.seat3d .pt.sel circle.num{stroke:#fff;stroke-width:2.4}
+.seat3d .pt:hover circle.num{stroke:#fff;stroke-width:2}
+.seat3d .pt circle.halo,.seat3d .pt.cur circle.halo{fill:none;stroke:#ffcf5c;stroke-width:1.6;transform-box:fill-box;transform-origin:center;animation:halo 1.4s ease-out infinite}
+@keyframes halo{0%{transform:scale(1);opacity:.95}100%{transform:scale(1.75);opacity:0}}
+@media(prefers-reduced-motion:reduce){.seat3d .pt circle.halo{animation:none;transform:scale(1.3)}}
+.seat3d .mdot{fill:#f1f5fa;stroke:#10161f;stroke-width:1}
+html.light .seat3d.rot{background:linear-gradient(#f7f9fb,#e6ecf2)}html.light .seat3d .fl3{fill:#dfe6ed}html.light .seat3d.mini .fl3{fill:none}html.light .seat3d .gr3 line{stroke:#c6d0db}
+html.light .seat3d .scrn{fill:#fff;stroke:#3f78b5}html.light .seat3d .scrn.bk{fill:none}html.light .seat3d .scrt.out{fill:#1f4a78}html.light .seat3d .scrp{stroke:#9aa7b5}
+html.light .seat3d .lead{stroke:#33435a}html.light .seat3d .stand{stroke:#a86a00}
+html.light .seat3d .pt circle.num{fill:#66727f;stroke:#fff}html.light .seat3d .pt text{fill:#fff}html.light .seat3d .pt.ok circle.num{fill:#0e7a4b;stroke:#fff}html.light .seat3d .pt.cur circle.num{fill:#ffc53d;stroke:#6b4700}html.light .seat3d .pt.cur text{fill:#1c1503}html.light .seat3d .pt.sel circle.num{stroke:#10161f}
+/* i numeri sotto il disegno hanno gli stessi colori */
+.ptchips button{background:#4a5666!important;border-color:#66748a!important;color:#fff!important}
+.ptchips button.done,.ptchips button.done.act{background:#17774b!important;border-color:#2fa873!important;color:#fff!important}
+.ptchips button.cur:not(.done){background:#ffcf5c!important;border-color:#ffcf5c!important;color:#1c1503!important;font-weight:700}
+.ptchips button.act,.ptchips button.done.act{outline:2px solid #fff;outline-offset:1px}html.light .ptchips button.act,html.light .ptchips button.done.act{outline-color:#10161f}
+html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
+/* schede delle sei sedute: lo stesso disegno in piccolo */
+.wzcards.dis .wzcard{padding:8px 8px 10px;gap:2px}.wzcards.dis .wzcard svg.mini{width:100%;height:auto}
+.wzprev svg.seat3d{max-height:none}
+/* Sinottico: un solo volume, grande */
+.volp .bigvol{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.volp .bigvol output{font-size:clamp(34px,3vw,54px)!important;font-weight:700;text-align:center;line-height:1.05}
+.volp .bigvol button{min-height:54px;min-width:58px;font-size:22px}.volp .bigvol #bMute{font-size:16px;min-width:92px}
+.volp .bigvol #volRange{grid-column:1/-1;width:100%;height:30px}
+.oldlvl{margin:4px 0;color:var(--ink)}
+/* DSP: tabella Canali e bassi affiancati, grafico e filtri affiancati */
+.dspg{display:flex;flex-direction:column;gap:12px}.d-eqg{display:grid;gap:12px}
+@media(min-width:1840px){
+ .dspg{display:grid;grid-template-columns:minmax(0,1fr) 345px 345px;gap:10px;align-items:stretch}
+ .d-head{grid-column:1/-1;grid-row:1}.d-ch{grid-column:1;grid-row:2}.d-bm{grid-column:2;grid-row:2}.d-home{grid-column:3;grid-row:2}.d-eq{grid-column:1/-1;grid-row:3}.dspg.hassub .d-eq{grid-column:1/3}.d-sub{grid-column:3;grid-row:3}
+ .d-head{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.d-head .row{margin:0}.d-head .row+.row{display:none}.d-head .badge{margin-left:12px}
+ .dspg .panel{padding-bottom:10px}.dspg .panel>h3{padding-block:5px}.d-head .row button,.d-head .row select,.d-head .row input{min-height:36px;height:36px}
+ .dspg .note{font-size:12px;line-height:1.35;margin:3px 0}.dsm>summary{margin-top:4px}
+ .d-bm .f2c,.d-home .f3{display:block}.d-bm .f2c>div,.d-home .f3>div{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px;align-items:center;margin:4px 0}.d-bm .f2c .lbl,.d-home .f3 .lbl{margin:0}.d-bm .f2c input,.d-home .f3 input,.d-home .f3 select{min-height:34px;height:34px;width:100%}.d-home .f3>div:nth-child(2){grid-template-columns:auto minmax(0,1fr)}
+ .d-bm .chk,.d-home .chk{margin:4px 0;font-size:14.5px;line-height:1.25}
+ .d-sub td:first-child{font-size:12px;line-height:1.1;white-space:nowrap}.d-sub td small{font-size:11px;display:block}.d-sub .row{margin:6px 0 0}.d-sub .row button{min-height:32px}.d-sub .peqt th{padding:2px 4px;font-size:12.5px}.d-sub .f3{display:block}.d-sub .f3>div{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px;align-items:center;margin-top:4px}.d-sub .f3 .lbl{margin:0}.d-sub .f3 input{min-height:32px;height:32px}
+ .d-ch .dsct td{padding:2px 5px!important;line-height:1.1}.d-ch .dsct th{padding:2px 5px!important}.d-ch .dsct input::placeholder{font-size:13px}.d-ch .dsct input[type=number]{padding-inline:8px 2px}.d-ch .dsct input[type=number]{min-height:31px;height:31px;width:72px}.d-ch .dsct select{min-height:32px;height:32px;width:206px;max-width:none;font-size:12.5px;padding-inline:6px 0}.d-ch .dsct td:first-child{white-space:nowrap}.d-ch .lfehint{display:none}.d-ch .dsct th{font-size:12.5px;white-space:nowrap}.d-ch .dsct .thsub{display:none}.d-ch .dsct button{min-height:30px}
+ .d-eqg:has(.peqt){grid-template-columns:minmax(0,1fr) 560px}.dspg.hassub .d-eqg:has(.peqt){grid-template-columns:minmax(0,1fr) 520px}
+ .d-eq .peqt td{padding:0 4px}.d-eq .peqt th{padding:2px 4px;font-size:12.5px}.d-eq .peqt input,.d-eq .peqt select{min-height:28px;height:28px;font-size:14px}.d-eq .peqt input[type=checkbox]{height:20px;min-height:20px}.d-eq .peqt button{min-height:26px;height:26px}.d-eql .row{margin-top:8px}.d-eql .row button{min-height:36px;padding:0 10px;font-size:14px}
+ .d-sub .peqt td{padding:1px 4px}.d-sub .peqt input[type=number]{min-height:28px;height:28px;width:68px;padding-inline:8px 2px;font-size:14px}.d-sub .peqt input[type=checkbox]{height:20px}
+ .dspg table input[type=checkbox]{height:20px!important;min-height:20px!important;width:20px;margin:0!important;vertical-align:middle}.d-eq .peqt input:not([type=checkbox]),.d-eq .peqt select{min-height:27px!important;height:27px!important}.d-sub .peqt td{padding:0 4px!important}
+ .d-eq .fig{min-height:0!important;height:clamp(190px,calc(100vh - 770px),420px)}#dsGraph{height:100%}.dspg>.panel{margin:0!important}
+ /* Input */
+ #asioMapBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}#asioMapBox .tone{margin:0;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+ #v-motore .panel{padding-bottom:8px}#v-motore .note{margin-block:4px}
+ /* Salva e attiva */
+ .wzesp{max-width:none!important;gap:10px}.wzespg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}.wzespl{display:flex;flex-direction:column;gap:10px}
+ /* Prima e dopo: i tre grafici affiancati */
+ .chkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}.chkg>.panel{margin:0!important;min-width:0}
+ .chkg .bagraph{height:clamp(170px,calc(100vh - 770px),420px)}.chkg .bagraph2{height:110px}.chkg .agraph{height:clamp(190px,calc(100vh - 790px),460px)}
+ .chkg .note{font-size:12px;line-height:1.35;margin:4px 0}.chkg .avrow{gap:4px 8px}.chkg .avrow{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}.chkg .avrow select{width:100%;min-height:34px;height:34px;font-size:14px}.chkg .avrow .chk{grid-column:3/-1;margin:0}.chkg .avrow .lbl{margin:0}.chkg .leg{gap:4px 6px}.chkrow{margin:0 0 6px!important}.t-check .chkrow button{min-height:36px}
+ /* Analizzatore */
+ .rtgraph{height:clamp(200px,calc(100vh - 762px),480px)!important}#v-rta .ovg{margin-top:10px!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,.8fr)}#v-rta .ovg>.panel:nth-child(2)>.xp{columns:2;column-gap:20px}#v-rta .ovg>.panel:nth-child(2)>.xp>*{break-inside:avoid}#v-rta .ovg>.panel:nth-child(2)>.xp>.lbl{break-after:avoid}#v-rta .note{margin-block:4px}#v-rta .lbl{margin-top:6px}
+ /* Correzione della cassa: tre colonne */
+ .spkg{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)!important;align-items:start}
+ /* Opzioni: quattro colonne */
+ #v-impostazioni .ovg2{display:block;columns:4;column-gap:10px}#v-impostazioni .ovg2>.panel{break-inside:avoid;margin:0 0 10px}
+ /* Sinottico: barre dei livelli più alte, c'è posto */
+ #v-sinottico .syncol .met{height:clamp(92px,15vh,220px)!important}
+ /* Misura: disegno della seduta grande quanto serve per leggere i numeri */
+ .wz-mis .wzleft svg.seat3d{max-height:clamp(200px,calc(100vh - 590px),520px)!important}.wz-mis .wzright .mgraph{height:clamp(200px,calc(100vh - 590px),520px)!important}
+ #calView:has(.misg) .misg .seatp svg.seat3d{max-height:clamp(200px,calc(100vh - 640px),480px)!important}
+ #calView .panel li{margin-block:0;line-height:1.4}
+ .wzprev svg.seat3d{max-height:calc(100vh - 555px)}.seatz.big svg.seat3d{max-height:100%!important}
+ .wzwrap{gap:10px}
+}
+@media(min-width:1001px) and (max-width:1839px){.wzprev svg.seat3d{max-height:max(180px,calc(100vh - 545px))}.wzcard svg.seat3d{max-height:104px}}
+@media(max-width:1839px){.spkg>.spk1{grid-column:1;grid-row:1/span 2}.spkg>.spk2{grid-column:2;grid-row:1}.spkg>.spk3{grid-column:2;grid-row:2}.wzespg{display:flex;flex-direction:column;gap:16px}.wzespl{display:flex;flex-direction:column;gap:16px}}
+@media(max-width:1000px){.spkg>.spk1,.spkg>.spk2,.spkg>.spk3{grid-column:1;grid-row:auto}}
+
+.arrs button{align-items:center}.wzexptaps select{min-width:min(270px,100%)}
+@media(min-width:1001px) and (max-width:1839px){.dspg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dspg>.panel{margin:0!important;grid-column:1/-1}.dspg>.d-bm,.dspg>.d-home{grid-column:auto}.dspg.hassub>.d-bm{grid-column:1;grid-row:4}.dspg.hassub>.d-home{grid-column:1;grid-row:5;align-self:start}.dspg.hassub>.d-sub{grid-column:2;grid-row:4/span 2;min-width:0}}

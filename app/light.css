@@ -58,20 +58,6 @@ html.light{color-scheme:light;--bg:#f2f4f7;--side:#ffffff;--p:#ffffff;--p2:#eef1
 :where(html.light) .seatmap .pt.cur circle,:where(html.light) .ptlist .cur{stroke:#d18f00;border-color:#d18f00}
 :where(html.light) .graphp h3 .tc{color:#b07400}
 :where(html.light) .ptchips button.done{border-color:#8fd3b2;color:#0e7a4b;background:#f0faf5}:where(html.light) .ptchips button.cur{border-color:var(--cue);color:#8a5300}:where(html.light) .ptchips button.act{color:#fff}
-:where(html.light) .seat3d{background:linear-gradient(#f7f9fb,#eaeef2)}
-:where(html.light) .seat3d .fl3{fill:#e4e9ee}:where(html.light) .seat3d .gr3 line{stroke:#d0d7df}
-:where(html.light) .seat3d .cage line{stroke:#5f6b7a;stroke-opacity:.35}
-:where(html.light) .seat3d .pt circle{fill:#fff;stroke:#5f6b7a}:where(html.light) .seat3d .pt text{fill:#1d2733}
-:where(html.light) .seat3d .pt.ok circle{fill:#dff5ea;stroke:#159f63}:where(html.light) .seat3d .pt.ok text{fill:#0e5a37}
-:where(html.light) .seat3d .pt.cur circle{fill:var(--blue);stroke:#fff}:where(html.light) .seat3d .pt.cur text{fill:#fff}
-:where(html.light) .seat3d .pt.sel circle,:where(html.light) .seat3d .pt:hover circle{stroke:#d18f00}
-:where(html.light) .seat3d .pt.ref circle{fill:#ffd36b;stroke:#7a5200}:where(html.light) .seat3d .pt.ref text{fill:#3d2a00}
-:where(html.light) .seat3d .pt .nx{fill:var(--blue)}
-:where(html.light) .seat3d .stand{stroke:#d18f00}
-:where(html.light) .seat3d .toscr text{fill:var(--blue)}
-:where(html.light) .seat3d .scrl{fill:#c3ccd6}
-:where(html.light) .seat3d .psn{fill:#a9b4c1;stroke:#7d8a99}
-:where(html.light) .seat3d .fb{fill:#d6dde5}:where(html.light) .seat3d .fs{fill:#c9d1da}:where(html.light) .seat3d .fa{fill:#cfd7df}:where(html.light) .seat3d .seam{stroke:#b9c2cc}:where(html.light) .seat3d .flr{stroke:#c9d1da}
 :where(html.light) .cplan .room{fill:#f4f6f9;stroke:#b9c2cc}:where(html.light) .cplan .cs{fill:#c9d1da}:where(html.light) .cplan .scr{fill:#7d8a99}
 :where(html.light) .groom{fill:#f4f6f9;stroke:#9aa7b6}:where(html.light) .gscreen{fill:#7d8a99}:where(html.light) .gray{stroke:#c3ccd6}
 :where(html.light) .gseat circle{fill:#fff;stroke:#1d2733}:where(html.light) .gspk circle{stroke:#fff}:where(html.light) .gspk text{fill:#fff}

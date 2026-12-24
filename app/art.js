@@ -155,7 +155,7 @@
   const SHD = { f: [74, 83, 95], g: [59, 67, 78], h: [67, 76, 88], p: [109, 119, 131], s: [196, 204, 214] };
   const SHL = { f: [206, 214, 224], g: [188, 198, 210], h: [196, 205, 216], p: [150, 162, 176], s: [120, 132, 148] };
   let SH = SHD;
-  function seat3d(kind, pts, o = {}) {
+  function seat3dCinema(kind, pts, o = {}) {
     SH = LT() ? SHL : SHD; const STK = LT() ? '#8794a3' : '#1d2228', HSTK = LT() ? '#7d8a99' : '#2b323b';
     const g = kind === 'cinema' ? o.geo : null, S = g ? Math.min(150, 1100 / Math.max(g.q.len, g.q.wid)) : 150, FZ = g ? -1.15 - g.m * g.q.rise - 0.05 : -1.15;
     const yaw = (o.yaw ?? -35) * Math.PI / 180, pit = (o.pitch ?? 24) * Math.PI / 180, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
@@ -195,6 +195,129 @@
     return `<svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" class="seat3d rot" role="img" aria-label="Vista 3D della seduta: trascina per ruotare">
       <polygon points="${fl.map(p => p[0] + ',' + p[1]).join(' ')}" class="fl3"/><g class="gr3">${grid.join('')}</g>
       ${ground.sort((a, b) => b.d - a.d).map(it => it.svg).join('')}${items.map(it => it.svg).join('')}${scr}<g class="cage">${cage}</g>${dots}</svg>`;
+  }
+
+  /* ---------- sedute in 3D (girevoli) ----------
+     Un solo disegno per tutte e sei le sedute. Misure reali in metri: x a destra di chi è seduto, y indietro (lo schermo sta davanti, y < 0),
+     z in alto; 0,0,0 = centro della testa all'altezza delle orecchie, cioè il punto 1. I punti sono nelle coordinate esatte usate dalla misura.
+     Corpi e cuscini sono involucri convessi di sfere: in proiezione parallela il bordo è esatto da qualunque lato.
+     Ordine di disegno: per ogni coppia di pezzi il piano che li separa dice quale può coprire l'altro (niente pezzi che «bucano» gli altri). */
+  const SCENES = {
+    chair: { fz: -1.12, persons: [[0, 'sofa']], screen: { y: -1.5, w: 1.22, h: 0.69, z: -0.12 }, build: b => seatUnit(b, 0.28, 0.45, 1) },
+    sofa: { fz: -1.12, persons: [[0, 'sofa']], screen: { y: -1.6, w: 1.45, h: 0.82, z: -0.12 }, build: b => seatUnit(b, 0.96, 1.14, 3) },
+    desk: { fz: -1.2, persons: [[0, 'desk']], screen: { y: -1.02, w: 0.62, h: 0.36, z: -0.14, stand: -0.46 }, build: b => {
+      b.box(-0.25, 0.25, -0.36, 0.14, -0.81, -0.72, 'a', 0.03); b.box(-0.22, 0.22, 0.15, 0.22, -0.64, -0.2, 'a', 0.03); b.box(-0.03, 0.03, 0.12, 0.17, -0.82, -0.6, 'm', 0.01);
+      b.box(-0.03, 0.03, -0.14, -0.08, -1.12, -0.81, 'm', 0.01); b.box(-0.3, 0.3, -0.14, -0.08, -1.17, -1.12, 'm', 0.02); b.box(-0.03, 0.03, -0.42, -0.14, -1.17, -1.12, 'm', 0.02); b.box(-0.03, 0.03, -0.08, 0.2, -1.17, -1.12, 'm', 0.02);
+      b.box(-0.8, 0.8, -1.25, -0.52, -0.5, -0.46, 'w', 0.01); b.box(-0.78, -0.74, -1.22, -0.55, -1.2, -0.5, 'w', 0.01); b.box(0.74, 0.78, -1.22, -0.55, -1.2, -0.5, 'w', 0.01);
+      for (const s of [-1, 1]) b.box(s * 0.6 - 0.095, s * 0.6 + 0.095, -1.12, -0.9, -0.46, -0.14, 'k', 0.01); b.box(-0.22, 0.22, -0.72, -0.6, -0.46, -0.445, 'm', 0.005); } },
+    bed1: { fz: -1.18, persons: [[0, 'bed']], screen: { y: -2.3, w: 1.22, h: 0.69, z: -0.12 }, build: b => bedUnit(b, 0.45, [0]) },
+    bed: { fz: -1.18, persons: [[-0.4, 'bed'], [0.4, 'bed']], screen: { y: -2.3, w: 1.45, h: 0.82, z: -0.12 }, build: b => bedUnit(b, 0.8, [-0.4, 0.4]) },
+    rows: { fz: -1.12, persons: [[0, 'sofa']], screen: { y: -2.35, w: 2.6, h: 1.1, z: 0.1 }, build: b => {
+      for (const y of [-0.9, 0, 0.9]) { for (const x of [-1, -0.5, 0, 0.5, 1]) { b.box(x - 0.2, x + 0.2, y - 0.36, y + 0.12, -0.78, -0.68, 'a', 0.03); b.box(x - 0.2, x + 0.2, y + 0.15, y + 0.25, -0.76, -0.2, 'a', 0.03); }
+        for (const x of [-1.25, -0.75, -0.25, 0.25, 0.75, 1.25]) { b.box(x - 0.03, x + 0.03, y - 0.3, y + 0.14, -0.54, -0.49, 'b', 0.012); b.box(x - 0.02, x + 0.02, y - 0.12, y + 0.04, -1.12, -0.55, 'm', 0.01); } } } }
+  };
+  function seatUnit(b, inn, out, n) {
+    const w = 2 * inn / n;
+    b.box(-inn, inn, -0.44, 0.15, -1.04, -0.82, 'b', 0.02);
+    for (let i = 0; i < n; i++) { const x0 = -inn + i * w + 0.006, x1 = x0 + w - 0.012; b.box(x0, x1, -0.47, 0.15, -0.82, -0.68, 'a', 0.045); b.box(x0, x1, 0.16, 0.34, -0.82, -0.2, 'a', 0.05); }
+    for (const s of [-1, 1]) b.box(Math.min(s * inn, s * out), Math.max(s * inn, s * out), -0.47, 0.34, -1.04, -0.5, 'b', 0.035);
+    for (const s of [-1, 1]) for (const y of [-0.4, 0.27]) b.box(s * (out - 0.09) - 0.02, s * (out - 0.09) + 0.02, y - 0.02, y + 0.02, -1.12, -1.04, 'm', 0.005);
+  }
+  function bedUnit(b, hw, px) {
+    b.box(-hw - 0.02, hw + 0.02, -1.8, 0.2, -1.1, -0.88, 'w', 0.01); b.box(-hw, hw, -1.78, 0.2, -0.88, -0.64, 'a', 0.05); b.box(-hw - 0.03, hw + 0.03, 0.2, 0.27, -1.18, -0.06, 'w', 0.015);
+    for (const x of px) b.box(x - 0.3, x + 0.3, 0.06, 0.2, -0.64, -0.2, 'p', 0.06);
+    for (const s of [-1, 1]) b.box(s * hw - 0.03, s * hw + 0.03, -1.74, -1.68, -1.18, -1.1, 'm', 0.005);
+  }
+  // corpo: sfere [x, y, z, raggio]; ogni pezzo è l'involucro delle sue sfere. Orecchie a z = 0
+  function body(b, cx, pose, fz) {
+    const both = (f) => { for (const s of [-1, 1]) f(s); }, P = (...sp) => b.hull(sp.map(([x, y, z, r]) => [cx + x, y, z, r]), 'h');
+    b.hull([[cx, -0.012, 0.045, 0.088], [cx, -0.025, -0.05, 0.066]], 'f'); P([0, 0.015, -0.12, 0.05], [0, 0.03, -0.2, 0.055]);
+    if (pose === 'bed') {
+      P([-0.14, 0.0, -0.27, 0.065], [0.14, 0.0, -0.27, 0.065], [-0.1, -0.13, -0.5, 0.09], [0.1, -0.13, -0.5, 0.09]);
+      both(s => { P([s * 0.1, -0.2, -0.54, 0.085], [s * 0.1, -0.66, -0.55, 0.06]); P([s * 0.1, -0.67, -0.555, 0.058], [s * 0.09, -1.08, -0.59, 0.042]); P([s * 0.09, -1.12, -0.585, 0.04], [s * 0.1, -1.15, -0.49, 0.03]);
+        P([s * 0.205, 0.0, -0.29, 0.045], [s * 0.25, -0.1, -0.54, 0.04]); P([s * 0.25, -0.11, -0.55, 0.038], [s * 0.17, -0.34, -0.47, 0.03]); });
+      return;
+    }
+    const d = pose === 'desk';
+    P([-0.14, 0.04, -0.27, 0.065], [0.14, 0.04, -0.27, 0.065], [-0.1, d ? 0.03 : 0.0, -0.58, 0.09], [0.1, d ? 0.03 : 0.0, -0.58, 0.09]);
+    both(s => { P([s * 0.1, -0.04, -0.6, 0.082], [s * 0.12, -0.46, -0.62, 0.058]); P([s * 0.12, -0.48, -0.65, 0.055], [s * 0.12, d ? -0.44 : -0.53, fz + 0.09, 0.042]); P([s * 0.12, d ? -0.44 : -0.53, fz + 0.045, 0.042], [s * 0.13, d ? -0.6 : -0.69, fz + 0.035, 0.032]);
+      if (d) { P([s * 0.205, 0.04, -0.29, 0.045], [s * 0.24, -0.08, -0.52, 0.038]); P([s * 0.24, -0.1, -0.52, 0.036], [s * 0.15, -0.6, -0.415, 0.026]); }
+      else { P([s * 0.205, 0.04, -0.29, 0.045], [s * 0.24, -0.02, -0.5, 0.038]); P([s * 0.24, -0.04, -0.5, 0.036], [s * 0.17, -0.32, -0.52, 0.028]); } });
+  }
+  function hull2(p) { p = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const x of q) { while (r.length > 1 && cr(r[r.length - 2], r[r.length - 1], x) <= 0) r.pop(); r.push(x); } r.pop(); return r; }; return h(p).concat(h(p.reverse())); }
+  const MATD = { a: [96, 116, 142], b: [70, 86, 108], w: [122, 98, 76], m: [52, 61, 74], k: [58, 66, 78], p: [176, 188, 202], h: [150, 170, 192], f: [205, 214, 224] };
+  const MATL = { a: [150, 172, 200], b: [120, 142, 172], w: [190, 160, 128], m: [128, 138, 150], k: [112, 122, 134], p: [236, 240, 245], h: [104, 126, 152], f: [80, 100, 124] };
+  // numeri mai sovrapposti: ogni numero parte dal suo punto esatto e si scosta solo se ne tocca un altro (o copre il punto di un altro);
+  // chi si scosta resta legato al suo punto con una linea
+  function spread(P2, r, dot) {
+    const L = P2.map((p, i) => { const a = i * 2.399963; return [p[0] + Math.cos(a) * 0.02 * r, p[1] + Math.sin(a) * 0.02 * r]; }), D = 2 * r + r * 0.22, G = r + dot + r * 0.12;
+    for (let it = 0; it < 900; it++) {
+      let mv = 0; if (it < 500) L.forEach((l, i) => { const k = it < 300 ? 0.05 : 0.01; l[0] += (P2[i][0] - l[0]) * k; l[1] += (P2[i][1] - l[1]) * k; });
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { let dx = L[j][0] - L[i][0], dy = L[j][1] - L[i][1], d = Math.hypot(dx, dy); if (d >= D) continue; if (d < 1e-6) { dx = Math.cos(i + j); dy = Math.sin(i + j); d = 1; } const q = (D - d) / 2 * 1.02 / d; L[i][0] -= dx * q; L[i][1] -= dy * q; L[j][0] += dx * q; L[j][1] += dy * q; mv = Math.max(mv, D - d); }
+      for (let i = 0; i < L.length; i++) for (let j = 0; j < P2.length; j++) { if (i === j) continue; const same = Math.hypot(P2[i][0] - P2[j][0], P2[i][1] - P2[j][1]) < dot; if (same) continue; let dx = L[i][0] - P2[j][0], dy = L[i][1] - P2[j][1], d = Math.hypot(dx, dy); if (d >= G) continue; if (d < 1e-6) { dx = Math.cos(i); dy = Math.sin(i); d = 1; } const q = (G - d) / d * (it < 700 ? 0.6 : 0.15); L[i][0] += dx * q; L[i][1] += dy * q; mv = Math.max(mv, 1e-3); }
+      if (it >= 500 && mv < 1e-3) break;
+    }
+    // ultima passata: solo i numeri tra loro, finché nessuno si tocca
+    for (let it = 0; it < 400; it++) { let mv = 0; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const dx = L[j][0] - L[i][0], dy = L[j][1] - L[i][1], d = Math.hypot(dx, dy) || 1e-6; if (d >= 2 * r + r * 0.1) continue; const q = (D - d) / 2 / d; L[i][0] -= dx * q; L[i][1] -= dy * q; L[j][0] += dx * q; L[j][1] += dy * q; mv = 1; } if (!mv) break; }
+    return L;
+  }
+  function seat3d(kind, pts, o = {}) {
+    if (kind === 'cinema') return seat3dCinema(kind, pts, o);
+    const Q = SCENES[kind] || SCENES.chair, S = 100, FZ = Q.fz, light = LT(), MAT = light ? MATL : MATD, tr = window.RC_tr || (s => s);
+    const yaw = (o.yaw ?? 145) * Math.PI / 180, pit = (o.pitch ?? 24) * Math.PI / 180, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
+    const pr = (x, y, z) => { const xr = x * cy - y * sy, yr = x * sy + y * cy; return [-xr * S, -(z * cp + yr * sp) * S]; }, cam = [-sy * cp, -cy * cp, sp];   // cam = direzione verso chi guarda
+    const col = (m, l) => `rgb(${MAT[m].map(v => Math.round(Math.min(255, v * l))).join(',')})`, pt = p => p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+    const it = [], RING = Array.from({ length: 20 }, (_, i) => [Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)]);
+    const outline = sph => hull2(sph.flatMap(([x, y, z, r]) => { const [X, Y] = pr(x, y, z); return RING.map(([c, s]) => [X + c * r * S, Y + s * r * S]); }));
+    const add = (lo, hi, svg) => it.push({ lo, hi, svg }), edge = light ? 'rgba(40,55,75,.35)' : 'rgba(8,12,18,.55)', sw = o.mini ? 1.2 : 0.7;
+    const b = {
+      box(x0, x1, y0, y1, z0, z1, m, r) {
+        const X = [x0 + r, x1 - r], Y = [y0 + r, y1 - r], Z = [z0 + r, z1 - r], c = []; for (const x of X) for (const y of Y) for (const z of Z) c.push([x, y, z, r]);
+        let s = `<polygon points="${pt(outline(c))}" fill="${col(m, 0.7)}" stroke="${edge}" stroke-width="${sw}"/>`;
+        // facce visibili: sopra più chiara, le due verticali con toni diversi
+        const F = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 1]];
+        for (const [ax, hi] of F) { const n = [0, 0, 0]; n[ax] = hi ? 1 : -1; const f = n[0] * cam[0] + n[1] * cam[1] + n[2] * cam[2]; if (f <= 0.02) continue; const B = [X, Y, Z], [u, v] = [0, 1, 2].filter(a => a !== ax), q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[ax] = [x0, x1, y0, y1, z0, z1][ax * 2 + hi]; p[u] = B[u][i]; p[v] = B[v][j]; return pr(...p); }), l = ax === 2 ? 1.16 : ax === 1 ? 0.88 : 0.72; s += `<polygon points="${pt(q)}" fill="${col(m, l)}" stroke="${col(m, l)}" stroke-width="${(r * S * 0.7).toFixed(1)}" stroke-linejoin="round"/>`; }
+        add([x0, y0, z0], [x1, y1, z1], s);
+      },
+      hull(sph, m) { const g = k => Math.min(...sph.map(q => q[k] - q[3])), G = k => Math.max(...sph.map(q => q[k] + q[3])); add([g(0), g(1), g(2)], [G(0), G(1), G(2)], `<polygon points="${pt(outline(sph))}" fill="url(#${gid}${m})" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`); }
+    };
+    const gid = 'st' + kind + (o.mini ? 'm' : '');
+    Q.build(b); for (const [x, pose] of Q.persons) body(b, x, pose, FZ);
+    // schermo: pannello chiaro con la scritta; visto da dietro (dalla parte dello schermo) resta solo il bordo, per non coprire la seduta
+    const T = Q.screen, sx = T.w / 2, back = cam[1] < -0.02, sc = [[-sx, T.y, T.z - T.h / 2], [sx, T.y, T.z - T.h / 2], [sx, T.y, T.z + T.h / 2], [-sx, T.y, T.z + T.h / 2]].map(p => pr(...p)), mid = pr(0, T.y, T.z), low = pr(0, T.y, T.z - T.h / 2), foot = T.stand ?? FZ;
+    const post = `<line x1="${low[0].toFixed(1)}" y1="${low[1].toFixed(1)}" x2="${pr(0, T.y, foot)[0].toFixed(1)}" y2="${pr(0, T.y, foot)[1].toFixed(1)}" class="scrp"/>`;
+    const area = Math.abs(cam[1]), lab = tr('schermo').toUpperCase(), fs = T.w * S * area / (lab.length * 0.95), wide = area > 0.42;
+    const panel = `<polygon points="${pt(sc)}" class="scrn${back ? ' bk' : ''}"/>`;
+    add([-sx, T.y - 0.03, foot], [sx, T.y + 0.03, T.z + T.h / 2], (back ? '' : post) + panel + (o.mini || back || !wide ? '' : `<text x="${mid[0].toFixed(1)}" y="${(mid[1] + fs * 0.35).toFixed(1)}" class="scrt" style="font-size:${fs.toFixed(1)}px">${lab}</text>`));
+    // ordine: chi sta dalla parte di chi guarda rispetto al piano che separa i due pezzi si disegna dopo
+    const N = it.length, after = Array.from({ length: N }, () => []), deg = new Array(N).fill(0), mean = it.map(q => [0, 1, 2].reduce((t, k) => t + cam[k] * (q.lo[k] + q.hi[k]) / 2, 0));
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { let f = 0, no = false; for (let k = 0; k < 3; k++) { if (Math.abs(cam[k]) < 1e-9) continue; let s = 0; if (it[i].hi[k] <= it[j].lo[k] + 0.012) s = cam[k] > 0 ? 1 : -1; else if (it[j].hi[k] <= it[i].lo[k] + 0.012) s = cam[k] > 0 ? -1 : 1; if (!s) continue; if (f && f !== s) no = true; f = s; } if (no) continue; if (!f) f = mean[i] <= mean[j] ? 1 : -1; const [a, c] = f > 0 ? [i, j] : [j, i]; after[a].push(c); deg[c]++; }
+    const done = [], left = new Set(it.map((_, i) => i)); while (left.size) { let pick = -1, bm = Infinity; for (const i of left) if (deg[i] <= 0 && mean[i] < bm) { bm = mean[i]; pick = i; } if (pick < 0) for (const i of left) if (mean[i] < bm) { bm = mean[i]; pick = i; } left.delete(pick); done.push(pick); for (const c of after[pick]) deg[c]--; }
+    // pavimento con griglia da 50 cm
+    const lo = [0, 1].map(k => Math.min(...it.map(q => q.lo[k]))), hi = [0, 1].map(k => Math.max(...it.map(q => q.hi[k]))), ex = [Math.min(lo[0], -0.7) - 0.25, Math.max(hi[0], 0.7) + 0.25], ey = [lo[1] - 0.15, Math.max(hi[1], 0.35) + 0.25];
+    const fl = [[ex[0], ey[0]], [ex[1], ey[0]], [ex[1], ey[1]], [ex[0], ey[1]]].map(([x, y]) => pr(x, y, FZ)); let grid = ''; const ln = (a, c) => { grid += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${c[0].toFixed(1)}" y2="${c[1].toFixed(1)}"/>`; };
+    if (!o.mini) { for (let x = Math.ceil(ex[0] * 2) / 2; x <= ex[1]; x += 0.5) ln(pr(x, ey[0], FZ), pr(x, ey[1], FZ)); for (let y = Math.ceil(ey[0] * 2) / 2; y <= ey[1]; y += 0.5) ln(pr(ex[0], y, FZ), pr(ex[1], y, FZ)); }
+    // inquadratura con proporzioni fisse: il riquadro non cambia forma tra una seduta e l'altra né mentre si gira
+    const P2 = pts.map(p => pr(p[0], p[1], p[2])), cor = it.flatMap(q => [0, 1, 2, 3, 4, 5, 6, 7].map(m => pr(m & 1 ? q.hi[0] : q.lo[0], m & 2 ? q.hi[1] : q.lo[1], m & 4 ? q.hi[2] : q.lo[2])));
+    const bnd = a => [Math.min(...a.map(p => p[0])), Math.min(...a.map(p => p[1])), Math.max(...a.map(p => p[0])), Math.max(...a.map(p => p[1]))], AR = o.mini ? 1.5 : 1.5;
+    const frame = (B, pad) => { let w = B[2] - B[0] + 2 * pad, h = B[3] - B[1] + 2 * pad; if (w / h < AR) w = h * AR; else h = w / AR; return [(B[0] + B[2]) / 2 - w / 2, (B[1] + B[3]) / 2 - h / 2, w, h]; };
+    let V = frame(bnd([...cor, ...P2]), 8), r = 0, L = P2;
+    if (!o.mini) for (let k = 0; k < 3; k++) { r = V[2] * 0.0255; L = spread(P2, r, r * 0.3); V = frame(bnd([...cor, ...L.flatMap(p => [[p[0] - r * 1.5, p[1] - r * 1.5], [p[0] + r * 1.5, p[1] + r * 1.5]])]), 8); }
+    const okSet = o.done || [], nx = o.cur != null && !okSet.includes(o.cur) ? o.cur : -1, cls = i => (okSet.includes(i) ? ' ok' : '') + (i === nx ? ' cur' : '') + (o.sel === i ? ' sel' : '');
+    let dots = '';
+    if (o.mini) dots = P2.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(V[2] * 0.017).toFixed(1)}" class="mdot"/>`).join('');
+    else {
+      const far = i => Math.hypot(L[i][0] - P2[i][0], L[i][1] - P2[i][1]) > r * 0.35;
+      if (nx >= 0) { const f = pr(pts[nx][0], pts[nx][1], FZ), p = P2[nx]; dots += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${f[0].toFixed(1)}" y2="${f[1].toFixed(1)}" class="stand"/>`; }
+      dots += pts.map((_, i) => far(i) ? `<line x1="${P2[i][0].toFixed(1)}" y1="${P2[i][1].toFixed(1)}" x2="${L[i][0].toFixed(1)}" y2="${L[i][1].toFixed(1)}" class="lead"/>` : '').join('');
+      dots += pts.map((_, i) => far(i) ? `<circle cx="${P2[i][0].toFixed(1)}" cy="${P2[i][1].toFixed(1)}" r="${(r * 0.3).toFixed(1)}" class="xpt${cls(i)}"/>` : '').join('');
+      dots += pts.map((_, i) => i).sort((a, c) => (a === nx) - (c === nx)).map(i => `<g class="pt${cls(i)}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${i === nx ? `<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="halo"/>` : ''}<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="num"/><text x="${L[i][0].toFixed(1)}" y="${(L[i][1] + r * 0.37).toFixed(1)}" style="font-size:${(r * 1.05).toFixed(1)}px">${i + 1}</text></g>`).join('');
+    }
+    // schermo di taglio o visto da dietro: la scritta sta accanto, sempre leggibile
+    let tag = ''; if (!o.mini && (back || !wide)) { const f2 = V[2] * 0.021, tw = lab.length * f2 * 0.72, B = bnd(sc); let X = (B[0] + B[2]) / 2, Y = area < 0.3 && sp > 0.9 ? B[1] - f2 * 0.6 : back ? B[3] + f2 * 1.3 : B[1] - f2 * 0.6; X = Math.max(V[0] + tw / 2 + 4, Math.min(V[0] + V[2] - tw / 2 - 4, X)); Y = Math.max(V[1] + f2 * 1.2, Math.min(V[1] + V[3] - 5, Y)); tag = `<text x="${X.toFixed(1)}" y="${Y.toFixed(1)}" class="scrt out" style="font-size:${f2.toFixed(1)}px">${lab}</text>`; }
+    const gr = m => `<linearGradient id="${gid}${m}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${col(m, 1.14)}"/><stop offset="1" stop-color="${col(m, 0.8)}"/></linearGradient>`;
+    return `<svg viewBox="${V.map(v => v.toFixed(1)).join(' ')}" class="seat3d ${o.mini ? 'mini' : 'rot'}"${o.mini ? ' aria-hidden="true"' : ` role="img" aria-label="${tr('Vista 3D della seduta: trascina per ruotare')}"`}><defs>${gr('h')}${gr('f')}</defs>
+      <polygon points="${pt(fl)}" class="fl3"/><g class="gr3">${grid}</g>${done.map(i => it[i].svg).join('')}${tag}${dots}</svg>`;
   }
 
   // icone dei diffusori (vista frontale) per il mixer dei volumi

@@ -53,24 +53,24 @@ function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.b
   <td><input type="number" step="0.1" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
   <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
   <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
- return`<div class="panel"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
+ return`<div class="panel d-sub"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
   ${subs.map((o,i)=>row(SUBN[i],o,'sub',i)).join('')}${sup.map((o,i)=>row(A.LBL[o.ch]+' (supporto)',o,'sup',i)).join('')}</tbody></table>
   <div class="f3"><div><label class="lbl" for="subOwn">Ritardo proprio del sub 1 (ms)</label><input id="subOwn" type="number" step="0.1" min="0" max="50" value="${+p.subOwn||0}"></div></div>
-  <p class="note">Valori calcolati dalla calibrazione (Calibra › Curva). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
+  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Valori calcolati dalla calibrazione (Calibra › Curva). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p></details>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
- $('#dspView').innerHTML=`<div class="panel"><h3>Regolazioni a mano · ${esc(p.name)}</h3>
+ $('#dspView').innerHTML=`<div class="dspg${subsPanel(p)?' hassub':''}"><div class="panel d-head"><h3>Regolazioni a mano · ${esc(p.name)} ${p.calib?`<span class="badge ok" title="Per cambiare tipo di correzione usa la modalità Esperto in Calibrazione (in Semplice è FIR a fase mista).">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</h3>
  <div class="row" style="margin-top:0"><select id="dsPreset" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(q.name)}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
  <input id="dsName" value="${esc(p.name)}" aria-label="Nome del preset" style="flex:1 1 180px">
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
  <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
  <label hidden class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select hidden id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
- ${p.calib?`<span class="badge ok">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span><span class="note">Per cambiare tipo di correzione usa la modalità Esperto in Calibrazione (in Semplice è FIR a fase mista).</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</div></div>
+</div></div>
 
- <div class="panel" style="margin-top:14px"><h3>Canali</h3>
+ <div class="panel d-ch"><h3>Canali</h3>
  <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
- ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
+ ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td${k===3&&p.bm.on?` title="livello con i +${p.bm.lfeTrim??10} dB LFE"`:''}><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
  <td><input type="number" step="0.1" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
  <td><input type="number" step="0.01" min="0" max="20" value="${c.dist??''}" placeholder="${c.dist==null&&+c.delay>0&&k!==3?'−'+(c.delay*0.343).toFixed(2):'—'}" title="${c.dist==null&&+c.delay>0&&k!==3?'Dalla calibrazione: '+(c.delay*0.343).toFixed(2)+' m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.':'Distanza dal punto d\'ascolto'}" data-ch="${k}" data-f="dist" aria-label="Distanza ${A.LBL[k]}"></td>
  <td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-ch="${k}" data-f="delay" aria-label="Ritardo ${A.LBL[k]}"></td>
@@ -80,35 +80,30 @@ function render(){
  <td><input type="checkbox" ${c.solo?'checked':''} data-ch="${k}" data-f="solo" aria-label="Solo ${A.LBL[k]}"></td>
  <td><button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}">${c.peq.length?c.peq.length+' filtri':'Modifica'}${c.geq&&c.geq.b.length?' + EQ rosa':''}</button></td>
  <td><button class="sm" data-d="noise" data-k="${k}">Prova</button></td></tr>`).join('')}</tbody></table></div>
- <p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></div>
+ <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></details></div>
 
- <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
- <p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
- <div id="dsPeq"></div>
+ <div class="panel d-eq"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
+ <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
+ <div id="dsPeq"></div></div></div>
 
- <div class="ovg2" style="margin-top:14px">
- <div class="panel"><h3>Gestione dei bassi</h3>
+ <div class="panel d-bm"><h3>Gestione dei bassi</h3>
  ${A.chList().includes(3)?`<label class="chk" for="hasSub" style="margin-top:0"><input type="checkbox" id="hasSub"${p.noSub?'':' checked'}>Ho un subwoofer</label>`:''}
  ${p.noSub&&A.chList().includes(3)?'<p class="note good">Senza subwoofer i bassi del canale LFE vanno a tutte le casse (frontali, centrale e surround) e tutte suonano a gamma intera.</p>':''}
  <label class="chk" for="bmOn"${A.chList().includes(3)?'':' style="margin-top:0"'}><input type="checkbox" id="bmOn"${p.bm.on&&!p.noSub?' checked':''}${p.noSub?' disabled':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
- <p class="note">Senza spunta, tutte le casse restano a gamma intera e il sub riceve solo il canale LFE.</p>
  <div class="f2c"><div><label class="lbl" for="bmX">Incrocio (Hz)</label><input id="bmX" type="number" min="40" max="200" step="5" value="${p.bm.xover}"></div>
  <div><label class="lbl" for="bmG">Bassi reindirizzati (dB)</label><input id="bmG" type="number" min="-10" max="10" step="0.5" value="${Math.round(((+p.bm.subGain||0)+(p.bm.lfeTrim??10))*10)/10}"></div></div>
- <p class="note">0 = i bassi tolti alle casse suonano dal sub allo stesso livello. Filtri Linkwitz-Riley 24 dB/ott; incrocio diverso per ogni cassa nella tabella Canali (o «Grande» per nessun taglio).</p>
  <div class="f2c"><div><label class="lbl" for="bmT">Livello LFE (dB)</label><input id="bmT" type="number" min="0" max="15" step="0.5" value="${p.bm.lfeTrim??10}"></div>
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
- <p class="note">+10 = standard dei film (il canale LFE è registrato 10 dB più basso). Vale solo per il canale LFE, non per i bassi reindirizzati.</p></div>
+ <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Senza spunta, tutte le casse restano a gamma intera e il sub riceve solo il canale LFE.</p><p class="note">0 = i bassi tolti alle casse suonano dal sub allo stesso livello. Filtri Linkwitz-Riley 24 dB/ott; incrocio diverso per ogni cassa nella tabella Canali (o «Grande» per nessun taglio).</p><p class="note">+10 = standard dei film (il canale LFE è registrato 10 dB più basso). Vale solo per il canale LFE, non per i bassi reindirizzati.</p></details></div>
 ${subsPanel(p)}
- <div class="panel"><h3>Ascolto in casa</h3>
- <p class="note" style="margin-top:0">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p>
+ <div class="panel d-home"><h3>Ascolto in casa</h3>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
  <div><label class="lbl" for="hmU">All Channels</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
  <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore sull'uscita (spento di serie)</label>
- <p class="note full">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p>
  <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
- <p class="note" id="hrNote">${hrText(p)}</p></div></div>`;
+ <p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
  renderPeq();requestAnimationFrame(graph);
 }
 function renderPeq(){const c=P().ch[sel];

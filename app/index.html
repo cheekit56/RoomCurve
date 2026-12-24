@@ -24,7 +24,7 @@
 
 <section class="view" id="v-sinottico"><div class="ovg2 syng">
   <div class="syncol">
-  <div class="panel"><h3>Volume</h3>
+  <div class="panel volp"><h3>Volume</h3>
     <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute">Muto</button><input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume"></div>
     <label class="tone" title="Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione."><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.5" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
     <p class="note">Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.</p>
@@ -32,6 +32,14 @@
     <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
     <div class="tones" id="tones"></div>
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
+  </div>
+  </div><div class="syncol">
+  <div class="panel"><h3>Livelli</h3>
+    <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
+    <div><h4>Uscita (verso la scheda audio, dopo il DSP)</h4><div class="met" data-met="out"></div></div></div>
+    <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
+    <div id="sumMain"></div>
+    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p></div>
   </div>
   <div class="panel"><h3>Suono</h3>
     <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
@@ -41,19 +49,6 @@
   <div class="panel synx"><h3>Analizzatore e prove</h3>
     <div class="row"><a href="#rta"><button title="Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.">Apri l'Analizzatore</button></a><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
     <details class="synmore"><summary>A cosa servono</summary><p class="note">Analizzatore: rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.</p><p class="note">Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></details>
-  </div>
-  </div><div class="syncol">
-  <div class="panel"><h3>Livelli</h3>
-    <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
-    <div><h4>Uscita (verso la scheda audio, dopo il DSP)</h4><div class="met" data-met="out"></div></div></div>
-    <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
-    <div id="sumMain"></div>
-    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
-  </div>
-  <div class="panel"><h3>Canali: livello e ritardo</h3>
-    <p class="note">Valori dello slot attivo. Correggili a mano, poi premi «Sovrascrivi lo slot» per salvarli nel banco di memoria.</p>
-    <div id="synCh"></div>
-    <div class="row"><button class="big" data-a="syn-save">Sovrascrivi lo slot</button><button data-a="syn-reset">Ripristina i valori dello slot</button></div>
   </div>
   </div>
 </div></section>

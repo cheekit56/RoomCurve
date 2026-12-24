@@ -93,7 +93,7 @@ function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.
  <p>Corregge il suono della cassa da sola, prima della stanza. È un filtro a parte e facoltativo: parte spento e la correzione della stanza resta com'è.</p>
  <p class="note">Si misura direttamente da qui, una cassa alla volta: REW non serve. Il risultato mostrato è calcolato: dopo averla accesa puoi controllarlo con una misura vera.</p>
  <div id="spkState">${stateHtml()}</div></div>
-<div class="ovg2 spkg"><div>
+<div class="ovg2 spkg"><div class="spk1">
  <div class="panel"><h3>1 · Microfono e distanze</h3>
   <div class="row spkmic"><label class="lbl">Microfono<select id="spkMicSel"></select></label><button data-s="mic">Apri il file del microfono</button>${hasCal?'<button data-s="miccal">Usa quello di Calibrazione</button>':''}${S.mic?'<button data-s="micoff">Togli</button>':''}</div>
   ${S.mic?`<p class="note">File del microfono: <b data-no-i18n>${esc(S.mic.name)}</b>. Se i WAV sono stati esportati con la calibrazione già dentro, toglilo: verrebbe applicata due volte.</p>`:'<p class="bad" id="spkMicWarn">Senza il file del microfono il filtro corregge anche gli errori del microfono, soprattutto sugli alti.</p>'}
@@ -101,15 +101,16 @@ function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.
   <p class="note">Conta l'altoparlante più basso fra quelli che suonano sopra i 500 Hz: in una cassa a due vie il woofer, in una a tre vie il medio. Il suo rimbalzo arriva prima di quello del tweeter. Se una cassa sta a un'altezza diversa, cambia i numeri prima di misurarla.</p>
   <p class="note">Per il rimbalzo del soffitto conta invece l'altoparlante più alto, di solito il tweeter: nelle casse appese scrivi la sua altezza.</p>
   <p class="note" id="spkGeo">${geoHtml()}</p></div>
- <div class="panel" id="spkStep"><h3>2 · Misura, una cassa alla volta</h3><div id="spkStepIn">${stepHtml()}</div></div>
  <div class="panel"><h3>Hai già le misure di REW?</h3><p class="note" style="margin-top:0">Facoltativo: una misura per cassa, da circa 1 metro. Va bene un file di REW o un WAV con la risposta all'impulso.</p>
   <div class="row"><button data-s="mdat"${S.busy?' disabled':''}>Apri file di REW (.mdat)</button><button data-s="wav"${S.busy?' disabled':''}>Apri WAV</button></div>
   ${S.items.some(x=>x.own==null)?`<div class="spkrows">${ch.map(k=>`<label class="lbl">${NAMES[k]}<select id="spkSel-${k}" data-sel="${k}">${(A.SPK.r||{})[k]?`<option value="keep"${kept(k)?' selected':''}>Filtro già salvato</option>`:''}<option value=""${saved(k)&&!kept(k)?' selected':''}>Non corretta</option>${S.items.map((it,i)=>it.own!=null&&it.own!==k?'':`<option value="${i}"${S.sel[k]===i?' selected':''} data-no-i18n>${esc(it.own!=null?T(it.name):it.name)}</option>`).join('')}</select></label>`).join('')}</div>`:''}</div>
-</div><div>
- <div class="panel" id="spkRes"><h3>3 · Risultato calcolato</h3><div id="spkResIn">${resHtml()}</div></div>
+</div><div class="spk2">
+ <div class="panel" id="spkStep"><h3>2 · Misura, una cassa alla volta</h3><div id="spkStepIn">${stepHtml()}</div></div>
  <div class="panel"><h3>4 · Salva</h3><div class="row spknums">${num('spkBoost','Aumento massimo',S.boost,0,6,0.5,'dB')}</div>
   <div class="row"><button class="big" data-s="save"${good()?'':' disabled'}>Salva e accendi</button></div>
   <p class="note">Dopo averla accesa, la stanza va misurata di nuovo: la correzione della stanza si calcola sulla cassa già corretta. Se poi la cambi, RoomCurve ti avvisa.</p></div>
+</div><div class="spk3">
+ <div class="panel" id="spkRes"><h3>3 · Risultato calcolato</h3><div id="spkResIn">${resHtml()}</div></div>
 </div></div>`}
 let draws=0,first=true;
 function render(){const v=$('#spkView');if(!v||!A.D||location.hash!=='#cassa')return;if(first){first=false;Object.assign(S,A.D.spk&&A.D.spk.geo)}loadKept();v.innerHTML=html();fillMics();draw()}

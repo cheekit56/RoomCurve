@@ -3,8 +3,14 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.17.0 — 2026-12-23
+## 3.17.0 — 2026-12-24
 - **Mac: serve macOS 13 Ventura o successivo. Con macOS 11 o 12 resta sulla 3.16.21**: il nuovo Electron lì non parte. Se il programma ti propone la 3.17.0, non trascinarla in Applicazioni; se l'hai già fatto, reinstalla la 3.16.21: calibrazioni e dati restano.
+- **Tutte le pagine in uno schermo 1920×1080 senza barre di scorrimento**, in Semplice e in Esperto. Con schermi più piccoli o testo ingrandito da Windows la barra può ancora comparire.
+- **Sinottico con un solo volume**, grande e in alto. Via la scheda «Canali» e la seconda regolazione di livello dei profili. Se avevi già impostato un livello di profilo resta attivo e scritto lì, con il pulsante «Riporta a 0».
+- **Ritardi, livelli delle singole casse, fase, muto e Solo** sono solo nella pagina **DSP** (Esperto), dove tabella, bassi, grafico e filtri ora sono affiancati.
+- **Sei disegni delle sedute rifatti**, tutti con lo stesso stile e misure reali: poltrona, divano, scrivania, letto singolo, letto per due e sala. I punti stanno dove va davvero il microfono e i numeri non si sovrappongono da nessun lato.
+- **Colori dei punti**: un solo punto giallo che pulsa per quello da misurare adesso, verdi quelli fatti, grigi quelli che mancano. Lo schermo si riconosce sempre.
+- **La grafica nuova non tocca i calcoli audio**: cambia solo l'EQ parametrica quando la ricalcoli, come scritto sotto.
 - **Electron aggiornato dalla 33 alla 45**: è la base che apre la finestra del programma, e la 33 non riceve più correzioni di sicurezza. Il motore audio e i calcoli non cambiano per questo.
 - **Calibrazioni, profili, slot e misure restano** dopo l'aggiornamento. Puoi tornare alla 3.16.21 reinstallandola: i dati restano anche così.
 - **EQ parametrica: «Aumento max» ora vale davvero**, di **Stefano Barucchi**, dalle osservazioni di Mauro Ottonello. Il limite valeva per ogni filtro e non per la somma: più filtri vicini potevano alzare molto oltre. Ora vale per la correzione intera, come nel FIR; anche il taglio massimo vale per la somma, con 0,5 dB di tolleranza. Le calibrazioni salvate suonano come prima finché non le ricalcoli; ricalcolando, i filtri parametrici saranno diversi.

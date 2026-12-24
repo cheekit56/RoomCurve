@@ -202,7 +202,7 @@ function serve(meas) {
     await pg.evaluate(() => { document.getElementById('tones').__h = ''; });
     await pg.click('[data-a="tone-reset"]'); await settle(pg);
     const v = await pg.evaluate(() => [...document.querySelectorAll('#tones input[data-tone]')].map(i => +i.value));
-    ok(v.length === 4 && v.every(x => x === 0), 'dopo «Azzera» i quattro cursori (livello, bassi, alti, dialoghi) sono a 0: ' + v.join(', '));
+    ok(v.length === 3 && v.every(x => x === 0), 'dopo «Azzera» i tre cursori (bassi, alti, dialoghi) sono a 0: ' + v.join(', '));
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }
@@ -657,7 +657,7 @@ function serve(meas) {
       } else ok(Object.values(iv).every(Boolean), 'Input Esperto: tutto in vista ' + JSON.stringify(iv));
       // Sinottico: le due colonne finiscono quasi insieme
       await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
-      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'synCh', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
+      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
       ok(!sy.miss.length && sy.met === 16 && Math.min(...sy.c) / Math.max(...sy.c) > 0.75 /* con i caratteri larghi di alcuni Linux qualche nota va a capo */, L + ': Sinottico con tutte le funzioni e colonne piene ' + JSON.stringify(sy));
       // 3.16.21: volume una volta sola, pagina corta, volume e muto funzionano
       const vo = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), q = s => [...document.querySelectorAll('#v-sinottico ' + s)].filter(e => e.offsetParent), n = ['[data-a="v-up"]', '[data-a="v-dn"]', '[data-a="mute"]', '#volRange'].map(s => q(s).length), A = window.__app, v0 = A.D.vol; document.activeElement && document.activeElement.blur(); q('[data-a="v-dn"]')[0].click(); await W(250); const v1 = A.D.vol, t1 = document.querySelector('#bigVol').textContent; q('[data-a="mute"]')[0].click(); await W(250); const m = A.D.mute, tm = document.querySelector('#bMute').textContent; q('[data-a="mute"]')[0].click(); await W(100); q('[data-a="v-up"]')[0].click(); await W(100); return { n, v0, v1, t1, m, tm, v2: A.D.vol, mu: A.D.mute, h: document.documentElement.scrollHeight }; });
@@ -681,7 +681,7 @@ function serve(meas) {
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
   }
 
-  console.log('7) 3.16.17: livelli con le casse vicine, sub dopo l\'EQ, Sinottico › Canali');
+  console.log('7) 3.16.17: livelli con le casse vicine, sub dopo l\'EQ, DSP › Canali');
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
@@ -701,10 +701,10 @@ function serve(meas) {
     for (const [n2, q] of [['lontane', r.far], ['vicine', r.nr]]) ok(Math.abs(q.sub - q.ref - 10) < 0.5, `casse ${n2}: sub dopo l'EQ a +${(q.sub - q.ref).toFixed(1)} dB (richiesto +10)`);
     // stesso slot calibrato due volte: il pannello mostra i valori nuovi e «Sovrascrivi» non li cambia
     const z = await pg.evaluate(async () => { const A = window.__app, W = ms => new Promise(r => setTimeout(r, ms)), save = async () => { window.__calGo('esp'); await W(700); document.querySelector('[data-c="toslot"]').click(); await W(1800); };
-      const show = async () => { location.hash = '#sinottico'; await W(900); const o = {}; document.querySelectorAll('#synCh [data-f="gain"]').forEach(i => { o[i.dataset.syn] = +i.value; }); return o; }, slot = () => A.D.dsp.presets.find(p => p.id === A.D.dsp.cur).ch.slice(0, 6).map(c => c.gain);
-      A.D.ui = 'expert'; await save(); await show(); const M = window.__calM(); M.positions.forEach(p => { p.ch[1].mag = p.ch[1].mag.map(v => v + 4); }); location.hash = '#calibrazione'; await W(600); await window.__calSetM(M); window.__calR(true); await save(); const s = slot(), v = await show(); document.querySelector('[data-a="syn-save"]').click(); await W(500); return { s, v, dopo: slot() }; });
-    ok(z.s[1] < z.s[0] - 3 && z.s.every((g, k) => Math.abs(g - z.v[k]) < 0.05), 'Sinottico › Canali: dopo la nuova calibrazione mostra i livelli nuovi (' + JSON.stringify(z.v) + ')');
-    ok(JSON.stringify(z.s) === JSON.stringify(z.dopo), 'Sinottico › Canali: «Sovrascrivi» senza modifiche non cambia lo slot');
+      const show = async () => { location.hash = '#dsp'; await W(900); const o = {}; document.querySelectorAll('#dspView .dsct [data-f="gain"]').forEach(i => { o[i.dataset.ch] = +i.value; }); return o; }, slot = () => A.D.dsp.presets.find(p => p.id === A.D.dsp.cur).ch.slice(0, 6).map(c => c.gain);
+      A.D.ui = 'expert'; await save(); await show(); const M = window.__calM(); M.positions.forEach(p => { p.ch[1].mag = p.ch[1].mag.map(v => v + 4); }); location.hash = '#calibrazione'; await W(600); await window.__calSetM(M); window.__calR(true); await save(); const s = slot(), v = await show(); location.hash = '#sinottico'; await W(700); return { s, v, canali: !!document.querySelector('#synCh'), vol: document.querySelectorAll('#v-sinottico #volRange, #v-sinottico [data-tone="l"]').length }; });
+    ok(z.s[1] < z.s[0] - 3 && z.s.every((g, k) => Math.abs(g - z.v[k]) < 0.05), 'DSP › Canali: dopo la nuova calibrazione mostra i livelli nuovi (' + JSON.stringify(z.v) + ')');
+    ok(!z.canali && z.vol === 1, 'Sinottico: niente scheda Canali e un solo volume');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

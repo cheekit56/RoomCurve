@@ -1168,8 +1168,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const tl = AJ4.match(/function toneLvl\(\)\{[^\n]*/)[0];
         const run2 = (on, meas, l) => new Function('D', 'E', tl + ';return toneLvl()')({ dsp: { on }, profile: 'film', tone: { film: { l } } }, { measuring: meas });
         ok(run2(true, false, -2.3) === -2.3 && run2(false, false, -2.3) === 0 && run2(true, true, -2.3) === 0 && run2(true, false, 9) === 6, 'livello: solo con la correzione, non in misura, tra -6 e +6 dB');
-        ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR-spkHR\(\);/.test(AJ4) && /\$\{row\('l','Livello',-6,6,0\.1\)\}/.test(AJ4), 'livello nelle regolazioni del profilo, passo 0,1 dB');
-        ok(/id="volRange" min="-40" max="6" step="0\.1"/.test(IH) && /step="0\.1" min="-30" max="12" value="\$\{\+c\.gain\|\|0\}" data-syn/.test(AJ4), 'volume e livelli dei canali a passi di 0,1 dB');
+        ok(/const outVol=\(\)=>D\.vol\+abOff\(\)\+slotTrim\(\)\+toneLvl\(\)-HR-spkHR\(\);/.test(AJ4) && !/row\('l','Livello'/.test(AJ4) && /case'lvl-off':/.test(AJ4), 'Sinottico: un solo volume; il livello di profilo salvato prima vale ancora, si vede e si può riportare a 0');
+        ok(/id="volRange" min="-40" max="6" step="0\.1"/.test(IH) && /step="0\.1" min="-30" max="12" value="\$\{c\.gain\}" data-ch=/.test(require('fs').readFileSync(require('path').join(__dirname, '../app/dspui.js'), 'utf8')), 'volume e livelli dei canali (pagina DSP) a passi di 0,1 dB');
       }
       { // 3.16.13: uscita codificata AC3 / E-AC-3 (sperimentale, Windows): spenta di serie, il percorso normale non cambia
         const AJ5 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
@@ -1196,7 +1196,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const vw = CU.slice(CU.indexOf('function wFil('), CU.indexOf('function wzArt('));
         ok(/Manca il file di calibrazione del microfono\./.test(vw), 'Curva (procedura): avviso del file di calibrazione lasciato com\'era');
       }
-      { // bilanciamento e pannello Canali del Sinottico
+      { // bilanciamento del Sinottico, regolazioni delle casse solo in DSP
         const AJ2 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
         const bl = AJ2.match(/const bal=clamp\(\+D\.balance\|\|0,-6,6\);if\(bal\)q\.ch=\(q\.ch\|\|p\.ch\)\.map\(\(c,k\)=>\{[^\n]*\n[^\n]*\}\)/)[0];
         const run = (bal, ch) => new Function('D', 'clamp', 'p', 'let q={};' + bl + ';return q.ch||p.ch')({ balance: bal }, (v, a, b) => Math.max(a, Math.min(b, v)), { ch });
@@ -1205,19 +1205,12 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(r3[0].gain === -3 && r3[4].gain === -3 && r3[1].gain === 0 && r3[5].gain === 0 && r3[2].gain === -1.5, 'bilanciamento verso destra: si abbassano L e Ls, la destra resta (prima era al contrario)');
         const rl = run(-2, ch0);
         ok(rl[1].gain === -2 && rl[5].gain === -2 && rl[0].gain === 0, 'bilanciamento verso sinistra: si abbassano R e Rs');
-        const sa = new Function('synOv', AJ2.match(/function synApply\(p\)\{[^\n]*\}/)[0] + ';return synApply');
-        const pp = { id: 'a', ch: [{ gain: 0, delay: 0 }, { gain: 1, delay: 2 }] };
-        const q2 = sa({ id: 'a', ch: { 1: { gain: -4 } } })(pp);
-        ok(q2.ch[1].gain === -4 && q2.ch[1].delay === 2 && pp.ch[1].gain === 1 && sa({ id: 'b', ch: { 1: { gain: -4 } } })(pp) === pp, 'Canali: le modifiche si sentono subito ma lo slot cambia solo con «Sovrascrivi»');
-        ok(/function profiled\(p\)\{p=synApply\(p\);/.test(AJ2) && /case'syn-reset':synOv=null;/.test(AJ2) && /case'syn-save':\{const p=curPreset\(\),o=synOv&&synOv\.id===p\.id\?synOv\.ch:\{\};synOv=null;for\(const \[k,x\] of Object\.entries\(o\)\)/.test(AJ2), 'Canali: prova, Ripristina e Sovrascrivi collegati');
+const DU = require('fs').readFileSync(require('path').join(__dirname, '../app/dspui.js'), 'utf8'), IX = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
+        ok(!/synCh|syn-save|synOv|synApply/.test(AJ2 + IX + CU), 'Sinottico: la scheda Canali non c\'è più');
+        ok(['gain', 'dist', 'delay', 'xo', 'inv', 'mute', 'solo'].every(f => new RegExp('data-f="' + f + '"').test(DU)), 'DSP: livello, distanza, ritardo, incrocio, fase, muto e Solo di ogni cassa');
       }
       { // controllo della calibrazione (dopo la 3.16.16): errori trovati con la stanza simulata
         const AJ3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8'), CM = require('../app/calmath.js');
-        ok(/key=p\.id\+'\|'\+chList\(\)\.map\(k=>/.test(AJ3) && /if\(A\.synClear\)A\.synClear\(\)/.test(CU) && /synClear\(\)\{synOv=null;synKey=''\}/.test(AJ3), 'Sinottico › Canali: dopo una nuova calibrazione dello stesso slot mostra i valori nuovi e la prova vecchia non la copre');
-        { const pr = {}; const src = AJ3.match(/case'syn-save':\{const p=curPreset\(\),o=([\s\S]*?)save\(\);await applyDSP\(\);synKey/)[1];
-          const run = (synOv, p) => new Function('synOv', 'p', 'const o=' + src + ';return p')(synOv, p), P = () => ({ id: 'a', ch: [{ gain: 1.5, delay: 2 }, { gain: 13, delay: 0, dist: 3 }] });
-          const u = run(null, P()), w = run({ id: 'a', ch: { 0: { gain: -4 } } }, P());
-          ok(u.ch[0].gain === 1.5 && u.ch[1].gain === 13 && u.ch[1].dist === 3 && w.ch[0].gain === -4 && w.ch[0].delay === 2 && w.ch[1].gain === 13, 'Sinottico › Canali: «Sovrascrivi» scrive solo i valori cambiati'); }
         ok(/apW\.push\(res\)/.test(AJ3) && /const W=apW;apW=\[\]/.test(AJ3) && /W\.forEach\(f=>f\(\)\)/.test(AJ3), 'applyDSP: due comandi ravvicinati, tutte le attese si concludono (una misura non resta bloccata)');
         const vf = CU.slice(CU.indexOf('async function verify(){'), CU.indexOf('// dati di un canale in un punto'));
         ok(/const V0=A\.outVol\(\)/.test(vf) && !/A\.D\.vol\|\|0\)-\(cal/.test(vf) && (vf.match(/c\.level-V0-/g) || []).length === 1 && /c\.level-vb0-/.test(CU), 'verifica: si toglie il volume vero di ogni passata (pareggio Prima/Dopo, slot, margine), non solo quello dell\'utente');
@@ -1378,5 +1371,21 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(!/clipboard\.writeImage|[^t] clipboard\.readText\(\)\.slice/.test(MJ) && /await clipboard\.write\(\[new ClipboardItem/.test(MJ) && /await clipboard\.readText\(\)/.test(MJ), 'appunti: scritti per Electron 45');
     ok((MJ.match(/dialog\.showOpenDialog\(/g) || []).length === 1 && /ultima-cartella\.txt/.test(MJ), 'finestre «Apri»: tutte ricordano l\'ultima cartella');
     ok(/electron@(\d+\.\d+\.\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../server/Dockerfile'), 'utf8'))[1] === require('../package.json').devDependencies.electron, 'server Docker: stesso Electron del programma');
+  }
+  { // disegni delle sei sedute: numeri mai sovrapposti, punti nel posto esatto, un solo giallo
+    global.window = global.window || {}; const RA = require('../app/art.js') || 0, ART = globalThis.RCArt || (global.window && global.window.RCArt), cu = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
+    const ARR = new Function('return {' + cu.slice(cu.indexOf('const ARR={') + 11, cu.indexOf('};\nconst MODES')) + '}')();
+    ok(JSON.stringify(Object.entries(ARR).map(([k, a]) => [k, a.pts.length])) === '[["chair",9],["sofa",13],["desk",9],["bed1",9],["bed",11],["room",17]]', 'sedute: 9, 13, 9, 9, 11 e 17 punti');
+    let viste = 0, toc = 0, posto = 0, gialli = 0;
+    for (const k in ARR) for (let y = -180; y < 180; y += 30) for (const pi of [0, 8, 24, 55, 90]) {
+      const h = ART.seat3d(ARR[k].seat, ARR[k].pts, { yaw: y, pitch: pi, cur: 2, done: [0, 1] }), c = [...h.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)" class="num"/g)].map(m => m.slice(1).map(Number)); viste++;
+      if (c.length !== ARR[k].pts.length || c.some((a, i) => c.some((b, j) => j < i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 2 * a[2] + 0.1))) toc++;
+      if ((h.match(/class="pt[^"]* cur/g) || []).length !== 1 || (h.match(/class="halo"/g) || []).length !== 1 || (h.match(/class="pt ok/g) || []).length !== 2) gialli++;
+      // il punto da misurare è collegato al suo posto vero: la linea parte dalla proiezione esatta delle coordinate
+      const Y = y * Math.PI / 180, P = pi * Math.PI / 180, [a, b, z] = ARR[k].pts[2], X = -(a * Math.cos(Y) - b * Math.sin(Y)) * 100, V = -(z * Math.cos(P) + (a * Math.sin(Y) + b * Math.cos(Y)) * Math.sin(P)) * 100, l = /<line x1="([-\d.]+)" y1="([-\d.]+)"[^>]*class="stand"/.exec(h);
+      if (!l || Math.abs(+l[1] - X) > 0.11 || Math.abs(+l[2] - V) > 0.11) posto++;
+    }
+    ok(toc === 0, 'sedute: numeri mai sovrapposti in ' + viste + ' viste'); ok(gialli === 0, 'sedute: un solo punto giallo, verdi quelli fatti'); ok(posto === 0, 'sedute: il punto sta nella posizione esatta del microfono');
+    const fin = ART.seat3d('chair', ARR.chair.pts, { cur: 3, done: ARR.chair.pts.map((_, i) => i) }); ok(!/class="halo"/.test(fin) && (fin.match(/class="pt ok/g) || []).length === 9, 'sedute: finite le misure tutti verdi, nessun giallo');
   }
 }

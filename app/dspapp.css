@@ -59,20 +59,6 @@ button.ok-b{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:var(
 .next{font-size:clamp(17px,1.8vw,22px)}.next small{margin-top:6px}
 /* disegni della seduta (vista frontale) */
 .seat3d{width:100%;max-height:440px;display:block;background:linear-gradient(#20252c,#171b20);border-radius:8px}
-.seat3d .flr{stroke:#39414c;stroke-width:2}
-.seat3d .fb{fill:#3b434e}.seat3d .fs{fill:#4a535f}.seat3d .fa{fill:#434c58}
-.seat3d .seam{stroke:#2f363f;stroke-width:2}.seat3d .leg{stroke:#2a3038;stroke-width:5;stroke-linecap:round}
-.seat3d .psn{fill:#6d7783;opacity:.82;stroke:#2b323b;stroke-width:1.5}
-.seat3d .cage line{stroke:#cfd6de;stroke-opacity:.45;stroke-width:1.2}
-.seat3d .pt{cursor:pointer}
-.seat3d .pt circle{fill:#2b333d;stroke:#e8ecf1;stroke-width:2}
-.seat3d .pt text{fill:#e8ecf1;font:600 14px "IBM Plex Sans",sans-serif;text-anchor:middle;pointer-events:none}
-.seat3d .pt.back circle{stroke-opacity:.75}
-.seat3d .pt.ok circle{fill:#e8ecf1;stroke:#121418}.seat3d .pt.ok text{fill:#121418}
-.seat3d .pt.cur circle{fill:var(--blue);stroke:#fff;stroke-width:3;animation:ptp 1.2s ease-in-out infinite}.seat3d .pt.cur text{fill:#07131f}
-.seat3d .pt.sel circle{stroke:#ffcf5c;stroke-width:4}
-.seat3d .pt .nx{font-size:11px;font-weight:700;letter-spacing:.06em;fill:#cfe4fb}
-.seat3d .pt:hover circle{stroke:#ffcf5c}
 .disg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:14px}
 .misg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
 @media(max-width:1000px){.disg,.misg{grid-template-columns:minmax(0,1fr)}}
@@ -112,10 +98,6 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .rtspl{display:flex;align-items:baseline;gap:10px}.rtspl .tc{font-size:40px;color:var(--ink)}.rtspl small{color:var(--mu)}
 .svb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 #seatBox{touch-action:none}
-.seat3d.rot{cursor:grab;max-height:470px}
-.seat3d .fl3{fill:#1a1f25}.seat3d .gr3 line{stroke:#2a313a;stroke-width:1}.seat3d .scr3{fill:#2a5b8c;stroke:#4c9be8;stroke-width:2;opacity:.85}
-.seat3d .stand{stroke:#ffcf5c;stroke-width:2;stroke-dasharray:4 3}
-.seat3d .toscr line,.seat3d .toscr polyline{stroke:#4c9be8;stroke-width:3;fill:none}.seat3d .toscr text{fill:#8fc0f0;font:600 12px "IBM Plex Sans",sans-serif;text-anchor:middle}
 
 /* finestra importazione da REW */
 .rewdlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
@@ -132,7 +114,7 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .cplan .room{fill:#1c2127;stroke:#3a434e;stroke-width:2}.cplan .cs{fill:#3b434e}.cplan .cs.ref{fill:#8a6d1f}
 .cplan .scr{fill:#d6dce3}.cplan .sl,.cplan .rl{fill:#8a96a3;font:600 12px "IBM Plex Sans",sans-serif;text-anchor:middle}.cplan .rl{text-anchor:start;font-size:11px}
 .cplan .cl{stroke:#8a96a3;stroke-width:1.5;stroke-dasharray:6 6;opacity:.6}.cplan .zone{fill:#ffcf5c;fill-opacity:.05;stroke:#ffcf5c;stroke-opacity:.35;stroke-dasharray:4 5}
-.seat3d .pt.ref circle{fill:#ffcf5c;stroke:#121418}.seat3d .pt.ref text{fill:#121418}.seat3d .scrl{fill:#2b333d;font:700 30px "IBM Plex Sans",sans-serif;text-anchor:middle;letter-spacing:.2em}
+.seat3d .scrl{fill:#2b333d;font:700 30px "IBM Plex Sans",sans-serif;text-anchor:middle;letter-spacing:.2em}
 .cine details.why summary{cursor:pointer;color:#8fb8ff;font-size:13px;margin:4px 0}
 
 /* zona giusta del microfono (−45…−18 dBFS) segnata con due linee verdi su tutte le barre */
