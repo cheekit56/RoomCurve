@@ -104,12 +104,18 @@
       await sleep(250);
     }
   }
-  // dopo un avvio il flusso può comparire con un attimo di ritardo
+  // dopo un avvio il flusso può comparire con un attimo di ritardo, e può essere ancora in apertura:
+  // spostarlo mentre CamillaDSP sta aprendo la scheda fa fallire l'apertura (ALSA plugin), quindi si aspetta
+  // che sia riuscito prima di toccarlo. Il controllo periodico lo riprende comunque se resta altrove.
+  const camRunning = () => call('GetState').then(s => /running/i.test(String(s))).catch(() => null);
   async function fixRoute() {
     const target = pulseTarget(); if (!target || !X.pulseRoute) return;
-    for (const end = Date.now() + 900; ; await sleep(150)) {
+    for (const end = Date.now() + 2000; ; await sleep(150)) {
       const st = await routeState(target); routeAt = Date.now();
-      if (st === 'move') { try { await X.pulseRoute(target, true); } catch (e) {} }
+      if (st === 'move') {
+        if ((await camRunning()) === false) { if (Date.now() >= end) return; await sleep(150); continue; }
+        try { await X.pulseRoute(target, true); } catch (e) {} routeAt = Date.now(); return;
+      }
       if (st !== 'wait' || Date.now() >= end) return;
     }
   }
