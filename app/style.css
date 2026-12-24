@@ -1380,3 +1380,7 @@ body.nowhy:not(.simple) main .view p.note:not(.bad):not(.good):not(.warnline):no
 .regl{max-height:min(56vh,560px);overflow:auto;padding-right:6px}.regl h4{margin:12px 0 4px;color:var(--mu);font-size:13px}.regr{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--ln)}.regr time{color:var(--mu);font-variant-numeric:tabular-nums}.regr div{display:flex;flex-direction:column}.regr small{color:var(--mu)}
 .rewsum{font-size:16px}.rewsum span{color:var(--mu);margin-left:8px}.rewdet>summary{cursor:pointer;padding:6px 0;font-weight:600}.rewrow.unk{outline:1px solid var(--cue);border-radius:8px}.rewl{text-align:center;margin-top:10px}
 @media(max-width:900px){#lavoro{left:50%;max-width:94vw;min-width:0;width:94vw;flex-wrap:wrap}#lavoro .lvb{flex-direction:row-reverse;width:100%;justify-content:space-between}}
+/* menu a sinistra: si legge da lontano. In Semplice una voce per riga, in Esperto due colonne */
+.side.shell .shnav a{font-size:15px;color:var(--ink)!important;padding:8px 6px;min-height:0;line-height:1.25;display:flex;align-items:center;justify-content:center}
+.side.shell .shnav a[href="#cassa"]{grid-column:1/-1}
+body.simple .side.shell .shnav{display:flex;flex-direction:column}body.simple .side.shell .shnav a{font-size:16.5px;padding:10px 14px;justify-content:flex-start;text-align:left}
