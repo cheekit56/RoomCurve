@@ -198,7 +198,7 @@ What each role installs:
   `sprd-bluetooth`, loads `sprdbt_tty`, and unblocks the HCI rfkill switch. 
   **USB Bluetooth adapters have not been tested yet.** Only the built-in
   Bluetooth of an Orange Pi Zero 2W and of an Intel Celeron mini PC has been
-  tried, by Jordan Koehn. The code below for USB adapters is there, but do not
+  tried, by its author Jordan Koehn. The code below for USB adapters is there, but do not
   count on it until someone confirms it on real hardware.
   If a USB Bluetooth controller is already attached, the role leaves DietPi's
   onboard controller disabled and uses the USB controller instead. Set
