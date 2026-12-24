@@ -51,6 +51,9 @@ const arrBase=k=>String(k||'').split(':')[0];
 
 /* ---------- configurazione (con i valori mancanti) ---------- */
 let wzBoot=true;
+// audio avviato o fermato: Livelli e Misura tolgono o mostrano il riquadro
+window.__calAudio=()=>{if(location.hash==='#calibrazione'&&!busy&&!levelTest&&['vol','mis'].includes(C().step))setTimeout(()=>{if(!busy&&!levelTest)render()},0)};
+const audBox=()=>A.viaVirt()&&!A.E.running&&!busy&&window.RCAutoStart?window.RCAutoStart.calHtml(A.autoCheck(),window.RC_LANG||'it'):'';
 window.__calRefresh=()=>{if(location.hash==='#calibrazione'&&!busy)render()};
 // Un solo limite manuale per stato, cursore e canale successivo.
 function testLevel(v){
@@ -1275,7 +1278,7 @@ function wVol(){const c=C();
  const strip=k=>`<div class="wzch"><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
- return`<div class="wzvol"><div class="wzbox wzvtop"><div class="wzrow"><button class="big" data-c="autovol"${busy?' disabled':''}>Regola automaticamente</button>${busy?'<button class="warn" data-c="cancel">Annulla</button>':''}<button data-c="stop">Ferma</button></div>
+ return`${audBox()}<div class="wzvol"><div class="wzbox wzvtop"><div class="wzrow"><button class="big" data-c="autovol"${busy?' disabled':''}>Regola automaticamente</button>${busy?'<button class="warn" data-c="cancel">Annulla</button>':''}<button data-c="stop">Ferma</button></div>
   <div class="wzmeter" title="Il livello deve restare tra le due linee: verde va bene, rosso è troppo alto, giallo è basso."><span>Microfono</span><div class="mbar big"><i data-mm="0"></i><s></s></div><b class="tc" data-ml="0">—</b></div>
   <p class="wzline${/^Livelli a posto/.test(msg)?' good':/^Alza il volume/.test(msg)?' bad':''}" id="cMsg">${esc(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p>
   <p class="wzline">Durante il test la correzione è spenta apposta: alla fine torna com'era.</p></div>
@@ -1312,7 +1315,7 @@ function ptSay(sel,txt){const c=C(),pts=ARR[c.arr].pts,n=measured().length,f3=c.
  if(f3)return'✓ Fatti i 3 punti: puoi andare a Curva';
  return`<b>${n?'Ora':'Per iniziare,'} punto ${c.cur+1}:</b> <span class="nt">${esc(txt(c.cur))}</span>`}
 function wMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),sel=selPt!=null&&M&&M.positions[selPt]?selPt:null,last=sel??[...done].pop(),T=+c.timer||0;
- return`${zeroBox()}<div class="wzmis"><div class="wzleft">${seatSvg(sel)}
+ return`${audBox()}${zeroBox()}<div class="wzmis"><div class="wzleft">${seatSvg(sel)}
   <div class="ptchips">${pts.map((q,i)=>`<button class="sm${M&&M.positions[i]?' done':''}${i===sel?' act':''}${i===c.cur&&sel==null?' cur':''}" data-c="pt" data-i="${i}" title="${esc(window.RCPtName(q))}">${i+1}${M&&M.positions[i]?' ✓':''}</button>`).join('')}</div>
   <p class="wzline"><b>${done.length}/${c.fast3?Math.min(3,pts.length):pts.length} punti</b>${c.fast3?' · solo 3 punti, veloce':''}</p>
   <p class="wznextpt">${ptSay(sel,i=>ptDist(pts[i]))}</p>
@@ -1646,7 +1649,7 @@ async function vMic(){const c=C(),devs=await micDevices();
 function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spkw">${window.RCArt.speaker(k)}</div><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
- return`<div class="panel"><h3>Livelli delle casse</h3><div class="mixer">
+ return`${audBox()}<div class="panel"><h3>Livelli delle casse</h3><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
    <div class="vs"><input type="range" class="vert" min="-40" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
   <div class="strip mst"><div class="spkw">${window.RCArt.mic(c.mics[0]&&c.mics[0].orient)}</div><b>Microfono</b><small>${esc(((c.mics[0]&&c.mics[0].label)||'—').slice(0,22))}</small>
@@ -1668,7 +1671,7 @@ function vDis(){const c=C();
 
 function vMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
  const sel=selPt!=null&&M&&M.positions[selPt]?selPt:null,last=sel??[...done].pop();
- return`${zeroBox()}<div class="misg"><div class="panel seatp"><h3>Misura · ${esc(ARR[c.arr].name)} <span class="tc">${done.length}/${pts.length} punti</span></h3>${seatSvg(sel)}
+ return`${audBox()}${zeroBox()}<div class="misg"><div class="panel seatp"><h3>Misura · ${esc(ARR[c.arr].name)} <span class="tc">${done.length}/${pts.length} punti</span></h3>${seatSvg(sel)}
   <div class="ptchips" role="group" aria-label="Punti di misura">${pts.map((q,i)=>`<button class="sm${M&&M.positions[i]?' done':''}${i===sel?' act':''}${i===c.cur&&sel==null?' cur':''}" data-c="pt" data-i="${i}" title="${esc(window.RCPtName(q)+' · '+ptText(i))}">${i+1}${M&&M.positions[i]?' ✓':''}</button>`).join('')}</div>
   <p class="next">${nm>1&&sel==null&&!allDone()?Array.from({length:Math.min(nm,pts.length-c.cur)},(_,j)=>`<small>Microfono ${j+1} → punto ${c.cur+j+1} · ${esc(window.RCPtName(pts[c.cur+j]))}</small>${esc(ptText(c.cur+j))}`).join('<br>'):ptSay(sel,i=>window.RCPtName(pts[i])+' · '+ptText(i))}</p></div>
  <div class="panel graphp"><h3>${last!=null?`Risposta al punto ${last+1} · ${esc(window.RCPtName(pts[last]))}`:'Risposta misurata'}</h3>
@@ -2013,7 +2016,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'chk':runCheck(+t.dataset.v);render();return;
   case'finish':if(c.express){expressFinish();return}stopLevel();msg='';c.seen[c.step]=true;c.step='fil';A.save();break;
   case'chkskip':skipCheck2();break;
-  case'lay':A.D.dsp.layout=t.dataset.v;A.save();A.applyDSP();R=null;break;
+  case'lay':A.D.dsp.layout=t.dataset.v;A.save();A.applyDSP();R=null;A.tryAuto();break;
   case'subn':{const s=C().subs;s.n=+t.dataset.v;s.out=(s.out||[]).slice(0,s.n-1);A.save();R=null;break}
   case'calfile':{const i=+t.dataset.i,r=await A.X.openText(['txt','cal','frd']);if(!r)return;const p=CAL.parseCal(r.text);if(p.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}
    const m=c.mics[i];Object.assign(m,{pts:p.pts,sens:p.sens,serial:p.serial,file:r.name});delete m.sensUser;if(/90/.test(r.name))m.orient='90';A.save();R=null;A.toast('File caricato'+(p.serial?' (n. '+p.serial+')':''));break}
@@ -2036,7 +2039,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'softbig':c.softFixBig=!c.softFixBig;A.save();R=null;render();return;
   case'lrsame':c.lrSame=!c.lrSame;A.save();R=null;msg='Ricalcolo…';render();return;
   case'meas':{const T=+c.timer||0;if(T&&!busy){busy=true;for(let s=T;s>0;s--){const m=$('#cMsg');if(m)m.textContent=`La misura parte tra ${s} s…`;await sleep(1000)}busy=false}measure(selPt!=null&&M&&M.positions[selPt]&&wz()?selPt:c.cur);return}
-  case'wout':{const d=((A.E&&A.E.devs)||[]).find(x=>x.id===t.dataset.id);A.D.eng.out=t.dataset.id;A.D.eng.outName=d?d.name:'';A.save();if(A.renderDevs)A.renderDevs();if(A.E&&A.E.running&&A.startEngine)A.startEngine();break}
+  case'wout':{const d=((A.E&&A.E.devs)||[]).find(x=>x.id===t.dataset.id);A.D.eng.out=t.dataset.id;A.D.eng.outName=d?d.name:'';delete A.D.eng.outGuess;A.save();if(A.renderDevs)A.renderDevs();if(A.E&&A.E.running&&A.startEngine)A.startEngine();else A.tryAuto();break}
   case'wmic':{const m=c.mics[0];closeMics();m.deviceId=t.dataset.id;m.label=t.dataset.l||'';A.save();break}
   case'worient':c.mics[0].orient=t.dataset.v;A.save();break;
   case'wbase':{const s=$('#wzBase');if(s){s.value=t.dataset.v;s.dispatchEvent(new Event('change',{bubbles:true}))}return}

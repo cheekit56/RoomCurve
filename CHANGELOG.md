@@ -3,6 +3,21 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.19.0 — 2026-12-24
+- **L'audio parte da solo quando apri RoomCurve** (segnalato da Mauro Ottonello): se scheda virtuale, canali e scheda delle casse sono a posto non serve più premere «Avvia l'audio», nemmeno la prima volta. Se manca qualcosa non parte a vuoto: Input e la riga sotto «Audio fermo» dicono che cosa, per esempio la scheda delle casse scollegata, e quando la ricolleghi l'audio parte. In **Livelli** e **Misura**, ad audio fermo, compare un avviso con il pulsante. Lo fermi quando vuoi, come prima, e resta fermo finché non riapri il programma. Per non farlo partire all'apertura togli la spunta «Avvia l'audio da solo all'apertura» in Input.
+- **Una curva di ascolto per ogni slot**, di **cheekit56**: nella barra a sinistra, sotto le calibrazioni salvate, scegli **Salvata**, **Piatta**, **Musica**, **Calda** o **Cinema** senza rifare le misure. Ogni slot ricorda la sua: per esempio slot 1 Calda e slot 2 Cinema, anche dopo aver chiuso e riaperto il programma.
+- **Come funziona**: la prima volta che scegli una curva RoomCurve la calcola dalle misure salvate in quello slot e scrive «Calcolo…»; di solito servono pochi secondi. Dalla seconda volta il cambio è subito. «Salvata» rimette la curva con cui hai salvato la calibrazione.
+- **Cosa cambia e cosa no**: cambiano solo l'EQ e i livelli delle casse. Ritardi, incroci, subwoofer, bassi coordinati e correzione della cassa restano quelli dello slot. Livelli ed EQ ritoccati a mano restano con la loro curva. Se ricalibri lo slot si riparte da «Salvata».
+- **Quando compare**: solo negli slot salvati con **EQ parametrica**, in Semplice e in Esperto. Con FIR, fase mista o bassi per canale non c'è ancora. Se la correzione è solo sui bassi, le curve si distinguono soprattutto lì. La linea «Obiettivo» nel grafico DSP e il voto della stanza restano quelli della curva salvata.
+- **Verificata nei calcoli, da confermare all'ascolto**: la curva scelta nello slot dà gli stessi identici filtri di una calibrazione rifatta con quella curva. Le prove d'ascolto su impianti veri stanno iniziando: scrivici come suona.
+- **RoomCurve OS**, di **Jordan Koehn** (sperimentale, **facoltativo e separato**): prepara un mini PC, un Raspberry Pi o un Orange Pi con Debian 13 a fare solo la correzione, senza monitor, e lo comandi dal browser. Può ricevere la musica da AirPlay 2 e Spotify Connect. Si installa a parte con Ansible: guida nella cartella *ansible* su GitHub. **Il programma normale non cambia.**
+- **RoomCurve OS manda il suono alla scheda giusta**, correzione di **Stefano Barucchi**: se il sistema sposta l'uscita, RoomCurve se ne accorge e la rimette sulla scheda scelta.
+- **Bluetooth in RoomCurve OS**, di **Jordan Koehn** (sperimentale): il telefono manda la musica al mini PC. L'abbinamento è **spento di base**, si accende solo su richiesta per **120 secondi** e poi si spegne da solo, anche dopo un riavvio. Provato dall'autore con il Bluetooth integrato di un Orange Pi Zero 2W e di un mini PC Intel. **Gli adattatori Bluetooth USB non sono provati.**
+- **Linux**: il controllo delle schede audio non dipende più dalla lingua del sistema.
+- **Corretto**: ripristinando una copia normale sopra uno slot che usava l'aumento fino a 12 dB, restava acceso il margine di volume di quella scelta. Ora si toglie.
+- **Manuali aggiornati** in italiano e inglese.
+- **Chi non cambia niente sente come prima**: calibrazioni, profili, slot e misure restano e i dati mandati all'audio sono identici alla 3.18.0. Su Mac serve macOS 13 o successivo; con macOS 11 o 12 resta sulla 3.16.21.
+
 ## 3.18.0 — 2026-12-24
 - **La grafica si adatta allo schermo**: tutta la finestra si ingrandisce o si rimpicciolisce da sola, dal Full HD al 4K, anche con il testo di Windows ingrandito. In 4K riempie lo schermo invece di restare piccola. In Full HD e in 4K a pieno schermo le pagine stanno senza barre di scorrimento; in finestre molto piccole la barra può ancora comparire. In **Opzioni › Grandezza** trovi *Adatta allo schermo* (di partenza) e *Normale*, che lascia tutto grande come prima.
 - **La finestra ricorda grandezza e posizione**: la prima volta si apre a schermo pieno, poi come l'hai lasciata.

@@ -1409,6 +1409,24 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok((MJ.match(/dialog\.showOpenDialog\(/g) || []).length === 1 && /ultima-cartella\.txt/.test(MJ), 'finestre «Apri»: tutte ricordano l\'ultima cartella');
     ok(/electron@(\d+\.\d+\.\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../server/Dockerfile'), 'utf8'))[1] === require('../package.json').devDependencies.electron, 'server Docker: stesso Electron del programma');
   }
+  { // 3.19.0: l'audio parte da solo solo se schede e canali sono a posto; se no dice cosa manca
+    const AS = require('../app/autostart.js'), cab = ch => ({ id: 'c', name: 'CABLE Input (VB-Audio Virtual Cable)', ch }), usb = { id: 'u', name: 'Altoparlanti (Scheda USB)', ch: 8 }, eng = { in: 'c', out: 'u', inName: cab(8).name, outName: usb.name };
+    const k = (o, e = {}) => AS.check({ ready: true, devs: [cab(8), usb], layout: '5.1', used: false, ...o, eng: { ...eng, ...e } }).k;
+    ok(k() === 'ok', 'Avvio automatico: scheda virtuale e uscita a posto, si parte');
+    ok(k({ ready: false }) === 'wait', 'Avvio automatico: elenco non ancora arrivato, si aspetta');
+    ok(k({ devs: [usb] }) === 'cable' && k({}, { in: '', inName: '' }) === 'in0' && k({}, { in: 'x', inName: 'CABLE-A Input' }) === 'ingone', 'Avvio automatico: manca la sorgente');
+    ok(k({}, { out: '', outName: '' }) === 'out0' && k({ devs: [cab(8)] }) === 'outgone' && k({}, { out: 'c', outName: cab(8).name }) === 'same', 'Avvio automatico: uscita non scelta, scollegata o uguale alla sorgente');
+    ok(k({ devs: [cab(8), { ...usb, id: 'nuovo' }] }) === 'ok', 'Avvio automatico: stessa scheda con un ID nuovo, si parte');
+    ok(k({ devs: [cab(2), usb] }) === 'ch' && k({ devs: [cab(6), usb] }) === 'ok' && k({ devs: [cab(6), usb], layout: '7.1' }) === 'ch' && k({ devs: [cab(2), usb], layout: '2.0' }) === 'ok', 'Avvio automatico: canali della scheda virtuale');
+    ok(k({}, { outGuess: true }) === 'guess', 'Avvio automatico: uscita proposta tra più schede, prima si chiede');
+    ok(k({ devs: [cab(2), usb], used: true }, { outGuess: true }) === 'ok', 'Avvio automatico: chi usava già l\'audio parte come prima');
+    const cam = (c, L) => AS.check({ ready: true, eng: {}, layout: '5.1', cam: { backend: 'Pulse', capture: '', playback: 'usb', ...c }, camdev: { playback: [{ id: 'usb' }], capture: [], msg: '', ...L } }).k;
+    ok(cam() === 'ok' && cam({ playback: '' }) === 'out0' && cam({ playback: 'hdmi' }) === 'outgone' && cam({}, { msg: 'pactl' }) === 'sys' && cam({ backend: 'CoreAudio' }) === 'in0', 'Avvio automatico con CamillaDSP: uscita e sistema audio');
+    let bad = 0; for (const lg of ['it', 'en', 'de']) for (const q of ['cable', 'in0', 'ingone', 'ch', 'out0', 'guess', 'outgone', 'outvirt', 'same', 'sys']) { const s = { k: q, name: 'X<b>', ch: 2, need: 6, msg: 'm' }, x = AS.text(s, lg), h = AS.html(s, lg) + AS.calHtml(s, lg); if (!x || !x.s || !x.t || !x.p || /undefined|X<b>/.test(h)) bad++; }
+    ok(bad === 0 && AS.text({ k: 'ok' }) === null, 'Avvio automatico: ogni caso ha il suo testo in tre lingue');
+    const AJ = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+    ok(/function stopEngine\(\)\{E\.warn='';E\.userStop=true;/.test(AJ) && /autoWant=\(\)=>[^\n]*!E\.userStop&&!webPage\(\)/.test(AJ), 'Avvio automatico: chi ferma l\'audio non se lo ritrova acceso, e il sito del server resta com\'era');
+  }
   { // VB-CABLE: chi non ce l'ha vede subito cosa fare, chi ce l'ha non vede niente
     const V = require('../app/vbcable.js'), cab = (ch, d) => ({ id: 'c', name: 'CABLE Input (VB-Audio Virtual Cable)', ch, isDefault: d }), real = { id: 'r', name: 'Altoparlanti (Realtek)', ch: 8, isDefault: true }, st = o => V.state({ ready: true, devs: [real], inId: '', layout: '5.1', status: 'missing', ...o }).k;
     ok(st() === 'missing' && st({ status: 'broken' }) === 'broken' && st({ status: 'ok' }) === 'reboot' && st({ status: 'unknown' }) === 'missing', 'VB-CABLE: manca, guasto, da riavviare');

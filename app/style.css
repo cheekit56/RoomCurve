@@ -1321,3 +1321,5 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 .btstate.on i{background:#3fcf8e;box-shadow:0 0 0 3px color-mix(in srgb,#3fcf8e 30%,transparent)}
 .btstate b{color:#cfd6de;font-variant-numeric:tabular-nums}
 .btname{margin-top:8px}.btname b{color:#cfd6de;font-weight:500}
+/* 3.19.0: cosa manca per avviare l'audio, sotto «Audio fermo» e nei passi Livelli e Misura */
+.side.shell a.wzpmiss,a.wzpmiss{display:block;margin:6px 0;padding:0;min-height:0;background:none;border:0;text-align:left;font-size:13px;line-height:1.35;color:var(--cue);text-decoration:underline;text-underline-offset:2px}.vbbox.calaud{margin:0 0 10px}
