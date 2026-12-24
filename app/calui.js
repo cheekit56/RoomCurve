@@ -58,7 +58,7 @@ function ensure(){const c=C();if(wzBoot){wzBoot=false;if(!window.__noWzBoot)c.cl
  c.arr=ARR[c.arr]?c.arr:'chair';if(!(c.cur<ARR[c.arr].pts.length))c.cur=0;
  c.level=testLevel(c.level);c.chGain=c.chGain||{};c.volRead=c.volRead||{};c.excl=c.excl||[];
  if(!MODES[c.mode])c.mode='fir';if(!c.firStep){c.firStep=1;c.mode='mix'}   // passo FIR (3.10): la scelta consigliata, fase mista, già scelta
-if(c.maxBoost==null)c.maxBoost=2;if(!c.mb2){c.mb2=1;if(c.maxBoost===3)c.maxBoost=2}if(c.limit==null)c.limit=500;if(c.maxCut==null)c.maxCut=12;if(c.subOffset==null)c.subOffset=10;if(c.bassTrim==null)c.bassTrim=0;if(!c.firstWeight)c.firstWeight=2;
+if(c.maxBoost==null)c.maxBoost=2;if(!c.mb2){c.mb2=1;if(c.maxBoost===3)c.maxBoost=2}if(!c.bigBoost)delete c.bigBoost;if(c.limit==null)c.limit=500;if(c.maxCut==null)c.maxCut=12;if(c.subOffset==null)c.subOffset=10;if(c.bassTrim==null)c.bassTrim=0;if(!c.firstWeight)c.firstWeight=2;
  c.fMix=c.fMix||200;if(!c.fm2){c.fm2=1;if(c.fMix===350)c.fMix=200}   // dal controllo audio: 200 Hz di serie (meno pre-ringing)
  c.pre=c.pre||1024;c.slots=c.slots||[null,null,null,null];c.cur=c.cur||0;
  if(!c.bm){const b=A.curPreset().bm;c.bm={on:b.on!==false,xover:b.xover||80}}
@@ -855,8 +855,8 @@ function compute(only){
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
   const trim0=(isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k));let trim=clamp(trim0,-15,15);
   if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
-  const it=INTENS[c.intensity]||INTENS.normal;
-  const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:(+c.maxBoost||0)+it.boost,maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
+  const it=INTENS[c.intensity]||INTENS.normal,big=bigOn();
+  const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:big?Math.min(CAL.SAFE_MAX,(+c.maxBoost||0)+it.boost):(+c.maxBoost||0)+it.boost,...(big?{safe:true,extra:spkUp(k)}:{}),maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
   if(c.mode==='peq'&&!isSub&&!rg.fixed&&!it.full)opts.fmax=Math.min(opts.fmax,(+c.limit||500)*1.2);
   // più punti: dove le curve dei punti non sono d'accordo si corregge meno (la media si avvicina all'obiettivo); con «Delicata» resta com'è
   const av=cw[k]&&!opts.natural?CAL.towardTarget(avg[k],CAL.autoPEQ(avg[k],{...opts,maxFilters:0,limit:20000,natural:false}).target,cw[k]):avg[k];
@@ -922,7 +922,7 @@ function compute(only){
  // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
  out.warn=[...frontWarn];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
-  for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
+  for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(-x)} dB più bassa delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${bigOn()?Math.min(3,c.maxBoost):c.maxBoost} dB.`);
    else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz sembra circa ${Math.round(x)} dB più alta delle altre casse (può dipendere anche da dove punta il microfono). Se non è voluto, controlla le impostazioni del processore o dell'amplificatore.`)}}
  for(const x of nearPts)out.warn.push(`Punto ${x.i+1}: ${A.LBL[x.k]} si sente ${x.db} dB più forte che negli altri punti. Il microfono era forse quasi attaccato alla cassa: controlla quel punto e, se serve, rimisuralo. ${nearLvl?'I livelli sono calcolati solo con i punti vicini al punto 1.':'I livelli restano calcolati su tutti i punti.'}`);
  if(nearLvl)out.warn.push(`Casse vicine: i livelli sono calcolati solo con i punti entro 35 cm dal punto 1 (${nearLvl.n}), perché negli altri punti una cassa si sente molto più forte delle altre (${String(nearLvl.db).replace('.',',')} dB). Le curve usano tutti i punti.`);
@@ -932,6 +932,24 @@ function compute(only){
  for(const q of mixNotes)out.warn.push(q.st>0?`${A.LBL[q.k]}: fase mista con la correzione di fase dimezzata, per non avere pre-ringing (un pre-eco sui colpi dei bassi).`:`${A.LBL[q.k]}: qui la fase mista darebbe pre-ringing (un pre-eco sui colpi dei bassi): per questa cassa si usa la fase minima.`);
  for(const q of out.pol||[])out.warn.push(q.k2!=null?`${A.LBL[q.k]} e ${A.LBL[q.k2]}: hanno polarità opposta tra loro in ${q.opp} punti su ${q.n}. Una delle due potrebbe avere + e − invertiti: da verificare sui cavi della cassa o dell'amplificatore.`:`${A.LBL[q.k]}: rispetto a sinistra e destra ha la polarità opposta in ${q.opp} punti su ${q.n}. Da verificare sui cavi (+ e −); se è voluto, puoi invertirla in DSP.`);
  out.sub=sub;out.art=art;out.artFew=artFew;out.mode=c.mode;out.softBig=soft?softBig:null;return out}
+/* ---------- «Aumento fino a 12 dB»: scelta da Esperto, da confermare. Senza questa scelta nessun calcolo passa di qui ----------
+   Protezioni: tetto per frequenza e sulla somma con la correzione della cassa (CAL.safeCap), buchi stretti mai riempiti, volume generale
+   abbassato di quanto si alza, sub compreso (DSP.headroomDb con p.safeBoost). */
+const bigOn=()=>C().bigBoost===true;
+// quanto alza già la «Correzione della cassa» di quel canale, sulla griglia delle misure
+function spkUp(k){const s=A.spkOn&&A.spkOn()&&A.SPK&&A.SPK.r&&A.SPK.r[k];if(!s||!s.corr)return null;const P=RCSpeakerFir.GRID.map((f,i)=>[f,s.corr[i]||0]);return GRID.map(f=>f<P[0][0]||f>P[P.length-1][0]?0:Math.max(0,CAL.interpLog(P,f)))}
+// di quanto scende il volume, e quanto alza davvero la correzione calcolata
+function bigCut(r){if(!r||!bigOn())return 0;const c=C(),ch=Array.from({length:8},()=>({})),fir=Array(8).fill(null);for(const [k,x] of Object.entries(r.ch))if(+k<8){ch[k]={gain:x.trim,peq:c.mode==='peq'?x.peq:[]};fir[k]=c.mode==='peq'?null:x.fir}
+ return DSP.headroomDb({safeBoost:true,ch,bm:{on:!!c.bm.on,xover:c.bm.xover,subGain:(+c.bassTrim||0)-(+c.subOffset||0)}},{layout:A.D.dsp.layout,fs:r.fs,fir})}
+function bigUsed(r){let v=0,f=0,k0=null;if(r)for(const [k,x] of Object.entries(r.ch))if(x.corr)x.corr.forEach((y,i)=>{if(y>v){v=y;f=GRID[i];k0=+k}});return{v,f,k:k0}}
+// per gli altri programmi il volume non lo abbassa nessuno: i livelli dei file esportati partono già più bassi
+const expR=()=>{const h=bigCut(R);return h?{...R,ch:Object.fromEntries(Object.entries(R.ch).map(([k,x])=>[k,{...x,trim:Math.round(((x.trim||0)-h)*10)/10}]))}:R};
+const dB1=x=>(Math.round(x*10)/10).toFixed(1).replace('.',window.RC_LANG==='en'?'.':',');
+function bigBox(){const c=C();if(!bigOn())return`<div class="bigb"><button class="sm" data-c="bigask">Sblocca l'aumento fino a 12 dB…</button></div>`;
+ const u=bigUsed(R),h=bigCut(R);return`<div class="bigb on"><p class="keep"><b>⚠ Aumento fino a 12 dB sbloccato.</b> ${TR(`Usati davvero: ${dB1(u.v)} dB${u.v>0.05?` a ${Math.round(u.f)} Hz (${A.LBL[u.k]})`:''}. Volume abbassato da solo di ${dB1(h)} dB.`)}</p>
+  <p class="note">Limiti fissi: 3 dB sotto i 50 Hz, 6 dB a 60 Hz, 9 dB a 80 Hz, 12 dB da 100 Hz a 1 kHz, poi sempre meno fino a 3 dB negli alti. Valgono per la somma di tutti i filtri. I buchi stretti non si riempiono.</p>
+  <button class="sm" data-c="bigoff">Torna ai limiti normali</button></div>`}
+function bigAsk(){const m=document.getElementById('modal');document.getElementById('mbox').innerHTML=`<h3>Aumento fino a 12 dB: leggi prima</h3><ul class="adyl"><li><b>Più lavoro per casse e amplificatore.</b> 12 dB in più chiedono 16 volte la potenza. A volume alto casse piccole o amplificatori poco potenti possono distorcere o rovinarsi.</li><li><b>Il volume generale scende da solo</b> di quanto la correzione alza, sub compreso, per non saturare. È normale sentire più piano: alza il volume poco alla volta.</li><li><b>Protezioni sempre attive:</b> massimo 3 dB sotto i 50 Hz e negli alti, 6 dB a 60 Hz, limite sulla somma dei filtri, buchi stretti mai riempiti.</li><li>Se senti distorsione, colpi secchi o fruscii, abbassa subito e torna ai limiti normali.</li><li>Finché non salvi in uno slot, le calibrazioni che hai già restano come sono.</li></ul><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-c="bigon">Ho capito, sblocca fino a 12 dB</button></div>`;m.hidden=false;setTimeout(()=>{const b=document.querySelector('#mbox [data-a="news-ok"]');if(b)b.focus()},50)}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
 
 /* ---------- misure importate da REW ---------- */
@@ -969,7 +987,7 @@ async function exportSlot(n){
  R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}
  const D=A.D,c=C(),old=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(old&&old.calib)await backupPreset(old,n);
- const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();p.listen=old&&old.listen?JSON.parse(JSON.stringify(old.listen)):A.listenSnapshot();p.bassCoord=A.bassCoordOf({bassCoord:c.art});p.calChoice=A.calChoiceOf({calChoice:c,bassCoord:p.bassCoord});p.bassSup=[];p.bassMimo=false;p.artch=null;p.subs={n:1,list:[]};p.subOwn=0;p.limiter={...p.limiter,on:false,auto:false};   // ogni nuova calibrazione parte con limitatore e margine automatico spenti (si accendono a mano in DSP)
+ const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();p.listen=old&&old.listen?JSON.parse(JSON.stringify(old.listen)):A.listenSnapshot();p.bassCoord=A.bassCoordOf({bassCoord:c.art});p.calChoice=A.calChoiceOf({calChoice:c,bassCoord:p.bassCoord});p.bassSup=[];p.bassMimo=false;p.artch=null;p.subs={n:1,list:[]};p.subOwn=0;p.limiter={...p.limiter,on:false,auto:false};if(bigOn())p.safeBoost=true;else delete p.safeBoost;   // ogni nuova calibrazione parte con limitatore e margine automatico spenti (si accendono a mano in DSP)
  const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name.split(' (')[0];
  {const Tr=window.RC_tr||(z=>z),own=(c.slotNames||{})[n]||(old&&!/^Slot \d/.test(old.name)?old.name:'');if(own)p.name=own;else p.name=`Slot ${n+1} · ${Tr(tn)}${c.mode==='mix'?' · '+Tr('fase mista'):c.mode==='fir'?' · '+Tr('fase minima'):c.mode==='lin'?' · '+Tr('fase lineare'):' · EQ'}`}   // nella lingua dell'interfaccia
  const fir=Array(29).fill(null);for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir[k]=null;continue}
@@ -987,8 +1005,8 @@ async function exportSlot(n){
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda
  p.calib.eqLevel=Math.round(CAL.loudDiff(R,[0,1,2,4,5,6,7].filter(k=>R.ch[k]))*10)/10;p.calib.eqLevelV=2;
- p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,bassMimo:!!p.bassMimo,bassCoord:p.bassCoord||null,calChoice:p.calChoice||null,artch:p.artch||null,upmix:p.upmix,listen:p.listen||null,noSub:!!p.noSub,useFir:!!p.useFir}));
- if(!old)D.dsp.presets.push(p);else Object.assign(old,p);
+ p.calibOrig=JSON.parse(JSON.stringify({ch:p.ch,bm:p.bm,subs:p.subs||null,bassSup:p.bassSup||null,bassMimo:!!p.bassMimo,bassCoord:p.bassCoord||null,calChoice:p.calChoice||null,artch:p.artch||null,upmix:p.upmix,listen:p.listen||null,noSub:!!p.noSub,useFir:!!p.useFir,...(p.safeBoost?{safeBoost:true}:{})}));
+ if(!old)D.dsp.presets.push(p);else{Object.assign(old,p);if(!p.safeBoost)delete old.safeBoost}
  c.slots[n]={id:p.id,name:p.name,date:p.calib.date};c.sourceSlotId=p.id;A.setPreset(p.id,'slot '+(n+1));
  if(p.useFir)await A.saveFir(p.id,fir);else await A.saveFir(p.id,null);
  // 3.12: misure e scelte della calibrazione restano con lo slot, così si può riaprire e modificare senza misurare di nuovo
@@ -1297,7 +1315,7 @@ function wFil(){const c=C();if(!M||!measured().length)return'<div class="wzempty
   <h3>Canali</h3><div class="wzgrp">${gl.map(g=>`<button class="${g.id===selG?'act':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>
   <h3>Quanto correggere</h3><div class="wzseg">${[['soft','Delicata'],['normal','Normale'],['strong','Decisa']].map(([k,l])=>`<button data-c="wint" data-v="${k}" class="${(c.intensity||'normal')===k?'act':''}" title="${{soft:'Ritocco per un impianto già tarato: taglia solo i picchi e lascia livelli e ritardi come sono',normal:'Segue la curva fino al limite, aumenti al massimo di 2 dB',strong:'Corregge tutta la banda; sopra i 500 Hz solo l\'andamento largo'}[k]}">${l}</button>`).join('')}</div>
   ${(c.intensity||'normal')!=='strong'?`<label class="wzlim">Correggi fino a <select data-v="wlim">${[[300,'300 Hz'],[500,'500 Hz'],[1000,'1000 Hz'],[20000,'tutta la banda']].map(([v,l])=>`<option value="${v}"${(+c.limit||500)===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
-  ${softNote()}${lrCheck()}
+  ${softNote()}${lrCheck()}${bigOn()?`<p class="wzline">⚠ Aumento fino a 12 dB sbloccato in Esperto.</p>`:''}
 ${R&&R.kept&&R.kept.length?`<p class="wzline">Lasciati come sono: ${R.kept.map(k=>A.LBL[k]).join(', ')}</p>`:''}${selG==='sub'&&chans().includes(3)&&A.D.dsp.layout!=='2.0'?wzArt():''}${chans().includes(0)&&chans().includes(1)&&(selG==='fr'||(c.same&&selG!=='sub'))?`<label class="chk wzlr" title="Uniti: sopra i 300 Hz L e R ricevono la stessa correzione (immagine stereo stabile). Separati: ognuna la sua"><input type="checkbox" data-c="lrsep"${c.linkLR===false?' checked':''}> Correggi L e R separatamente</label>`:''}
   <button class="sm wzallm" data-c="allmeas">📈 Tutte le misure</button>
   ${!(c.mics[0]&&c.mics[0].pts)&&!(M&&M.src==='REW')?'<p class="wzline bad">Manca il file di calibrazione del microfono.</p>':''}${M&&M.src==='REW'?'<p class="wzline">Misure importate da REW (la calibrazione del microfono è già dentro).</p>':''}</div>${view.room&&selG!=='sub'?roomBox():''}</div>`}
@@ -1708,7 +1726,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="panel adv" data-t="Correzione"><h3>Correzione</h3><select data-v="mode" class="nofull">${Object.entries(MODES).map(([k,n])=>`<option value="${k}"${c.mode===k?' selected':''}>${esc(cvShort(n)[0])}</option>`).join('')}</select>${cvShort(MODES[c.mode]||'')[1]?`<p class="note cvd">${esc(cvShort(MODES[c.mode])[1])}</p>`:''}
    <label class="lbl">Intensità della correzione</label><select data-v="intens">${[['soft','Delicata: rispetta di più il suono delle casse'],['normal','Normale'],['strong','Decisa: corregge di più']].map(([v,n])=>`<option value="${v}"${(c.intensity||'normal')===v?' selected':''}>${n}</option>`).join('')}</select>
    <p class="note">Sotto i 300 Hz (rimbombi della stanza) la correzione è sempre piena; l'intensità cambia quanto si interviene sopra i 500 Hz.</p>
-   <div class="f2c"><div><label class="lbl">Aumento max (dB)</label><input type="number" min="0" max="9" step="0.5" value="${c.maxBoost}" data-v="mb"></div><div><label class="lbl">Taglio max (dB)</label><input type="number" min="3" max="20" step="1" value="${c.maxCut}" data-v="mc"></div></div>
+   <div class="f2c"><div><label class="lbl">Aumento max (dB)</label><input type="number" min="0" max="${bigOn()?CAL.SAFE_MAX:9}" step="0.5" value="${c.maxBoost}" data-v="mb"></div><div><label class="lbl">Taglio max (dB)</label><input type="number" min="3" max="20" step="1" value="${c.maxCut}" data-v="mc"></div></div>${bigBox()}
    ${c.mode==='mix'?`<div class="f2c"><div><label class="lbl">Fase corretta fino a (Hz)</label><input type="number" min="80" max="1000" step="10" value="${c.fMix}" data-v="fmix"></div><div><label class="lbl">Ritardo aggiunto</label><select data-v="pre">${[512,1024,2048].map(n=>`<option value="${n}"${c.pre===n?' selected':''}>${Math.round(n/R.fs*1000)} ms</option>`).join('')}</select></div></div>
    <p class="note">La fase mista aggiunge ${Math.round(c.pre/R.fs*1000)} ms di ritardo: in VLC sposta l'audio di −${(c.pre/R.fs).toFixed(3)} s in più.</p>`:''}</div>
   <div class="panel adv" data-t="Vista"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${k==='snap'&&!snap?' disabled':view[k]?' checked':''}> ${l}</label>`).join('')}</div>
@@ -1955,7 +1973,7 @@ function paintMeas(){const m=$('#cMsg');if(m)m.textContent=msg;const p=$('#cProg
 function paintFil(){const t=$('#cfTip');if(t&&msg)t.textContent=msg}
 
 /* ---------- eventi ---------- */
-document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]');if(!t||!t.closest('#calView'))return;const a=t.dataset.c,c=C();
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]');if(!t||!t.closest('#calView')&&t.dataset.c!=='bigon')return;const a=t.dataset.c,c=C();
  switch(a){
   case'reopen':{if(busy)return;const sl=c.slots[+t.dataset.i],p=sl&&A.D.dsp.presets.find(q=>q.id===sl.id);if(!p)return;
    let d=null;try{const txt=await A.X.loadBlob('cal-'+p.id+'.json');d=txt?JSON.parse(txt):null}catch(e){d=null}
@@ -2019,7 +2037,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'classic':c.classic=true;if(c.step==='fir')c.step='fil';A.save();break;
   case'wizard':c.classic=false;A.save();break;
   case'verify':verify();render();return;
-  case'bmreset':{c.subOffset=10;c.bassTrim=0;c.maxBoost=2;c.maxCut=12;c.bmx={};if(R&&R.xoRec){const vals=Object.values(R.xoRec);const gen=Math.max(...vals);c.bm.xover=[40,50,60,70,80,90,100,110,120,150].includes(gen)?gen:80;for(const [g,v] of Object.entries(R.xoRec))c.bmx[g]=v===c.bm.xover?null:v}A.save();R=null;msg='Incroci, livelli dei bassi e limiti riportati ai valori calcolati';break}
+  case'bigask':bigAsk();return;
+  case'bigon':document.getElementById('modal').hidden=true;c.bigBoost=true;c.mbPrev=c.maxBoost;A.syncCalChoice();A.save();R=null;msg='Aumento fino a 12 dB sbloccato: scegli il valore in «Aumento max», poi salva nello slot.';break;
+  case'bigoff':delete c.bigBoost;c.maxBoost=Math.min(9,c.mbPrev??2);delete c.mbPrev;A.syncCalChoice();A.save();R=null;msg='Aumento massimo riportato ai limiti normali: risalva la calibrazione nello slot.';break;
+  case'bmreset':{c.subOffset=10;c.bassTrim=0;c.maxBoost=2;delete c.bigBoost;c.maxCut=12;c.bmx={};if(R&&R.xoRec){const vals=Object.values(R.xoRec);const gen=Math.max(...vals);c.bm.xover=[40,50,60,70,80,90,100,110,120,150].includes(gen)?gen:80;for(const [g,v] of Object.entries(R.xoRec))c.bmx[g]=v===c.bm.xover?null:v}A.save();R=null;msg='Incroci, livelli dei bassi e limiti riportati ai valori calcolati';break}
   case'xorec':{if(!R||!R.xoRec)return;c.bmx=c.bmx||{};const vals=Object.values(R.xoRec);const gen=Math.max(...vals);c.bm.xover=[40,50,60,70,80,90,100,110,120,150].includes(gen)?gen:80;for(const [g,v] of Object.entries(R.xoRec))c.bmx[g]=v===c.bm.xover?null:v;A.save();R=null;msg='Incroci consigliati applicati: risalva la calibrazione nello slot.';break}
   case'bak':{ba.k=+t.dataset.k;ba.f=null;render();return}
   case'avk':{const k=+t.dataset.k;av.hide=av.hide.includes(k)?av.hide.filter(x=>x!==k):[...av.hide,k];t.classList.toggle('act',!av.hide.includes(k));drawAll();return}
@@ -2032,12 +2053,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
    const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.av||r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
    const xoverOf=k=>{const x=xoFor(k===3?0:k);return typeof x==='number'?x:null};
-   A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportFilters(R,{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null,xoverOf,taps:+c.expTaps||0});if(d)A.toast('Filtri esportati in '+d)}catch(err){A.toast('Errore: '+err.message)}return}
+   A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportFilters(expR(),{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null,xoverOf,taps:+c.expTaps||0});if(d)A.toast('Filtri esportati in '+d)}catch(err){A.toast('Errore: '+err.message)}return}
   case'expsigma':{R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}if(!A.X.saveBundle){A.toast('Disponibile solo nel programma installato');return}
    const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
    const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.av||r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
    const xoverOf=k=>{const x=xoFor(k===3?0:k);return typeof x==='number'?x:null};
-   A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportSigmaStudio(R,{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null,xoverOf});if(d)A.toast((window.RC_tr||((s)=>s))('Filtri SigmaStudio esportati in')+' '+d)}catch(err){A.toast('Errore: '+err.message)}return}
+   A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportSigmaStudio(expR(),{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null,xoverOf});if(d)A.toast((window.RC_tr||((s)=>s))('Filtri SigmaStudio esportati in')+' '+d)}catch(err){A.toast('Errore: '+err.message)}return}
   case'rewba':{if(!M||!measured().length){A.toast('Fai prima almeno una misura');return}if(!A.X.saveBundle){A.toast('Disponibile solo nel programma installato');return}
    R=R||compute();const tr=window.RC_tr||(x=>x);let r=null;
    try{r=await window.RCRew.exportBeforeAfter(M,R,{lang:window.RC_LANG||'it',lbl:A.LBL,slot:(A.curPreset()||{}).name||'',title:tr('Scegli dove salvare le misure per REW')})}catch(err){A.toast('Errore: '+err.message);return}
@@ -2112,7 +2133,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'useslot':useSlot(+t.dataset.i);return;
   case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Audio con correzione':'Audio senza correzione: ascolti l\'impianto senza DSP');break;
   case'psave':{const r=await A.X.saveText('progetto-roomcurve.json',JSON.stringify({type:'roomcurve-project',v:2,calib:{...c,mics:c.mics.map(m=>({...m,deviceId:''}))},misure:M}));if(r)A.toast('Progetto salvato');return}
-  case'pload':{const r=await A.X.openText(['json']);if(!r)return;try{const o=JSON.parse(r.text);if(!/^(roomcurve|roomcurve)-project$/.test(o.type))throw 0;const keep=c.mics;Object.assign(c,o.calib);c.mics=keep;M=o.misure;await saveM();R=null;A.save();A.toast('Progetto aperto')}catch(err){A.toast('Non è un progetto di RoomCurve')}break}
+  case'pload':{const r=await A.X.openText(['json']);if(!r)return;try{const o=JSON.parse(r.text);if(!/^(roomcurve|roomcurve)-project$/.test(o.type))throw 0;const keep=c.mics;Object.assign(c,o.calib);c.mics=keep;/* i 12 dB si confermano sempre a mano, anche se il progetto li aveva */const big=!!(o.calib&&o.calib.bigBoost);delete c.bigBoost;delete c.mbPrev;if(big)c.maxBoost=Math.min(9,c.maxBoost);M=o.misure;await saveM();R=null;A.save();A.toast('Progetto aperto');if(big)setTimeout(bigAsk,300)}catch(err){A.toast('Non è un progetto di RoomCurve')}break}
   default:return}
  render()});
 function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o=t.textContent;t.textContent='Sicuro? Tocca di nuovo';t.classList.add('warn');setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=o;t.classList.remove('warn')}},3500);return false}
@@ -2152,7 +2173,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'roomspk':c.room=c.room||{};c.room.spk=CAL.SPK[t.value]?t.value:null;A.save();render();return;
   case'roomfurn':c.room=c.room||{};c.room.furn=CAL.FURN[t.value]?t.value:null;A.save();render();return;
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;A.syncBassCoord();break;case'arthp':c.art.hp=+t.value;A.syncBassCoord();break;
-  case'mode':c.mode=t.value;break;case'intens':c.intensity=t.value;break;case'wlim':c.limit=+t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
+  case'mode':c.mode=t.value;break;case'intens':c.intensity=t.value;break;case'wlim':c.limit=+t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,bigOn()?CAL.SAFE_MAX:9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;
   default:return}
  A.syncCalChoice();A.save();R=null;msg='Ricalcolo…';render()});

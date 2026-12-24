@@ -2,7 +2,7 @@
 {
 const A=window.__app,DSP=window.CinemaDSP,CAL=window.CinemaCal;
 // testo del margine automatico: di quanto è abbassato il volume perché EQ e livelli non facciano saturare l'uscita
-function hrText(p){if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare.';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
+function hrText(p){if(p.safeBoost){const h=A.HR||0;return`Sempre acceso: in questo slot c'è l'aumento fino a 12 dB. Volume abbassato di ${String(h).replace('.',',')} dB, quanto alzano i filtri, sub compreso.`}if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare.';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
 const {$,esc,uid,clamp}=A;
 const GRID=CAL.GRID;
 const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];
@@ -102,7 +102,7 @@ ${subsPanel(p)}
  <div><label class="lbl" for="hmU">All Channels</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
  <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore sull'uscita (spento di serie)</label>
- <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
+ <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.safeBoost?' checked disabled':p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
  <p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
  renderPeq();requestAnimationFrame(graph);
 }
@@ -134,7 +134,7 @@ function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(d
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
- else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
+ else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;if(k.safeBoost)p.safeBoost=true;else delete p.safeBoost;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
  else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);delPreset='';A.setPreset(D.dsp.presets[0].id);commit()}

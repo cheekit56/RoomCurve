@@ -268,7 +268,8 @@
   }
   function headroomDb(p, o) {
     p = normPreset(p); o = o || {};
-    if (!p.limiter || p.limiter.auto !== true) return 0;
+    const safe = p.safeBoost === true;   // slot con «Aumento fino a 12 dB»: margine sempre acceso, senza tetto e con il sub
+    if (!safe && (!p.limiter || p.limiter.auto !== true)) return 0;
     const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
     let top = 0;
     for (const k of CL) {
@@ -279,7 +280,17 @@
       const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) + ((p.upmix === 'auto' || p.upmix === 'on') && CL.length >= 6 ? 20 * Math.log10(1.19) : 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
       for (let i = 0; i < HR_F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
     }
-    return Math.min(HR_MAX, Math.ceil(top * 2) / 2);
+    if (!safe) return Math.min(HR_MAX, Math.ceil(top * 2) / 2);
+    // il sub: quanto alzano i suoi filtri, e il livello con cui riceve i bassi delle casse. Il +10 dB del canale LFE resta fuori: è lo standard
+    // dei film e c'era già prima (contarlo abbasserebbe tutto di 10 dB anche senza aumenti)
+    const s = p.ch[3];
+    if (CL.includes(3) && !p.noSub && s && !s.mute && (!anySolo || s.solo)) {
+      const eq = peqResponse(allPeq(s), HR_F, fs), fr = o.fir && o.fir[3] ? firPeakDb(o.fir[3], fs) : null, lv = p.bm && p.bm.on ? Math.max(0, (+s.gain || 0) + (+p.bm.subGain || 0)) : 0, more = Math.max(0, ...subsOf(p).map(x => x.gainDb));
+      for (let i = 0; i < HR_F.length; i++) top = Math.max(top, lv + more + eq[i] + (fr ? fr[i] : 0));
+      // bassi per canale: i filtri veri di ogni canale verso ogni cassa (tolto l'LFE, come sopra)
+      const A = p.artch; if (A && A.taps && A.fs === fs && p.bm && p.bm.on) for (let j = 0; j < 8; j++) if (j !== 3 && A.taps[j]) for (const t of Object.values(A.taps[j])) if (t && t.length) { const w = HR_F.filter(f => f <= 200).map(f => { const a = 2 * Math.PI * f * A.dec / fs; let re = 0, im = 0; for (let n = 0; n < t.length; n++) { re += t[n] * Math.cos(a * n); im -= t[n] * Math.sin(a * n); } return 10 * Math.log10(re * re + im * im + 1e-30); }); top = Math.max(top, ...w); }
+    }
+    return Math.ceil(top * 2 - 1e-6) / 2;
   }
   const HR_MAX = 6;   // oltre, i picchi rari li prende il limitatore: abbassare di più fa sembrare tutto spento
 

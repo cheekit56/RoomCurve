@@ -1309,3 +1309,6 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 .ftab-room .acctabs{display:none}
 @media(min-width:1800px){.ftabs.ftab-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:start}.ftab-room>.tabbar{grid-column:1/-1}.ftab-room>.t-room,.ftab-room .t-room{margin:0!important}}
 #remCh{min-width:92px}.remone{white-space:nowrap}
+
+/* aumento fino a 12 dB (Esperto) */
+.bigb{margin:8px 0}.bigb.on{border:1px solid var(--cue);border-radius:8px;padding:8px 10px}.bigb p{margin:0 0 6px;font-size:13.5px;line-height:1.35}.side2.tabbed .bigb .sm{width:100%}

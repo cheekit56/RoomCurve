@@ -375,6 +375,25 @@
 
   // limiti della correzione a ogni frequenza: in alto al massimo +3 dB e -6 dB
   const boostCap = (f, mb) => f >= HF.boostF ? Math.min(mb, HF.boostMax) : mb;
+  /* «Aumento fino a 12 dB» (solo Esperto, scelto e confermato a mano: opts.safe). Tetto dell'aumento a ogni frequenza, in dB, scelto da noi:
+     sotto i 60-100 Hz per la corsa dell'altoparlante (a parità di volume serve 4 volte più corsa ogni ottava più in basso), sopra 1 kHz per i tweeter.
+     Vale per la somma di tutto quello che alza: opts.extra è quanto alza già la «Correzione della cassa» (dB sulla griglia). Senza opts.safe non cambia niente. */
+  const SAFE_MAX = 12, SAFE = [[20, 3], [50, 3], [60, 6], [80, 9], [100, 12], [1000, 12], [HF.boostF, HF.boostMax], [20000, HF.boostMax]];
+  const safeCap = f => interpLog(SAFE, f);
+  // vicino a un buco stretto e profondo (almeno 3-8 dB sotto la misura lisciata a un'ottava: è una cancellazione) il tetto torna ai 2 dB di serie,
+  // per un terzo d'ottava da ogni parte: lì alzare consuma solo potenza e corsa
+  function capOf(opts, mb, meas) {
+    if (!opts.safe) return f => boostCap(f, mb);
+    const s6 = smooth(meas, 6), s1 = smooth(meas, 1), n = GRID.length, at = f => Math.max(0, Math.min(n - 1, Math.round(48 * LOG2(f / GRID[0]))));
+    const lim = GRID.map((f, i) => {
+      let d = 0; for (let j = Math.max(0, i - 16); j <= Math.min(n - 1, i + 16); j++) d = Math.max(d, s1[j] - s6[j]);
+      const k = Math.min(1, Math.max(0, 1 - (d - 3) / 5)), up = opts.extra ? Math.max(0, opts.extra[i] || 0) : 0, c = Math.max(0, Math.min(mb, safeCap(f) - up));
+      return k * c + (1 - k) * Math.min(c, 2);
+    });
+    // discesa dolce verso i punti dove il tetto è più basso, mai sopra il tetto
+    const soft = lim.map((v, i) => { let t = 0, w = 0; for (let j = -12; j <= 12; j++) { const q = 13 - Math.abs(j); t += q * lim[Math.max(0, Math.min(n - 1, i + j))]; w += q; } return Math.min(v, t / w); });
+    return f => soft[at(f)];
+  }
   const cutCap = (f, mc) => f >= HF.cutF ? Math.min(mc, HF.cutMax) : mc;
 
   // media di più posizioni (potenza), la prima posizione pesa di più
@@ -449,6 +468,7 @@
     if (!opts.isSub) { const w2 = smooth(meas, 1); sm = sm.map((v, i) => { const k = Math.min(1, Math.max(0, LOG2(GRID[i] / 300) / LOG2(500 / 300))); return v * (1 - k) + w2[i] * k; }); }
     // «Delicata» (natural): come con i FIR, si segue l'andamento delle casse e si tagliano solo i picchi (niente aumenti)
     const nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null, maxBoost = nat ? 0 : (opts.maxBoost ?? 3);
+    const cap = capOf(opts, maxBoost, meas);
     const tol = Math.max(opts.tol || 1, opts.deadband || 0);
     const tgt = GRID.map(f => target(opts.target, opts.custom, f));
     const ref = opts.isSub ? [40, 100] : [300, 2000];
@@ -466,11 +486,13 @@
     const inR = GRID.map(f => f >= lo && f <= hi);
     const filters = [];
     // la correzione da raggiungere, già dentro i limiti: quello che i limiti non permettono non è un errore da inseguire
-    const goal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), T[i] - sm[i]))), done = new Set();
+    // «Aumento fino a 12 dB»: come nei FIR, un aumento non supera quello che manca nella misura lisciata a un'ottava (una cancellazione lì quasi sparisce)
+    const wideB = opts.safe ? smooth(meas, 1) : null, lack = i => wideB && T[i] > sm[i] ? Math.min(T[i] - sm[i], Math.max(0, T[i] - wideB[i])) : T[i] - sm[i];
+    const goal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i)))), done = new Set();
     const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return h.map((v, i) => v - goal[i]); };
     const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
     // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
-    const up = GRID.map(f => boostCap(f, maxBoost) + PEQ_FIT.over), dn = GRID.map(f => -cutCap(f, maxCut) - PEQ_FIT.overCut);
+    const up = GRID.map(f => cap(f) + PEQ_FIT.over), dn = GRID.map(f => -cutCap(f, maxCut) - PEQ_FIT.overCut);
     const cost = () => { const e = err(); return e.some((v, i) => v + goal[i] > up[i] || v + goal[i] < dn[i]) ? Infinity : wsum(e); };
     const worst = () => { let m = 0; err().forEach((v, i) => { if (inR[i]) m = Math.max(m, v > 0 ? v : -v * 0.6); }); return m; };
     // affinamento: piccoli passi su guadagno, frequenza e Q
@@ -478,10 +500,10 @@
       for (let pass = 0; pass < 3; pass++) for (const x of filters) for (const [k, steps] of [['g', [0.5, -0.5]], ['f', [1.03, 0.97]], ['q', [1.15, 0.87]]]) {
         let best = cost();
         for (const s of steps) {
-          const old = x[k], g0 = x.g; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), old + s)) : old * s;
+          const old = x[k], g0 = x.g; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(cap(x.f), old + s)) : old * s;
           if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= 500 ? 2 : x.g > 0 ? 3 : 15, x[k]));
           if (k === 'f' && x.f > 19000) x.f = 19000;
-          if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), x.g));
+          if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(cap(x.f), x.g));
           const c = cost(); if (c < best - 1e-6) best = c; else { x[k] = old; x.g = k === 'g' ? old : g0; }
         }
       }
@@ -498,7 +520,7 @@
       const r = Math.pow(2, bw);
       // tagli anche stretti (risonanze della stanza), aumenti solo larghi (Q fino a 3): un buco stretto è una cancellazione e non si riempie
       const fb = GRID[bi], qTop = Math.min(fb < 300 ? 12 : fb >= 500 ? 2 : fb >= HF.qF ? HF.qMax : 6, sgn > 0 ? 99 : 3); // in alto solo campane larghe
-      const f = { on: true, type: 'peaking', f: Math.round(fb * 10) / 10, g: Math.max(-cutCap(fb, maxCut), Math.min(boostCap(fb, maxBoost), -e[bi])), q: Math.max(0.5, Math.min(qTop, Math.sqrt(r) / (r - 1))) };
+      const f = { on: true, type: 'peaking', f: Math.round(fb * 10) / 10, g: Math.max(-cutCap(fb, maxCut), Math.min(cap(fb), -e[bi])), q: Math.max(0.5, Math.min(qTop, Math.sqrt(r) / (r - 1))) };
       const before = cost(); filters.push(f);
       // vicino ad altri filtri c'è meno spazio: si parte da quanto ne resta
       while (Math.abs(f.g) >= 0.25 && cost() === Infinity) f.g += sgn * 0.25;
@@ -524,6 +546,7 @@
   function designFIR(meas, opts) {
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
     const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e zona corretta
+    const cap = capOf(opts, maxBoost, meas);
     const lo = peq.range[0], hi = peq.range[1];
     const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
     // per gli aumenti conta la risposta lisciata a 1/2 ottava (media di potenza): un buco stretto (cancellazione, riflessione
@@ -546,7 +569,7 @@
       // zona morta morbida: sotto dz niente, sopra 2·dz correzione piena, in mezzo un raccordo (prima si toglieva dz a tutto:
       // un picco di 6 dB veniva tagliato di 5)
       { const a = Math.abs(want); want = Math.sign(want) * (a <= dz ? 0 : a >= 2 * dz ? a : 2 * (a - dz)); }
-      let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), want));
+      let c = Math.max(-cutCap(f, maxCut), Math.min(cap(f), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
@@ -1465,7 +1488,7 @@
     return out;
   }
 
-  const api = { bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

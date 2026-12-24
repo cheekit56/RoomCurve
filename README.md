@@ -6,7 +6,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 <p align="center"><img src="docs/img/en-curva.jpg" width="49%" alt="Curve step: response before and after the correction, target curve and room score"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points and the response of every speaker"></p>
 <p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Position step: six seating layouts"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Synoptic page: volume, profiles, levels and status"></p>
-<p align="center"><sub>Version 3.17.0. Top: curve step with before/after and room score; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><sub>Version 3.18.0. Top: curve step with before/after and room score; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -17,19 +17,19 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.17.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
-> - Every page fits 1920×1080 without scroll bars, in Simple and Expert
-> - Synoptic with a single large volume; the settings of each speaker are on the DSP page (Expert)
-> - Six seat drawings redone with real measurements: yellow = point to measure, green = done, grey = missing
-> - Electron 45 (from 33); the Linux .deb opens on Ubuntu 24.04
-> - Parametric EQ: “Max boost” applies to the sum of the filters; “Delays not reliable” checks all points (by Stefano Barucchi)
+> 🆕 **Stable version 3.18.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
+> - The graphics fit your screen by themselves, from Full HD to 4K (Options › Size to go back)
+> - Tidier Curve page in Expert; “Full range” now really corrects the full range
+> - Max boost up to 12 dB, Expert only, with a warning and fixed protections: if you do not touch it, nothing changes
+> - VB-CABLE for newcomers: a clear button in Input, restart recommended, then RoomCurve guides you to the next step
+> - Timing check of point 1 readable in Expert and in the help package
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
 >
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
 >
-> *Versione stabile 3.17.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
+> *Versione stabile 3.18.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -133,12 +133,12 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
-**Novità della 3.17.0**
-- Tutte le pagine in 1920×1080 senza barre di scorrimento, in Semplice e in Esperto
-- Sinottico con un solo volume grande; le regolazioni di ogni cassa sono nella pagina DSP (Esperto)
-- Sei disegni delle sedute rifatti con misure reali: giallo = punto da misurare, verde = fatto, grigio = manca
-- Electron 45 (dalla 33); il .deb si apre su Ubuntu 24.04
-- EQ parametrica: «Aumento max» vale per la somma dei filtri; «Ritardi non sicuri» guarda tutti i punti (di Stefano Barucchi)
+**Novità della 3.18.0**
+- La grafica si adatta da sola allo schermo, dal Full HD al 4K (Opzioni › Grandezza per tornare come prima)
+- Pagina Curva più ordinata in Esperto; «Tutta la gamma» ora corregge davvero tutta la gamma
+- Aumento massimo fino a 12 dB, solo in Esperto, con avviso e protezioni fisse: chi non lo tocca non cambia niente
+- VB-CABLE per chi inizia: pulsante chiaro in Input, riavvio consigliato, poi RoomCurve guida al passo successivo
+- Controllo dei tempi del punto 1 leggibile in Esperto e nel pacchetto per l'aiuto
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,

@@ -3,6 +3,23 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.18.0 — 2026-12-24
+- **La grafica si adatta allo schermo**: tutta la finestra si ingrandisce o si rimpicciolisce da sola, dal Full HD al 4K, anche con il testo di Windows ingrandito. In 4K riempie lo schermo invece di restare piccola. In Full HD e in 4K a pieno schermo le pagine stanno senza barre di scorrimento; in finestre molto piccole la barra può ancora comparire. In **Opzioni › Grandezza** trovi *Adatta allo schermo* (di partenza) e *Normale*, che lascia tutto grande come prima.
+- **La finestra ricorda grandezza e posizione**: la prima volta si apre a schermo pieno, poi come l'hai lasciata.
+- **Sinottico senza vuoti**: «Suono» sta sotto il volume e le barre dei livelli occupano lo spazio che avanza. Le funzioni sono le stesse.
+- **Pagina Curva in Esperto più ordinata**: grafico più grande e comandi in cinque schede (Canali, Curva, Bassi, Correzione, Vista). «? Spiegazioni» mostra o nasconde i testi di aiuto. «Rinforzo bassi», «Inclinazione alti» e «Crea la curva con questi valori» sono sempre tutti visibili.
+- **Via «Tende automatiche»**: era un doppione. Ora c'è una scelta sola, **Dove correggere**: solo bassi fino a 300 Hz, solo bassi fino a 500 Hz, tutta la gamma. Quella attiva è evidenziata, ed è la stessa di «Correggi fino a» in Semplice.
+- **«Tutta la gamma» ora corregge davvero tutta la gamma**: in Esperto, con intensità Normale, la correzione si fermava lo stesso a 500 Hz. Le calibrazioni salvate suonano come prima: cambia qualcosa solo se riapri la calibrazione, la scegli e salvi di nuovo.
+- **Pulsanti con nomi chiari**: «Annulla l'ultima modifica», «Rimetti la modifica», «Togli tutte le modifiche». Il nome della curva è scritto una volta sola e intero, gli slot vuoti non compaiono più due volte e «Istantanea» si accende solo quando ne hai scattata una.
+- **Aumento massimo fino a 12 dB, solo in Esperto** (dalla proposta di Mauro Ottonello). **È una scelta da Esperto: chi non la tocca non cambia niente.** Il valore di serie resta 2 dB e le calibrazioni salvate suonano identiche. Si sblocca in Curva › Correzione, dopo un avviso da confermare.
+- **Le protezioni dei 12 dB, sempre attive**: al massimo 3 dB sotto i 50 Hz, 6 dB a 60 Hz, 9 dB a 80 Hz, 12 dB da 100 Hz a 1 kHz, poi sempre meno fino a 3 dB da 6 kHz in su. Il limite vale per la somma di tutti i filtri, correzione della cassa compresa. I buchi stretti non si riempiono mai. Il volume scende da solo di quanto alzano i filtri, sub compreso, per non saturare: è normale sentire più piano.
+- **Attenzione con i 12 dB**: chiedono fino a 16 volte la potenza. Se senti distorsione, colpi secchi o fruscii, abbassa subito e premi «Torna ai limiti normali», poi risalva lo slot. La funzione è provata in simulazione; le prove d'ascolto su impianti diversi devono ancora arrivare.
+- **VB-CABLE per chi inizia** (Windows): se manca o è guasto, in cima a Input c'è un riquadro con «Scarica e installa VB-CABLE», preso solo dal sito ufficiale VB-Audio con controllo della firma. Prima, su alcuni PC, il pulsante non compariva. **Dopo l'installazione è consigliato riavviare il PC.** Al riavvio RoomCurve se ne accorge da solo e dice cosa manca: canali e scheda predefinita. Se non si scarica, lo scrive e dà il link. Chi ce l'ha già a posto non vede niente.
+- **Controllo dei tempi da leggere**: in Esperto, passo Misura, una riga mostra per ogni cassa i tre arrivi del punto 1, lo scarto e il valore tenuto, e per ogni punto lo scivolamento tra microfono e scheda, corretto o no. «Copia i dati» li mette negli appunti e sono in cima al pacchetto per l'aiuto. I calcoli sono gli stessi; in Semplice compare solo l'avviso quando serve rimisurare.
+- **L'avviso del ritardo di circa 45 ms** dei bassi per canale resta sempre in vista. Tradotti i testi che in inglese e tedesco erano rimasti in italiano.
+- **Manuali aggiornati** in italiano e inglese, con le schermate nuove.
+- **Chi non cambia niente sente come prima**: calibrazioni, profili, slot e misure restano e l'audio è identico. Su Mac serve sempre macOS 13 o successivo; con macOS 11 o 12 resta sulla 3.16.21.
+
 ## 3.17.0 — 2026-12-24
 - **Mac: serve macOS 13 Ventura o successivo. Con macOS 11 o 12 resta sulla 3.16.21**: il nuovo Electron lì non parte. Se il programma ti propone la 3.17.0, non trascinarla in Applicazioni; se l'hai già fatto, reinstalla la 3.16.21: calibrazioni e dati restano.
 - **Tutte le pagine in uno schermo 1920×1080 senza barre di scorrimento**, in Semplice e in Esperto. Con schermi più piccoli o testo ingrandito da Windows la barra può ancora comparire.
