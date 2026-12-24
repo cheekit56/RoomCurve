@@ -92,8 +92,8 @@ const ST = { input: { name: 'CABLE Output', ch: 8, rate: 48000 }, output: { name
   { const { pg, errs, to, w } = await open('expert'); await to('esp'); await pg.click('#avanti .wznext'); await w(3500);
     ok(/correzione salvata nel posto 1/i.test(await pg.innerText('#lavoro')), 'salvataggio: «Fatto», dove e cosa fare dopo: ' + (await pg.innerText('#lavoro')).replace(/\n+/g, ' | '));
     { const vis = () => pg.evaluate(() => !document.getElementById('lavoro').hidden), su = () => pg.evaluate(() => window.RCLavoro.esito({ t: 'Fatto: prova', x: ['riga'], noreg: true }));
-      await su(); await pg.click('#lavoro .lvt'); const a = await vis(); await su(); await pg.mouse.click(700, 60); const b = await vis(); await w(1600); await pg.mouse.click(700, 60); const c = await vis();
-      await pg.evaluate(() => window.RCLavoro.mostra({ k: 'err', t: 'Errore: prova' })); await w(1600); await pg.mouse.click(700, 60); const d = await vis(); await pg.click('#lavoro [data-lv="x"]');
+      await su(); await pg.click('#lavoro .lvt'); const a = await vis(); await su(); await pg.click('#strada .stw'); const b = await vis(); await w(1600); await pg.click('#strada .stw'); const c = await vis();
+      await pg.evaluate(() => window.RCLavoro.mostra({ k: 'err', t: 'Errore: prova' })); await w(1600); await pg.click('#strada .stw'); const d = await vis(); await pg.click('#lavoro [data-lv="x"]');
       ok(!a && b && !c && d && !await vis(), '«Fatto» si toglie toccandolo o facendo altro, l\'errore resta finché non lo chiudi: ' + [a, b, c, d].join()); }
     const go = (k, a, mode) => pg.evaluate(async ([k, a, mode]) => { const X = window.cabina, L = window.RCLavoro, W = ms => new Promise(r => setTimeout(r, ms)), yes = mode === 'ok';
       const bad = async () => { throw new Error('disco pieno'); }, out = v => mode === 'err' ? bad : async () => yes ? v : null;
