@@ -153,6 +153,11 @@ const T=[
 ["Hai già le misure di REW?", "Already have REW measurements?", "Hast du schon REW-Messungen?"],
 ["Hai già le misure di REW? Il microfono non serve.", "Already have REW measurements? You don't need the microphone.", "Hast du schon REW-Messungen? Dann brauchst du kein Mikrofon."],
 ["Caricale", "Load them", "Laden"],
+["✓ Misure di REW caricate: {} casse e 1 sub", "✓ REW measurements loaded: {} speakers and 1 sub", "✓ REW-Messungen geladen: {} Lautsprecher und 1 Sub"],
+["✓ Misure di REW caricate: 1 sub", "✓ REW measurements loaded: 1 sub", "✓ REW-Messungen geladen: 1 Sub"],
+["Ho riconosciuto {} casse e 1 sub", "Recognised {} speakers and 1 sub", "{} Lautsprecher und 1 Sub erkannt"],
+["{} casse e 1 sub · Punti: {}", "{} speakers and 1 sub · Points: {}", "{} Lautsprecher und 1 Sub · Punkte: {}"],
+["{} casse e 1 sub · Punti: {} · può durare qualche secondo", "{} speakers and 1 sub · Points: {} · this can take a few seconds", "{} Lautsprecher und 1 Sub · Punkte: {} · kann einige Sekunden dauern"],
 ["✓ Misure di REW caricate: {} casse e {} sub", "✓ REW measurements loaded: {} speakers and {} subs", "✓ REW-Messungen geladen: {} Lautsprecher und {} Subs"],
 ["✓ Misure di REW caricate: {} casse", "✓ REW measurements loaded: {} speakers", "✓ REW-Messungen geladen: {} Lautsprecher"],
 ["✓ Misure di REW caricate: {} sub", "✓ REW measurements loaded: {} subs", "✓ REW-Messungen geladen: {} Subs"],
@@ -194,7 +199,11 @@ const T=[
 ["«{}» di solito è il suono del PC, non un microfono", "“{}” is usually the computer's own sound, not a microphone", "„{}“ ist normalerweise der Ton des PCs, kein Mikrofon"],
 ["non misurate perché escluse: {}", "not measured because excluded: {}", "nicht gemessen, weil ausgeschlossen: {}"],
 ["Escluse dalla misura: {}", "Left out of the measurement: {}", "Von der Messung ausgeschlossen: {}"],
-["Misura anche queste", "Measure these too", "Diese auch messen"]
+["Misura anche queste", "Measure these too", "Diese auch messen"],
+["{} perché mancano i dati della stanza: inseriscili al passo Collega. La proposta si può usare lo stesso.", "{} because the room data is missing: enter it in the Connect step. You can still use the suggestion.", "{}, weil die Raumdaten fehlen: trage sie im Schritt Verbinden ein. Der Vorschlag ist trotzdem nutzbar."],
+["{} perché manca qualche dato: completali al passo Collega. La proposta si può usare lo stesso.", "{} because some data is missing: complete it in the Connect step. You can still use the suggestion.", "{}, weil einige Daten fehlen: ergänze sie im Schritt Verbinden. Der Vorschlag ist trotzdem nutzbar."],
+["{} misure importate da REW. Sub in più: {} sub in tutto; controlla al passo Collega su quali uscite sono collegati.", "{} measurements imported from REW. Extra subs: {} subs in total; check in the Connect step which outputs they are connected to.", "{} Messungen aus REW importiert. Zusätzliche Subs: {} Subs insgesamt; prüfe im Schritt Verbinden, an welchen Ausgängen sie hängen."],
+["{} misure importate da REW: senza riferimento di tempo i ritardi restano a 0, impostali con le distanze nella pagina DSP. Sub in più: {} sub in tutto; controlla al passo Collega su quali uscite sono collegati.", "{} measurements imported from REW: without a timing reference the delays stay at 0, set them with the distances on the DSP page. Extra subs: {} subs in total; check in the Connect step which outputs they are connected to.", "{} Messungen aus REW importiert: ohne Zeitreferenz bleiben die Verzögerungen auf 0, stelle sie über die Abstände auf der DSP-Seite ein. Zusätzliche Subs: {} Subs insgesamt; prüfe im Schritt Verbinden, an welchen Ausgängen sie hängen."]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

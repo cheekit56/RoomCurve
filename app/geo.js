@@ -98,7 +98,7 @@
       <p class="note">Volume della stanza: ${(r.vol).toFixed(0)} m³${r.vol < 40 ? ' (piccola: bene un incrocio a 80–100 Hz)' : ''}.</p></div>
      <div class="panel"><h3>Salva</h3>
       <label class="lbl">Slot</label><select data-g="slot">${[0, 1, 2, 3].map(i => { const s = slots[i], ok = s && A.D.dsp.presets.some(p => p.id === s.id); return `<option value="${i}"${i === def ? ' selected' : ''}>Slot ${i + 1}${ok ? ' (sovrascrive: ' + esc(s.name) + ')' : ' · vuoto'}</option>`; }).join('')}</select>
-      <div class="row" style="margin-top:10px"><button class="pri big" data-c="geosave">Salva e attiva</button></div>
+      <div class="row" style="margin-top:10px"><button class="pri big" data-c="geosave">Salva</button></div>
       <p class="note">Lo slot si chiamerà «Geometria (solo ritardi e incroci)»: nessuna correzione della risposta, perché senza microfono non si sa come suona la stanza.</p></div></div>`;
   }
 

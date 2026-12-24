@@ -714,7 +714,7 @@ function roomBox(){const c=C(),grp=c.groups[c.same&&selG!=='sub'?'fr':selG],P=ro
  const srcOf=x=>x==='user'?'inserito':x==='plan'?'dalla pianta':'valore tipico';
  const cf={high:'alta',mid:'media',low:'bassa'}[P.conf];
  return`<div class="wzroombox" role="dialog" aria-label="Curva calcolata per la tua stanza"><div class="rbh"><b>Curva calcolata per la tua stanza</b><button class="sm" data-c="wroom" aria-label="Chiudi">✕</button></div>
-  <p class="rbconf ${P.conf}">Affidabilità: ${cf}</p>${P.conf==='high'?'':`<p class="rbtx rbwhyc">${P.conf==='low'?'Bassa':'Media'} ${s.V!=='user'&&s.V!=='plan'&&s.r!=='user'&&s.r!=='plan'?'perché mancano i dati della stanza: inseriscili in Impianto.':meas<2?'perché il riverbero non si è potuto misurare bene: rimisura con la stanza in silenzio.':'perché manca qualche dato: completali in Impianto.'} La proposta si può usare lo stesso.</p>`}
+  <p class="rbconf ${P.conf}">Affidabilità: ${cf}</p>${P.conf==='high'?'':`<p class="rbtx rbwhyc">${P.conf==='low'?'Bassa':'Media'} ${s.V!=='user'&&s.V!=='plan'&&s.r!=='user'&&s.r!=='plan'?'perché mancano i dati della stanza: inseriscili al passo Collega.':meas<2?'perché il riverbero non si è potuto misurare bene: rimisura con la stanza in silenzio.':'perché manca qualche dato: completali al passo Collega.'} La proposta si può usare lo stesso.</p>`}
   <label class="rbcomp"><span>Quanta compensazione</span><input type="range" min="0" max="100" step="5" value="${comp}" data-v="rcomp" aria-label="Quanta compensazione"><output id="rcompO" class="tc">${comp}%</output></label>
   <div class="row" style="margin:6px 0 4px"><button class="pri" data-c="ruse">Usala come base</button><button data-c="rdata">Dati della stanza</button></div>
   <p class="rbtx">La linea azzurra tratteggiata è la proposta. Non è attiva: la usi solo se premi «Usala come base».</p>
@@ -1136,7 +1136,7 @@ function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===
 /* ---------- disegni ---------- */
 const V3={mode:'3d',yaw:145,pitch:24};let dragMoved=false;
 // il punto giallo è uno solo: quello da misurare adesso (in Posizione il primo che manca)
-function seatInner(sel){const c=C(),same=M&&(!M.arr||M.arr===arrKey()),done=same?measured():[],cur=c.step==='mis'?c.cur:ARR[c.arr].pts.findIndex((_,i)=>!done.includes(i));
+function seatInner(sel){const c=C(),same=M&&(!M.arr||M.arr===arrKey()),done=same?measured():[],cur=c.step==='mis'?(rewIn()?-1:c.cur):ARR[c.arr].pts.findIndex((_,i)=>!done.includes(i));
  return window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,{cur:cur<0?null:cur,done,sel,yaw:V3.yaw,pitch:V3.pitch})}
 function seatSvg(sel){const b=(k,l,y,p)=>`<button class="sm${(k==='art'?V3.mode==='art':V3.mode==='3d'&&V3.yaw===y&&V3.pitch===p)?' act':''}" data-c="v3" data-m="${k}"${y!=null?` data-y="${y}" data-p="${p}"`:''}>${l}</button>`;
  return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}<span class="note xp" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div class="seatz${seatBig?' big':''}" id="seatZ"><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div><p class="note seathint" id="seatHint">${seatHint()}</p></div>`}
@@ -1315,7 +1315,7 @@ window.__strada=()=>{if(!A||!A.D)return null;const c=ensure(),h=location.hash.re
  case'fil':if(!n){s.bad=1;s.where='prima misura almeno un punto';s.next=go('Vai a misurare','mis')}else{s.where='ascolta prima e dopo; se ti piace, salva';s.next=go('Avanti: salva','esp')}break;
  case'esp':if(!n){s.bad=1;s.where='prima misura almeno un punto';s.next=go('Vai a misurare','mis')}else if(sv){s.where='salvata e attiva';s.next={t:'Fatto: vai a Volume',at:{c:'fine'}};s.end=run;if(!run){s.bad=1;s.end=false;s.where='salvata, ma l\'audio è fermo';s.next=start}else s.where='fatto: la correzione è salvata e attiva'}
   else{const j=saveTo(),o=c.slots[j],full=o&&A.D.dsp.presets.some(p=>p.id===o.id);s.where=full?'salva: prende il posto di «'+A.calNm(slotName(j))+'»':'salva la correzione nel posto '+(j+1)+', che è libero';s.next={t:'Salva',at:{c:'toslot',i:j},act:1}}break;
- case'geo':s.step=2;s.where='senza microfono: disegna la stanza e salva';break}
+ case'geo':s.step=2;s.where='senza microfono: disegna la stanza e salva';s.next={t:'Salva',at:{c:'geosave'},act:1};break}
  return s};
 // una frase per il passo Misura e per chi torna sulla strada
 function whereSay(k,n,tot){const c=C();if(k==='mis'||k==='dis'&&n){const f3=c.fast3?Math.min(3,tot):tot;return n>=f3?(n>=tot?'tutti i '+tot+' punti sono misurati':n+' punti misurati, bastano'):`misura il punto ${curPt()+1} (fatti ${n} su ${f3})`}
@@ -1699,6 +1699,7 @@ function calcola(){if(R||busy||!M||!measured().length)return null;const now=()=>
   LV.fatto(nuova?{t:'Fatto: correzione calcolata',x:[nCasse(chOf(M))+' · Punti: '+measured().length,...x],then:C().step==='esp'?'':'Ascolta prima e dopo: se ti piace, salva.',ms:9000}:{t:'Fatto: correzione ricalcolata',x,ms:3500,noreg:1})},{muto:1}).finally(()=>{calcP=null})}
 async function render(){
  if(location.hash!=='#calibrazione'||!A.D){document.body.classList.remove('wzon');return}await loadM();const c=ensure();
+ if(c.step==='out'&&!wz()){document.body.classList.remove('wzon');location.hash='#motore';return}
  if(['fil','esp'].includes(c.step)){const w=calcola();if(w){await w;if(location.hash!=='#calibrazione')return}}
  let body='';const W=wz()&&c.step!=='geo';
  document.body.classList.toggle('wzon',W);
@@ -2243,7 +2244,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
    // sub in più (Sub 2…7): servono nel numero dei sub e un'uscita; se manca la propone libera (da controllare in Impianto)
    const xs=[...new Set(r.items.map(x=>x.ch).filter(k=>k>=8))];if(xs.length){const sb=c.subs=c.subs||{n:1,out:[]};sb.out=sb.out||[];sb.n=Math.max(sb.n||1,Math.max(...xs)-6);
     const lay=A.chList(),used=new Set(sb.out.filter(v=>v!=null));let free=lay.length;for(const k of xs)if(sb.out[k-8]==null){while(used.has(free))free++;sb.out[k-8]=free;used.add(free)}A.save()}
-   await importIrs(r.items,r.opts);if(!r.items.some(x=>x.ch!==3&&x.ch<8))selG='sub';SQ.rew=false;c.step='mis';A.save();if(xs.length)msg+=` Sub in più: ${xs.length+(r.items.some(x=>x.ch===3)?1:0)} sub in tutto; controlla in Impianto su quali uscite sono collegati.`;break}
+   await importIrs(r.items,r.opts);if(!r.items.some(x=>x.ch!==3&&x.ch<8))selG='sub';SQ.rew=false;c.step='mis';A.save();if(xs.length)msg+=` Sub in più: ${xs.length+(r.items.some(x=>x.ch===3)?1:0)} sub in tutto; controlla al passo Collega su quali uscite sono collegati.`;break}
   case'import':{const r=await A.X.openText(['json']);if(!r)return;let j;try{j=JSON.parse(r.text.replace(/^\uFEFF/,''))}catch(err){A.toast('File non leggibile: non è un file di misure di RoomCurve');return}
    // vanno bene sia le misure esportate (misure-roomcurve.json) sia un progetto (progetto-roomcurve.json, misure dentro)
    const m=j&&j.positions?j:j&&j.misure&&j.misure.positions?j.misure:null;

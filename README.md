@@ -4,9 +4,9 @@
 Created by Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
-<p align="center"><img src="docs/img/en-curva.jpg" width="49%" alt="Curve step: response before and after the correction, target curve and room score"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points and the response of every speaker"></p>
-<p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Position step: six seating layouts"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Synoptic page: volume, profiles, levels and status"></p>
-<p align="center"><sub>Version 3.19.0. Top: curve step with before/after and room score; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><img src="docs/img/en-risultato.jpg" width="49%" alt="Listen step: room score before and after, with buttons to hear the difference before saving"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points"></p>
+<p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Measure step: where you sit"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Volume page: volume, profiles and levels"></p>
+<p align="center"><sub>Version 3.19.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -18,10 +18,13 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
 > 🆕 **Stable version 3.19.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
-> - The audio starts by itself when you open RoomCurve, if cards and channels are in order; otherwise it says what is missing
-> - A listening curve for every slot (Saved, Flat, Music, Warm, Cinema) without measuring again, by cheekit56: parametric EQ slots only
+> - Four steps always at the top (Connect, Measure, Listen, Save) and a single big button to go on; in Simple, one question at a time
+> - Listen before and after with your own music before saving
+> - The program always says what it is doing, what it has done and what is missing; REW measurements are easier to load
+> - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one
+> - The audio starts by itself when you open RoomCurve, if cards and channels are in order
+> - A listening curve for every saved calibration (Saved, Flat, Music, Warm, Cinema) without measuring again, by cheekit56
 > - [RoomCurve OS](ansible/README.md), by Jordan Koehn: optional and experimental, turns a Debian 13 mini PC into a dedicated corrector
-> - Since 3.18: graphics that fit your screen from Full HD to 4K, and boost up to 12 dB for Expert only, with fixed protections
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
@@ -104,8 +107,8 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 ## Install
 From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage`, `RoomCurve-Linux.deb`, or `RoomCurve-Linux.rpm` (Linux; Fedora users can use the RPM to avoid the AppImage FUSE 2 dependency),
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
-On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it on the *1 · Input* page),
-pick the real sound card as output (on the *1 · Input* page or in the System step) and press *Start the audio*.
+On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in the *Connect* step, Expert),
+pick the real sound card as output (in the *Connect* step) and press *Start the audio*.
 The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program is in English, Italian and German; the installer in English and Italian.
 
@@ -141,10 +144,13 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 ## Italiano
 
 **Novità della 3.19.0**
-- L'audio parte da solo quando apri RoomCurve, se schede e canali sono a posto; se no dice cosa manca
-- Una curva di ascolto per ogni slot (Salvata, Piatta, Musica, Calda, Cinema) senza rimisurare, di cheekit56: solo slot con EQ parametrica
+- Quattro passi sempre in alto (Collega, Misura, Ascolta, Salva) e un solo pulsante grande per andare avanti; in Semplice una domanda alla volta
+- Ascolti prima e dopo con la tua musica, prima di salvare
+- Il programma dice sempre cosa sta facendo, cosa ha fatto e cosa manca; misure di REW più facili da caricare
+- Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due
+- L'audio parte da solo quando apri RoomCurve, se schede e canali sono a posto
+- Una curva di ascolto per ogni calibrazione salvata (Salvata, Piatta, Musica, Calda, Cinema) senza rimisurare, di cheekit56
 - [RoomCurve OS](ansible/README.md), di Jordan Koehn: facoltativo e sperimentale, trasforma un mini PC con Debian 13 in un correttore dedicato
-- Dalla 3.18: grafica che si adatta allo schermo dal Full HD al 4K e aumento fino a 12 dB solo in Esperto, con protezioni fisse
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,

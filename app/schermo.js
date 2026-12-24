@@ -71,9 +71,9 @@
         }
         // passo Misura con un avviso o un dettaglio in più: il grafico cede qualche riga, così i pulsanti sotto restano nello schermo
         for (const q of ['.misg #cmGraph,.wzmis #cmGraph', '.misg svg.seat3d,.wzmis svg.seat3d', '.misg #cmGraph,.wzmis #cmGraph']) {
-          const m = $(q, p.v), over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit())); if (!m || !vis(m) || over <= 0) continue;
+          const m = $(q, p.v), over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit())); if (!m || !vis(m) || over <= 1) continue;
           const h = m.getBoundingClientRect().height, c = m.tagName.toLowerCase() === 'svg' ? 'max-height' : 'height', min = c === 'height' ? 112 : 170; if (h <= min) continue;
-          m.style.setProperty(c, Math.max(min, Math.floor(h - over)) + 'px', 'important'); m.dataset.cresce = c; const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev);
+          m.style.setProperty(c, Math.floor(Math.max(min, h - over) / k) + 'px', 'important'); m.dataset.cresce = c; const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev);
         }
         if (p.nav) { const free = Math.floor(win.innerHeight - pad() - p.nav.getBoundingClientRect().bottom - sy()); if (free > 4) p.nav.style.marginTop = (parseFloat(win.getComputedStyle(p.nav).marginTop) || 0) + free + 'px'; }
         if (g && g.dataset.cresce) { const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); }
