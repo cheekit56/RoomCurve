@@ -554,7 +554,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     const gd = (out.wavGainDb > 0 ? '+' : '') + String(out.wavGainDb);
     const it = [`RoomCurve - PRIMA E DOPO LA CORREZIONE, PER REW (${date})`, info.slot ? `Calibrazione: ${info.slot}` : '', vd ? `Misura di verifica: ${vd}` : 'Misura di verifica: non ancora fatta', '',
       'PRIMA = senza correzione. DOPO = con la correzione.',
-      'Cartella 1: PRIMA è la media dei punti misurati, DOPO calcolato è la stessa media con la correzione della pagina Curva, come nel grafico di RoomCurve. C\'è sempre, anche senza rimisurare.',
+      'Cartella 1: PRIMA è la media dei punti misurati, DOPO calcolato è la stessa media con la correzione della pagina Ascolta, come nel grafico di RoomCurve. C\'è sempre, anche senza rimisurare.',
       'Cartella 2: PRIMA e DOPO misurato vengono dalla «Misura di verifica», nello stesso punto (punto 1) e con lo stesso microfono, una subito dopo l\'altra, con i livelli veri, gli stessi dei grafici: il pareggio del volume tra «Audio senza correzione» e «con correzione» è già tolto.',
       'Cartella 3: le misure fatte per calcolare la correzione, tutte senza correzione (una per punto e per cassa).', '',
       'Come aprirle in REW:',
@@ -571,7 +571,7 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
       `- .wav (impulse response): File › Import › Import impulse response. They are not audio to listen to: half a second with a small "click". As recorded by the microphone, without the calibration file, all raised by the same gain (${gd} dB) so they are visible in an editor too: the level differences between files stay the real ones. For phase, decay and waterfall.`,
       '- In REW the measurement name is the file name, for example "BEFORE average L", "AFTER calculated average L", "BEFORE P1 L", "AFTER measured P1 L".'];
     if (!out.nVer) {
-      it.push('', 'La cartella 2 (DOPO misurato) manca: salva e attiva la calibrazione, avvia l\'audio con la correzione, metti il microfono sul punto 1 e premi «Misura di verifica» (Esperto › Calibrazione › Curva › Prima e dopo). Poi esporta di nuovo.');
+      it.push('', 'La cartella 2 (DOPO misurato) manca: salva e attiva la calibrazione, avvia l\'audio con la correzione, metti il microfono sul punto 1 e premi «Misura di verifica» (Esperto › Ascolta › dettagli › Prima e dopo). Poi esporta di nuovo.');
       en.push('', 'Folder 2 (AFTER measured) is missing: save and activate the calibration, start the audio with correction, put the microphone on point 1 and press "Verification measurement" (Expert › Calibration › Curves and filters › Before and after). Then export again.');
     } else if (out.nIr < out.nVer) {
       it.push('', 'La Misura di verifica è stata fatta con una versione precedente: nella cartella 2 ci sono solo i .txt. Rifalla per avere anche i .wav.');

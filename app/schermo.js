@@ -35,11 +35,11 @@
     const pad = () => { const m = $('main'); return Math.max(8, m ? parseFloat(win.getComputedStyle(m).paddingBottom) || 0 : 0); }, sy = () => win.scrollY || 0;
     function parts() {
       const v = $('main .view.cur'); if (!v) return null;
-      const w = $('.wzbody', v), nav = $('.wznav', v);
-      if (w && vis(w)) return { v, box: w, kids: [...w.children], limit: () => nav && vis(nav) ? nav.getBoundingClientRect().top + sy() - 10 : win.innerHeight - pad(), key: 's:' + w.className };
+      const w = $('.wzbody', v), nv = doc.getElementById('avanti'), nav = nv && !nv.hidden ? nv : null, foot = () => nav ? nav.offsetHeight + 10 : pad();
+      if (w && vis(w)) return { v, box: w, kids: [...w.children], limit: () => win.innerHeight - foot(), key: 's:' + w.className };
       const c = v.id === 'v-calibrazione' ? $('#calView', v) : v;
       const h1 = $('.wzhead h1', c);
-      return { v, box: c, nav: v.id === 'v-calibrazione' && vis(nav) ? nav : null, kids: [...c.children].filter(e => e !== nav), limit: () => win.innerHeight - pad() - (v.id === 'v-calibrazione' && vis(nav) ? nav.offsetHeight + 10 : 0), key: 'e:' + v.id + ':' + (h1 ? h1.textContent : '') };
+      return { v, box: c, nav: null, kids: [...c.children], limit: () => win.innerHeight - foot(), key: 'e:' + v.id + ':' + (h1 ? h1.textContent : '') };
     }
     const bottom = p => Math.max(0, ...p.kids.filter(vis).map(e => e.getBoundingClientRect().bottom + sy()));
     const wide = p => doc.documentElement.scrollWidth > win.innerWidth + 1 || p.kids.some(e => vis(e) && (e.scrollWidth > e.clientWidth + 3 && win.getComputedStyle(e).overflowX !== 'visible' || e.getBoundingClientRect().right > win.innerWidth - 8));

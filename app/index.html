@@ -19,6 +19,7 @@
 <div class="wrap">
 <nav class="side" id="nav"></nav>
 <main>
+<div class="strada" id="strada" hidden></div>
 <div class="gbar" id="gbar" hidden></div>
 <div class="spkwarn" id="spkWarn" role="alert" hidden></div>
 
@@ -41,7 +42,7 @@
  </div><div class="syncol">
   <div class="panel"><h3>Livelli</h3>
     <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
-    <div><h4>Uscita (verso la scheda audio, dopo il DSP)</h4><div class="met" data-met="out"></div></div></div>
+    <div><h4>Uscita (verso la scheda audio, dopo la correzione)</h4><div class="met" data-met="out"></div></div></div>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p></div>
@@ -54,7 +55,7 @@
 </div></section>
 
 <section class="view" id="v-motore"><div class="note updtop" id="updTop" hidden></div><div class="ovg2">
-  <div class="panel" id="engPanel"><h3>Correzione</h3>
+  <div class="panel" id="engPanel" data-s="1"><h3>Correzione</h3>
     <div id="vbcBox" hidden></div>
     <div id="autoBox" hidden></div>
     <p class="note adv" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
@@ -82,21 +83,20 @@
     <div class="vlc" id="vlcRow" hidden></div>
     <div class="note" id="eMsg"></div>
   </div>
-  <div class="panel inacc" id="asioMapPanel" hidden><h3>Uscite ASIO: quale cassa su quale uscita</h3>
+  <div class="panel inacc" id="asioMapPanel" data-s="2" hidden><h3>Uscite ASIO: quale cassa su quale uscita</h3>
     <p class="note" style="margin-top:0">Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.</p>
     <div id="asioMapBox"></div>
     <p class="note bad" id="asioMapWarn" hidden></p>
     <div class="row"><button data-a="asio-map-reset">Torna all'ordine standard</button></div>
   </div>
-  <div class="panel inacc" id="testPanel"><h3>Prova canali · rumore rosa −20 dBFS</h3>
+  <div class="panel inacc" id="testPanel" data-s="2"><h3>Prova canali · rumore rosa −20 dBFS</h3>
     <div class="row" id="tBtns" style="margin:0"></div>
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
     <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP. Serve a controllare che ogni cassa suoni dal posto giusto.</p>
   </div>
-  <div class="panel" id="nextPanel"><h3>Passo successivo</h3><p class="note" style="margin-top:0">Schede e uscite a posto? Vai alla calibrazione: misura la stanza, salva e attiva. Poi il Sinottico serve ad affinare l'ascolto.</p><div class="row" style="margin:0"><a href="#calibrazione"><button class="big">2 · Vai alla Calibrazione</button></a></div></div>
-  <div class="panel inacc" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
+  <div class="panel inacc" id="refPanel" data-s="3"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
   </div>
-  <div class="panel" id="btPanel" hidden><h3>Bluetooth · modalità abbinamento</h3>
+  <div class="panel" id="btPanel" data-s="1" hidden><h3>Bluetooth · modalità abbinamento</h3>
     <div id="btBox"><p class="note">Controllo il ricevitore Bluetooth…</p></div>
   </div>
 </div></section>
@@ -123,65 +123,66 @@
 
 <section class="view" id="v-impostazioni">
 <div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56</span></div></div><div class="ovg2">
-  <div class="panel"><h3>Lingua / Language</h3>
+  <div class="panel" data-s="1"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
     
   </div>
-  <div class="panel"><h3>Interfaccia</h3>
+  <div class="panel" data-s="1"><h3>Interfaccia</h3>
     <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row bgrow" style="margin:0 0 8px"><span>Immagine di sfondo</span><button data-a="bg" data-v="0" id="bgN">No</button><button data-a="bg" data-v="1" id="bgY">Sì</button></div>
     <div class="row bgrow fitrow" style="margin:0 0 8px"><span>Grandezza</span><button data-a="fit" data-v="auto" id="ftA" title="La grafica si ingrandisce o si riduce con la finestra e riempie lo schermo, anche in 4K">Adatta allo schermo</button><button data-a="fit" data-v="std" id="ftS" title="Testi e comandi alla grandezza scelta in Windows, senza adattarsi">Normale</button></div>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
-    <p class="note">Semplice: solo l'essenziale. Esperto: anche DSP e regolazioni a mano.</p>
-    <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
+    <p class="note">Semplice: solo l'essenziale. Esperto: tutte le regolazioni.</p>
+    <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra le spiegazioni sotto ai comandi (si accendono anche in alto con «? Spiegazioni»)</label>
   </div>
-  <div class="panel"><h3>Avvio</h3>
+  <div class="panel" data-s="2"><h3>Avvio</h3>
     <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>
     <p class="note xp">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
     <div class="row"><button data-a="quit">Esci da RoomCurve</button></div>
   </div>
-  <div class="panel"><h3>Chiedere aiuto</h3>
+  <div class="panel" data-s="4"><h3>Chiedere aiuto</h3>
     <p class="note xp" style="margin-top:0">Se qualcosa non va, prepara un unico file con impostazioni, misure e registro e allegalo alla segnalazione su GitHub. Non contiene dati personali: solo i nomi delle schede audio e del microfono.</p>
     <div class="row"><a href="#guida"><button>Guida passo passo</button></a><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
   </div>
-  <div class="panel"><h3>Configurazione</h3>
+  <div class="panel" data-s="3"><h3>Configurazione</h3>
     <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="pr-exp">Esporta preset RoomCurve</button><button data-a="pr-imp">Importa preset RoomCurve</button><button class="xp" data-a="logs">Apri registro</button><button class="xp" data-a="cfg-bk">Ripristina una copia di sicurezza</button><button class="warn" data-a="cfg-reset" title="Azzera impostazioni, calibrazioni e misure; prima ne salva una copia">Ricomincia da capo</button></div>
     <p class="verline" id="verLine"></p>
     <p class="note xp" id="appInfo"></p>
     <div class="note" id="updBox" hidden></div>
     <label class="chk"><input type="checkbox" id="sAutoUpd"> Scarica gli aggiornamenti da solo e installali al prossimo avvio</label>
   </div>
-  <div class="panel"><h3>Ascolto</h3>
+  <div class="panel" data-s="2"><h3>Ascolto</h3>
     <label class="chk"><input type="checkbox" id="sVolumeOsd"><span id="volumeOsdLabel">Show volume on screen</span></label>
     <p class="note" id="volumeOsdHint"></p>
     <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
     <p class="note">0 dB = volume della calibrazione. Di serie +6 dB.</p>
-    <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra gli slot</label>
+    <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra le calibrazioni salvate</label>
     <p class="note xp">Così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
   </div>
-  <div class="panel"><h3>Tasti rapidi</h3><dl class="keys" id="keyList"></dl>
+  <div class="panel" data-s="2"><h3>Tasti rapidi</h3><dl class="keys" id="keyList"></dl>
     </div>
-  <div class="panel"><h3>Controllo completo da browser</h3>
+  <div class="panel" data-s="5"><h3>Controllo completo da browser</h3>
     <label class="chk"><input type="checkbox" id="sRemote"> Controlla tutto RoomCurve dal browser del telefono o di un altro PC</label>
     <div id="remBox" class="note"></div>
-    <p class="note">Telefono o altro PC e RoomCurve sulla stessa rete Wi-Fi. Vedi e comandi la stessa interfaccia: Input, Calibrazione, Sinottico e funzioni aggiuntive. Il microfono per misurare resta collegato al PC.</p>
+    <p class="note">Telefono o altro PC e RoomCurve sulla stessa rete Wi-Fi. Vedi e comandi la stessa interfaccia: i quattro passi, Volume e tutto il resto. Il microfono per misurare resta collegato al PC.</p>
     <p class="note xp">Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».</p>
   </div>
-  <div class="panel about"><h3>Informazioni</h3>
+  <div class="panel about" data-s="5"><h3>Informazioni</h3>
     <p class="aboutby">RoomCurve è stato creato da <b>Alessandro Orlandini</b>, <b>Mauro Ottonello</b> e <b>Stefano Barucchi</b>, con la collaborazione di <b>cheekit56</b>.</p>
     <p class="note">Programma gratuito e open source. La centratura del microfono si basa sul metodo dello strumento Mic Centering 1.1 (licenza MIT); le altre licenze sono nel file THIRD-PARTY.txt.</p>
     <div class="row"><button data-a="url" data-u="https://roomcurve.app/">Sito</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve">GitHub</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Discord</button><button class="pri" data-a="url" data-u="https://ko-fi.com/roomcurve">☕ Sostieni su Ko-fi</button></div>
   </div>
 </div></section>
 
+<div class="wznav" id="avanti" hidden></div>
 </main>
 </div>
 <div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
-<script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n.js"></script>
+<script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n-strada.js"></script><script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="camilla.js"></script>
-<script src="reconnect.js"></script><script src="vbcable.js"></script><script src="autostart.js"></script>
+<script src="reconnect.js"></script><script src="vbcable.js"></script><script src="autostart.js"></script><script src="strada.js"></script><script src="schede.js"></script><script src="aiuti.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
 <script src="speakerfir.js"></script>

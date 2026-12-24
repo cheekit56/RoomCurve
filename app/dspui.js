@@ -53,10 +53,10 @@ function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.b
   <td><input type="number" step="0.1" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
   <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
   <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
- return`<div class="panel d-sub"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
+ return`<div class="panel d-sub" data-s="2"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
   ${subs.map((o,i)=>row(SUBN[i],o,'sub',i)).join('')}${sup.map((o,i)=>row(A.LBL[o.ch]+' (supporto)',o,'sup',i)).join('')}</tbody></table>
   <div class="f3"><div><label class="lbl" for="subOwn">Ritardo proprio del sub 1 (ms)</label><input id="subOwn" type="number" step="0.1" min="0" max="50" value="${+p.subOwn||0}"></div></div>
-  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Valori calcolati dalla calibrazione (Calibra › Curva). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p></details>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
+  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Valori calcolati dalla calibrazione (Ascolta › dettagli). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p></details>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
@@ -64,12 +64,12 @@ function render(){
  <div class="row" style="margin-top:0"><select id="dsPreset" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(q.name)}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
  <input id="dsName" value="${esc(p.name)}" aria-label="Nome del preset" style="flex:1 1 180px">
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
- ${p.calib?.mode==='peq'&&p.calib.hasData&&!p.artch?`<p class="note">${window.RC_LANG==='en'?'Manual levels and PEQ edits belong to the selected playback target. Saved restores its own edits. Delays are shared by every target in the slot.':window.RC_LANG==='de'?'Manuelle Pegel und PEQ gehören zur gewählten Zielkurve. Gespeichert stellt deren Änderungen wieder her. Verzögerungen gelten für alle Zielkurven des Speicherplatzes.':'Livelli ed EQ manuali appartengono alla curva di ascolto scelta. Salvata ripristina le proprie modifiche. I ritardi sono comuni a tutte le curve dello slot.'}</p>`:''}
+ ${p.calib?.hasData&&!p.artch?`<p class="note">${window.RC_LANG==='en'?'What you change by hand belongs to the listening curve chosen on the left. Saved brings back its own changes.':window.RC_LANG==='de'?'Was du von Hand änderst, gehört zur links gewählten Hörkurve. Gespeichert holt die eigenen Änderungen zurück.':'Quello che ritocchi a mano appartiene alla curva di ascolto scelta a sinistra. Salvata rimette le proprie modifiche.'}</p>`:''}
  <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
  <label hidden class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select hidden id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
 </div></div>
 
- <div class="panel d-ch"><h3>Canali</h3>
+ <div class="panel d-ch" data-s="1"><h3>Canali</h3>
  <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
  ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td${k===3&&p.bm.on?` title="livello con i +${p.bm.lfeTrim??10} dB LFE"`:''}><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
  <td><input type="number" step="0.1" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
@@ -83,12 +83,12 @@ function render(){
  <td><button class="sm" data-d="noise" data-k="${k}">Prova</button></td></tr>`).join('')}</tbody></table></div>
  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></details></div>
 
- <div class="panel d-eq"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
+ <div class="panel d-eq" data-s="1"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
  <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
  <div id="dsPeq"></div></div></div>
 
- <div class="panel d-bm"><h3>Gestione dei bassi</h3>
+ <div class="panel d-bm" data-s="2"><h3>Gestione dei bassi</h3>
  ${A.chList().includes(3)?`<label class="chk" for="hasSub" style="margin-top:0"><input type="checkbox" id="hasSub"${p.noSub?'':' checked'}>Ho un subwoofer</label>`:''}
  ${p.noSub&&A.chList().includes(3)?'<p class="note good">Senza subwoofer i bassi del canale LFE vanno a tutte le casse (frontali, centrale e surround) e tutte suonano a gamma intera.</p>':''}
  <label class="chk" for="bmOn"${A.chList().includes(3)?'':' style="margin-top:0"'}><input type="checkbox" id="bmOn"${p.bm.on&&!p.noSub?' checked':''}${p.noSub?' disabled':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
@@ -98,7 +98,7 @@ function render(){
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Senza spunta, tutte le casse restano a gamma intera e il sub riceve solo il canale LFE.</p><p class="note">0 = i bassi tolti alle casse suonano dal sub allo stesso livello. Filtri Linkwitz-Riley 24 dB/ott; incrocio diverso per ogni cassa nella tabella Canali (o «Grande» per nessun taglio).</p><p class="note">+10 = standard dei film (il canale LFE è registrato 10 dB più basso). Vale solo per il canale LFE, non per i bassi reindirizzati.</p></details></div>
 ${subsPanel(p)}
- <div class="panel d-home"><h3>Ascolto in casa</h3>
+ <div class="panel d-home" data-s="2"><h3>Ascolto in casa</h3>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
  <div><label class="lbl" for="hmU">All Channels</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
@@ -137,9 +137,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
  else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));if(p.slotCurve){p.calib.eqLevel=p.slotCurve.originalLevel;delete p.slotCurve}p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;if(k.safeBoost)p.safeBoost=true;else delete p.safeBoost;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
  else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);A.setPreset(q.id);commit()}
- else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
+ else if(a==='p-dup'){const q=DSP.normPreset(A.plainPreset(p));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFirOf(p);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);delPreset='';A.setPreset(D.dsp.presets[0].id);commit()}
- else if(a==='p-exp'){const r=await A.X.saveText((p.name||'preset')+'.roomcurve.json',JSON.stringify(p,null,1));if(r)A.toast('Preset esportato')}
+ else if(a==='p-exp'){const r=await A.X.saveText((p.name||'preset')+'.roomcurve.json',JSON.stringify(A.plainPreset(p),null,1));if(r)A.toast('Preset esportato')}
  else if(a==='p-imp'){const r=await A.X.openText(['json','txt']);if(!r)return;
   // un file di filtri PEQ (.txt di REW, Topping, AutoEq) scelto qui: lo legge come filtri invece di dire «non valido»
   if(!/^\s*[{[]/.test(String(r.text).replace(/^\uFEFF/,''))){const P=DSP.parsePEQ(r.text);

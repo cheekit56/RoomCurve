@@ -27,7 +27,7 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b);
 }).listen(0);
 const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: true }, dsp: { layout: '5.1', on: true, cur: room.id, presets: [room] }, calib: { step: 'imp', classic: true, slots: [{ id: room.id, name: room.name, date: room.calib.date }, null, null], ...(x && x.calib) },
-  vol: -20, ui: 'expert', seenUi: true, news: '99.0.0', seenVer: '99.0.0', guide: { on: false }, ...(x && x.top) });
+  vol: -20, ui: 'expert', why: true, seenUi: true, news: '99.0.0', seenVer: '99.0.0', guide: { on: false }, ...(x && x.top) });
 
 (async () => {
   const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
@@ -36,7 +36,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } }), pg = await ctx.newPage(), errs = []; pg.setDefaultTimeout(6000);
     pg.on('pageerror', e => errs.push(String(e.stack || e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
     await pg.route(u => !u.href.startsWith(host), r => r.fulfill({ status: 404, body: '{}' }));
-    await pg.addInitScript(({ l, c }) => { localStorage.setItem('rc-lang', l); window.__cfg0 = c; window.__noWzBoot = true; window.__keepHash = true; }, { l: lang, c: cfg0(x) });
+    await pg.addInitScript(({ l, c }) => { localStorage.setItem('rc-lang', l); window.__cfg0 = c; window.__noWzBoot = true; window.__keepHash = true; window.__noTabs = true; /* pannelli tutti aperti: le schede si provano in ui-strada.js */ }, { l: lang, c: cfg0(x) });
     await pg.goto(host + 'index.html#cassa'); await pg.waitForTimeout(900);
     return { pg, errs, ctx };
   };
@@ -157,7 +157,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
       const A = window.__app, C0 = AudioNode.prototype.connect; A.audio(); await A.AC.resume(); const d = A.AC.createMediaStreamDestination(); d.channelCount = 1;
       AudioNode.prototype.connect = function (t, ...a) { if (t === A.AC.destination) { const sp = A.AC.createChannelSplitter(8); C0.call(this, sp); for (let i = 0; i < 8; i++) { const g = A.AC.createGain(); g.gain.value = 0.5; C0.call(sp, g, i); C0.call(g, d); } } return C0.call(this, t, ...a); };
       navigator.mediaDevices.getUserMedia = async () => d.stream; A.D.calib.mics = [{ deviceId: 'finto', label: 'finto' }];
-      window.__calGo('mis'); await new Promise(r => setTimeout(r, 500)); document.querySelector('#calView [data-c="meas"]').click(); await new Promise(r => setTimeout(r, 900)); const during = document.querySelector('.wznextpt, .misg .next').innerText; for (let i = 0; i < 160 && !(window.__calM() && window.__calM().positions[0]); i++) await new Promise(r => setTimeout(r, 250)); const M = window.__calM();
+      window.__calGo('mis'); await new Promise(r => setTimeout(r, 500)); document.querySelector('#avanti [data-c="meas"]').click(); await new Promise(r => setTimeout(r, 900)); const during = document.querySelector('.wznextpt, .misg .next').innerText; for (let i = 0; i < 160 && !(window.__calM() && window.__calM().positions[0]); i++) await new Promise(r => setTimeout(r, 250)); const M = window.__calM();
       return { spk: M && M.positions[0] && M.positions[0].spk, rep: M && M.positions[0] && M.positions[0].rep, tref: M && M.positions[0] && M.positions[0].tref, mag: M && M.positions[0] && [0, 1].map(k => M.positions[0].ch[k].mag), during, msg: document.querySelector('#calView').innerText, id: A.D.spk && A.D.spk.id };
     });
     ok(!errs.length, 'misura: nessun errore: ' + errs.slice(0, 2).join(' | ')); return r;
