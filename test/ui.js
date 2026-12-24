@@ -754,7 +754,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       // 3.16.21: volume una volta sola, pagina corta, volume e muto funzionano
       const vo = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), q = s => [...document.querySelectorAll('#v-sinottico ' + s)].filter(e => e.offsetParent), n = ['[data-a="v-up"]', '[data-a="v-dn"]', '[data-a="mute"]', '#volRange'].map(s => q(s).length), A = window.__app, v0 = A.D.vol; document.activeElement && document.activeElement.blur(); q('[data-a="v-dn"]')[0].click(); await W(250); const v1 = A.D.vol, t1 = document.querySelector('#bigVol').textContent; q('[data-a="mute"]')[0].click(); await W(250); const m = A.D.mute, tm = document.querySelector('#bMute').textContent; q('[data-a="mute"]')[0].click(); await W(100); q('[data-a="v-up"]')[0].click(); await W(100); return { n, v0, v1, t1, m, tm, v2: A.D.vol, mu: A.D.mute, h: document.documentElement.scrollHeight }; });
       ok(vo.n.join() === '1,1,1,1' && vo.v1 < vo.v0 && vo.m && /Muto attivo/.test(vo.tm) && !vo.mu && Math.abs(vo.v2 - vo.v0) < 1e-9 && vo.t1.includes(vo.v1.toFixed(1)), L + ': volume e muto una volta sola nel Sinottico, e funzionano ' + JSON.stringify(vo));
-      ok(vo.h <= (ui === 'simple' ? 960 : 1200), L + ': Sinottico corto (prima 1378 px): ' + vo.h);
+      ok(vo.h <= (ui === 'simple' ? 980 : 1200) /* i caratteri di alcuni Linux sono più larghi: 972 */, L + ': Sinottico corto (prima 1378 px): ' + vo.h);
       ok(errs.length === 0, L + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
     }
     ok(names.simple === names.expert && names.simple === 'Collega|Misura|Ascolta|Salva', 'stessi nomi dei passi in Semplice ed Esperto: ' + names.simple);
