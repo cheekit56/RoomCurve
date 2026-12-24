@@ -381,12 +381,38 @@ const REP_N=3,REP_TOL=0.0001,REP_TOL_SUB=0.0005;
 function repCheck(AR,chs){const main=chs.filter(k=>k!==3),ref=main.length?main:chs,med=v=>{v=[...v].sort((x,y)=>x-y);const n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2};
  // spostamento comune di ogni passata rispetto alla prima: mediana sulle casse principali (una cassa storta non sposta le altre)
  const off=AR.map(a=>{const v=ref.filter(k=>a[k]!=null&&AR[0][k]!=null).map(k=>a[k]-AR[0][k]);return v.length?med(v):null});
- const out={arr:{},spread:{},ok:true,k:null,ms:0,n:AR.length};let worst=-1,mainMax=0;
+ const out={arr:{},spread:{},v:{},off,ok:true,k:null,ms:0,n:AR.length};let worst=-1,mainMax=0;
  for(const k of chs){const v=AR.map((a,r)=>a[k]!=null&&off[r]!=null?a[k]-off[r]:null).filter(x=>x!=null);if(v.length<2)continue;
   const sp=Math.max(...v)-Math.min(...v),tol=k===3?REP_TOL_SUB:REP_TOL;
-  out.arr[k]=med(v);out.spread[k]=Math.round(sp*1e5)/100;if(sp>tol)out.ok=false;if(k!==3)mainMax=Math.max(mainMax,sp);
+  out.v[k]=AR.map((a,r)=>a[k]!=null&&off[r]!=null?a[k]-off[r]:null);out.arr[k]=med(v);out.spread[k]=Math.round(sp*1e5)/100;if(sp>tol)out.ok=false;if(k!==3)mainMax=Math.max(mainMax,sp);
   if(sp/tol>worst){worst=sp/tol;out.k=k}}
  out.ms=Math.round((out.ok?mainMax:(out.k!=null?out.spread[out.k]/1000:0))*1e5)/100;return out}
+/* ---------- controllo dei tempi, solo da leggere: i numeri che repCheck e trefFix hanno già usato, salvati con il punto (in millisecondi).
+   Vanno nel pacchetto di aiuto e nella riga di dettaglio in Esperto: nessun calcolo delle misure li usa. ---------- */
+const ms3=x=>x==null?null:Math.round(x*1e6)/1000;
+function timeRep(rp){const v={},arr={};for(const k of Object.keys(rp.v)){v[k]=rp.v[k].map(ms3);arr[k]=ms3(rp.arr[k])}return{v,arr,off:rp.off.map(ms3)}}
+function timeDet(tr,starts,chs,tRef,mic,fs){const cor={};if(tr)chs.forEach((k,i)=>{cor[k]=tr.ok?ms3(tr.fix(starts[i])):0});
+ const o=A.D.eng.outName||'',st=A.E.running&&A.E.st&&A.E.st.output&&A.E.st.output.name;
+ return{s:Math.round((tRef-starts[0])*10)/10,fixed:!!(tr&&tr.ok&&tr.rate),cor,mic:String(mic&&mic.label||''),out:String(st||o),mode:A.viaVirt()?(A.camMode()?'CamillaDSP':A.D.eng.mode||''):'',fs}}
+// una misura del punto 1 o di un altro punto -> righe da leggere. tol: 0,1 ms le casse, 0,5 ms il sub (gli stessi limiti di repCheck)
+function timeRows(q){const n=(x,d=3)=>x==null?'—':(+x).toFixed(d).replace('.',window.RC_LANG==='en'?'.':','),L=[],rep=q.rep,t=q.tref,d=q.tdet;
+ if(rep&&rep.v)for(const k of Object.keys(rep.v).sort((a,b)=>a-b)){const v=rep.v[k].filter(x=>x!=null),sp=Math.max(...v)-Math.min(...v),tol=(+k===3?REP_TOL_SUB:REP_TOL)*1000;L.push({k:+k,v:rep.v[k].map(x=>n(x)),sp:n(sp),keep:n(rep.arr[k]),ok:sp<=tol+0.0005,tol:n(tol,1)})}
+ const drift=!t?TR('non controllato'):!t.ok?TR(`salto di ${n(Math.abs(t.ms),2)} ms: ritardi non sicuri, rimisurare il punto`):d&&d.fixed||!d&&Math.abs(t.ms)>=TREF_MIN*1000?TR(`scivolamento di ${n(t.ms,2)} ms (${t.ppm} ppm): corretto`):TR(`${n(t.ms,2)} ms: niente da correggere`);
+ return{L,drift,bad:!!(t&&!t.ok),old:!!(rep&&!rep.v)}}
+function timeText(M){if(!M||!M.positions||!M.positions.some(p=>p&&(p.rep||p.tref)))return[TR('Nessuna misura con il controllo dei tempi.')];const o=[],nm=k=>TR(NAMES[k]||A.LBL[k]||'');
+ const one=(q,t)=>{const r=timeRows(q),d=q.tdet;o.push(t+(q.date?' · '+q.date.slice(0,16).replace('T',' ')+' UTC':''));if(d)o.push(`   ${TR('Microfono')}: ${d.mic||'—'} · ${TR('Uscita')}: ${d.out||'—'}${d.mode?' ('+d.mode+')':''} · ${d.fs} Hz`);
+  for(const x of r.L)o.push(`   ${nm(x.k)}: ${TR('arrivi')} ${x.v.join(' / ')} ms · ${TR('scarto')} ${x.sp} ms (${TR('limite')} ${x.tol}) · ${TR('tenuto')} ${x.keep} ms · ${TR(x.ok?'coerente':'da rimisurare')}`);
+  if(r.old)o.push('   '+TR('I tre arrivi non sono salvati in questa misura: rimisura il punto 1.'));o.push(`   ${TR('Microfono e scheda')}: ${r.drift}${d&&d.s?` (${String(d.s).replace('.',window.RC_LANG==='en'?'.':',')} s)`:''}`)};
+ M.positions.forEach((q,i)=>{if(q&&(q.rep||q.tref))one(q,`${TR('Punto')} ${i+1}`)});
+ const p0=M.positions[0],lg=(M.tlog||[]).filter(q=>!p0||q.date!==p0.date).reverse();if(lg.length){o.push('',TR('Misure precedenti del punto 1, dalla più recente'));lg.forEach(q=>one(q,`${TR('Punto')} 1`))}return o}
+window.RCTimeText=timeText;
+// riga in Esperto, nel passo Misura: chiusa, si apre con un clic
+let tdOpen=false;
+function timeBox(i){const q=M&&M.positions[i];if(!q||!(q.rep||q.tref))return'';const r=timeRows(q),bad=r.bad||r.L.some(x=>!x.ok);
+ return`<details class="tdet"${tdOpen?' open':''}><summary>${TR('Controllo dei tempi')} · ${TR('Punto')} ${i+1}: <b class="${bad?'bad':'ok'}">${TR(bad?'da rimisurare':r.L.length?'ritardi coerenti':'in ordine')}</b></summary>
+  ${r.L.length?`<table><thead><tr><th></th><th>1</th><th>2</th><th>3</th><th>Scarto</th><th>Tenuto</th><th></th></tr></thead><tbody>${r.L.map(x=>`<tr><td><i class="sw" style="background:${COL[x.k]}"></i> ${A.LBL[x.k]}</td>${x.v.map(v=>`<td>${v}</td>`).join('')}<td>${x.sp}</td><td>${x.keep}</td><td class="${x.ok?'ok':'bad'}">${TR(x.ok?'coerente':'da rimisurare')}</td></tr>`).join('')}</tbody></table>`:r.old?'<p>I tre arrivi non sono salvati in questa misura: rimisura il punto 1.</p>':''}
+  <p><span>Microfono e scheda</span>: <span class="${r.bad?'bad':''}">${r.drift}</span> <button class="sm" data-c="tcopy">Copia i dati</button></p></details>`}
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('tdet')&&e.target.isConnected)tdOpen=e.target.open},true);
 /* ---------- 3.16.20 misura di una cassa da vicino, per la «Correzione della cassa» (pagina in spkui.js) ----------
    Stesso percorso delle misure dei punti (sweep, registratore, uscita giusta per ogni canale), ma una cassa sola e senza salvare niente nelle
    misure della stanza. Prima uno sweep corto e piano per scegliere il volume, poi quello vero. filter=false toglie l'eventuale correzione della
@@ -475,7 +501,7 @@ async function measure(pi,only){
     rp=repCheck(AR,chs);const f2=x=>Math.max(0.01,x).toFixed(2).replace('.',',');
     if(!rp.ok)warn.push(TR(`punto ${p+1}: le ${REP} misure di fila danno ritardi diversi (${NAMES[rp.k]}: ${f2(rp.ms)} ms), l'hardware non tiene il tempo: rimisura il punto`));
     else if(Object.keys(rp.arr).length)notes.push(TR(`punto ${p+1}: ritardi controllati con ${REP} misure di fila, uguali entro ${f2(rp.ms)} ms`))}
-   const repArr=(e,k)=>{if(e&&rp&&rp.arr[k]!=null){const d=e.arr-rp.arr[k];e.arr=rp.arr[k];shiftResp(e,d)}return e},repPos=pos=>{if(rp)pos.rep={n:rp.n,ms:rp.ms,ok:rp.ok,sp:rp.spread}};
+   const repArr=(e,k)=>{if(e&&rp&&rp.arr[k]!=null){const d=e.arr-rp.arr[k];e.arr=rp.arr[k];shiftResp(e,d)}return e},repPos=pos=>{if(rp)pos.rep={n:rp.n,ms:rp.ms,ok:rp.ok,sp:rp.spread,...timeRep(rp)};pos.tdet=timeDet(tr,starts,chs,tRef,c.mics[mi],fs);if(p===0){M.tlog=[...(M.tlog||[]),{date:pos.date,rep:pos.rep||null,tref:pos.tref||null,tdet:pos.tdet}].slice(-20)}};
    // rimisura di una sola cassa: il resto del punto resta com'era (stessa scala dei tempi: ogni risposta è riferita all'inizio del suo sweep)
    if(only!=null&&M.positions[p]){const pos=M.positions[p];pos.ch[only]=repArr(fixArr(chData(irs[only],only,pos.t0,cal,fs),only),only);pos.date=new Date().toISOString();if(tr)pos.tref={ms:tr.ms,ppm:tr.ppm,ok:tr.ok};repPos(pos);return}
    const start=Math.min(...chs.map(k=>irs[k].o.onset))-Math.round(fs*0.002);
@@ -980,7 +1006,7 @@ const INTENS={soft:{boost:0,cut:0,nat:true,dz:1},normal:{boost:0,cut:0,dz:1},str
 function artChBox(){const c=C(),xs=extraSubs(),subs=[3,...xs],NM=k=>k===3?'Sub 1':'Sub '+(k-6);
  const st=c.artStats?Object.entries(c.artStats).map(([j,x])=>`<li>${esc(NAMES[j])}: ${x.used?`differenza tra i posti ${x.before.sdSeats.toFixed(1)} → ${x.after.sdSeats.toFixed(1)} dB, rimbombo ${Math.round(x.before.edt)} → ${Math.round(x.after.edt)} ms`:'nessun miglioramento, resta come prima'}</li>`).join(''):'';
  return`<div class="artch"><label class="lbl">Come escono i bassi</label><select data-v="artmode"><option value="sum"${c.art.mode!=='perch'?' selected':''}>Somma di tutti i canali al sub (classico)</option><option value="perch"${c.art.mode==='perch'?' selected':''}>Per canale (sperimentale)</option></select>
- ${c.art.mode==='perch'?`<p class="note">Ogni canale porta i suoi bassi a tutti i sub${c.art.on?' e alle casse scelte qui sotto':''}, ognuno con un filtro calcolato sulle misure di tutti i punti: bassi più uguali tra i posti, senza allungare il rimbombo (dove può lo accorcia). Parte dai bassi coordinati classici e si tiene solo se è meglio. Si calcola quando salvi nello slot (qualche secondo). Aggiunge circa 45 ms di ritardo a tutto l'audio (se serve, sposta l'audio nel lettore video). Funziona con il motore di RoomCurve e con CamillaDSP. I risultati dipendono molto dalla stanza e da quanti posti misuri, meglio se distanti: confronta sempre con Prima/Dopo.</p>
+ ${c.art.mode==='perch'?`<p class="note">Ogni canale porta i suoi bassi a tutti i sub${c.art.on?' e alle casse scelte qui sotto':''}, ognuno con un filtro calcolato sulle misure di tutti i punti: bassi più uguali tra i posti, senza allungare il rimbombo (dove può lo accorcia). Parte dai bassi coordinati classici e si tiene solo se è meglio. Si calcola quando salvi nello slot (qualche secondo). Funziona con il motore di RoomCurve e con CamillaDSP. I risultati dipendono molto dalla stanza e da quanti posti misuri, meglio se distanti: confronta sempre con Prima/Dopo.</p><p class="note keep">Aggiunge circa 45 ms di ritardo a tutto l'audio (se serve, sposta l'audio nel lettore video).</p>
  ${subs.length>1?`<label class="chk"><input type="checkbox" data-v="artst"${c.art.stereo?' checked':''}> Sub indipendenti: i canali di sinistra usano solo i sub a sinistra, quelli di destra solo i sub a destra</label>${c.art.stereo?`<div class="xog">${subs.map(k=>`<span>${NM(k)}</span><select data-side="${k}">${[['C','Al centro (tutti i canali)'],['L','A sinistra'],['R','A destra']].map(([v,n])=>`<option value="${v}"${((c.art.sides||{})[k]||'C')===v?' selected':''}>${n}</option>`).join('')}</select>`).join('')}</div><p class="note">Centrale e LFE vanno sempre a tutti i sub.</p>`:''}`:''}
  ${c.artMsg?`<p class="note bad">${esc(c.artMsg)}</p>`:''}${st?`<p class="note">Ultimo calcolo:</p><ul class="note">${st}</ul>`:''}`:''}</div>`}
 /* bassi per canale: calcolati sul preset appena esportato (livelli, ritardi, EQ e FIR veri di ogni cassa) */
@@ -1598,6 +1624,7 @@ function vMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),nm=
   ${last!=null?`<canvas id="cmGraph" class="mgraph" data-p="${last}"></canvas><div class="leg">${chans().map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}${M.positions[last].ch[k]?` · ${M.positions[last].ch[k].snr} dB`:''}</span>`).join('')}</div>`:'<p class="empty">Qui comparirà la risposta di ogni cassa dopo la prima misura.</p>'}
   <div class="miclive"><span>Microfono</span><div class="mbar"><i data-mm="0"></i></div><b data-ms="0">—</b></div>
   <div class="prog" style="margin-top:10px"><i id="cProg" style="width:${progress*100}%"></i></div><p class="note" id="cMsg">${esc(msg)}</p>
+  ${last!=null&&!busy?timeBox(last):''}
   ${chkBox()}
   <label class="chk"><input type="checkbox" data-v="express"${c.express?' checked':''}> <span><b>Express</b>: finite le misure, applico da solo incroci e bassi e salvo nello slot 1</span></label>
   <p class="note">Ogni punto dura circa ${Math.round(chans().length*(SWEEP_T+GAP)+SWEEP_T+TREF_GAP)} s: silenzio in stanza. Il numero accanto a ogni cassa è il rapporto segnale/rumore (sopra 35 dB ottimo, sotto 25 rimisura). Tocca un punto (sul disegno o nei numeri sotto) per vederlo, rimisurarlo o cancellarlo.</p><p class="note">Il punto 1 dura circa ${Math.round(REP_N*chans().length*(SWEEP_T+GAP)+SWEEP_T+TREF_GAP)} s: ogni cassa suona ${REP_N} volte di fila per controllare che i ritardi siano uguali.</p></div></div>
@@ -1951,6 +1978,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'pt':{if(busy||dragMoved)return;const i=+t.dataset.i;if(c.step==='dis'){c.step='mis';c.cur=i;selPt=null}else if(M&&M.positions[i]){selPt=selPt===i?null:i}else{c.cur=i;selPt=null}A.save();break}
   case'remeas':if(selPt!=null){c.cur=selPt;measure(selPt);return}break;
   case'remch':if(selPt!=null&&M&&M.positions[selPt]){const k=+($('#remCh')||{}).value;measure(selPt,k);return}break;
+  case'tcopy':{const x=timeText(M).join('\n');try{await navigator.clipboard.writeText(x);A.toast('Dati copiati: incollali in un messaggio')}catch(e){A.toast('Non riesco a copiare: usa il pacchetto di aiuto (Impostazioni)')}return}
   case'delpt':if(selPt==null||!M)return;if(!confirmed(t))return;M.positions[selPt]=null;await saveM();R=null;c.cur=selPt;msg=`Punto ${selPt+1} cancellato: misuralo di nuovo.`;selPt=null;break;
   case'mccen':mcOpen();return;
   case'wint':c.intensity=t.dataset.v;A.save();R=null;msg='Ricalcolo…';render();return;

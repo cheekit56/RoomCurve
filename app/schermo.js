@@ -45,12 +45,18 @@
     const wide = p => doc.documentElement.scrollWidth > win.innerWidth + 1 || p.kids.some(e => vis(e) && (e.scrollWidth > e.clientWidth + 3 && win.getComputedStyle(e).overflowX !== 'visible' || e.getBoundingClientRect().right > win.innerWidth - 8));
     const setK = (p, k) => { for (const e of p.kids) if (!e.matches('.wzhead,dialog,.modal,.toast')) e.style.zoom = k > 1 ? k : ''; };
     function clear() { for (const e of doc.querySelectorAll('[data-cresce]')) { e.style.removeProperty(e.dataset.cresce); delete e.dataset.cresce; } const n = doc.querySelectorAll('.wznav'); n.forEach(e => { e.style.marginTop = ''; }); }
+    // Sinottico: le barre dei livelli si allungano finché le due colonne finiscono alla stessa altezza (la pagina non diventa mai più lunga)
+    function levels(k) {
+      const c = [...doc.querySelectorAll('#v-sinottico.cur .syncol')]; if (c.length !== 2 || Math.abs(c[0].getBoundingClientRect().top - c[1].getBoundingClientRect().top) > 4) return;
+      const low = e => Math.max(0, ...[...e.children].filter(vis).map(x => x.getBoundingClientRect().bottom)), d = Math.floor((low(c[0]) - low(c[1])) / k), m = $('.synmet', c[1]);
+      if (m && d > 6) { m.style.setProperty('--met', Math.min(300, d) + 'px'); m.dataset.cresce = '--met'; }
+    }
     function fill() {
       if (busy) return; const p = parts(); if (!p) return; busy = true;
       try {
         clear();
         const y = sy(), big = win.innerWidth >= 1840 && win.innerHeight >= 940 && !$('dialog[open]');
-        if (!big) { setK(p, 1); return; }
+        if (!big) { setK(p, 1); levels(1); return; }
         const g = GROW.flatMap(q => [...p.v.querySelectorAll(q)]).filter(vis)[0], canvas = [...p.v.querySelectorAll('canvas')].some(vis), key = p.key + '|' + win.innerWidth + 'x' + win.innerHeight + '|' + doc.documentElement.lang + '|' + doc.body.className;
         let k = 1; const fits = () => doc.documentElement.scrollHeight <= win.innerHeight + 1 && bottom(p) <= p.limit() && !wide(p);
         if (!canvas && !g && !$('.ftabs', p.box)) {
@@ -58,10 +64,14 @@
           while (k > 1.001 && !fits()) { k = Math.max(1, Math.round((k - .05) * 100) / 100); setK(p, k); }
           seen[key] = k;
         } else setK(p, 1);
+        levels(k);
         if (g) {
           const free = Math.floor(p.limit() - bottom(p)), svg = g.tagName.toLowerCase() === 'svg', prop = svg ? 'max-height' : 'height', h = g.getBoundingClientRect().height;
           if (free > 12) { const add = Math.min(free, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
         }
+        // passo Misura con un avviso o un dettaglio in più: il grafico cede qualche riga, così i pulsanti sotto restano nello schermo
+        const m = $('.misg #cmGraph', p.v);
+        if (m && vis(m)) { const over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit())); if (over > 0) { const h = m.getBoundingClientRect().height; m.style.setProperty('height', Math.max(112, Math.floor(h - over)) + 'px', 'important'); m.dataset.cresce = 'height'; const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); } }
         if (p.nav) { const free = Math.floor(win.innerHeight - pad() - p.nav.getBoundingClientRect().bottom - sy()); if (free > 4) p.nav.style.marginTop = (parseFloat(win.getComputedStyle(p.nav).marginTop) || 0) + free + 'px'; }
         if (g && g.dataset.cresce) { const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); }
         if (y && Math.abs(sy() - y) > 1) win.scrollTo(0, y);   // i grafici si ridisegnano alla nuova altezza

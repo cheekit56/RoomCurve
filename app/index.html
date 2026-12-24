@@ -33,18 +33,18 @@
     <div class="tones" id="tones"></div>
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
   </div>
-  </div><div class="syncol">
+    <div class="panel"><h3>Suono</h3>
+    <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
+    <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button><button class="adv" data-a="dsp-on" id="bDsp">DSP attivo</button></div></div>
+    <p class="note">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
+  </div>
+ </div><div class="syncol">
   <div class="panel"><h3>Livelli</h3>
     <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
     <div><h4>Uscita (verso la scheda audio, dopo il DSP)</h4><div class="met" data-met="out"></div></div></div>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p></div>
-  </div>
-  <div class="panel"><h3>Suono</h3>
-    <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
-    <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button><button class="adv" data-a="dsp-on" id="bDsp">DSP attivo</button></div></div>
-    <p class="note">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
   </div>
   <div class="panel synx"><h3>Analizzatore e prove</h3>
     <div class="row"><a href="#rta"><button title="Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.">Apri l'Analizzatore</button></a><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>

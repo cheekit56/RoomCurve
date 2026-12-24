@@ -35,14 +35,14 @@
   const btn = (a, t, big) => `<button${big ? ' class="big"' : ''} data-a="${a}">${t}</button>`;
   function html(s, tr) {
     const T = k => (tr || (x => x))(S[k]), p = (k, c) => `<p${c ? ` class="${c}"` : ''}>${T(k)}</p>`, ol = L => '<ol>' + L.map(k => `<li>${T(k)}</li>`).join('') + '</ol>', boot = () => p('boot', 'vbn'), link = () => `<button data-a="url" data-u="${SITE}">${T('site')}</button>`;
-    const box = (cls, t, body, b) => `<div class="vbbox ${cls}"><b class="vbt">${cls === 'ok' ? '✓ ' : ''}${T(t)}</b>${body}${b ? `<div class="row">${b}</div>` : ''}</div>`;
+    const box = (cls, t, body, b) => `<div class="vbbox ${cls}"><b class="vbt">${cls === 'vok' ? '✓ ' : ''}${T(t)}</b>${body}${b ? `<div class="row">${b}</div>` : ''}</div>`;
     const er = s.err ? p(s.err === 3 ? 'e3' : s.err === 4 || s.err === 6 ? 'e4' : s.err === 5 ? 'e5' : 'e8', 'vberr') : '';
     if (s.k === 'run') return s.step === 'setup' ? box('work', 'st', ol(['st1', 'st2', 'st3']) + boot()) : box('work', 'dl', p('dl1'));
     if (s.k === 'missing') return box('', 'mi', (er || (s.tried ? p('mi2', 'vberr') : p('mi1'))) + boot(), btn('vbcable', T('get'), 1) + link());
     if (s.k === 'broken') return box('', 'br', (er || p('br1')) + boot(), btn('vbcable', T('fix'), 1) + link());
     if (s.k === 'reboot') return box('work', 'rb', p('rb1'), btn('vbc-again', T('again')));
-    if (s.k === 'setup') { const L = []; if (!s.ch) L.push(s.layout === '7.1' ? 'c71' : 'c51'); if (!s.def) L.push('df'); return box('ok', L.length > 1 ? 's2' : 's1', ol(L), btn('cpl', T('cpl'), 1) + btn('vbc-again', T('again'))); }
-    if (s.k === 'done') return box('ok', 'ok', p('ok1'), btn('vbc-ok', T('got')));
+    if (s.k === 'setup') { const L = []; if (!s.ch) L.push(s.layout === '7.1' ? 'c71' : 'c51'); if (!s.def) L.push('df'); return box('vok', L.length > 1 ? 's2' : 's1', ol(L), btn('cpl', T('cpl'), 1) + btn('vbc-again', T('again'))); }
+    if (s.k === 'done') return box('vok', 'ok', p('ok1'), btn('vbc-ok', T('got')));
     return '';
   }
   return { state, html, isCable, need, SITE, TEXTS: S };

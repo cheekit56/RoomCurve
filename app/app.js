@@ -619,8 +619,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#m
 /* ---------- pacchetto per chiedere aiuto: impostazioni, misure e registro in un solo file ---------- */
 async function helpPack(){try{const i=await X.appInfo(),logs=X.readLogs?await X.readLogs(3):[];let mis=null;try{mis=JSON.parse(await X.loadBlob('misure.json')||'null')}catch(e){}
  const cfg=JSON.parse(JSON.stringify(D));(cfg.calib&&cfg.calib.mics||[]).forEach(m=>{m.deviceId=''});
+ // in cima al file, in righe che si leggono con il Blocco note: i tre arrivi del punto 1 e lo scivolamento tra microfono e scheda
+ let tempi=[];try{tempi=window.RCTimeText?window.RCTimeText(mis):[]}catch(e){}
  const pack={type:'roomcurve-help',v:1,date:new Date().toISOString(),app:{version:i.version,platform:i.platform,arch:i.arch},engine:{running:E.running,status:E.st,err:E.err,warn:E.warn,devices:E.devs.map(d=>({name:d.name,ch:d.ch,rate:d.rate})),asio:E.asio||[]},config:cfg,misure:mis,logs};
- const d=new Date().toISOString().slice(0,10);const ok=await X.saveText('roomcurve-aiuto-'+d+'.json',JSON.stringify(pack));
+ const d=new Date().toISOString().slice(0,10);const ok=await X.saveText('roomcurve-aiuto-'+d+'.json','{\n"controlloTempi": '+JSON.stringify(tempi,null,1)+',\n'+JSON.stringify(pack).slice(1));
  if(ok)toast('Pacchetto salvato: allegalo alla segnalazione su GitHub')}catch(e){toast('Errore: '+e.message)}}
 /* ---------- figure della guida: un disegno semplice per ogni passo ---------- */
 const GART=[

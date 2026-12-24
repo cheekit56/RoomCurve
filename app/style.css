@@ -1163,7 +1163,7 @@ body.simple #nextPanel{order:-1}body.simple #engPanel{order:-2}
 .tones .loud,#v-sinottico .tones .tonenote{grid-column:1/-1}#v-sinottico .tones .tonenote{margin:0}.tones .tonesh{align-self:center}#v-sinottico .tones>button{min-height:32px;grid-row:1;grid-column:2;justify-self:end}
 #v-sinottico .tones .loud{margin-top:4px;padding-top:6px}#v-sinottico .tones .loud small{flex-basis:auto;padding-left:0;margin:0}
 .synmet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}.synmet>div{display:flex;flex-direction:column;justify-content:space-between}.synmet h4{margin:0 0 6px;font-size:13px;font-weight:600}
-#v-sinottico .syncol .met{height:92px!important;gap:3px}#v-sinottico .scorebadge{margin-top:8px;padding:6px 12px}
+#v-sinottico .syncol .met{height:calc(92px + var(--met,0px))!important;gap:3px}#v-sinottico .scorebadge{margin-top:8px;padding:6px 12px}
 #v-sinottico .syntab td{padding:1px 8px 1px 0;height:37px}#v-sinottico .syntab input{min-height:34px;height:34px}
 .synmore>summary{cursor:pointer;color:var(--mu);font-size:13.5px;margin-top:8px}
 @media(max-width:760px){#v-sinottico .tones,.synmet{grid-template-columns:minmax(0,1fr)}#v-sinottico .syntab input{min-height:42px;height:42px}#v-sinottico .bigvol button,#v-sinottico .synprof button,#v-sinottico .synx button{min-height:44px}#v-sinottico .bigvol #volRange{flex-basis:100%}}
@@ -1266,7 +1266,7 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
  /* Opzioni: quattro colonne */
  #v-impostazioni .ovg2{display:block;columns:4;column-gap:10px}#v-impostazioni .ovg2>.panel{break-inside:avoid;margin:0 0 10px}
  /* Sinottico: barre dei livelli più alte, c'è posto */
- #v-sinottico .syncol .met{height:clamp(92px,15vh,220px)!important}
+ #v-sinottico .syncol .met{height:calc(clamp(92px,15vh,220px) + var(--met,0px))!important}
  /* Misura: disegno della seduta grande quanto serve per leggere i numeri */
  .wz-mis .wzleft svg.seat3d{max-height:clamp(200px,calc(100vh - 590px),520px)!important}.wz-mis .wzright .mgraph{height:clamp(200px,calc(100vh - 590px),520px)!important}
  #calView:has(.misg) .misg .seatp svg.seat3d{max-height:clamp(200px,calc(100vh - 640px),480px)!important}
@@ -1298,5 +1298,9 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 @media(min-width:1840px){#calView .filg{grid-template-columns:minmax(0,1fr) 372px}.filhead .slots button{padding-inline:11px;font-size:14.5px}.filhead .big{padding-inline:14px}}
 #calView .filhead{align-items:center}#calView .filhead .big{min-height:44px}.cvr button{flex:1 1 auto;padding-inline:8px!important;font-size:12.5px!important}.mycv input{flex:1 1 100%!important}
 .side2.tabbed .bmp .row button{flex:1 1 auto}.side2.tabbed .f2c .chk{grid-template-columns:auto minmax(0,1fr);gap:8px;padding-left:4px}
-.vbbox{border:1.5px solid var(--cue);background:color-mix(in srgb,var(--cue) 12%,var(--p));border-radius:12px;padding:12px 14px;margin:0 0 12px}.vbbox.work{border-color:var(--blue,#4c9be8);background:color-mix(in srgb,var(--blue,#4c9be8) 12%,var(--p))}.vbbox.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--p))}
+.vbbox{border:1.5px solid var(--cue);background:color-mix(in srgb,var(--cue) 12%,var(--p));border-radius:12px;padding:12px 14px;margin:0 0 12px}.vbbox.work{border-color:var(--blue,#4c9be8);background:color-mix(in srgb,var(--blue,#4c9be8) 12%,var(--p))}.vbbox.vok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--p))}
 .vbbox .vbt{display:block;font-size:17px;margin-bottom:4px}.vbbox p,.vbbox ol{margin:4px 0;font-size:14.5px;line-height:1.4}.vbbox ol{padding-left:22px}.vbbox .vbn{font-weight:600}.vbbox .vberr{color:#ffb3b3}html.light .vbbox .vberr{color:#a3262b}.vbbox .row{margin:10px 0 0}
+
+/* controllo dei tempi del punto, solo in Esperto (passo Misura) */
+.tdet{margin:6px 0;font-size:14px}.tdet summary{cursor:pointer;color:var(--mu)}.tdet table{border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums}
+.tdet th,.tdet td{padding:2px 14px 2px 0;text-align:right;font-weight:400}.tdet th{color:var(--mu)}.tdet td:first-child{text-align:left}.tdet p{margin:4px 0;color:var(--mu)}
