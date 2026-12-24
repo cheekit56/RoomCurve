@@ -1368,13 +1368,21 @@ function wEsp(){const c=C();if(!M||!measured().length)return'<div class="wzempty
 
 /* ---------- 3.13: Curve e filtri ed Esporta (Avanzate) senza scorrere: i pannelli laterali si aprono uno alla volta ---------- */
 const ACC={fil:null,esp:null};
+const ACCO={};
+function ownPanels(step,L){const key=p=>step+':'+p.querySelector(':scope > h3').textContent.trim(),E=document.documentElement,set=(p,o)=>{p.classList.toggle('closed',!o);p.querySelector(':scope > h3').setAttribute('aria-expanded',o)};
+ const hid=step==='fil'&&filTab!=='room',over=()=>{const n=document.querySelector('#v-calibrazione .wznav'),b=Math.max(0,...L.map(p=>p.getBoundingClientRect().bottom+scrollY));return E.scrollHeight>innerHeight+1&&E.scrollHeight>over.h||n&&b>innerHeight-n.offsetHeight-24};
+ for(const p of L){p.classList.add('acc');set(p,false);const h=p.querySelector(':scope > h3');h.setAttribute('role','button');h.tabIndex=0;h.onclick=()=>{const o=p.classList.contains('closed');ACCO[key(p)]=o;set(p,o)};h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}
+ over.h=E.scrollHeight;L.forEach((p,i)=>{const k=ACCO[key(p)];if(k!==undefined){set(p,k);return}if(hid){set(p,true);return}set(p,true);if((i||step==='fil')&&over())set(p,false)})}
 function accPanels(step){const box=step==='fil'?document.querySelector('#calView .side2'):document.querySelector('#calView .ovg2');if(!box)return;
- const all=[...document.querySelectorAll(step==='fil'?'#calView .side2 > .panel':'#calView > .panel, #calView .ovg2 > .panel')].filter(p=>p.querySelector(':scope > h3'));
+ const all0=[...document.querySelectorAll(step==='fil'?'#calView .side2 > .panel':'#calView > .panel, #calView .ovg2 > .panel')].filter(p=>p.querySelector(':scope > h3'));
+ // Esperto: i pannelli di «Livelli, ritardi e consigli» e di «Salva e attiva» si aprono ognuno per conto suo; all'inizio sono aperti quelli che stanno nello schermo
+ const own=document.body.classList.contains('simple')?[]:all0.filter(p=>step==='esp'||p.classList.contains('t-room')),all=all0.filter(p=>!own.includes(p));
+ if(own.length)ownPanels(step,own);
  // 3.17: l'altezza si calcola DOPO aver chiuso i pannelli laterali, altrimenti il grafico restava al minimo
  const filH=()=>{if(step!=='fil')return;const cv=document.getElementById('cfGraph'),gp=cv&&cv.closest('.panel');if(cv&&gp){const r=cv.getBoundingClientRect(),pr=gp.getBoundingClientRect(),below=pr.bottom-r.bottom,avail=innerHeight-(r.top+scrollY)-below-14;
   cv.style.height=Math.max(190,Math.min(520,Math.round(avail)))+'px';
   {const over=document.scrollingElement.scrollHeight-innerHeight;if(over>0)cv.style.height=Math.max(190,parseFloat(cv.style.height)-over-2)+'px'}requestAnimationFrame(()=>{try{drawFil()}catch(e){}})}};
- if(all.length<2){filH();return}const key=p=>p.querySelector(':scope > h3').textContent.trim();
+ if(all.length<2||step==='esp'&&own.length){filH();return}const key=p=>p.querySelector(':scope > h3').textContent.trim();
  // Semplice: aperto il primo pannello; Esperto (tanti pannelli): tutti chiusi finché non se ne apre uno, così la pagina sta in uno schermo
  const simp=document.body.classList.contains('simple'),mk=step+(simp?'S':'E');
  if(ACC[mk]===undefined)ACC[mk]=simp||step==='esp'?key(all.find(p=>!(simp&&p.classList.contains('adv')))||all[0]):'';
@@ -1385,10 +1393,11 @@ function accPanels(step){const box=step==='fil'?document.querySelector('#calView
   h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}
  // Curva in Esperto: i pannelli a destra sono schede, una alla volta, così tutto sta nello schermo e il grafico tiene il suo posto
  const tabs=all.filter(p=>p.dataset.t);
- if(step==='fil'&&!simp&&tabs.length>1){if(!tabs.some(p=>key(p)===ACC[step])){ACC[step]=ACC[mk]=key(tabs.find(p=>p.classList.contains('cvp'))||tabs[0])}
+ if(step==='fil'&&!simp&&tabs.length>1){/* finestra piccola: si parte con le schede chiuse, così la pagina non scorre; un clic apre, un altro clic richiude */
+  const low=innerHeight<920;if(!tabs.some(p=>key(p)===ACC[step])&&!low){ACC[step]=ACC[mk]=key(tabs.find(p=>p.classList.contains('cvp'))||tabs[0])}
   const bar=document.createElement('div');bar.className='acctabs';bar.setAttribute('role','tablist');box.classList.add('tabbed');
   const paint=()=>{for(const p of tabs)p.classList.toggle('closed',key(p)!==ACC[step]);bar.innerHTML=tabs.map((p,i)=>`<button role="tab" data-i="${i}" aria-selected="${key(p)===ACC[step]}" class="${key(p)===ACC[step]?'act':''}">${p.dataset.t}</button>`).join('')+`<button class="whyb${ACC.why?' act':''}" aria-pressed="${!!ACC.why}" title="Mostra o nasconde le spiegazioni sotto ai comandi">? Spiegazioni</button>`;box.classList.toggle('nowhy',!ACC.why)};
-  bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('whyb'))ACC.why=!ACC.why;else ACC[step]=ACC[mk]=key(tabs[+b.dataset.i]);paint()};
+  bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('whyb'))ACC.why=!ACC.why;else{const k=key(tabs[+b.dataset.i]);ACC[step]=ACC[mk]=k===ACC[step]&&innerHeight<920?'':k}paint();filH()};
   paint();box.prepend(bar)}
  filH()}
 

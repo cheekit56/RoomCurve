@@ -1304,3 +1304,8 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 /* controllo dei tempi del punto, solo in Esperto (passo Misura) */
 .tdet{margin:6px 0;font-size:14px}.tdet summary{cursor:pointer;color:var(--mu)}.tdet table{border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums}
 .tdet th,.tdet td{padding:2px 14px 2px 0;text-align:right;font-weight:400}.tdet th{color:var(--mu)}.tdet td:first-child{text-align:left}.tdet p{margin:4px 0;color:var(--mu)}
+
+/* Curva in Esperto, scheda «Livelli, ritardi e consigli»: niente pulsanti dell'altra scheda, due colonne quando c'è posto */
+.ftab-room .acctabs{display:none}
+@media(min-width:1800px){.ftabs.ftab-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:start}.ftab-room>.tabbar{grid-column:1/-1}.ftab-room>.t-room,.ftab-room .t-room{margin:0!important}}
+#remCh{min-width:92px}.remone{white-space:nowrap}
