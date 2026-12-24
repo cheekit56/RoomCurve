@@ -156,6 +156,13 @@ jobs:
           Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait
           for ($i = 0; $i -lt 90 -and !((Test-Path "$d\resources\engine\RoomCurveEngine.exe") -and (Test-Path "$d\RoomCurve.exe")); $i++) { Start-Sleep 1 }
           Start-Sleep 5   # l'installazione silenziosa finisce di scrivere i file dopo essere tornata
+          if (!(Test-Path "$d\RoomCurve.exe")) {   # a volte sulla macchina di GitHub manca il programma: si scrive perché e si riprova una volta sola
+            Write-Host "RoomCurve.exe manca dopo l'installazione della versione pubblicata"; Get-ChildItem $d -ErrorAction SilentlyContinue | Format-Table Name,Length | Out-Host
+            Get-Process | Where-Object { $_.Name -match 'RoomCurve|Un_|Au_' } | Format-Table Name,Id | Out-Host
+            Get-MpThreatDetection -ErrorAction SilentlyContinue | Select-Object -Last 3 InitialDetectionTime,ProcessName,Resources | Format-List | Out-Host
+            Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait; Start-Sleep 30
+            if (!(Test-Path "$d\RoomCurve.exe")) { throw "la versione pubblicata non si installa" }
+          }
           $p = Start-Process "$d\RoomCurve.exe" -PassThru; Start-Sleep 20; Get-Process RoomCurve | Stop-Process -Force
           New-Item -ItemType Directory -Force "$u\dati" | Out-Null; Set-Content "$u\dati\prova-ci.json" '{"calibrazione":"resta"}' -NoNewline
           $prima = (Get-Item "$d\RoomCurve.exe").VersionInfo.FileVersion
