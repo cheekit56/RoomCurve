@@ -475,6 +475,7 @@ const loadFirOf=async p=>{if(!(p.slotCurve&&p.slotCurve.fir))return loadFir(p.id
 // all'avvio: se il file dei filtri di una curva non c'è più si torna alla curva salvata, mai livelli di una curva con i filtri di un'altra
 async function slotFirFix(){for(const p of D.dsp.presets){const b=p.slotCurve;if(!b||!b.fir||b.key==='saved'||await loadFir(p.id))continue;Object.assign(p,plainPreset(p));delete p.slotCurve;save()}}
 const CURVE_REST=['bassSup','subs','subOwn','bassMimo'];
+const next0=p=>Object.fromEntries(p.calibOrig.ch.slice(0,8).map((x,k)=>[k,x]).filter(a=>a[1]));   // canali come usciti dalla calibrazione: servono a riconoscere i ritocchi a mano
 async function selectSlotTarget(p,key){
  if(!slotTargets.includes(key)||!slotTargetAvailable(p)||key===(p.slotCurve?.key||'saved'))return;
  const date=p.calib.date,layout=D.dsp.layout;
@@ -488,7 +489,7 @@ async function selectSlotTarget(p,key){
    if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
    const data=JSON.parse(await X.loadBlob('cal-'+p.id+'.json'));
    if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
-   if(data?.date===date&&data.M?.layout===layout&&data.c&&key!=='saved'){const r=window.__slotCurveCalc(data,key,p,bank.orig);if(r){bank.orig=r.orig||bank.orig;r.v.sd=bank.orig;if(p.useFir){const id=p.id+'~'+key;FIRS[id]=r.fir;await X.saveBlob('fir-'+id+'.json',JSON.stringify(r.fir.map(a=>a?b64f(a):null)))}next=r.v}}
+   if(data?.date===date&&data.M?.layout===layout&&data.c&&key!=='saved'){const r=window.__slotCurveCalc(data,key,p,bank.orig=bank.orig||(p.calibOrig&&p.calibOrig.ch?Object.fromEntries(Object.keys(next0(p)).map(k=>[k,{delay:+p.calibOrig.ch[k].delay||0,inv:!!p.calibOrig.ch[k].inv}])):null));if(r){bank.orig=r.orig||bank.orig;r.v.sd=bank.orig;if(p.useFir){const id=p.id+'~'+key;FIRS[id]=r.fir;await X.saveBlob('fir-'+id+'.json',JSON.stringify(r.fir.map(a=>a?b64f(a):null)))}next=r.v}}
   }catch(e){ev('err',String(e))}
   finally{targetPending=null;renderShell();LV.mostra(null)}
  }

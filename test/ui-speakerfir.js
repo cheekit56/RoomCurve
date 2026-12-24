@@ -115,7 +115,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     await pg.click('#spkView [data-s="cutreset"]'); await pg.waitForTimeout(200); ok(await pg.inputValue('#spkCut') === '3.47', 'si torna al valore delle distanze');
     await pg.fill('#spkCut', '0.1'); await pg.dispatchEvent('#spkCut', 'change'); await pg.waitForTimeout(400); ok(/non resta niente da correggere/.test(await pg.innerText('#spkRes')), 'taglio impossibile: spiegato'); await shot(pg, '6-errore');
     await pg.fill('#spkDist', '0'); await pg.dispatchEvent('#spkDist', 'change'); await pg.waitForTimeout(300); ok(/positive/.test(await pg.innerText('#spkGeo')), 'distanza zero: spiegato');
-    await pg.evaluate(() => { window.__text = { name: 'altro.txt', text: 'ciao' }; }); await pg.click('#spkView [data-s="mic"]'); await pg.waitForTimeout(200); ok(/non riconosciuto/.test(await pg.innerText('#toast')), 'file del microfono sbagliato: rifiutato');
+    await pg.evaluate(() => { window.__text = { name: 'altro.txt', text: 'ciao' }; }); await pg.click('#spkView [data-s="mic"]'); await pg.waitForTimeout(200); ok(/non riconosciuto/.test(await pg.innerText('#lavoro')), 'file del microfono sbagliato: rifiutato');
     ok(!errs.length, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
   };
 
