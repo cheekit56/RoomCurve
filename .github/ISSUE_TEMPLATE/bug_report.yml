@@ -10,8 +10,8 @@ body:
     id: version
     attributes:
       label: RoomCurve version / Versione
-      description: Shown at the bottom of Settings / In fondo a Impostazioni
-      placeholder: "3.6.6"
+      description: Shown at the top left, under the RoomCurve name / In alto a sinistra, sotto il nome RoomCurve
+      placeholder: "3.17.0"
     validations:
       required: true
   - type: dropdown
@@ -42,4 +42,4 @@ body:
     id: extra
     attributes:
       label: Screenshots or log / Schermate o log
-      description: Drag images here. Even better, attach the help package from Settings → Getting help → Make the help package. / Trascina qui le immagini. Meglio ancora, allega il pacchetto da Impostazioni → Chiedere aiuto → Prepara il pacchetto per l'aiuto.
+      description: Drag images here. Even better, attach the help package from Options → Getting help → Make the help package. / Trascina qui le immagini. Meglio ancora, allega il pacchetto da Opzioni → Chiedere aiuto → Prepara il pacchetto per l'aiuto.

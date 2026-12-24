@@ -21,7 +21,7 @@ Installazione (una volta sola)
   1. VB-CABLE: il setup di RoomCurve se manca chiede se scaricarlo dal sito
      ufficiale e apre il suo programma di installazione (premi Install
      Driver), poi riavvia il PC. Si può fare anche dopo, dalla pagina
-     Correzione (Scarica e installa VB-CABLE), o a mano da vb-audio.com/Cable.
+     1 · Input, o a mano da vb-audio.com/Cable.
   2. Pannello audio di Windows (Win+R, scrivi mmsys.cpl) > Riproduzione >
      CABLE Input > Configura > 5.1 Surround (o 7.1) > Avanti fino alla fine.
      Fai lo stesso con la scheda audio vera.
@@ -29,40 +29,38 @@ Installazione (una volta sola)
   4. Installa "RoomCurve Setup x.y.z.exe". Windows può mostrare "Windows ha
      protetto il PC" perché il programma non è firmato: Ulteriori informazioni
      > Esegui comunque.
-  5. In RoomCurve: Correzione > Sorgente = CABLE Input, Uscita = la scheda
-     vera > Avvia la correzione.
+  5. In RoomCurve: 1 · Input > scheda virtuale = CABLE Input, uscita = la
+     scheda vera > Avvia l'audio.
 
-Calibrazione (pagina Calibra, 7 passi)
-  1 Impianto     5.1 o 7.1 e quali diffusori misurare
-  2 Microfoni    uno o più microfoni, ognuno con il suo file di calibrazione
-                 (per l'UMIK-1 usa il file _90deg con il microfono verso il soffitto)
-  3 Volumi       ogni canale deve arrivare al microfono tra -35 e -18 dBFS
-                 (c'è la regolazione automatica)
-  4 Disposizione poltrona, divano, letto o sala: il disegno mostra dove
-                 mettere il microfono
-  5 Misura       misura tutti i punti (circa 30 secondi a punto con 6 canali)
-  6 Curve e filtri  curva obiettivo trascinabile (curva X SMPTE ST 202 di
-                 riferimento), tende per i limiti, gestione bassi,
-                 EQ parametrica / FIR a fase minima / FIR a fase mista
-  7 Esporta      fino a 4 slot da attivare al volo, progetto salvabile
+Calibrazione (2 · Calibrazione, 7 passi)
+  1 Impianto       scheda d'uscita, 2.0 / 2.1 / 5.1 / 7.1 e quanti subwoofer
+  2 Microfono      il microfono e il suo file di calibrazione (per l'UMIK-1 usa
+                   il file _90deg con il microfono verso il soffitto)
+  3 Livelli        «Regola automaticamente» imposta il volume di ogni cassa
+  4 Posizione      poltrona, divano, scrivania, letto o sala: il disegno mostra
+                   dove mettere il microfono
+  5 Misura         metti il microfono sul punto giallo e misura; i punti fatti
+                   diventano verdi
+  6 Curva          curva obiettivo trascinabile, prima e dopo, tipo di correzione
+  7 Salva e attiva fino a 4 slot da attivare al volo
 
 Altro
-  - Incrocio di ogni cassa: pagina DSP, colonna Incrocio (o "Grande")
+  - Livello, ritardo, fase, muto e incrocio di ogni cassa: pagina DSP (Esperto)
   - Controllo dei bassi: il sub viene allineato su tutti i punti misurati
-  - RTA: pagina RTA, rumore rosa canale per canale, barre a 1/3 d'ottava con la
+  - Analizzatore: rumore rosa canale per canale, barre a 1/3 d'ottava con la
     curva obiettivo (curva X, curva X per sale piccole, X con bassi da casa,
     home theater, piatta); il rumore può passare dal DSP o andare diretto alla
     scheda. In scala assoluta la curva resta ferma al livello di riferimento
     (85 dB SPL per L C R come nei cinema, 82 per i surround, 75 per la casa)
-  - Lingua: si sceglie durante l'installazione e si cambia in Opzioni
-  - REW: Calibra > Misura > Invia a REW / Da REW aperto / Da file WAV di REW
+  - Lingua: italiano, inglese o tedesco, si cambia in Opzioni
+  - REW: passo Misura > Importa file .mdat / Importa WAV / Da REW aperto
     (in REW attiva l'API: Preferenze > API > Start server)
-  - Calibra > Esporta > Esporta filtri: FIR in WAV, Equalizer APO, CamillaDSP,
+  - Passo Salva e attiva > Esporta filtri: FIR in WAV, Equalizer APO, CamillaDSP,
     PEQ per REW, biquad per miniDSP, livelli e ritardi
 
 Sincronia labiale
-  La correzione aggiunge un piccolo ritardo (vedi Correzione > Stato; con la
-  fase mista circa 21 ms in più). In VLC: Strumenti > Sincronizzazione traccia
+  La correzione aggiunge un piccolo ritardo (vedi 3 · Sinottico >
+  Stato; con la fase mista circa 21 ms in più). In VLC: Strumenti > Sincronizzazione traccia
   > audio: stesso valore in negativo.
 
 Creare il programma dai sorgenti
@@ -98,8 +96,8 @@ Requirements
 Install (once)
   1. VB-CABLE: if it is missing, the RoomCurve setup offers to download it
      from the official site and opens its installer (press Install Driver),
-     then restart the PC. You can also do it later from the Correction page
-     (Download and install VB-CABLE), or by hand from vb-audio.com/Cable.
+     then restart the PC. You can also do it later from the 1 · Input page,
+     or by hand from vb-audio.com/Cable.
   2. Windows sound panel (Win+R, type mmsys.cpl) > Playback > CABLE Input >
      Configure > 5.1 Surround (or 7.1) > Next until the end. Do the same for
      the real sound card.
@@ -107,18 +105,18 @@ Install (once)
   4. Run "RoomCurve Setup x.y.z.exe" and choose the language. Windows may show
      "Windows protected your PC" because the program is not signed:
      More info > Run anyway.
-  5. In RoomCurve: Correction > Source = CABLE Input, Output = the real card >
-     Start the correction.
+  5. In RoomCurve: 1 · Input > virtual card = CABLE Input, output = the real
+     card > Start the audio.
 
-Calibration (Calibrate page, 7 steps)
-  System, Microphones (UMIK-1: use the _90deg file, mic pointing at the
-  ceiling), Levels (-35 to -18 dBFS at the mic), Layout (armchair, sofa, bed,
-  room), Measure, Curves and filters (X-curve SMPTE ST 202, curtains, bass
-  management, PEQ / minimum-phase FIR / mixed-phase FIR), Export (4 slots).
+Calibration (2 · Calibration, 7 steps)
+  System, Microphone (UMIK-1: use the _90deg file, mic pointing at the
+  ceiling), Levels (one button), Position (armchair, sofa, desk, bed, room),
+  Measure (yellow point = to do, green = done), Curve (target, before/after,
+  PEQ or FIR), Save and activate (4 slots).
 
 Lip sync
-  The correction adds a small delay (see Correction > Status; about 21 ms more
-  with mixed phase). In VLC: Tools > Track Synchronization > audio: same value,
+  The correction adds a small delay (see 3 · Synoptic > Status; about 21 ms
+  more with mixed phase). In VLC: Tools > Track Synchronization > audio: same value,
   negative.
 
 Dolby Atmos is not supported: Atmos leaves the PC as a bitstream and is decoded
