@@ -1339,6 +1339,7 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 #avanti .wznextw{display:flex;align-items:center;gap:12px}#avanti .wznext{min-width:230px;min-height:48px;font-size:17px;white-space:nowrap}#avanti .wznext.act::after{content:none}
 #avanti .wzback{min-width:120px}.wzback::before{content:none}#avanti .wzback::before{content:"‹ "}.wzskip{background:none!important;border:0!important;color:var(--mu)!important;text-decoration:underline;text-underline-offset:3px;font-size:14.5px;min-height:40px}.wzskip:hover{color:var(--ink)!important}
 .wzshell .wz{padding-top:0}body.wzon main{padding:14px 26px!important}
+body.wzon.stnav main,body.stnav main{padding-bottom:78px!important}
 .wzsteps .wzgrph{font-size:11.5px;letter-spacing:.04em;color:var(--mu);margin:8px 2px 0;text-transform:none;list-style:none}.wzsteps .wzgrph:first-child{margin-top:0}.side.shell .wzsteps ol{gap:2px}.side.shell .wzsteps button{padding:6px 10px;font-size:14.5px}
 /* una domanda alla volta */
 .wzwrap.sqw{display:flex;flex-direction:column;gap:12px;max-width:1080px;margin:0 auto;width:100%;box-sizing:border-box}
