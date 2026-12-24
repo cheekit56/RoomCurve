@@ -61,6 +61,7 @@ jobs:
         run: |
           node test/ui.js
           node test/ui-speakerfir.js
+          node test/ui-autostart.js
   docker:
     runs-on: ubuntu-latest
     steps:

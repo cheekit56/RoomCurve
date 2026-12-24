@@ -1322,4 +1322,7 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
 .btstate b{color:#cfd6de;font-variant-numeric:tabular-nums}
 .btname{margin-top:8px}.btname b{color:#cfd6de;font-weight:500}
 /* 3.19.0: cosa manca per avviare l'audio, sotto «Audio fermo» e nei passi Livelli e Misura */
-.side.shell a.wzpmiss,a.wzpmiss{display:block;margin:6px 0;padding:0;min-height:0;background:none;border:0;text-align:left;font-size:13px;line-height:1.35;color:var(--cue);text-decoration:underline;text-underline-offset:2px}.vbbox.calaud{margin:0 0 10px}
+.side.shell a.wzpmiss,a.wzpmiss{display:block;margin:6px 0;padding:0;min-height:0;background:none;border:0;text-align:left;font-size:13px;line-height:1.35;color:var(--cue);text-decoration:underline;text-underline-offset:2px}.vbbox.calaud{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 8px;padding:6px 12px}.vbbox.calaud .vbt{margin:0;font-size:16px}.vbbox.calaud p{flex:1 1 320px;margin:0}.vbbox.calaud .row{margin:0 0 0 auto;gap:8px}
+/* in Misura il disegno e il grafico lasciano il posto all'avviso: tutto resta nello schermo */
+@media(min-width:901px){#calView:has(.calaud) .wz-mis .wzleft svg.seat3d,.wz-mis:has(.calaud) .wzleft svg.seat3d{max-height:clamp(150px,calc(100vh - 720px),450px)!important}#calView:has(.calaud) .wzright .mgraph{height:clamp(150px,calc(100vh - 720px),450px)!important}
+ #calView:has(.calaud):has(.misg) .misg .seatp svg.seat3d{max-height:clamp(150px,calc(100vh - 770px),410px)!important}#calView:has(.calaud):has(.misg) .misg .graphp .mgraph{height:clamp(118px,calc(100vh - 850px),250px)!important}}
