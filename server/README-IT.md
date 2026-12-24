@@ -55,8 +55,7 @@ Il vecchio PulseAudio (non PipeWire) manda da solo la musica stereo a tutte le c
 
 Per un Raspberry Pi, Orange Pi o mini PC dedicato con Debian 13, usa i
 playbook Ansible in [`../ansible/README.md`](../ansible/README.md): installano
-lo stesso server headless Node come servizio utente systemd con PipeWire, più
-l'opzionale ponte d'ingresso Toslink CM6202.
+lo stesso server headless Node come servizio utente systemd con PipeWire.
 
 ## Limiti onesti
 - Schede USB 5.1/7.1: canali, ordine e frequenza vanno verificati sul
