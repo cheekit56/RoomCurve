@@ -1,0 +1,21 @@
+# Managed by Ansible.
+[Unit]
+Description=RoomCurve iPod output (Apple Accessory Protocol, USB audio to car)
+Documentation=file:///usr/local/bin/roomcurve-ipod
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/sbin/modprobe libcomposite
+ExecStartPre=/sbin/modprobe -a g_ipod_hid g_ipod_audio g_ipod_gadget
+ExecStart=/usr/local/bin/roomcurve-ipod
+Restart=always
+RestartSec=2
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=sysinit.target

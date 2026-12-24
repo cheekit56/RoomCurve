@@ -1,0 +1,201 @@
+---
+- name: Check the iPod output hardware requirements
+  ansible.builtin.include_tasks: checks.yml
+
+- name: Install the kernel headers needed to build the iPod gadget
+  ansible.builtin.apt:
+    name: "{{ roomcurve_ipod_headers_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  failed_when: false
+
+- name: Check the kernel build directory for the iPod gadget
+  ansible.builtin.stat:
+    path: "/lib/modules/{{ ansible_facts['kernel'] }}/build/Module.symvers"
+  register: roomcurve_ipod_kbuild
+
+- name: Require kernel headers for the running kernel
+  ansible.builtin.assert:
+    that:
+      - roomcurve_ipod_kbuild.stat.exists
+    fail_msg: >-
+      The g_ipod gadget modules must be built against the running kernel:
+      /lib/modules/{{ ansible_facts['kernel'] }}/build is missing. Install
+      the matching kernel headers package (for example
+      linux-headers-{{ ansible_facts['kernel'] }} or, on Armbian/DietPi,
+      linux-headers-current-sunxi64).
+    quiet: true
+
+- name: Install git for fetching the ipod-gadget source
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the iPod gadget source directory
+  ansible.builtin.file:
+    path: "{{ roomcurve_ipod_build_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Clone the pinned ipod-gadget source
+  ansible.builtin.git:
+    repo: "{{ roomcurve_ipod_gadget_repo }}"
+    dest: "{{ roomcurve_ipod_gadget_src_dir }}"
+    version: "{{ roomcurve_ipod_gadget_version }}"
+    depth: 1
+    force: true
+  register: roomcurve_ipod_sources
+  check_mode: false
+
+# The ipod-gadget Makefile passes M=$(PWD) to kbuild; `command` does not
+# update PWD for a chdir, so set it explicitly or make builds /root.
+- name: Build the ipod-gadget kernel modules
+  ansible.builtin.command:
+    cmd: make
+    chdir: "{{ roomcurve_ipod_gadget_src_dir }}/gadget"
+    creates: "{{ roomcurve_ipod_gadget_src_dir }}/gadget/g_ipod_gadget.ko"
+  environment:
+    PWD: "{{ roomcurve_ipod_gadget_src_dir }}/gadget"
+  when: not ansible_check_mode
+  register: roomcurve_ipod_build
+
+# If the pinned commit changed but the .ko files exist (creates skips the
+# build), force a rebuild so a new source always produces new modules.
+- name: Rebuild the ipod-gadget kernel modules after source changes
+  ansible.builtin.command:
+    cmd: sh -c 'touch ipod.h ipod_audio.c ipod_gadget.c ipod_hid.c && make'
+    chdir: "{{ roomcurve_ipod_gadget_src_dir }}/gadget"
+  environment:
+    PWD: "{{ roomcurve_ipod_gadget_src_dir }}/gadget"
+  when:
+    - not ansible_check_mode
+    - roomcurve_ipod_sources.changed
+  changed_when: true
+
+- name: Install the g_ipod_gadget module options
+  ansible.builtin.template:
+    src: g_ipod_gadget.conf.j2
+    dest: /etc/modprobe.d/roomcurve-ipod.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: not ansible_check_mode
+  notify:
+    - Reload iPod gadget modules
+    - Restart RoomCurve iPod output
+
+- name: Create the iPod gadget module directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ roomcurve_ipod_ko_dir }}"
+    - "/lib/modules/{{ ansible_facts['kernel'] }}/extra"
+
+- name: Install the ipod-gadget kernel modules
+  ansible.builtin.copy:
+    src: "{{ roomcurve_ipod_gadget_src_dir }}/gadget/{{ item }}"
+    dest: "/lib/modules/{{ ansible_facts['kernel'] }}/extra/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - g_ipod_hid.ko
+    - g_ipod_audio.ko
+    - g_ipod_gadget.ko
+  when: not ansible_check_mode
+  notify:
+    - Rebuild module dependencies
+    - Reload iPod gadget modules
+    - Restart RoomCurve iPod output
+
+- name: Copy the .ko files next to the daemon (for insmod fallback)
+  ansible.builtin.copy:
+    src: "{{ roomcurve_ipod_gadget_src_dir }}/gadget/{{ item }}"
+    dest: "{{ roomcurve_ipod_ko_dir }}/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - g_ipod_hid.ko
+    - g_ipod_audio.ko
+    - g_ipod_gadget.ko
+  when: not ansible_check_mode
+
+- name: Install the iPod output daemon
+  ansible.builtin.copy:
+    src: roomcurve-ipod
+    dest: /usr/local/bin/roomcurve-ipod
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart RoomCurve iPod output
+
+- name: Install the iPod output system unit
+  ansible.builtin.template:
+    src: roomcurve-ipod.service.j2
+    dest: /etc/systemd/system/roomcurve-ipod.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for the iPod output
+    - Restart RoomCurve iPod output
+
+- name: Reload systemd after installing the iPod output unit
+  ansible.builtin.command:
+    cmd: systemctl daemon-reload
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start the iPod output
+  ansible.builtin.systemd_service:
+    name: roomcurve-ipod.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Apply pending iPod output changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Check the iPod output service
+  ansible.builtin.command:
+    cmd: systemctl is-active roomcurve-ipod.service
+  register: roomcurve_ipod_state
+  changed_when: false
+  failed_when: roomcurve_ipod_state.rc != 0
+  when: not ansible_check_mode
+
+# Once the service is up, the gadget driver must be bound to a UDC — this is
+# what puts the USB port in device (gadget) mode.  The UDC's "function" file
+# shows the bound composite driver name ("g_ipod").
+- name: Read the USB device controller function
+  ansible.builtin.shell:
+    cmd: cat /sys/class/udc/*/function
+  register: roomcurve_ipod_udc_function
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Require the g_ipod gadget to be bound to the USB device controller
+  ansible.builtin.assert:
+    that:
+      - roomcurve_ipod_udc_function.stdout is defined
+      - "'g_ipod' in roomcurve_ipod_udc_function.stdout"
+    fail_msg: >-
+      The USB device controller is not bound to the g_ipod gadget (function:
+      {{ roomcurve_ipod_udc_function.stdout | default('unreadable') | trim }}).
+      Check `systemctl status roomcurve-ipod` and `dmesg | grep -i g_ipod`.
+    quiet: true
+  when: not ansible_check_mode

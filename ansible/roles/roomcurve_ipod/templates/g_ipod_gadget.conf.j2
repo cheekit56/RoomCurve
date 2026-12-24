@@ -1,0 +1,6 @@
+# Managed by Ansible.
+# g_ipod_gadget module options (ipod-gadget high_speed parameter):
+# 1 = USB_SPEED_HIGH (binds on high-speed-only UDCs, e.g. Orange Pi Zero 2W),
+# 0 = USB_SPEED_FULL (upstream behaviour).  roomcurve_ipod_gadget_high_speed =
+# true/false forces it, null (default) auto-detects from maximum_speed.
+options g_ipod_gadget high_speed={{ 1 if roomcurve_ipod_gadget_high_speed_effective | bool else 0 }}

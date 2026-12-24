@@ -259,6 +259,45 @@ sudo journalctl _SYSTEMD_UNIT=roomcurve-bluetooth-pairing.service -f
 If a receiver starts before RoomCurve has created its sink, start correction
 in the web UI; the services reconnect or restart automatically.
 
+## Optional: iPod car audio output (iAP)
+
+`ansible/ipod.yml` adds an ipod compatible output for stereos and car head units 
+that only accept Apple devices on their USB port (for example a 2008-2013 Infiniti
+G37). The Pi emulates an iPod over its USB OTG port and plays RoomCurve's corrected
+audio into USB audio input. Typical use case is to be paired the Bluetooth receiver
+(apply `receivers.yml --tags bluetooth`), and the stereo's play/pause/next/prev and
+now-playing display control that phone.
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.ini ansible/ipod.yml
+```
+
+Requirements:
+
+- a USB OTG/peripheral port (a USB device controller in `/sys/class/udc`).
+  On an Orange Pi Zero 2W that is USB0, the USB-C connector next to the
+  antenna (USB1 and the expansion-board USB-A ports are host-only);
+- kernel headers for the running kernel (e.g. `linux-headers-current-sunxi64`
+  on Armbian/DietPi) so the `ipod-gadget` modules can be built;
+- Audio input. Such as a RoomCurve's bluetooth receiver.
+
+`roomcurve_ipod_gadget_high_speed` in `group_vars/all.yml` controls the
+`g_ipod_gadget` `high_speed` option: `true` = high speed (`USB_SPEED_HIGH`),
+`false` = full speed (`USB_SPEED_FULL`), `null` (default) = auto-detect from
+the UDC.
+
+Useful checks on the target:
+
+```bash
+sudo systemctl status roomcurve-ipod
+sudo journalctl -u roomcurve-ipod -f
+cat /sys/class/udc/*/state     # "configured" once the car is attached
+aplay -l                       # card iPodUSB
+```
+
+See [IPOD.md](IPOD.md) for how it works (iAP conversation, phone control,
+audio routing) and the quirks of the car head units it targets.
+
 ## Known limits and troubleshooting
 
 - **Browser measurements still use the browser's audio devices.** On a LAN,
@@ -314,6 +353,7 @@ in the web UI; the services reconnect or restart automatically.
   `Build and install` task output, then rerun `receivers.yml --tags airplay`.
   Verify the result with `/usr/local/bin/shairport-sync -V`; it should include
   `AirPlay2` and `pa`.
+- **iPod output problems:** see the troubleshooting section in [IPOD.md](IPOD.md).
 - **Spotify receiver is not active:** verify network access to the Raspotify
   apt repository and Spotify, and check
   `journalctl _SYSTEMD_USER_UNIT=roomcurve-spotify.service -f`. The package's

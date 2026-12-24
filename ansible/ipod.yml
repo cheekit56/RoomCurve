@@ -1,0 +1,39 @@
+---
+- name: Add the RoomCurve iPod car audio output
+  hosts: roomcurve_os
+  become: true
+
+  roles:
+    - role: roomcurve_ipod
+      tags: [ipod]
+
+  handlers:
+    - name: Rebuild module dependencies
+      ansible.builtin.command:
+        cmd: depmod -a
+      changed_when: true
+      when: not ansible_check_mode
+
+    - name: Reload systemd for the iPod output
+      ansible.builtin.command:
+        cmd: systemctl daemon-reload
+      changed_when: true
+      when: not ansible_check_mode
+
+    # Restarting the daemon does not unload the kernel modules: stop it (closes
+    # /dev/iap0 and unbinds the gadget) and remove the modules so the next
+    # start (ExecStartPre modprobe) loads the newly built .ko files.
+    - name: Reload iPod gadget modules
+      ansible.builtin.shell:
+        cmd: >-
+          systemctl stop roomcurve-ipod.service || true;
+          modprobe -r g_ipod_gadget g_ipod_audio g_ipod_hid || true
+      changed_when: true
+      when: not ansible_check_mode
+
+    - name: Restart RoomCurve iPod output
+      ansible.builtin.systemd_service:
+        name: roomcurve-ipod.service
+        state: restarted
+      failed_when: false
+      when: not ansible_check_mode
