@@ -2,6 +2,7 @@
 # Per questo i .dmg si costruiscono qui e non nel workflow principale (così Windows e Linux risultano riusciti e la prova
 # d'installazione parte). Si prova su quattro tipi di Mac insieme (Intel e Apple Silicon, macOS 15 e 26): ognuno costruisce
 # tutte e due le versioni (Apple Silicon e Intel) e il primo che finisce le carica; gli altri vedono che ci sono già e si fermano.
+# Prima di cercare un Mac si guarda se «Prova Mac» ha già costruito e provato i .dmg dallo stesso identico codice: si caricano quelli.
 # Riparte da solo quando esce una versione e poi ogni ora, finché all'ultima versione mancano i .dmg.
 name: Mac (nuovo tentativo)
 on:
@@ -12,6 +13,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -32,9 +34,41 @@ jobs:
           echo "$names" | grep -qx 'RoomCurve-Mac-Intel.dmg' || need=true
           echo "ultima versione $tag, servono i dmg: $need"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "need=$need" >> "$GITHUB_OUTPUT"
-  mac:
+  riusa:
     needs: check
     if: needs.check.outputs.need == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      need: ${{ steps.r.outputs.need }}
+    steps:
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -e
+          echo "need=true" >> "$GITHUB_OUTPUT"
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" -q .sha); v=${TAG#v}
+          for run in $(gh api "repos/$GH_REPO/actions/workflows/prova-mac.yml/runs?head_sha=$sha&per_page=20" -q '.workflow_runs[].id'); do
+            # solo i Mac dove la prova del programma vero è riuscita per intero
+            for os in $(gh api "repos/$GH_REPO/actions/runs/$run/jobs" -q '.jobs[]|select(.conclusion=="success")|.name' | sed -n 's/^mac (\(.*\))$/\1/p'); do
+              rm -rf d fisso; mkdir -p fisso
+              gh run download "$run" -n "dmg-$os" -D d || continue
+              a=$(find d -name "RoomCurve-$v-mac-arm64.dmg" | head -1); i=$(find d -name "RoomCurve-$v-mac-x64.dmg" | head -1)
+              [ -n "$a" ] && [ -n "$i" ] || { echo "dmg della $v non trovati nella prova $run"; continue; }
+              cp "$a" fisso/RoomCurve-Mac-AppleSilicon.dmg; cp "$i" fisso/RoomCurve-Mac-Intel.dmg
+              (cd fisso && for f in *.dmg; do sha256sum "$f" > "$f.sha256"; done); ls -la fisso; cat fisso/*.sha256
+              names=$(gh api "repos/$GH_REPO/releases/tags/$TAG" -q '.assets[].name')
+              for f in fisso/*; do echo "$names" | grep -qx "$(basename "$f")" || timeout 300 gh release upload "$TAG" "$f" || timeout 300 gh release upload "$TAG" "$f" --clobber; done
+              echo "caricati i dmg provati su $os (prova $run, codice $sha)"; echo "need=false" >> "$GITHUB_OUTPUT"; exit 0
+            done
+          done
+          echo "nessun dmg già provato per questo codice: si costruiscono"
+  mac:
+    needs: [check, riusa]
+    if: ${{ !cancelled() && needs.check.outputs.need == 'true' && needs.riusa.outputs.need != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -91,5 +125,5 @@ jobs:
           # niente --clobber: se un altro Mac li ha appena caricati, quelli restano
           for f in fisso/*; do
             b=$(basename "$f")
-            if echo "$names" | grep -qx "$b"; then echo "già presente: $b"; else gh release upload "$TAG" "$f" || echo "non caricato (forse già presente): $b"; fi
+            if echo "$names" | grep -qx "$b"; then echo "già presente: $b"; else perl -e 'alarm 600; exec @ARGV' gh release upload "$TAG" "$f" || perl -e 'alarm 600; exec @ARGV' gh release upload "$TAG" "$f" || echo "non caricato (forse già presente): $b"; fi
           done
