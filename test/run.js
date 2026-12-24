@@ -1374,7 +1374,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   }
   { // disegni delle sei sedute: numeri mai sovrapposti, punti nel posto esatto, un solo giallo
     global.window = global.window || {}; const RA = require('../app/art.js') || 0, ART = globalThis.RCArt || (global.window && global.window.RCArt), cu = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
-    const ARR = new Function('return {' + cu.slice(cu.indexOf('const ARR={') + 11, cu.indexOf('};\nconst MODES')) + '}')();
+    const ARR = new Function('return {' + cu.slice(cu.indexOf('const ARR={') + 11, cu.search(/\};\r?\nconst MODES/)) + '}')();   // \r?: su Windows i file hanno le righe CRLF
     ok(JSON.stringify(Object.entries(ARR).map(([k, a]) => [k, a.pts.length])) === '[["chair",9],["sofa",13],["desk",9],["bed1",9],["bed",11],["room",17]]', 'sedute: 9, 13, 9, 9, 11 e 17 punti');
     let viste = 0, toc = 0, posto = 0, gialli = 0;
     for (const k in ARR) for (let y = -180; y < 180; y += 30) for (const pi of [0, 8, 24, 55, 90]) {
