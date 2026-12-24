@@ -22,6 +22,10 @@
     [/^Slot vuoto|^Posto vuoto/, 'Qui non c\'è ancora una calibrazione: salvane una.', 'esp', 'Vai a Salva'],
     [/(Audio del browser non disponibile|audio non disponibile)/, 'Chiudi e riapri RoomCurve. Se non basta, riavvia il PC.', '', ''],
     [/Serve almeno un preset/, 'Creane prima un altro, poi elimina questo.', '', ''],
+    [/(non ci sono risposte all'impulso|non ha dato le risposte all'impulso)/, 'Servono misure fatte con lo sweep: quelle del solo RTA o SPL non bastano. In REW salva di nuovo le misure e riprova.', 'retry', 'Scegli un altro file'],
+    [/(\.mdat non leggibile|non è un file di misure di REW|lettore \.mdat)/, 'In REW: File › Save all measurements, poi scegli quel file .mdat. In alternativa esporta le risposte in WAV.', 'retry', 'Scegli un altro file'],
+    [/file troppo grande/, 'Salva da REW solo le misure che servono e riprova.', 'retry', 'Scegli un altro file'],
+    [/REW non risponde/, 'Apri REW e accendi l\'API: Preferenze › API › Start. Poi riprova.', 'retry', 'Riprova'],
     [/In REW non ci sono misure aperte/, 'Apri le misure in REW e riprova.', 'retry', 'Riprova'],
     [/(Annulla|annullat|Interrott|interrott)/, null],
     [/(^Errore|non riuscit|Non riesco|non si è potuto|Qualcosa è andato storto)/, 'Riprova. Se succede ancora, prepara il pacchetto per l\'aiuto e mandalo con la segnalazione.', 'pack', 'Prepara il pacchetto']

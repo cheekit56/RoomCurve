@@ -422,13 +422,19 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
     const nPts = opts.points, nm = opts.pointName;
     const chs = opts.chans.slice();
     if (chs.includes(3)) for (const k of [8, 9, 10, 11, 12, 13]) if (!chs.includes(k)) chs.push(k);
-    const sel = items.map(it => pickCh(it.name, chs));
+    const sel = items.map(it => pickCh(it.name, chs)), pt = items.map(it => Math.min(nPts - 1, guessPt(it.name)));
+    // prima il riassunto di quello che ha riconosciuto; l'elenco completo si apre da solo se c'è qualcosa da scegliere a mano
+    const used = [...new Set(sel.filter(k => k >= 0))], nSp = used.filter(k => k !== 3 && k < 8).length, nSu = used.length - nSp, unk = sel.filter(k => k === -1).length;
+    const seen = new Set(), dup = items.filter((_, i) => { if (sel[i] < 0) return false; const k = sel[i] + '|' + pt[i]; if (seen.has(k)) return true; seen.add(k); return false; }).length;
+    const row = (it, i) => `<div class="rewrow${sel[i] === -1 ? ' unk' : ''}"><span title="${esc(it.name)}">${esc(it.name)}</span>
+        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${sel[i] === k ? ' selected' : ''}>${k >= 8 ? 'Sub ' + (k - 6) : k === 3 ? 'LFE · Sub 1' : LBL[k] + ' · ' + esc(NAMES[k])}</option>`).join('')}<option value="-1"${sel[i] === -1 ? ' selected' : ''}>Non importare</option></select>
+        <select data-rp="${i}">${Array.from({ length: nPts }, (_, p) => `<option value="${p}"${pt[i] === p ? ' selected' : ''}>Punto ${p + 1} · ${esc(nm(p))}</option>`).join('')}</select></div>`;
     const d = document.createElement('div'); d.id = 'rewDlg'; d.className = 'rewdlg';
     d.innerHTML = `<div class="rewbox"><h3>Importa misure da REW</h3>${opts.info ? `<p class="note">${esc(opts.info)}</p>` : ''}
-      <p class="note">Scegli per ogni misura il canale e il punto. Le misure importate sostituiscono quelle di RoomCurve (sono su un'altra scala di livello).</p>
-      <div class="rewlist">${items.map((it, i) => `<div class="rewrow"><span title="${esc(it.name)}">${esc(it.name)}</span>
-        <select data-rc="${i}">${chs.map(k => `<option value="${k}"${sel[i] === k ? ' selected' : ''}>${k >= 8 ? 'Sub ' + (k - 6) : k === 3 ? 'LFE · Sub 1' : LBL[k] + ' · ' + esc(NAMES[k])}</option>`).join('')}<option value="-1"${sel[i] === -1 ? ' selected' : ''}>Non importare</option></select>
-        <select data-rp="${i}">${Array.from({ length: nPts }, (_, p) => `<option value="${p}"${Math.min(nPts - 1, guessPt(it.name)) === p ? ' selected' : ''}>Punto ${p + 1} · ${esc(nm(p))}</option>`).join('')}</select></div>`).join('')}</div>
+      <p class="rewsum"><b>${nSp ? `Ho riconosciuto ${nSp === 1 ? '1 cassa' : nSp + ' casse'}${nSu ? ` e ${nSu} sub` : ''}` : nSu ? `Ho riconosciuto ${nSu} sub` : 'Non ho riconosciuto le casse dai nomi'}</b> <span>Punti: ${new Set(pt.filter((_, i) => sel[i] >= 0)).size}</span></p>
+      ${unk ? `<p class="bad">Misure non riconosciute dal nome: ${unk}. Scegli tu la cassa, oppure lasciale su «Non importare».</p>` : ''}${dup ? `<p class="bad">Misure che finiscono sulla stessa cassa e sullo stesso punto: ${dup}. Vale l'ultima: controlla l'elenco.</p>` : ''}
+      <details class="rewdet"${unk || dup || !used.length ? ' open' : ''}><summary>Vedi i dettagli</summary><div class="rewlist">${items.map((it, i) => i).sort((x, y) => (sel[x] === -1 ? 0 : 1) - (sel[y] === -1 ? 0 : 1) || x - y).map(i => row(items[i], i)).join('')}</div></details>
+      <p class="note">Le misure importate prendono il posto di quelle di RoomCurve, perché sono su un'altra scala di livello.</p>
       <label class="chk"><input type="checkbox" id="rewTime"${opts.timing ? ' checked' : ''}> Le misure di REW hanno un riferimento di tempo (loopback o acustico): usa i loro tempi per calcolare i ritardi</label>
       <label class="chk"><input type="checkbox" id="rewCal"> Applica il file di calibrazione del microfono 1 (lascialo spento se in REW era già applicato)</label>
       <div class="row"><button class="act" id="rewGo">Importa</button><button id="rewNo">Annulla</button></div></div>`;
@@ -441,12 +447,14 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
       };
     });
   }
+  const LV = () => window.RCLavoro || { passo: async () => {} };   // fa vedere a che punto è la lettura
   async function fromWavFiles() {
     const fl = await X().openWavs(); if (!fl || !fl.length) return [];
-    const items = [];
+    const items = []; let i = 0;
     for (const f of fl) {
+      await LV().passo(`File ${++i} di ${fl.length}`, i, fl.length);
       try { const w = wavDecode(b64ToAb(f.b64)); w.chs.forEach((ch, c) => items.push({ name: f.name.replace(/\.wav$/i, '') + (w.chs.length > 1 ? ` (canale ${c + 1})` : ''), fs: w.fs, ir: ch, t0: 0 })); }
-      catch (e) { A().toast(f.name + ': ' + e.message); }
+      catch (e) { (items.bad = items.bad || []).push(f.name); }
     }
     return items;
   }
@@ -488,12 +496,13 @@ The FIRs in the FIR folder are at ${fs} Hz (calibration rate); for other rates u
   async function fromMdat() {
     const f = await X().openMdat(); if (!f) return null;
     if (f.error === 'too-big') throw new Error(f.name + ': file troppo grande (oltre 1 GB)');
+    await LV().passo(`Cerco le misure dentro «${f.name}»`);
     const r = mdatItems(f.data); r.file = f.name; return r;
   }
   async function fromRewApi() {
     const list = await listRew(); if (!list.length) throw new Error('In REW non ci sono misure aperte');
     const items = [];
-    for (const m of list) { try { const r = await fetchRewIr(m.id); items.push({ name: m.title, ...r }); } catch (e) { } }
+    let i = 0; for (const m of list) { await LV().passo(`Misura ${++i} di ${list.length}`, i, list.length); try { const r = await fetchRewIr(m.id); items.push({ name: m.title, ...r }); } catch (e) { } }
     if (!items.length) throw new Error('REW non ha dato le risposte all\'impulso');
     return items;
   }

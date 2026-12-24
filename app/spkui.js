@@ -145,8 +145,8 @@ window.addEventListener('resize',()=>{if(location.hash==='#cassa')draw()});
 /* ---------- comandi ---------- */
 async function act(a,b){
  switch(a){
-  case'wav':addItems(await window.RCRew.fromWavFiles());return;
-  case'mdat':{if(!A.X.openMdat){A.toast('Aggiorna RoomCurve per leggere i file .mdat');return}const r=await window.RCRew.fromMdat();if(r)addItems(r.items);return}
+  case'wav':{const L=await window.RCRew.fromWavFiles();if(!L.length){if(L.bad)window.RCLavoro.errore(new Error('nel file .wav non ci sono risposte all\'impulso'));return}addItems(L);window.RCLavoro.fatto({t:'Fatto: misure lette',x:['Misure: '+L.length],miss:L.bad?['File che non si leggono: '+L.bad.join(', ')]:[],then:'Controlla che ogni misura sia sulla cassa giusta.'});return}
+  case'mdat':{if(!A.X.openMdat){A.toast('Aggiorna RoomCurve per leggere i file .mdat');return}const r=await window.RCRew.fromMdat();if(r){addItems(r.items);window.RCLavoro.fatto({t:'Fatto: misure lette',x:['Misure: '+r.items.length],miss:r.skipped.length?['Misure saltate perché senza risposta all\'impulso: '+r.skipped.length]:[],then:'Controlla che ogni misura sia sulla cassa giusta.'})}return}
   case'mic':{const f=await A.X.openText(['txt','cal','frd']);if(!f)return;const c=CAL.parseCal(f.text);if(c.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}S.mic={name:f.name,pts:c.pts};calcAll();render();return}
   case'miccal':{const m=A.D.calib.mics[0];S.mic={name:m.calName||m.label||'Calibrazione',pts:m.pts};calcAll();render();return}
   case'micoff':S.mic=null;calcAll();render();return;
@@ -159,11 +159,11 @@ async function act(a,b){
   case'goto':{const k=+b.dataset.k,un=S.skip[k];S.now=k;if(un){delete S.skip[k];delete S.off[k]}S.msg='';S.bad=false;if(shown()[k])S.tab=k;un?render():refresh();return}
   case'nclear':{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=T('Sicuro? Premi di nuovo');return}for(const k of chans())if(own(k)){delete S.items[S.sel[k]].ir;S.items[S.sel[k]].gone=true;delete S.sel[k];delete S.cut[k];delete S.res[k];delete S.ver[k]}
    {const map={},L=[];S.items.forEach((x,i)=>{if(!x.gone){map[i]=L.length;L.push(x)}});S.items=L;for(const k in S.sel)S.sel[k]=map[S.sel[k]]}S.skip={};S.off={};S.now=null;S.msg='Misure cancellate. Il filtro già salvato resta com\'è.';S.bad=false;S.tab=null;await keep();render();return}
-  case'save':{if(!good())return;const r={};for(const k of used())r[k]=S.res[k];await A.saveSpk(SF.merge(A.SPK.r,r,S.off),{dist:S.dist,hs:S.hs,ht:S.ht,hm:S.hm,ceil:S.ceil,boost:S.boost});render();return}
+  case'save':{if(!good())return;const r={};for(const k of used())r[k]=S.res[k];await A.saveSpk(SF.merge(A.SPK.r,r,S.off),{dist:S.dist,hs:S.hs,ht:S.ht,hm:S.hm,ceil:S.ceil,boost:S.boost});window.RCLavoro.fatto({t:'Fatto: correzione della cassa salvata e accesa',x:['Casse: '+used().map(k=>A.LBL[k]).join(', ')],then:'Rifai adesso la misura della stanza: va fatta con questa correzione accesa.'});render();return}
   case'exp':{const r=A.SPK.r;if(!r)return;const b64=ab=>{const u=new Uint8Array(ab);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},f=Object.entries(r).map(([k,x])=>({name:`cassa_${A.LBL[k]}_${x.fs}.wav`,b64:b64(window.RCRew.wavEncode([x.fir],x.fs))}));
    f.push({name:'LEGGIMI.txt',text:T('Filtri della correzione della cassa: FIR a fase minima, WAV mono a 32 bit, uno per cassa.')+'\n'+T('Vanno messi alla fine della catena, dopo la correzione della stanza. Alzano al massimo di')+' '+Object.entries(r).map(([k,x])=>A.LBL[k]+' '+x.peakDb.toFixed(1)+' dB').join(', ')});
    const d=await A.X.saveBundle({folder:'RoomCurve correzione cassa '+new Date().toISOString().slice(0,10),files:f});if(d)A.toast('Filtri esportati in '+d);return}}}
-document.addEventListener('click',async e=>{const b=e.target.closest('#spkView [data-s]');if(!b)return;try{await act(b.dataset.s,b)}catch(err){A.ev('err','correzione della cassa: '+err.message);A.toast(err.message)}});
+document.addEventListener('click',window.RCLavoro.su('s',async e=>{const b=e.target.closest('#spkView [data-s]');if(!b)return;try{await act(b.dataset.s,b)}catch(err){A.ev('err','correzione della cassa: '+err.message);if(window.RCLavoro.attivo)window.RCLavoro.errore(err);else A.toast(err.message)}}));
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#spkView'))return;const v=parseFloat(t.value);
  if(t.dataset.show){S.show[t.dataset.show]=t.checked;draw();return}
  if(t.dataset.sel!=null){const k=+t.dataset.sel;if(t.value===''||t.value==='keep'){delete S.sel[k];if(t.value==='')S.off[k]=true;else delete S.off[k]}else{S.sel[k]=+t.value;delete S.off[k];delete S.skip[k]}delete S.cut[k];calc(k);if(used().includes(k))S.tab=k;render();return}

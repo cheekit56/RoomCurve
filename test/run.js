@@ -1169,7 +1169,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const IH = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
         ok(/data-c="posto" data-i="\$\{i\}">Salva qui/.test(CU) && /data-c="toslot" data-i="\$\{i\}">Salva qui/.test(CU) && !/data-c="useslot" data-i="\$\{i\}"\$\{ok\?'':' disabled'\}/.test(CU), 'Salva: un posto vuoto non è bloccato, si salva lì (Semplice ed Esperto)');
         ok(/case'posto':c\.saveTo=\+t\.dataset\.i/.test(CU) && /data-c="posto"/.test(CU), 'Salva: si può scegliere anche un altro posto');
-        ok(/full=old&&A\.D\.dsp\.presets\.some\(p=>p\.id===old\.id\);if\(full&&old\.id!==\(c\.sourceSlotId\|\|A\.D\.dsp\.cur\)&&!confirmed\(t\)\)return;/.test(CU), 'sovrascrivere uno slot pieno diverso da quello in uso chiede conferma');
+        ok(/full=old&&A\.D\.dsp\.presets\.some\(p=>p\.id===old\.id\);if\(full&&old\.id!==\(c\.sourceSlotId\|\|A\.D\.dsp\.cur\)&&!confirmed\(t\)\)\{window\.RCLavoro\.zitto\(\);return\}/.test(CU), 'sovrascrivere uno slot pieno diverso da quello in uso chiede conferma');
         const tl = AJ4.match(/function toneLvl\(\)\{[^\n]*/)[0];
         const run2 = (on, meas, l) => new Function('D', 'E', tl + ';return toneLvl()')({ dsp: { on }, profile: 'film', tone: { film: { l } } }, { measuring: meas });
         ok(run2(true, false, -2.3) === -2.3 && run2(false, false, -2.3) === 0 && run2(true, true, -2.3) === 0 && run2(true, false, 9) === 6, 'livello: solo con la correzione, non in misura, tra -6 e +6 dB');

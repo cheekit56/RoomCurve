@@ -57,7 +57,7 @@ function syncBassCoord(){syncCalChoice()}
 function restoreBassCoord(p){restoreCalChoice(p)}
 function save(){syncListen();clearTimeout(svT);svT=setTimeout(()=>X.saveCfg(JSON.stringify(D,null,1)),300)}
 // un avviso con qualcosa da fare resta di più e ha il suo pulsante (aiuti.js)
-let tt;const toast=m=>{const t=$('#toast'),h=window.RCAiuti&&window.RCAiuti.of(m);if(h)t.innerHTML=window.RCAiuti.html(m);else t.textContent=m;t.classList.toggle('aiu',!!h);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on','aiu'),h?9000:3800)};
+let tt;const toast=m=>{if(window.RCLavoro&&window.RCLavoro.prendi(m))return;const t=$('#toast'),h=window.RCAiuti&&window.RCAiuti.of(m);if(h)t.innerHTML=window.RCAiuti.html(m);else t.textContent=m;t.classList.toggle('aiu',!!h);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on','aiu'),h?9000:3800)};
 function ev(k,msg){X.log(`[${k}] ${msg}`)}
 // nome di una calibrazione salvata: il numero è già nel cerchietto accanto; in Semplice senza il tipo di filtro
 const calNm=n=>{let t=String(n||'').replace(/^Slot \d+ · /,'');if(D&&D.ui!=='expert')for(const k of['fase mista','fase minima','fase lineare','EQ'])for(const x of[k,(window.RC_tr||(z=>z))(k)])if(t.endsWith(' · '+x))t=t.slice(0,-3-x.length);return t||n};
@@ -479,18 +479,18 @@ async function selectSlotTarget(p,key){
  if(!slotTargets.includes(key)||!slotTargetAvailable(p)||key===(p.slotCurve?.key||'saved'))return;
  const date=p.calib.date,layout=D.dsp.layout;
  const bank=p.slotCurve||{date,layout,key:'saved',originalLevel:p.calib.eqLevel,variants:{}};
- let next=bank.variants[key];
+ let next=bank.variants[key];const LV=window.RCLavoro;
  if(!next){
-  targetPending={p,key};renderShell();
+  targetPending={p,key};renderShell();LV.mostra({k:'on',t:'Sto calcolando la curva'});
   try{
    // Give Chromium a paint between frames before the synchronous calculation.
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await LV.paint();await LV.paint();
    if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
    const data=JSON.parse(await X.loadBlob('cal-'+p.id+'.json'));
    if(curPreset()!==p||p.calib?.date!==date||D.dsp.layout!==layout||E.measuring||E.testSig)return;
    if(data?.date===date&&data.M?.layout===layout&&data.c&&key!=='saved'){const r=window.__slotCurveCalc(data,key,p,bank.orig);if(r){bank.orig=r.orig||bank.orig;r.v.sd=bank.orig;if(p.useFir){const id=p.id+'~'+key;FIRS[id]=r.fir;await X.saveBlob('fir-'+id+'.json',JSON.stringify(r.fir.map(a=>a?b64f(a):null)))}next=r.v}}
   }catch(e){ev('err',String(e))}
-  finally{targetPending=null;renderShell()}
+  finally{targetPending=null;renderShell();LV.mostra(null)}
  }
  if(curPreset()!==p||date!==p.calib?.date||!slotTargetAvailable(p))return;
  if(!next||bank.date!==date||(key!=='saved'&&bank.layout!==D.dsp.layout)||!Number.isFinite(next.eqLevel)||
@@ -511,6 +511,8 @@ async function selectSlotTarget(p,key){
  save();renderStatus();
  if(curView()==='dsp')window.__renderDsp?.();
  await applyDSP();
+ const nm=[['Salvata','Saved','Gespeichert'],['Piatta','Flat','Linear'],['Musica','Music','Musik'],['Calda','Warm','Warm'],['Cinema','Cinema','Kino']][slotTargets.indexOf(key)];
+ LV.esito({t:volumeText('Fatto: ora ascolti la curva «'+nm[0]+'»','Done: you are now listening to the “'+nm[1]+'” curve','Fertig: Du hörst jetzt die Kurve „'+nm[2]+'“'),ms:4000});
 }
 // sotto «Audio fermo», in ogni pagina: cosa manca in due parole (porta a Input)
 function autoNote(){const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
@@ -818,7 +820,7 @@ async function renderSettings(){
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
  {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
+document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
  switch(a){
   case'spk-on':await setSpk(true);break;
@@ -906,7 +908,7 @@ case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.p
   case'vbc-again':vbcAgain();toast('Controllo le schede audio…');break;
   case'vbc-ok':D.vbcNew=0;save();renderDevs();break;
  }
- renderStatus()});
+ renderStatus()}));
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='volRange'){D.vol=clamp(Math.round(+t.value*10)/10,-60,12);applyVol();showVolume();save();return}
  if(t.id==='balRange'){D.balance=clamp(+t.value||0,-6,6);save();applyDSP();renderStatus();return}

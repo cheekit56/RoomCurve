@@ -132,7 +132,7 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
 function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(ds.some(d=>d==null||d===''||isNaN(d)))return;
  const mx=Math.max(...ds.map(Number));L.map(k=>p.ch[k]).forEach(c=>{c.delay=Math.round((mx-c.dist)/343*1e5)/100})}
 
-document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
+document.addEventListener('click',window.RCLavoro.su('d',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
  else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));if(p.slotCurve){p.calib.eqLevel=p.slotCurve.originalLevel;delete p.slotCurve}p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;if(k.safeBoost)p.safeBoost=true;else delete p.safeBoost;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
@@ -161,7 +161,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
   peqImportBox(P,r.name||'',(k,usePre)=>{p.ch[k].peq=P.filters.slice(0,20);if(usePre&&P.preamp!=null)p.ch[k].gain=Math.max(-30,Math.min(12,P.preamp));commit();
    A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${usePre&&P.preamp!=null?`, livello ${String(P.preamp).replace('.',',')} dB dal Preamp`:''}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)})}
  else return;
- render()});
+ render()}));
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'))return;const D=A.D,p=P(),v=t.value;
  if(t.id==='dsPreset'){A.setPreset(v,'scelta manuale');sel=Math.min(sel,N()-1)}
  else if(t.id==='dsName'){p.name=v.trim()||p.name;commit()}
