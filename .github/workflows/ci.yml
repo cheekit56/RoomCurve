@@ -63,6 +63,7 @@ jobs:
           node test/ui-speakerfir.js
           node test/ui-autostart.js
           node test/ui-strada.js
+          node test/ui-microfono.js
   docker:
     runs-on: ubuntu-latest
     steps:

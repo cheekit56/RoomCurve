@@ -35,6 +35,8 @@ const calcChList=()=>A.LAYOUTS[calcLayout()]||A.LAYOUTS['5.1'];
 // sub in più (S2..S6 = canali 8..12): ci sono solo se l'impianto ha il sub
 const extraSubs=()=>{const c=C(),s=c.subs||{n:1};return calcChList().includes(3)&&!(c.excl||[]).includes(3)?Array.from({length:Math.max(0,Math.min(6,s.n||1)-1)},(_,j)=>8+j).filter(k=>(s.out||[])[k-8]!=null):[]};
 const chans=()=>calcChList().filter(k=>!(C().excl||[]).includes(k));
+const exAll=()=>A.chList().filter(k=>(C().excl||[]).includes(k)),exMain=()=>exAll().filter(k=>k!==3);
+const exBox=()=>exAll().length&&!busy?`<p class="wzline exb"><span>Escluse dalla misura: ${exAll().map(k=>NAMES[k]).join(', ')}</span> <button class="sm" data-c="exno">Misura anche queste</button></p>`:'';
 const r3=a=>a.map(v=>Math.round(v*1000)/1000);
 const groupOf=k=>GROUPS.find(g=>g.ch.includes(k)).id;
 const liveGroups=()=>GROUPS.filter(g=>g.ch.some(k=>chans().includes(k)));
@@ -124,31 +126,47 @@ let micsP=null;
 function openMics(){if(!micsP)micsP=openMics1().finally(()=>{micsP=null});return micsP}
 async function openMics1(){A.audio();const AC=A.AC;if(!AC)throw new Error('audio non disponibile');
  if(mics.length&&mics.every(m=>m.stream.active))return mics;closeMics();
- const code=`class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.port.onmessage=e=>{this.on=e.data}}process(i){const c=i[0]&&i[0][0];if(this.on&&c)this.port.postMessage({f:currentFrame,d:c.slice(0)});return true}}registerProcessor('cdsp-rec',R)`;
+ const code=`class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.ch=0;this.port.onmessage=e=>{if(e.data&&e.data.ch!=null)this.ch=e.data.ch;else this.on=e.data}}process(i){const a=i[0],c=a&&(a[this.ch]||a[0]);if(this.on&&c)this.port.postMessage({f:currentFrame,d:c.slice(0),x:a.length>1?a.map(v=>v.slice(0)):null});return true}}registerProcessor('cdsp-rec',R)`;
  if(!AC.__rec){await AC.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));AC.__rec=true}
  const z=AC.createGain();z.gain.value=0;z.connect(AC.destination);
  for(const [i,m] of C().mics.entries()){
   const stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:m.deviceId?{exact:m.deviceId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
-  const src=AC.createMediaStreamSource(stream),an=AC.createAnalyser();an.fftSize=8192;src.connect(an);
+  const src=AC.createMediaStreamSource(stream);
   const node=new AudioWorkletNode(AC,'cdsp-rec',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});src.connect(node);node.connect(z);
   const tr=stream.getAudioTracks()[0];if(tr&&!m.deviceId){m.deviceId=tr.getSettings().deviceId||'';m.label=tr.label}
-  mics.push({i,stream,src,an,node})}
+  // un analizzatore per ogni canale: la barra e «Regola il volume» leggono lo stesso canale della misura (prima li sommavano tutti)
+  const nc=Math.max(1,Math.min(8,tr&&tr.getSettings().channelCount||1)),sp=nc>1?AC.createChannelSplitter(nc):null,ans=Array.from({length:nc},(_,j)=>{const a=AC.createAnalyser();a.fftSize=8192;if(sp)sp.connect(a,j);else src.connect(a);return a});if(sp)src.connect(sp);
+  const mk={i,stream,src,sp,ans,an:ans[0],node};mics.push(mk);setCh(mk,micChOf(m)??0)}
  return mics}
 // 3.13: l'Analizzatore chiede di liberare i microfoni della calibrazione prima di aprire il suo (solo se non si sta misurando)
 window.RCCalMicsOff=()=>{if(!busy)closeMics()};
+// canale scelto per questo microfono (vale solo per lo stesso dispositivo); null = non ancora deciso
+const micChOf=m=>m&&m.ch!=null&&m.chDev===(m.deviceId||'')?m.ch:null;
+function setCh(mk,ch){if(!mk)return;ch=ch<mk.ans.length?ch:0;mk.ch=ch;mk.an=mk.ans[ch];mk.node.port.postMessage({ch})}
+function keepCh(mi,ch){const m=C().mics[mi];if(m){m.ch=ch;m.chDev=m.deviceId||''}setCh(mics[mi],ch)}
+// registrazione con più canali: hears(dati) dice quali casse si sentono. Sceglie il canale, lo ricorda e mette i suoi dati in o.data
+function micSel(o,mi,chs,hears,lev){const mk=mics[mi];if(!o||!o.all||!mk)return{ch:0,pc:false};const cur=micChOf(C().mics[mi]),r=window.RCMicCh.pick(o.all.map(hears),chs,cur??0,lev?o.all.map(lev):null);
+ if(!r.pc){const old=mk.ch;keepCh(mi,r.ch);o.data=o.all[r.ch];r.moved=old!==r.ch}return r}
+const pcMsg=l=>`Hai scelto «${l||'—'}»: è il suono del PC, non un microfono. Destra e sinistra arrivano su due canali separati, e in una stanza non succede. Scegli il microfono di misura.`;
 function closeMics(){for(const m of mics){m.stream.getTracks().forEach(t=>t.stop());try{m.src.disconnect();m.node.disconnect()}catch(e){}}mics=[]}
-function micLevel(m){const b=new Float32Array(m.an.fftSize);m.an.getFloatTimeDomainData(b);let s=0,p=0;for(const v of b){s+=v*v;p=Math.max(p,Math.abs(v))}return{rms:10*Math.log10(s/b.length+1e-20),peak:20*Math.log10(p+1e-10)}}
-function recordAll(){return mics.map(m=>{const chunks=[];let first=null;m.node.port.onmessage=e=>{if(first==null)first=e.data.f;chunks.push(e.data.d)};m.node.port.postMessage(true);
- return{stop(){m.node.port.postMessage(false);m.node.port.onmessage=null;const n=chunks.reduce((t,c)=>t+c.length,0),out=new Float32Array(n);let o=0;for(const c of chunks){out.set(c,o);o+=c.length}return{data:out,first}}}})}
+function micLevel(m){if(m.ans&&m.ans.length>1&&micChOf(C().mics[m.i])==null)return m.ans.map(anLevel).reduce((a,b)=>b.rms>a.rms?b:a);return anLevel(m.an)}   // canale non ancora deciso: il più forte
+function anLevel(an){const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);let s=0,p=0;for(const v of b){s+=v*v;p=Math.max(p,Math.abs(v))}return{rms:10*Math.log10(s/b.length+1e-20),peak:20*Math.log10(p+1e-10)}}
+function recordAll(){return mics.map(m=>{const chunks=[],xs=[];let first=null;m.node.port.onmessage=e=>{if(first==null)first=e.data.f;chunks.push(e.data.d);if(m.ans&&m.ans.length>1)xs.push(e.data.x)};m.node.port.postMessage(true);
+ return{stop(){m.node.port.postMessage(false);m.node.port.onmessage=null;const n=chunks.reduce((t,c)=>t+c.length,0),out=new Float32Array(n);let o=0;for(const c of chunks){out.set(c,o);o+=c.length}
+  const all=xs.length?m.ans.map((_,j)=>{const a=new Float32Array(n);let q=0;xs.forEach((x,i)=>{const v=x?x[j]:j===0?chunks[i]:null;if(v)a.set(v,q);q+=chunks[i].length});return a}):null;return{data:out,first,all}}}})}
 
 /* ---------- regolazione automatica dei volumi ---------- */
 // Prima ascolta tutti i canali, poi sceglie il livello generale (fino a 0 dBFS) e quello di ogni cassa:
 // così con un microfono poco sensibile si alza il segnale di prova invece del guadagno del microfono.
 async function autoVolume(){if(busy)return;if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».';render();return}autoVol=true;busy=true;
- try{await openMics();const m=mics[0],goal=-28,c=C(),read={};
+ try{await openMics();const m=mics[0],goal=-28,c=C(),read={},RX=m.ans.map(()=>({})),lev=async(n,put)=>{const S=m.ans.map(()=>0);for(let j=0;j<n;j++){m.ans.forEach((a,q)=>{S[q]+=anLevel(a).rms});await sleep(120)}S.forEach((v,q)=>put(q,v/n))},Q=m.ans.map(()=>-150);
+  if(m.ans.length>1)await lev(5,(q,v)=>{Q[q]=v});
   for(const k of chans()){if(cancel)break;msg=`Ascolto ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
-   let s=0;for(let j=0;j<6;j++){s+=micLevel(m).rms;await sleep(120)}read[k]=s/6}
+   await lev(6,(q,v)=>{RX[q][k]=v})}
   stopLevel();
+  if(m.ans.length>1&&!cancel){const ks=Object.keys(RX[0]).map(Number),r=window.RCMicCh.pick(RX.map((x,q)=>ks.filter(k=>x[k]>-75&&x[k]>Q[q]+6)),ks,micChOf(c.mics[0])??0,RX.map(x=>Math.max(...ks.map(k=>x[k]))));
+   if(r.pc){msg=pcMsg(c.mics[0].label);A.ev('warn','Volume: '+msg);return}keepCh(0,r.ch)}
+  Object.assign(read,RX[m.ch||0]);
   const ok=Object.keys(read).map(Number).filter(k=>read[k]>-75);
   if(ok.length){const old={},need={};for(const k of ok){old[k]=outDb(k);need[k]=old[k]+(goal-read[k])}   // livello d'uscita che servirebbe a ogni cassa
    c.level=clamp(Math.round(Math.max(...ok.map(k=>need[k]))-6),-40,-6);         // tetto di sicurezza -6 dBFS: oltre, prima si controlla il volume ingresso del microfono
@@ -441,7 +459,8 @@ async function nearMeasure(k,{filter=false,say=()=>{}}={}){
   const play=async(T,gDb,what)=>{const sweep=CAL.makeSweep(fs,T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
    const recs=recordAll();await sleep(400);const t0=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=Math.pow(10,gDb/20);src.connect(g);g.connect(measOut(),0,A.wch(AC,k));src.start(t0);
    while(AC.currentTime<t0+T+0.8){if(cancel)break;say(what,Math.max(0,Math.min(1,(AC.currentTime-t0)/(T+0.8))));await sleep(100)}
-   try{src.stop()}catch(e){}g.disconnect();const {data,first}=recs.map(r=>r.stop())[0];if(cancel)return null;
+   try{src.stop()}catch(e){}g.disconnect();const o0=recs.map(r=>r.stop())[0];if(cancel)return null;
+   micSel(o0,0,[k],d=>{const sf=Math.round(t0*fs)-o0.first,q=sf-Math.round(fs*0.02);return CAL.levelRise(d,sf,sf+Math.round(T*fs),q-Math.round(fs*0.25),q)>=MIN_RISE?[k]:[]});const {data,first}=o0;
    const sf=Math.round(t0*fs)-first;let pk=0,clip=0;for(let j=0;j<data.length;j++){const v=Math.abs(data[j]);if(v>pk)pk=v;if(v>0.98)clip++}
    const q=sf-Math.round(fs*0.02);return{data,sf,sweep,gap:audioGap(data,sf+Math.round(0.05*T*fs),sf+Math.round(0.95*T*fs)),pk:20*Math.log10(pk+1e-9),clip:clip>10,rise:CAL.levelRise(data,sf,sf+Math.round(T*fs),q-Math.round(fs*0.25),q)}};
   // volume: si parte piano e si sale solo se il microfono non sente
@@ -482,7 +501,13 @@ async function measure(pi,only){
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
   if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey()||spkNew)M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};
-  const warn=[],fail=[],notes=[];if(spkNew)warn.push('la correzione della cassa è cambiata: le misure di prima non valgono più, rifai tutti i punti');
+  // ingresso con più canali: quale porta il microfono? Se destra e sinistra sono separate è il suono del PC e non si salva niente
+  const hears=d=>chs.filter((k,i)=>{const sf=Math.round(starts[i]*fs)-outs[0].first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(d.length,sf+Math.round((SWEEP_T+GAP)*fs)),q1=Math.round(starts[0]*fs)-outs[0].first-Math.round(fs*0.02);if(CAL.levelRise(d,sf,sf+Math.round(SWEEP_T*fs),q1-Math.round(fs*0.25),q1)<MIN_RISE)return false;
+   const ir=CAL.deconvolve(d.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}return 20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30))>=MIN_SNR}),
+   lv=d=>{const a=Math.round(starts[0]*fs)-outs[0].first,b=Math.round(tRef*fs)-outs[0].first;let e=0,n=0;for(let j=Math.max(0,a);j<Math.min(d.length,b);j+=7){e+=d[j]*d[j];n++}return 10*Math.log10(e/Math.max(1,n)+1e-20)};
+  const pcs=[],moved=[];if(only==null)outs.forEach((o,mi)=>{const r=micSel(o,mi,chs,hears,lv);if(r.pc)pcs.push(mi);if(r.moved)moved.push(r.ch+1)});
+  if(pcs.length){msg=pcMsg(c.mics[pcs[0]].label);A.ev('warn','Calibrazione: '+msg);window.RCLavoro.nota('Misura non salvata',[msg]);A.toast('Nessuna misura: hai scelto il suono del PC, non un microfono');return}
+  const warn=[],fail=[],notes=[];if(moved.length)notes.push(TR(`il microfono è nell'ingresso ${moved[0]}: RoomCurve legge quello`));for(const [mi,m] of c.mics.entries())if(mi<outs.length&&window.RCMicCh.pcName(m.label))warn.push(TR(`«${m.label}» di solito è il suono del PC, non un microfono`));if(exMain().length)warn.push(TR(`non misurate perché escluse: ${exMain().map(k=>NAMES[k]).join(', ')}`));if(spkNew)warn.push('la correzione della cassa è cambiata: le misure di prima non valgono più, rifai tutti i punti');
   outs.forEach(({data,first},mi)=>{
    const p=pi+mi;if(p>=pts.length||!c.mics[mi])return;const cal=c.mics[mi].pts;
    let clip=0;for(let j=0;j<data.length;j++)if(Math.abs(data[j])>0.98)clip++;if(clip>10)warn.push(`microfono ${mi+1}: segnale saturato, abbassa il volume`);
@@ -579,6 +604,7 @@ async function runCheck(ph){
   while(AC.currentTime<end){if(cancel)break;const i=clamp(Math.floor((AC.currentTime-t0)/(CHK_T+CHK_GAP)),0,chs.length-1);progress=(AC.currentTime-t0)/(end-t0);msg=`Controllo ${ph+1} di 2: suona ${NAMES[chs[i]]}…`;paintMeas();await sleep(150)}
   const outs=recs.map(r=>r.stop());progress=0;
   if(cancel){msg='Controllo annullato';return}
+  {const o0=outs[0],r=micSel(o0,0,chs,d=>chs.filter((k,i)=>{const sf=Math.round(starts[i]*fs)-o0.first,q1=Math.round(starts[0]*fs)-o0.first-Math.round(fs*0.02);return CAL.levelRise(d,sf,sf+Math.round(CHK_T*fs),q1-Math.round(fs*0.25),q1)>=MIN_RISE}));if(r.pc){msg=pcMsg(c.mics[0].label);A.ev('warn','Controllo collegamenti: '+msg);return}}
   const {data,first}=outs[0],cal=c.mics[0].pts,P={};
   chs.forEach((k,i)=>{const sf=Math.round(starts[i]*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((CHK_T+CHK_GAP)*fs));
    const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
@@ -1321,7 +1347,7 @@ function ddUp(k,lab,opts,v){return`<div class="dim ddup"><span>${lab}</span><div
   <div class="ddl" role="listbox" aria-label="${esc(lab)}">${[['','Non so'],...Object.entries(opts)].map(([o,l])=>`<button role="option" aria-selected="${(v||'')===o}" class="${(v||'')===o?'act':''}" data-c="ddpick" data-k="${k}" data-v="${o}">${esc(l)}</button>`).join('')}</div></div></div>`}
 
 // ingressi che non sono microfoni (scheda virtuale, missaggio stereo): in fondo e segnati
-const isFakeMic=l=>/CABLE|VB-Audio|Voicemeeter|Virtual|Stereo Mix|Missaggio stereo|Stereomix/i.test(l||'');
+const isFakeMic=l=>window.RCMicCh.pcName(l)||/CABLE|VB-Audio|Voicemeeter|Virtual|Stereomix/i.test(l||'');
 // all'inizio: hai il microfono di misura? Sì → procedura completa; No → pianta della stanza (ritardi, livelli stimati, incroci)
 function micChoice(){const c=C(),h=c.hasMic;return`<div class="wzmicq"><b>Hai un microfono di misura?</b><div class="wzseg" role="radiogroup" aria-label="Hai un microfono di misura?"><button role="radio" aria-checked="${h!==false}" class="${h!==false?'act':''}" data-c="hasmic" data-v="1">Sì, ce l'ho</button><button role="radio" aria-checked="${h===false}" class="${h===false?'act':''}" data-c="hasmic" data-v="0">No, non ce l'ho</button></div>
  <small>${h===false?'Senza microfono RoomCurve usa la pianta della stanza: ritardi, livelli stimati e incroci, niente equalizzazione.':'Con il microfono di misura la correzione è completa: equalizzazione, ritardi e livelli misurati.'}</small></div>`}
@@ -1348,7 +1374,7 @@ function wVol(){const c=C();
  const strip=k=>`<div class="wzch"><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
- return`${audBox()}<div class="wzwrap sqw"><div class="sq"><div class="sqp"><span class="wzmic">${window.RCArt.mic((c.mics[0]||{}).orient)}</span><div class="sqt"><b>Volume del microfono</b><span class="wzmeter" title="Il livello deve restare tra le due linee: verde va bene, rosso è troppo alto, giallo è basso."><span class="mbar big"><i data-mm="0"></i><s></s></span><b class="tc" data-ml="0">—</b></span></div>${busy?'<button class="sqc warn" data-c="cancel">Annulla</button>':sqBtn('vol','Regola a mano')}</div>
+ return`${audBox()}${exBox()}<div class="wzwrap sqw"><div class="sq"><div class="sqp"><span class="wzmic">${window.RCArt.mic((c.mics[0]||{}).orient)}</span><div class="sqt"><b>Volume del microfono</b><span class="wzmeter" title="Il livello deve restare tra le due linee: verde va bene, rosso è troppo alto, giallo è basso."><span class="mbar big"><i data-mm="0"></i><s></s></span><b class="tc" data-ml="0">—</b></span></div>${busy?'<button class="sqc warn" data-c="cancel">Annulla</button>':sqBtn('vol','Regola a mano')}</div>
   <p class="wzline${/^Livelli a posto/.test(msg)?' good':/^(Alza il volume|Il microfono)/.test(msg)?' bad':''}" id="cMsg">${msgH(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p></div>
   ${SQ.vol||busy?`<div class="wzvol"><div class="wzchs">${chans().map(strip).join('')}</div>${busy?'':'<div class="wzrow"><button data-c="stop">Ferma il suono di prova</button></div>'}</div>`:''}</div>`}
 
@@ -1384,7 +1410,7 @@ function ptSay(sel,txt){const c=C(),pts=ARR[c.arr].pts,n=measured().length,f3=c.
  return`<b>${n?'Ora':'Per iniziare,'} punto ${c.cur+1}:</b> <span class="nt">${esc(txt(c.cur))}</span>`}
 function wMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),sel=selPt!=null&&M&&M.positions[selPt]?selPt:null,last=sel??[...done].pop(),T=+c.timer||0;
  const rw=rewIn();
- return`${rw?'':audBox()}<div class="wzmis${SQ.mis?'':' solo'}"><div class="wzleft">${seatSvg(sel)}
+ return`${rw?'':audBox()+exBox()}<div class="wzmis${SQ.mis?'':' solo'}"><div class="wzleft">${seatSvg(sel)}
   <div class="ptchips">${pts.map((q,i)=>`<button class="sm${M&&M.positions[i]?' done':''}${i===sel?' act':''}${i===c.cur&&sel==null&&!rw?' cur':''}" data-c="pt" data-i="${i}" title="${esc(window.RCPtName(q))}">${i+1}${M&&M.positions[i]?' ✓':''}</button>`).join('')}</div>
   <p class="wznextpt">${ptSay(sel,i=>ptDist(pts[i]))}</p>
   <div class="prog"><i id="cProg" style="width:${progress*100}%"></i></div><p class="wzline" id="cMsg">${msgH(msg)}</p>
@@ -1746,7 +1772,7 @@ async function vMic(){const c=C(),devs=await micDevices();
   <div class="row" style="margin:0"><button data-c="calfile" data-i="${i}">${m.pts?'Cambia file di calibrazione':'Carica file di calibrazione'}</button>${c.mics.length>1?`<button class="sm warn" data-c="micdel" data-i="${i}">Rimuovi</button>`:''}</div>
   <span class="note" style="margin:0">${m.pts?`${esc(m.file||'')} · ${m.serial?'n. '+esc(m.serial)+' · ':''}${m.pts.length} punti${m.sens!=null?' · sensibilità '+m.sens+' dB':''}${m.file&&/90/.test(m.file)!==(m.orient!=='0')?' · <span class="bad">il file non sembra quello per questo orientamento</span>':''}`:'<span class="bad">Nessun file: le misure non saranno corrette per il microfono</span>'}</span>
   <div class="mbar big"><i data-mm="${i}"></i><s></s></div><span class="tc" data-ml="${i}">—</span></div>`).join('');
- return`<div class="panel"><h3>Microfoni di misura</h3>${micLight()}${rows}
+ return`<div class="panel"><h3>Microfoni di misura</h3>${micLight()}${c.mics.some(m=>window.RCMicCh.pcName(m.label))?'<p class="note bad">Hai scelto un ingresso che non è un microfono vero (scheda virtuale o missaggio stereo): scegli il microfono di misura.</p>':''}${rows}
   <div class="row"><button data-c="micadd">Aggiungi un altro microfono</button><button data-c="miclisten" class="${mics.length?'act':''}">${mics.length?'Ferma l\'ascolto':'Ascolta i microfoni'}</button></div>
   <p class="note">Il file di calibrazione può essere a 90° (microfono verticale, punta verso il soffitto) o a 0° (microfono puntato verso lo schermo): carica quello giusto per come metti il microfono e scegli lo stesso angolo nel menu. Per le misure in più punti si usa il 90°. In Windows: volume di registrazione del microfono al 100%, nessun "miglioramento" audio.</p>
   <p class="note">Con più microfoni (anche di marche diverse, ognuno con il suo file) si misurano più punti insieme: il microfono 1 va sul punto indicato, il 2 sul successivo e così via.</p></div>`}
@@ -1754,7 +1780,7 @@ async function vMic(){const c=C(),devs=await micDevices();
 function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spkw">${window.RCArt.speaker(k)}</div><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
- return`${audBox()}<div class="panel"><h3>Livelli delle casse</h3><div class="mixer">
+ return`${audBox()}${exBox()}<div class="panel"><h3>Livelli delle casse</h3><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
    <div class="vs"><input type="range" class="vert" min="-40" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
   <div class="strip mst"><div class="spkw">${window.RCArt.mic(c.mics[0]&&c.mics[0].orient)}</div><b>Microfono</b><small>${esc(((c.mics[0]&&c.mics[0].label)||'—').slice(0,22))}</small>
@@ -1776,7 +1802,7 @@ function vDis(){const c=C();
 
 function vMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
  const sel=selPt!=null&&M&&M.positions[selPt]?selPt:null,last=sel??[...done].pop();
- return`${rewIn()?'':audBox()}${zeroBox()}<div class="misg"><div class="panel seatp"><h3>Misura · ${esc(ARR[c.arr].name)} <span class="tc">${done.length}/${pts.length} punti</span></h3>${seatSvg(sel)}
+ return`${rewIn()?'':audBox()+exBox()}${zeroBox()}<div class="misg"><div class="panel seatp"><h3>Misura · ${esc(ARR[c.arr].name)} <span class="tc">${done.length}/${pts.length} punti</span></h3>${seatSvg(sel)}
   <div class="ptchips" role="group" aria-label="Punti di misura">${pts.map((q,i)=>`<button class="sm${M&&M.positions[i]?' done':''}${i===sel?' act':''}${i===c.cur&&sel==null?' cur':''}" data-c="pt" data-i="${i}" title="${esc(window.RCPtName(q)+' · '+ptText(i))}">${i+1}${M&&M.positions[i]?' ✓':''}</button>`).join('')}</div>
   <p class="next">${nm>1&&sel==null&&!allDone()?Array.from({length:Math.min(nm,pts.length-c.cur)},(_,j)=>`<small>Microfono ${j+1} → punto ${c.cur+j+1} · ${esc(window.RCPtName(pts[c.cur+j]))}</small>${esc(ptText(c.cur+j))}`).join('<br>'):ptSay(sel,i=>window.RCPtName(pts[i])+' · '+ptText(i))}</p></div>
  <div class="panel graphp"><h3>${last!=null?`Risposta al punto ${last+1} · ${esc(window.RCPtName(pts[last]))}`:'Risposta misurata'}</h3>
@@ -2166,6 +2192,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'posto':c.saveTo=+t.dataset.i;A.save();break;
   case'rlim':c.limit=+t.dataset.v;A.save();R=null;break;
   case'rbase':setBase(t.dataset.v);return;
+  case'exno':c.excl=[];R=null;A.save();break;
   case'rewgo':SQ.rew=true;goTo('mis');return;
   case'hasmic':c.hasMic=t.dataset.v==='1';if(!c.hasMic)c.step='geo';A.save();break;
   case'fast3':c.fast3=t.dataset.v==='1';A.save();break;

@@ -1384,3 +1384,5 @@ body.nowhy:not(.simple) main .view p.note:not(.bad):not(.good):not(.warnline):no
 .side.shell .shnav a{font-size:15px;color:var(--ink)!important;padding:8px 6px;min-height:0;line-height:1.25;display:flex;align-items:center;justify-content:center}
 .side.shell .shnav a[href="#cassa"]{grid-column:1/-1}
 body.simple .side.shell .shnav{display:flex;flex-direction:column}body.simple .side.shell .shnav a{font-size:16.5px;padding:10px 14px;justify-content:flex-start;text-align:left}
+
+.exb{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;color:var(--cue)}

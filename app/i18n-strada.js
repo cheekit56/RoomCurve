@@ -186,7 +186,15 @@ const T=[
 ["Fatto: misure lette", "Done: measurements read", "Fertig: Messungen gelesen"],
 ["Misure: {}", "Measurements: {}", "Messungen: {}"],
 ["Controlla che ogni misura sia sulla cassa giusta.", "Check that each measurement is on the right speaker.", "Prüfe, ob jede Messung beim richtigen Lautsprecher steht."],
-["nel file .wav non ci sono risposte all'impulso", "there are no impulse responses in the .wav file", "in der WAV-Datei sind keine Impulsantworten"]
+["nel file .wav non ci sono risposte all'impulso", "there are no impulse responses in the .wav file", "in der WAV-Datei sind keine Impulsantworten"],
+["Hai scelto «{}»: è il suono del PC, non un microfono. Destra e sinistra arrivano su due canali separati, e in una stanza non succede. Scegli il microfono di misura.", "You chose “{}”: that is the computer's own sound, not a microphone. Right and left arrive on two separate channels, which cannot happen in a room. Choose the measurement microphone.", "Du hast „{}“ gewählt: Das ist der Ton des PCs, kein Mikrofon. Rechts und links kommen auf zwei getrennten Kanälen an, das gibt es in einem Raum nicht. Wähle das Messmikrofon."],
+["Nessuna misura: hai scelto il suono del PC, non un microfono", "No measurement: you chose the computer's own sound, not a microphone", "Keine Messung: Du hast den Ton des PCs gewählt, kein Mikrofon"],
+["Misura non salvata", "Measurement not saved", "Messung nicht gespeichert"],
+["il microfono è nell'ingresso {}: RoomCurve legge quello", "the microphone is on input {}: RoomCurve reads that one", "das Mikrofon liegt an Eingang {}: RoomCurve liest diesen"],
+["«{}» di solito è il suono del PC, non un microfono", "“{}” is usually the computer's own sound, not a microphone", "„{}“ ist normalerweise der Ton des PCs, kein Mikrofon"],
+["non misurate perché escluse: {}", "not measured because excluded: {}", "nicht gemessen, weil ausgeschlossen: {}"],
+["Escluse dalla misura: {}", "Left out of the measurement: {}", "Von der Messung ausgeschlossen: {}"],
+["Misura anche queste", "Measure these too", "Diese auch messen"]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

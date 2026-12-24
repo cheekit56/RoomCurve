@@ -5,6 +5,7 @@
   const REL = 'url:https://github.com/orlandinialle12/RoomCurve/releases/latest';
   // [cosa riconosce, cosa fare, azione, testo del pulsante]
   const T = [
+    [/(è il suono del PC, non un microfono|hai scelto il suono del PC)/, '', 'mic', 'Vai al microfono'],
     [/^(L'audio è fermo|Prima avvia (l'audio|la correzione)|Avvia prima la correzione|Con (CamillaDSP|l'uscita esclusiva o ASIO) (le misure|il segnale di prova) pass)/, 'Serve l\'audio acceso: avvialo e riprova.', 'start', 'Avvia l\'audio'],
     [/(il microfono non sente|non ha sentito nessuna cassa|il microfono scelto non si trova|Il microfono è bloccato|Microfono non disponibile|microfono non disponibile|Prima scegli il microfono|Scegli il microfono)/i, 'Controlla che sia collegato, che sia quello giusto e che l\'amplificatore sia acceso.', 'mic', 'Vai al microfono'],
     [/(Il microfono non ha sentito|Il microfono legge basso|legge un livello troppo basso)/, '', 'retry', 'Riprova'],
