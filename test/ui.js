@@ -10,10 +10,10 @@ const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } }
 
 /* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
 const STUB = `<script>
-window.__cmds=[];window.__blobs={};window.__aiCalls=[];
+window.__cmds=[];window.__blobs=window.__disk?.blobs||{};window.__aiCalls=[];
 window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
- loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:window.__wz?'simple':'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
+ loadCfg:async()=>window.__disk?.cfg||JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:window.__wz?'simple':'expert',seenUi:true,news:'99.0.0'}),saveCfg:async t=>{window.__savedCfg=t;return true},
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
  clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
@@ -60,8 +60,9 @@ function serve(meas) {
   const srv = serve(fakeMeasurements()), port = srv.address().port, base = `http://127.0.0.1:${port}/index.html`;
   const FAKE_MIC = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: FAKE_MIC } : { args: FAKE_MIC });
-  const open = async (lang, wzOn) => {
+  const open = async (lang, wzOn, disk) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
+    if (disk) await pg.addInitScript(d => { window.__disk = d; }, disk);
     if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
     else await pg.addInitScript(() => { window.__startView = 'sinottico'; window.__noWzBoot = true; });
     pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
@@ -245,6 +246,136 @@ function serve(meas) {
     ok(P.calib && P.calib.eqLevelV === 2 && Number.isFinite(P.calib.eqLevel), `Prima/Dopo alla pari: differenza di volume calcolata su tutta la banda (${P.calib && P.calib.eqLevel} dB)`);
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    await pg.evaluate(()=>{location.hash='#sinottico'});
+    await settle(pg);
+    const snapshot=()=>pg.evaluate(()=>{const a=window.__app,p=a.curPreset();return JSON.stringify([p.ch,p.calib,p.subs,p.bm,p.limiter,a.D.calib.groups,window.__calM(),window.__blobs])});
+    // An unused target is calculated from a saved snapshot even if the wizard
+    // has since changed. The same snapshot object and live wizard must survive.
+    const isolation=await pg.evaluate(()=>{
+      const a=window.__app,c=a.D.calib,p=a.curPreset(),data=JSON.parse(window.__blobs['cal-'+p.id+'.json']);
+      const saved=JSON.stringify(data), before=JSON.stringify([c,window.__calM()]);
+      const baseline=window.__slotPEQ(data,'harman');
+      const changes={maxBoost:0,maxCut:1,limit:100,firstWeight:9,excl:[2],mode:'mix',bm:{on:false,xover:150},art:{on:true,set:'all',hp:100}};
+      const old=Object.fromEntries(Object.keys(changes).map(k=>[k,c[k]]));Object.assign(c,changes);
+      const live=JSON.stringify([c,window.__calM()]);
+      const variant=window.__slotPEQ(data,'harman');
+      const wizardUnchanged=live===JSON.stringify([c,window.__calM()]);
+      Object.assign(c,old);
+      for(const k of Object.keys(old))if(old[k]===undefined)delete c[k];
+      return {same:!!baseline&&JSON.stringify(baseline)===JSON.stringify(variant),snapshot:saved===JSON.stringify(data),wizard:wizardUnchanged&&before===JSON.stringify([c,window.__calM()])};
+    });
+    for(const [k,v] of Object.entries(isolation))ok(v,'target snapshot isolation: '+k);
+    // Observe an animation frame before the first synchronous calculation.
+    await pg.evaluate(()=>{
+      let visible=false;
+      const tick=()=>{const b=document.querySelector('[data-a="slot-target"][aria-busy="true"]');if(b&&b.disabled&&/Calcolo/.test(b.textContent)&&[...document.querySelectorAll('[data-a="slot-target"]')].every(x=>x.disabled))visible=true;if(!window.__targetFrameDone)requestAnimationFrame(tick)};
+      requestAnimationFrame(tick);
+      const run=window.__slotPEQ;
+      window.__slotPEQ=(...args)=>{window.__targetFrameDone=true;window.__targetPainted=visible;window.__slotPEQ=run;return run(...args)};
+    });
+    const original=await snapshot(), outputs=new Set();
+    for(const k of ['flat','music','harman','home','saved']){
+      await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').click({timeout:4000});
+      await pg.waitForFunction(k=>window.__app.curPreset().slotCurve?.key===k,k,{timeout:5000});
+      await settle(pg);
+      const config=await lastCfg(pg);
+      if(k!=='saved')outputs.add(JSON.stringify(config.Ch));
+    }
+    ok(await pg.evaluate(()=>window.__targetPainted),'first-use calculating button is disabled and appears before compute');
+    ok(outputs.size===4,'quattro curve diverse arrivano al motore');
+    ok(original===await snapshot(),'la curva salvata ripristina filtri e livelli senza cambiare le misure');
+    // Give two valid slots their own measurements and independent targets.
+    const ids=await pg.evaluate(()=>{
+      const a=window.__app,p=a.curPreset(),d=a.D,clone=JSON.parse(JSON.stringify(p));
+      clone.id='second-curve-test';delete clone.slotCurve;
+      d.dsp.presets.push(clone);d.calib.slots[1]={id:clone.id,name:'B',date:clone.calib.date};
+      window.__blobs['cal-'+clone.id+'.json']=window.__blobs['cal-'+p.id+'.json'];
+      a.save();a.renderStatus();return [p.id,clone.id];
+    });
+    const target=async k=>{
+      await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').click({timeout:6000});
+      await pg.waitForFunction(k=>window.__app.curPreset().slotCurve?.key===k,k,{timeout:20000});await settle(pg);
+      ok(await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').getAttribute('aria-pressed')==='true','selected button: '+k);
+    };
+    const use=async (page,id)=>{
+      await page.locator('[data-a="slot-use"][data-v="'+id+'"]').click();
+      await page.waitForFunction(id=>window.__app.D.dsp.cur===id,id);await settle(page);
+    };
+    await target('harman');
+    const warm=JSON.stringify((await lastCfg(pg)).Ch);
+    await use(pg,ids[1]);await target('home');
+    const cinema=JSON.stringify((await lastCfg(pg)).Ch);
+    await use(pg,ids[0]);
+    ok(warm!==cinema&&warm===JSON.stringify((await lastCfg(pg)).Ch)&&await pg.locator('[data-v="harman"][data-a="slot-target"]').getAttribute('aria-pressed')==='true','two valid slots retain distinct Warm/Cinema DSP and selection');
+    // Wait for the real save() debounce, then pass its serialized bytes and
+    // saved blobs to a fresh browser page/context, not an in-memory object.
+    await pg.waitForFunction(ids=>{try{const d=JSON.parse(window.__savedCfg);return d.dsp.cur===ids[0]&&d.dsp.presets.find(p=>p.id===ids[0]).slotCurve.key==='harman'&&d.dsp.presets.find(p=>p.id===ids[1]).slotCurve.key==='home'}catch(e){return false}},ids);
+    const disk=await pg.evaluate(()=>({cfg:window.__savedCfg,blobs:window.__blobs}));
+    const reopened=await open('it',false,disk);
+    try{
+      await reopened.pg.evaluate(()=>window.__app.applyDSP());await settle(reopened.pg);
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="harman"]').getAttribute('aria-pressed')==='true'&&warm===JSON.stringify((await lastCfg(reopened.pg)).Ch),'restart restores Warm selection and engine filters from serialized config');
+      await use(reopened.pg,ids[1]);
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="home"]').getAttribute('aria-pressed')==='true'&&cinema===JSON.stringify((await lastCfg(reopened.pg)).Ch),'restart restores Cinema selection and engine filters from serialized config');
+      await reopened.pg.locator('[data-a="slot-target"][data-v="flat"]').click();
+      await reopened.pg.waitForFunction(()=>window.__app.curPreset().slotCurve?.key==='flat',null,{timeout:20000});
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="flat"]').getAttribute('aria-pressed')==='true','uncached target after restart uses restored slot measurement blob');
+      ok(reopened.errs.length===0,'no browser errors after restart: '+reopened.errs.slice(0,2).join(' | '));
+    }finally{await reopened.pg.close()}
+    // 3.17.0 moved manual channel editing from Sinottico into DSP.
+    await target('saved');
+    await pg.evaluate(()=>{location.hash='#dsp'});await settle(pg);
+    const edit=async (selector,val)=>{await pg.locator(selector).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))},val);await settle(pg)};
+    const savedBefore=await pg.evaluate(()=>JSON.parse(JSON.stringify(window.__app.curPreset().ch[0])));
+    await edit('[data-ch="0"][data-f="gain"]',-11.1);
+    await edit('[data-ch="0"][data-f="delay"]',12.3);
+    const savedManual=await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]));
+    await target('flat');
+    const flatBefore=await pg.evaluate(()=>JSON.parse(JSON.stringify(window.__app.curPreset().ch[0])));
+    const flatCfg=await lastCfg(pg);
+    ok(flatBefore.gain!==-11.1&&flatBefore.delay===12.3&&flatCfg.Ch[0].DelayMs===12.3,'Flat calculates levels but retains shared manually edited channel delay');
+    await pg.locator('[data-d="sel"][data-k="0"]').click();
+    await pg.locator('[data-d="f-add"]').click();await settle(pg);
+    await edit('[data-q="'+flatBefore.peq.length+'"][data-f="g"]',-4.7);
+    const flatManual=await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]));
+    const flatEngine=JSON.stringify((await lastCfg(pg)).Ch[0]);
+    await target('saved');
+    ok(savedManual===await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]))&&(await lastCfg(pg)).Ch[0].DelayMs===12.3,'Saved restores manual gain and keeps manual delay; Flat PEQ does not leak');
+    await target('flat');
+    ok(flatManual===await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]))&&flatEngine===JSON.stringify((await lastCfg(pg)).Ch[0]),'manual Flat PEQ returns intact and reaches engine');
+    await target('saved');
+    // A real packed matching speaker FIR is loaded and retained in engine commands.
+    const speaker=await pg.evaluate(async()=>{
+      const a=window.__app,p=a.curPreset(),old=p.spk;
+      await a.saveSpk({0:{fs:48000,range:[200,12000],peakDb:1,meas:[0,0],corr:[0,1],fir:Float32Array.of(0.8,0.1)}},{});
+      p.spk=a.D.spk.id;a.renderStatus();await a.applyDSP();
+      return {id:p.spk,old};
+    });
+    await settle(pg);const spkFir=(await lastCfg(pg)).Ch[0].Spk;
+    await target('home');
+    ok(!!spkFir&&(await lastCfg(pg)).Ch[0].Spk===spkFir&&await pg.evaluate(id=>window.__app.spkSet()&&window.__app.D.spk.id===id&&document.getElementById('spkWarn').hidden,speaker.id),'speaker FIR remains active, unchanged in engine and no mismatch warning');
+    await target('saved');
+    ok((await lastCfg(pg)).Ch[0].Spk===spkFir&&await pg.evaluate(()=>window.__app.spkSet()&&document.getElementById('spkWarn').hidden),'Saved keeps matching speaker FIR too');
+    await pg.evaluate(async old=>{const a=window.__app;a.curPreset().spk=old||'';await a.setSpk(false);},speaker.old);
+    // Stale data, unsupported slots and measurement guard.
+    await use(pg,ids[1]);
+    await pg.evaluate(()=>{const a=window.__app,p=a.curPreset();window.__blobs['cal-'+p.id+'.json']=JSON.stringify({date:'stale'});});
+    await pg.locator('[data-a="slot-target"][data-v="music"]').click();
+    await pg.waitForFunction(()=>!document.querySelector('[data-a="slot-target"][aria-busy="true"]'),null,{timeout:15000});
+    ok(await pg.evaluate(()=>window.__app.curPreset().slotCurve?.key==='home'),'stale snapshot cannot replace target');
+    await pg.evaluate(()=>{const a=window.__app;a.curPreset().calib.mode='mix';a.renderStatus()});
+    ok(await pg.locator('.slotTargets').count()===0,'mixed-phase slot has no PEQ target selector');
+    await use(pg,ids[0]);
+    const blocked=await pg.evaluate(()=>{
+      const a=window.__app,p=a.curPreset();a.E.measuring=true;a.renderStatus();
+      const b=document.querySelector('[data-a="slot-target"][data-v="music"]'),disabled=b.disabled;b.click();a.E.measuring=false;a.renderStatus();return disabled&&p.slotCurve.key==='saved';
+    });
+    ok(blocked,'measurement disables target switching');
+    await pg.evaluate(({ids,savedBefore})=>{
+      const a=window.__app,d=a.D,p=a.curPreset();
+      p.ch[0]=savedBefore;delete p.slotCurve;d.dsp.presets=d.dsp.presets.filter(q=>q.id!==ids[1]);d.calib.slots[1]=null;delete d.dsp.prev;a.save();a.applyDSP();a.renderStatus();
+    },{ids,savedBefore});
+    await pg.evaluate(()=>{location.hash='#calibrazione'});await settle(pg);
     const sf = await pg.evaluate(() => { const c = window.__app.D.calib, old = c.intensity; c.intensity = 'soft'; c.softFixBig = false; const R1 = window.__calR(true);
       const big = new Set((R1.softBig || []).filter(x => x.kind === 'level').map(x => x.k)), md = Object.entries(R1.ch).filter(([k]) => k !== '3').map(([, r]) => r.delay), allKept = Object.values(R1.ch).every(r => r.trim === 0) && Math.max(...md) - Math.min(...md) < 1e-9;
       c.softFixBig = true; const R2 = window.__calR(true); const fixed = [...big].every(k => R2.ch[k].trim !== 0);
