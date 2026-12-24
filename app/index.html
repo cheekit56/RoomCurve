@@ -14,6 +14,7 @@
   <div class="prof" id="prof" role="group" aria-label="Profilo d'ascolto"></div>
   <button class="swapb" data-a="swap" title="Passa tra le ultime due calibrazioni usate (confronto veloce)" aria-label="Confronta le ultime due calibrazioni">⇄</button>
   <label class="slotq" title="Calibrazione attiva (slot)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
+  <div class="volcurve" id="volCurve" hidden></div>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
 </header>
 <div class="wrap">
@@ -31,13 +32,13 @@
     <p class="note">Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.</p>
     <div class="synprof"><span class="lbl">Profilo d'ascolto</span><div class="row" id="profRow"></div></div>
     <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
-    <div class="tones" id="tones"></div>
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
-  </div>
-    <div class="panel"><h3>Suono</h3>
+    <details class="volreg" id="volReg"><summary><b>Regolazioni</b><span id="volRegN"></span></summary>
+    <div class="tones" id="tones"></div>
     <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
-    <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button><button class="adv" data-a="dsp-on" id="bDsp">DSP attivo</button></div></div>
+    <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button></div></div>
     <p class="note">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
+    </details>
   </div>
  </div><div class="syncol">
   <div class="panel"><h3>Livelli</h3>
@@ -47,9 +48,9 @@
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p></div>
   </div>
-  <div class="panel synx"><h3>Analizzatore e prove</h3>
-    <div class="row"><a href="#rta"><button title="Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.">Apri l'Analizzatore</button></a><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
-    <details class="synmore"><summary>A cosa servono</summary><p class="note">Analizzatore: rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.</p><p class="note">Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></details>
+  <div class="panel synx"><h3>Prove</h3>
+    <div class="row"><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
+    <details class="synmore"><summary>A cosa serve</summary><p class="note">Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></details>
   </div>
   </div>
 </div></section>
@@ -78,7 +79,7 @@
     <p class="note" id="bitNote">Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull'uscita scelta qui sopra (ottica o HDMI collegata all'amplificatore), sempre in modo esclusivo. Aggiunge circa 100–150 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.</p></div>
     </div>
     <div id="camBox" hidden></div>
-    <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button class="adv" data-a="dev-ref">Aggiorna schede</button></div>
+    <div class="row adv"><button data-a="dev-ref">Aggiorna schede</button></div>
     <label class="chk"><input type="checkbox" id="eAuto"> Avvia l'audio da solo all'apertura (con la correzione, quando c'è)</label>
     <div class="vlc" id="vlcRow" hidden></div>
     <div class="note" id="eMsg"></div>
@@ -131,9 +132,7 @@
     <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row bgrow" style="margin:0 0 8px"><span>Immagine di sfondo</span><button data-a="bg" data-v="0" id="bgN">No</button><button data-a="bg" data-v="1" id="bgY">Sì</button></div>
     <div class="row bgrow fitrow" style="margin:0 0 8px"><span>Grandezza</span><button data-a="fit" data-v="auto" id="ftA" title="La grafica si ingrandisce o si riduce con la finestra e riempie lo schermo, anche in 4K">Adatta allo schermo</button><button data-a="fit" data-v="std" id="ftS" title="Testi e comandi alla grandezza scelta in Windows, senza adattarsi">Normale</button></div>
-    <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
-    <p class="note">Semplice: solo l'essenziale. Esperto: tutte le regolazioni.</p>
-    <label class="chk xp"><input type="checkbox" id="sGuide"> Mostra le spiegazioni sotto ai comandi (si accendono anche in alto con «? Spiegazioni»)</label>
+    <label class="chk xp" hidden><input type="checkbox" id="sGuide"> Mostra le spiegazioni sotto ai comandi (si accendono anche in alto con «? Spiegazioni»)</label>
   </div>
   <div class="panel" data-s="2"><h3>Avvio</h3>
     <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>

@@ -4,9 +4,9 @@
   'use strict';
   // pagina -> dove si mette la fila delle schede (prima di questo elemento) e nomi; ogni riquadro dice la sua scheda con data-s="1", "2"…
   const P = {
-    'motore': { at: '#v-motore .ovg2', n: ['Schede audio', 'Prove e uscite', 'Volume di riferimento'] },
-    'calibrazione:imp': { at: '#calView > .ovg2', n: ['Impianto', 'La tua stanza', 'Come funziona'] },
-    'calibrazione:esp': { at: '#calView > .ovg2', n: ['Salva', 'Esporta', 'Progetto e storico'] },
+    'motore': { at: '#v-motore .ovg2', n: ['Ingresso e uscita', 'Prove e uscite', 'Volume di riferimento'] },
+    'calibrazione:imp': { at: '#calView > .ovg2', n: ['Casse e subwoofer', 'La tua stanza', 'Come funziona'] },
+    'calibrazione:esp': { at: '#calView > .ovg2', n: ['Le quattro calibrazioni', 'Esporta', 'Progetto e storico'] },
     'dsp': { at: '#dspView .dspg', n: ['Canali ed equalizzatore', 'Bassi e ascolto in casa'] },
     'rta': { at: '#rtaView > .ovg', n: ['Rumore rosa', 'Lettura', 'Microfono'] },
     'cassa': { at: '#spkView .spkg', n: ['1 · Microfono e distanze', '2 · Misura', '3 · Risultato e salva'] },
@@ -21,13 +21,13 @@
     try {
       document.body.classList.toggle('nowhy', exp() && !why());
       const k = page(), g = P[k], at = g && document.querySelector(g.at), old = document.querySelectorAll('.xtabs');
-      if (!exp() || !at || window.__noTabs) { old.forEach(x => x.remove()); document.querySelectorAll('.xoff').forEach(x => x.classList.remove('xoff')); return; }
+      if (!exp() || !at || window.__noTabs) { old.forEach(x => x.remove()); document.querySelectorAll('.xoff,.xdup').forEach(x => x.classList.remove('xoff', 'xdup')); return; }
       const ps = [...at.querySelectorAll('[data-s]')], has = i => ps.some(p => +p.dataset.s === i + 1 && !p.hidden && p.childElementCount);
       D().tabs = D().tabs || {}; let cur = D().tabs[k] || 1; if (!has(cur - 1)) cur = g.n.findIndex((_, i) => has(i)) + 1 || 1;
       let bar = at.previousElementSibling; if (!bar || !bar.classList.contains('xtabs')) { old.forEach(x => x.remove()); bar = document.createElement('div'); bar.className = 'tabbar xtabs'; bar.setAttribute('role', 'tablist'); at.before(bar); } else old.forEach(x => { if (x !== bar) x.remove(); });
       const h = g.n.map((n, i) => has(i) ? `<button role="tab" data-xt="${i + 1}" aria-selected="${cur === i + 1}" class="${cur === i + 1 ? 'act' : ''}">${n}</button>` : '').join('');
       if (bar.__h !== h) { bar.__h = h; bar.innerHTML = h; }
-      for (const p of ps) p.classList.toggle('xoff', +p.dataset.s !== cur);
+      for (const p of ps) { p.classList.toggle('xoff', +p.dataset.s !== cur); const t = p.querySelector(':scope > h3'); if (t) t.classList.toggle('xdup', t.textContent.trim() === g.n[p.dataset.s - 1]); }   // il titolo uguale alla scheda non si ripete
       // colonne o contenitori rimasti senza niente da mostrare
       for (const c of at.querySelectorAll(':scope > div:not([data-s])')) if (c.querySelector('[data-s]')) c.classList.toggle('xoff', ![...c.querySelectorAll('[data-s]')].some(p => +p.dataset.s === cur));
       at.classList.toggle('xone', [...at.querySelectorAll('[data-s]:not(.xoff)')].filter(p => !p.hidden).length === 1);

@@ -14,7 +14,7 @@ $('#nav').classList.add('shell');
 // 3.13: versione letta dal programma (package.json), mai scritta a mano
 (async()=>{try{const i=await X.appInfo(),v=$('#shVer');if(v&&i&&i.version){v.textContent='v'+i.version;v.title='Versione installata'}}catch(e){}})();
 $('#nav').innerHTML=`<div class="shbrand"><div class="wzlogo"><img src="icon.png" alt="Logo RoomCurve"></div><div class="shbn"><b class="wzname">RoomCurve</b><small class="shver" id="shVer"></small></div></div>
- <div class="shnav" id="shNav"></div><div class="shsteps" id="shSteps"></div><div id="shSlots" class="shslots"></div><div id="shState" class="shstate"></div>
+ <div class="shnav" id="shNav"></div><div id="shState" class="shstate"></div>
  <div class="wzpfoot"><button class="wzplink kofi" data-a="url" data-u="https://ko-fi.com/roomcurve" title="RoomCurve è gratis: le donazioni sono facoltative">☕ Sostieni RoomCurve</button><div class="uisw" role="group" aria-label="Interfaccia"><button data-a="ui" data-v="simple" id="swS">Semplice</button><button data-a="ui" data-v="expert" id="swE">Esperto</button></div></div>`;
 
 /* ---------- dati ---------- */
@@ -517,17 +517,20 @@ async function selectSlotTarget(p,key){
 }
 // sotto «Audio fermo», in ogni pagina: cosa manca in due parole (porta a Input)
 function autoNote(){const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
+// la barra con calibrazione e curva è una sola: si sposta nella pagina aperta
+function barHome(v){const tp=$('.top.listen'),h=v==='rta'||v==='dsp'?v:'sinottico',to=$('#v-'+h);if(!tp||!to||tp.parentElement===to)return;to.prepend(tp)}
 function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  const it=[(cal||camMode())&&['sinottico','Volume']].filter(Boolean);   // i quattro passi stanno in alto (strada.js); qui la pagina di tutti i giorni e il resto
  const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],(xp||D.spk)&&['cassa','Correzione della cassa'],['impostazioni','Opzioni']].filter(Boolean);
  const n=it.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('')+extra.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('');
  const fp=curPreset(),fo=!!D.dsp.firOff;
  // in basso a sinistra: stato della correzione e, se lo slot usa i FIR, il pulsante per confrontare con e senza FIR
- const hc=hasCorr(fp),st=run&&TRIAL?`<div class="wzstate ${on?'on':'pass'}"><i></i><span>${on?'Prova: con la correzione nuova':'Prova: senza correzione'}</span></div><small class="wzpnote">Non ancora salvata</small>`:`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?'':autoNote())+(run?(hc?`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`:`<small class="wzpnote">Correzione non ancora fatta</small>${xp?'<button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, ascolta e salva">Audio con correzione</button>':''}`):`${hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>'}<button class="wzpbtn" data-a="eng-start">${hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`)
+ // Avvia/Ferma l'audio sta solo qui, uguale in tutte le pagine; sparisce quando il pulsante grande in basso fa già la stessa cosa. In Ascolta con e senza correzione lo fanno «Ascolta prima» e «Ascolta dopo»
+ const hc=hasCorr(fp),sn=window.__strada&&window.__strada(),dupAb=v==='calibrazione'&&D.calib.step==='fil',eng=`<button class="wzpbtn wzpeng" data-a="eng-start" id="bEng"${!run&&sn&&sn.next&&sn.next.at.c==='wstart'?' hidden':''}>${run?'Ferma l\'audio':hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`;
+ const st=run&&TRIAL?`<div class="wzstate ${on?'on':'pass'}"><i></i><span>${on?'Prova: con la correzione nuova':'Prova: senza correzione'}</span></div><small class="wzpnote">Non ancora salvata</small>${eng}`:`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?'':autoNote())+(run?(hc||cal||camMode()||!on?(dupAb?'':`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`):'<small class="wzpnote">Correzione non ancora fatta</small>'):hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>')+eng
   +(xp&&fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="Confronta con e senza i filtri FIR">FIR ${fo?'spento · accendi':'acceso · spegni'}</button>`:'')+(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
- const steps=xp&&(v==='calibrazione'||v==='motore')&&window.RCWz?window.RCWz.side():'';
- const sl=cal?`<small class="wzph">Calibrazioni salvate</small>`+sv.map(({i,p})=>`<button class="wzpslot${p.id===D.dsp.cur?' act':''}" data-a="slot-use" data-v="${esc(p.id)}" title="Usa questa calibrazione"><i>${i+1}</i><span>${esc(calNm(p.name))}</span>${p.id===D.dsp.cur?'<em>●</em>':''}</button>`).join(''):'';
- const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);put('#shSlots',steps||TRIAL?'':sl+targetPicker(fp));put('#shSteps',steps);window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
+ const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);// a sinistra solo le pagine, in Semplice e in Esperto. Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume, Analizzatore e DSP
+ put('#volCurve',TRIAL?'':targetPicker(fp));{const e=$('#volCurve');e.hidden=!e.firstChild}barHome(v);window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
 function renderStatus(){if(!D)return;syncVolumeKeys();renderAuto();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
@@ -557,7 +560,6 @@ function renderStatus(){if(!D)return;syncVolumeKeys();renderAuto();renderShell()
  $('#bEng').textContent=r?'Ferma l\'audio':hasCorr()?'Avvia l\'audio con correzione':'Avvia l\'audio';$('#bEng').classList.toggle('on',r);
  document.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('act',b.dataset.v===D.dsp.layout));
  $('#upOff').classList.toggle('act',(p.upmix||'off')==='off');$('#upAuto').classList.toggle('act',p.upmix==='auto'||p.upmix==='on');
- $('#bDsp').classList.toggle('pri',D.dsp.on);$('#bDsp').textContent=D.dsp.on?'DSP attivo':'DSP spento';
  $('#eAuto').checked=!!D.auto;
  const m=E.m,st=E.st;
  // valori che cambiano di continuo (ritardo, deriva): mostrati stabili, cambiano solo quando la differenza conta
@@ -573,7 +575,10 @@ const faderTxt=()=>D.ref&&D.ref.vol!=null&&D.showFader!==false?window.CinemaCal.
 function renderTones(){const b=$('#tones');if(!b)return;const f=D.profile||'film',T=D.tone[f],pn=(PROFILES.find(x=>x[0]===f)||PROFILES[0])[1];$('#eAutoProf').checked=!!D.autoProf;
  const row=(k,l,mn,mx,st)=>`<label class="tone"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="${st||0.5}" value="${+T[k]||0}" data-tone="${k}" aria-label="${l}"><output class="tc">${(+T[k]>0?'+':'')+(+T[k]||0).toFixed(1)} dB</output></label>`;
  const h=`<div class="tonesh">Regolazioni del profilo <b>${pn}</b></div>${row('b','Bassi',-6,6)}${row('t','Alti',-6,6)}${row('d','Dialoghi',0,6)}${+T.l?`<p class="note oldlvl">Livello del profilo impostato in una versione precedente: <b class="tc">${(+T.l>0?'+':'')+(+T.l).toFixed(1).replace('.',',')} dB</b> <button class="sm" data-a="lvl-off">Riporta a 0</button></p>`:''}<small class="note tonenote">Valgono solo con la correzione: «Audio senza correzione» resta piatto.</small><button class="sm" data-a="tone-reset">Azzera</button><label class="loud"><input type="checkbox" id="eLoud"${D.loud?' checked':''}> <span>Volume basso più pieno</span><small class="note">${D.loud?(()=>{const L=loudGains();return L.b||L.t?'ora: bassi +'+L.b.toFixed(1)+' dB, alti +'+L.t.toFixed(1)+' dB':'al volume della calibrazione non cambia niente'})():'alza bassi e alti quando abbassi il volume'}</small></label>${profSlotHtml()}`;
- if(b.__h!==h&&!b.contains(document.activeElement)){b.__h=h;b.innerHTML=h}}
+ if(b.__h!==h&&!b.contains(document.activeElement)){b.__h=h;b.innerHTML=h}
+ // «Regolazioni» è chiuso: accanto al titolo si vede sempre cosa è stato cambiato, così niente agisce di nascosto
+ const n=$('#volRegN'),sg=(k,l)=>+T[k]?`<span class="on"><span>${l}</span> ${(+T[k]>0?'+':'')+(+T[k]).toFixed(1)} dB</span>`:'',um=curPreset().upmix,on=sg('b','Bassi')+sg('t','Alti')+sg('d','Dialoghi')+(D.loud?'<span class="on">Volume basso più pieno</span>':'')+(um==='auto'||um==='on'?'<span class="on">All Channels</span>':''),nh=on||'<span>Bassi, alti, dialoghi, All Channels</span>';
+ if(n&&n.__h!==nh){n.__h=nh;n.innerHTML=nh}}
 function profSlotHtml(){const sv=savedSlots();if(sv.length<2&&!D.profSlotOn)return'';const m=D.profSlot||{};
  const lst=PROFILES.map(([k,l])=>{const p=D.dsp.presets.find(q=>q.id===m[k]);return l+': '+(p?esc(p.name.split(' · ')[0]):'—')}).join(' · ');
  return`<label class="loud"><input type="checkbox" id="eProfSlot"${D.profSlotOn?' checked':''}> <span>Ogni profilo ricorda il suo slot</span><small class="note">${D.profSlotOn?lst+'. Per cambiare: scegli il profilo, poi lo slot dal menu in alto.':'es. Film con i sub tutti insieme, Musica con i sub stereo'}</small></label>`}
@@ -733,7 +738,7 @@ function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),s=p.
 const GUIDE=[['eng','Scheda audio','Scegli la scheda audio collegata all\'impianto e premi <b>Avvia l\'audio</b>: l\'audio passa da RoomCurve, serve anche per misurare (la correzione arriva dopo la calibrazione). RoomCurve sceglie da solo il collegamento migliore.'],
  ['imp','Impianto','Scegli il tuo impianto (da 2.0 a 7.1) e quanti subwoofer hai.'],
  ['mic','Microfono','Collega il microfono di misura, sceglilo e carica il suo file di calibrazione (90° o 0°, quello giusto per come lo metti).'],
- ['vol','Livelli','Metti il microfono al tuo posto, all\'altezza delle orecchie, e premi <b>Regola automaticamente</b>.'],
+ ['vol','Livelli','Metti il microfono al tuo posto, all\'altezza delle orecchie, e premi <b>Regola il volume</b>.'],
  ['mis','Misura','Scegli dove ti siedi, poi misura i punti che indica il disegno, uno alla volta. Dopo i primi due punti RoomCurve controlla da solo i cavi (casse scambiate o che non suonano).'],
  ['fil','Curva','Guarda quanto migliora, scegli la curva e salva in uno slot: la correzione parte subito.']];
 const guideOn=()=>!!D&&D.guide.on!==false;
@@ -819,7 +824,7 @@ async function renderSettings(){
  $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
  $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
- {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+ {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -829,7 +834,6 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'spk-page':location.hash='#cassa';break;
   case'spk-meas':if(E.measuring){toast('Aspetta la fine della misura');break}location.hash='#calibrazione';setTimeout(()=>window.__calGo&&window.__calGo('mis'),60);break;
   case'slot-target':await selectSlotTarget(p,b.dataset.v);break;
-  case'slot-use':setPreset(b.dataset.v,'pannello');renderStatus();break;
   case'eng-start':E.running?stopEngine():startCorr();break;
   case'dev-ref':vbcAgain();break;
   case'rem-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Link copiato')}catch(e){toast(b.dataset.v)}break;
@@ -844,7 +848,6 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'lay':D.dsp.layout=b.dataset.v;save();applyDSP();renderTest();tryAuto();break;
   case'up':p.upmix=b.dataset.v;save();applyDSP();break;
   case'ups':p.upStyle=b.dataset.v;save();applyDSP();renderStatus();toast(b.textContent);break;
-  case'dsp-on':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();break;
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
   case'fir-tog':D.dsp.firOff=!D.dsp.firOff;save();await applyDSP();renderStatus();window.__dspGraph&&window.__dspGraph();if(window.RCWz)window.RCWz.refresh();toast((window.RC_tr||(x=>x))(D.dsp.firOff?'FIR spento: ascolti solo livelli e ritardi':'FIR acceso'));break;
   case'wzs':if(window.RCWz)window.RCWz.go(b.dataset.v);break;

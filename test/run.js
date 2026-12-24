@@ -1160,7 +1160,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(!hc({ ch: [{ peq: [], fir: null }] }) && hc({ calib: { date: 'x' }, ch: [] }) && hc({ ch: [{ peq: [{ gain: -3 }] }] }) && !hc({ ch: [{ peq: [{ gain: -3, on: false }] }] }) && !hc(null), 'correzione: solo con una calibrazione o filtri veri');
         ok(/\$\('#bEng'\)\.textContent=r\?'Ferma l\\'audio':hasCorr\(\)\?'Avvia l\\'audio con correzione':'Avvia l\\'audio';/.test(AJ3), 'Input: «Avvia l\'audio», «con correzione» solo se c\'è una calibrazione');
         ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
-        ok(/<small class="wzpnote">Correzione non ancora fatta<\/small>\$\{xp\?'<button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, ascolta e salva">Audio con correzione<\/button>'/.test(AJ3), 'senza calibrazione: «Correzione non ancora fatta» e, in Esperto, il tasto «Audio con correzione» spento');
+        ok(/<small class="wzpnote">Correzione non ancora fatta<\/small>/.test(AJ3) && !/<button class="wzpbtn" disabled/.test(AJ3) && (AJ3.match(/data-a="eng-start"/g) || []).length === 1, 'senza calibrazione: «Correzione non ancora fatta», una volta sola; Avvia/Ferma l\'audio in un posto solo');
         ok(/function startCorr\(\)\{if\(hasCorr\(\)&&!D\.dsp\.on\)\{D\.dsp\.on=true;/.test(AJ3) && /case'eng-start':E\.running\?stopEngine\(\):startCorr\(\);/.test(AJ3), 'avvio a mano con calibrazione: si sente la correzione');
         ok(/async function measure\(pi,only\)\{\r?\n if\(busy\|\|camOff\(\)\)return;busy=true;misPt=pi;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
       }
@@ -1321,7 +1321,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
             const ir1 = new Float32Array(48000), ir2 = new Float32Array(48000); ir1[1000] = 1; ir2[1012] = 1; const a = CLs.response(ir1, 48000, 900), b = CLs.response(ir2, 48000, 900);
             const e = { re: Array.from(b.re), im: Array.from(b.im) }; shiftResp(e, 12 / 48000); const i = CLs.GRID.findIndex(f => f >= 500), er = Math.hypot(e.re[i] - a.re[i], e.im[i] - a.im[i]) / Math.hypot(a.re[i], a.im[i]);
             ok(er < 0.01 && /e\.arr-=d;shiftResp\(e,d\)/.test(CU) && /e\.arr=rp\.arr\[k\];shiftResp\(e,d\)/.test(CU) && /pos\.ch\[k\]\.arr-=d;shiftResp\(pos\.ch\[k\],d\)/.test(CU), `riferimento di tempo: anche la fase si sposta con l'arrivo (sub allineato giusto con UMIK-1 e DAC con orologi diversi), scarto ${(er * 100).toFixed(2)}%`); }
-          ok(/function baPanel\(\)/.test(CU) && /\$\{baPanel\(\)\}\$\{allPanel\(\)\}/.test(CU) && /\$\{view\.ba\?baPanel\(\):''\}/.test(CU) && /case'wba':view\.ba=!view\.ba;break;/.test(CU) && /case'bak':\{ba\.k=\+t\.dataset\.k/.test(CU) && /drawBA\(\);bindBA\(\)/.test(CU), 'Prima e dopo: una cassa alla volta, in Esperto (scheda 3) e in Semplice (pulsante sotto il grafico)');
+          ok(/function baPanel\(\)/.test(CU) && /\$\{baPanel\(\)\}\$\{allPanel\(\)\}/.test(CU) && /case'bak':\{ba\.k=\+t\.dataset\.k/.test(CU) && /drawBA\(\);bindBA\(\)/.test(CU), 'Prima e dopo: una cassa alla volta, in Esperto (scheda 3)');
           ok(['Prima e dopo · quanto corregge', 'Abbassa fino a {} dB (a {}) e alza fino a +{} dB (a {}).', 'Livello {} dB · ritardo {} ms.', '{}: prima {} dB · dopo {} dB · correzione {} dB', 'correzione (dB)'].every(k => EN1.includes(JSON.stringify(k) + ':') && DE1.includes(JSON.stringify(k) + ':')), 'Prima e dopo: testi tradotti in inglese e tedesco');
           ok(['Punto {}: misuro {} ({} di {})…', 'punto {}: ritardi controllati con {} misure di fila, uguali entro {} ms', 'Il punto 1 dura circa {} s: ogni cassa suona {} volte di fila per controllare che i ritardi siano uguali.'].every(k => EN1.includes(JSON.stringify(k) + ':') && DE1.includes(JSON.stringify(k) + ':')), 'tre di fila: testi tradotti in inglese e tedesco');
         }
@@ -1331,7 +1331,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0) === null, 'peso: distanze incoerenti tra i punti = standard');
     ok(/W\.push\(\(i===0\?c\.firstWeight:1\)\*zwOf\(zw,i\)\)/.test(CU) && /function weightsFor\(k\)\{const zw=zWeights\(k\)/.test(CU), 'peso: usato nella media della correzione e dei livelli');
   }
-  ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
+  ok(/data-v="art"/.test(CU) && /c\.art&&c\.art\.on\)L\.push\('Bassi coordinati'\)/.test(CU), 'bassi coordinati: si regolano in Esperto, e Semplice dice se sono attivi');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nMin=\(\)=>M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va ad Ascolta anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
   ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');

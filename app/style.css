@@ -1386,3 +1386,42 @@ body.nowhy:not(.simple) main .view p.note:not(.bad):not(.good):not(.warnline):no
 body.simple .side.shell .shnav{display:flex;flex-direction:column}body.simple .side.shell .shnav a{font-size:16.5px!important;padding:10px 14px;justify-content:flex-start;text-align:left}
 
 .exb{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;color:var(--cue)}
+
+/* 3.19.0: domande grandi e al centro (schermo.js le ingrandisce ancora se c'è posto) */
+body.simple .wzwrap.sqw{max-width:940px;gap:14px}body.simple .wz-dis .wzwrap.sqw{max-width:1400px}body.simple .sq{padding:20px 24px}
+/* sotto il disegno della poltrona: testi che si leggono da lontano */
+.seathint{font-size:15px}body.simple .wz-mis .svb button,body.simple .wz-dis .svb button{font-size:15px;min-height:36px;padding:0 12px}
+body.simple .wz-mis .ptchips{gap:6px}body.simple .wz-mis .ptchips button{font-size:17px;min-height:40px;min-width:46px;padding:0 9px}
+body.simple .wzmis.solo .note{font-size:16px}body.simple .wzmis.solo .wztimer,body.simple .wzmis.solo .wzmisr button,body.simple .wzmis.solo .wztimer select{font-size:16px}
+/* Volume: sullo schermo volume, bilanciamento e profilo; il resto sotto «Regolazioni» */
+.volreg{margin:14px 0 0;border:1px solid var(--ln);border-radius:12px;background:var(--p2)}.volreg>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px 16px;font-size:17px;list-style:none}.volreg>summary::-webkit-details-marker{display:none}.volreg>summary::before{content:"▸";color:var(--blue);font-size:18px;width:.9em}.volreg[open]>summary::before{content:"▾"}
+.volreg>summary>span{display:flex;flex-wrap:wrap;gap:4px 8px;color:var(--mu);font-size:15.5px}.volreg>summary .on{color:var(--ink);border:1px solid var(--blue);border-radius:10px;padding:1px 9px}.volreg>.tones{margin:0 12px!important}.volreg>.synprof,.volreg>.note{margin:10px 16px!important}
+#v-sinottico .syncol .bigvol output{font-size:56px;min-width:4.4em;line-height:1.1}#v-sinottico .bigvol button{min-height:52px;min-width:56px;font-size:26px}#v-sinottico .bigvol #bMute{font-size:18px;min-width:92px}#v-sinottico .bigvol #volRange{flex:1 1 100%;min-height:40px;height:40px}
+#v-sinottico .syncol .tone{font-size:16.5px;grid-template-columns:max-content minmax(0,1fr) 5.4em;gap:12px;margin:8px 0}#v-sinottico .tones .tone{grid-template-columns:minmax(0,1fr) auto;margin:2px 0}#v-sinottico .tone output{font-size:16px}
+#v-sinottico .panel .note,#v-sinottico .note,#v-sinottico .tones .loud small,#v-sinottico .synmore>summary{font-size:15.5px;line-height:1.4}#v-sinottico .lbl,#v-sinottico .chk,#v-sinottico .tonesh,#v-sinottico .loud{font-size:16.5px}#v-sinottico .synprof{margin-top:14px;gap:8px 14px}#v-sinottico .synprof button{min-height:44px;font-size:17px;padding-inline:20px}#v-sinottico .synx .row button{font-size:16px;min-height:42px}#v-sinottico .panel>h3{font-size:17px}
+#v-sinottico .synmet h4{font-size:15.5px}#v-sinottico .met{font-size:14px}#v-sinottico .scorebadge{font-size:16px}#v-sinottico .scorebadge small{font-size:15px}
+@media(max-width:760px){#v-sinottico .syncol .bigvol output{font-size:40px;min-width:0;flex:1}#v-sinottico .syncol .tone{grid-template-columns:minmax(0,1fr) auto}#v-sinottico .syncol .tone input{grid-row:2;grid-column:1/-1}}
+/* Curva per la tua stanza: testi grandi */
+.wzroombox{width:min(470px,calc(100vw - 24px))}.wzroombox .rbh b{font-size:19px}.wzroombox h4{font-size:17px;margin:12px 0 4px}.wzroombox .rbtx,.wzroombox .rbing,.wzroombox .rbwhyc,.wzroombox .rbwhy summary{font-size:15.5px;line-height:1.45}.wzroombox .rbconf{font-size:16.5px}.wzroombox .rbcomp{font-size:16px}.wzroombox .rbcomp output{font-size:16px}.wzroombox .row button{font-size:16px;min-height:42px}
+/* il grafico fa posto al pannello: si vedono anche gli alti e i comandi */
+@media(min-width:1500px){#calView:has(.wzroombox){padding-right:480px}}@media(max-width:1499px){.wzroombox{width:min(390px,calc(100vw - 24px))}}
+@media(min-width:1101px){#v-sinottico .syng{align-items:stretch}#v-sinottico .syncol{display:flex;flex-direction:column}#v-sinottico .volp{flex:1;display:flex;flex-direction:column}#v-sinottico .volp>.volreg{margin-top:auto}#v-sinottico .volp>.synprof,#v-sinottico .volp>.tone{margin-top:18px}}
+body.simple .wzmis.solo .wznextpt,body.simple .wzmis.solo .wznextpt b{font-size:19px;line-height:1.35}body.simple .wzmis.solo .wznextpt small,body.simple .wzmis.solo .wzleft small{font-size:16px}
+/* 25 dicembre: ogni cosa una volta sola */
+body:not(.simple) .soloS{display:none!important}.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0!important}
+.strw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:8px 0 0;min-height:0}.strw .stw{margin:0;flex:1 1 300px;padding:0!important}.strw .stq{position:static;margin:0 0 0 auto;order:9}.strw .sbs+.stw.sr{flex:none}
+.sbs{display:flex;flex-wrap:wrap;gap:6px}.sbs button{min-height:36px;padding:4px 16px;font-size:15.5px;border-radius:18px;background:transparent;border:1px solid var(--ln);color:var(--ink)}.sbs button.act{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 24%,var(--p));font-weight:700}.sbs i{font-style:normal;color:var(--ok)}.sbs small{color:var(--mu)}.sbs .warnb{color:var(--cue)}
+/* Esperto: il nome della pagina è già in alto; la frase sotto torna con «? Spiegazioni» */
+body:not(.simple) #calView>.wzhead h1{display:none}body.nowhy:not(.simple) #calView>.wzhead{display:none}
+#bAB,#v-dsp>.top .slotq,#v-dsp>.top .swapb,#v-dsp>.top:not(:has(#volCurve:not([hidden]))),.xdup,body:not(.simple) #engPanel>h3{display:none!important}
+.volcurve{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.volcurve[hidden]{display:none}.volcurve .wzph{font-size:14px;color:var(--mu);margin:0}.volcurve .slotTargets{display:flex;gap:6px}.volcurve .wzpslot{min-height:38px;padding:4px 14px;font-size:15px;width:auto;background:var(--p2);border:1px solid var(--ln);color:var(--ink);border-radius:9px}.volcurve .wzpslot.act{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 24%,var(--p));font-weight:700}
+body .top.listen{margin-bottom:10px;padding:8px 12px}
+.wzpeng[hidden]{display:none}.wzxl{margin:4px 0 8px;padding-left:20px;font-size:15px}
+.wzroomb.act,html:not(.light) .wzroomb.act{color:var(--ink)!important}
+.strt{display:flex;gap:10px;align-items:stretch}.strt .stp{flex:1;min-width:0}.strt .stq{position:static;margin:0;min-height:40px;border-radius:10px;font-size:15px;white-space:nowrap}.strada:has(.stq) .stw{padding-right:0}
+@media(max-width:900px){.strt{flex-wrap:wrap}.strt .stp{flex:1 1 100%}}
+@media(min-width:1101px){body:not(.simple) .microw{grid-template-columns:120px minmax(0,1fr) minmax(0,1.25fr) minmax(190px,auto)!important}
+ #v-sinottico .volp{justify-content:space-between}#v-sinottico .volp>.volreg{margin-top:14px}}
+@media(min-width:1500px){body:not(.simple) #v-impostazioni .ovg2{columns:2;column-gap:14px}}
+.stw>span{display:inline-block}.stw>span::first-letter{text-transform:uppercase}
+#v-dsp>.top.listen{padding:3px 12px;margin-bottom:6px}#v-dsp .volcurve .wzpslot{min-height:34px;padding:2px 14px}

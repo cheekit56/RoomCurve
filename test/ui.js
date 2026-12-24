@@ -78,7 +78,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     ok(errs.length === 0, 'nessun errore in italiano: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
     const en = await open('en');
-    const txt = await en.pg.evaluate(() => document.body.innerText);
+    await en.pg.click("#volReg > summary"); const txt = await en.pg.evaluate(() => document.body.innerText);
     ok(/All Channels/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti, All Channels resta All Channels');
     ok(await en.pg.evaluate(() => window.RC_tr('Audio senza correzione (passante, DSP spento)')) === 'Audio without correction (pass-through, DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
@@ -131,7 +131,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
 
   console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');
   {
-    const { pg, errs } = await open('it');
+    const { pg, errs } = await open('it'); await pg.click('#volReg > summary');
     for (const prof of ['film', 'music', 'night']) {
       await pg.click(`.top [data-a="prof"][data-v="${prof}"]`).catch(() => pg.evaluate(p => { window.__app.D.profile = p; window.__app.applyDSP(); }, prof));
       await pg.click('#upAuto'); await settle(pg);
@@ -151,7 +151,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { const A = window.__app; A.D.profile = 'music'; A.D.tone.music = { b: 4, t: -3, d: 2 }; A.save(); });
     await pg.click('.top [data-a="prof"][data-v="music"]').catch(() => {}); await settle(pg);
-    await pg.evaluate(() => { document.getElementById('tones').__h = ''; });
+    await pg.evaluate(() => { document.getElementById('tones').__h = ''; }); await pg.click('#volReg > summary');
     await pg.click('[data-a="tone-reset"]'); await settle(pg);
     const v = await pg.evaluate(() => [...document.querySelectorAll('#tones input[data-tone]')].map(i => +i.value));
     ok(v.length === 3 && v.every(x => x === 0), 'dopo «Azzera» i tre cursori (bassi, alti, dialoghi) sono a 0: ' + v.join(', '));
@@ -250,7 +250,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       ok(await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').getAttribute('aria-pressed')==='true','selected button: '+k);
     };
     const use=async (page,id)=>{
-      await page.locator('[data-a="slot-use"][data-v="'+id+'"]').click();
+      await page.evaluate(id=>{const e=document.getElementById('slotSel');e.value=id;e.dispatchEvent(new Event('change',{bubbles:true}))},id);
       await page.waitForFunction(id=>window.__app.D.dsp.cur===id,id);await settle(page);
     };
     await target('harman');
@@ -568,12 +568,13 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { window.__app.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1 }]; });
-    await pg.locator('#bDsp').click(); await settle(pg);
+    await pg.evaluate(() => { const A = window.__app; A.E.running = true; A.curPreset().ch[0].peq[0].gain = -6; A.E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'USB', ch: 8, rate: 48000, mode: 'asio' } }; A.renderStatus(); });
+    await pg.locator('#shState [data-a="ab"]').click(); await settle(pg);
     const off = await lastCfg(pg);
-    await pg.locator('#bDsp').click(); await settle(pg);
+    await pg.locator('#shState [data-a="ab"]').click(); await settle(pg);
     const active = await lastCfg(pg);
-    ok(off.Bypass === true, 'il pulsante DSP in alto invia il bypass quando è spento');
-    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante DSP in alto applica i filtri quando è acceso');
+    ok(off.Bypass === true, 'il pulsante a sinistra invia il bypass quando è spento');
+    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante a sinistra applica i filtri quando è acceso');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }
@@ -583,7 +584,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     const { pg, errs } = await open('it');
     const r = await pg.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), D = window.__app.D, on0 = D.dsp.on;
-      const b = document.getElementById('bAB'), small = b.querySelector('small');
+      const A = window.__app; A.E.running = true; A.E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'USB', ch: 8, rate: 48000, mode: 'asio' } }; A.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1, gain: -6 }]; A.renderStatus(); const b = document.querySelector('#shState [data-a="ab"]'), small = b;
       const t = setInterval(() => window.__on && window.__on.engine && window.__on.engine({ ev: 'meters', inp: [0, 0], outp: [0, 0] }), 20);
       const rc = small.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
       const hit = document.elementFromPoint(x, y);
@@ -628,7 +629,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     ok(r.seen.map(x => x.passo).join() === 'Collega,Collega,Misura,Misura,Misura,Ascolta,Salva', 'ogni schermata sta nel suo passo: ' + r.seen.map(x => x.passo).join());
     ok(r.seen.every(x => x.n === 1 && x.back), 'in ogni schermata un solo pulsante grande e «Indietro»: ' + JSON.stringify(r.seen.map(x => [x.k, x.n, x.back])));
     ok(new Set(r.seen.map(x => x.x + ',' + x.y)).size === 1, 'il pulsante grande è sempre nello stesso posto: ' + [...new Set(r.seen.map(x => x.x + ',' + x.y))].join(' '));
-    ok(r.seen.every(x => /^Passo [1-4] di 4: ?\S/.test(x.riga)), 'la riga dice il passo e cosa manca: ' + r.seen.map(x => x.riga).join(' | '));
+    ok(r.seen.every(x => !/Passo [1-4] di 4/.test(x.riga) && /\S/.test(x.riga)), 'niente «Passo 1 di 4»; la riga dice cosa manca: ' + r.seen.map(x => x.riga).join(' | '));
     ok(/audio/.test(r.fermo), 'Misura con l\'audio fermo: il pulsante grande sistema o avvia l\'audio (' + r.fermo + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
     ok(r.shell, 'all\'avvio si apre la strada a tutto schermo con il pannello a sinistra');
@@ -661,14 +662,16 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     const before = await pg.evaluate(() => JSON.stringify(window.__app.D.calib.groups.fr.pts));
     await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(2500);
     const t1 = await pg.evaluate(() => (document.querySelector('.wzroombox') || {}).innerText || '');
-    ok(/Da dove viene/.test(t1) && /Affidabilità: bassa/.test(t1) && /Sotto \d+ Hz/.test(t1), 'senza dati la proposta c\'è lo stesso, con affidabilità bassa e la spiegazione');
+    ok(/Affidabilità: bassa/.test(t1) && /Usala come base/.test(t1) && !/Da dove viene/.test(t1), 'Semplice: senza dati la proposta c\'è lo stesso, con affidabilità bassa, in poche righe');
     ok(JSON.stringify(await pg.evaluate(() => window.__app.D.calib.groups.fr.pts)) === before, 'la proposta non cambia la curva da sola');
     // dati della stanza inseriti: l'affidabilità sale
     await pg.evaluate(() => { const c = window.__app.D.calib; c.room = { l: 5.5, w: 4.2, h: 2.7, dist: 3, spk: 'dome', furn: 'furn' }; window.__calGo('imp'); });
     await pg.waitForTimeout(800); await pg.evaluate(() => window.__calGo('fil')); await pg.waitForTimeout(4000);
     if (!(await pg.locator('.wzroombox').count())) { await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(1500); }
     const t2 = await pg.evaluate(() => (document.querySelector('.wzroombox') || {}).innerText || '');
-    ok(/Affidabilità: (media|alta)/.test(t2) && /62 m³ · inserito/.test(t2) && /3 m · inserito/.test(t2), 'con i dati inseriti l\'affidabilità sale e il riquadro dice da dove viene ogni dato');
+    ok(/Affidabilità: (media|alta)/.test(t2), 'Semplice: con i dati inseriti l\'affidabilità sale');
+    const t3 = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), D = window.__app.D; D.ui = 'expert'; D.calib.det = { ...(D.calib.det || {}), x: 1 }; window.__calGo('imp'); window.__calGo('fil'); await W(2500); if (!document.querySelector('.wzroombox')) { document.querySelector('[data-c="wroom"]').click(); await W(1500); } const t = (document.querySelector('.wzroombox') || {}).innerText || ''; D.ui = 'simple'; window.__calGo('imp'); window.__calGo('fil'); await W(2500); return t; });
+    ok(/Da dove viene/.test(t3) && /Sotto \d+ Hz/.test(t3) && /Affidabilità: (media|alta)/.test(t2) && /62 m³ · inserito/.test(t3) && /3 m · inserito/.test(t3), 'Esperto: con i dati inseriti l\'affidabilità sale e il riquadro dice da dove viene ogni dato');
     await pg.evaluate(() => document.querySelector('[data-c="ruse"]').click()); await pg.waitForTimeout(4000);
     const g = await pg.evaluate(() => window.__app.D.calib.groups.fr);
     ok(g.base === 'custom' && g.pts.length > 6 && g.pts.some(p => p.f >= 8000 && p.db < -2), '«Usala come base»: la proposta diventa la curva con i punti trascinabili');
@@ -737,7 +740,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       await pg.click('#calView .wzimp [data-c="allmeas"]'); await pg.waitForTimeout(300); ok(await pg.isVisible('#mzBox canvas'), L + ': «Tutte le misure» apre il grafico'); await pg.click('#mzBox [data-mz="close"]');
       // Curva: la zona scritta è quella che il filtro corregge davvero
       const zr = await pg.evaluate(async () => { const c = window.__app.D.calib, out = []; for (const lim of [300, 500, 1000, 20000]) { c.limit = lim; c.mode = 'fir'; await window.__calSetM(window.__calM()); window.__calGo('imp'); window.__calGo('fil'); await new Promise(r => setTimeout(r, 900)); const R = window.__calR(), k = 0, G = window.CinemaCal.GRID, q = R.ch[k]; let top = 0; q.corr.forEach((v, i) => { if (Math.abs(v) > 0.05) top = G[i]; }); out.push({ lim, kept: !!q.kept, top, t: (document.querySelector('.rngh') || {}).textContent || '', z: (document.querySelector('#calView .leg').textContent.match(/zona corretta: [^–]*– ([\d.,]+ k?Hz)/) || [])[1] || '' }); } return out; });
-      ok(zr.every(x => x.kept ? /già a posto/.test(x.t) && !x.z : x.lim >= 20000 ? /20 kHz/.test(x.z) : x.top <= x.lim * 1.25 && /non si tocca/.test(x.t) && x.z.replace(/[^\d]/g, '').startsWith(String(x.lim)[0])), L + ': fin dove corregge è scritto giusto ' + JSON.stringify(zr));
+      ok(zr.every(x => x.kept ? /già a posto/.test(x.t) && !x.z : x.lim >= 20000 ? /20 kHz/.test(x.z) : x.top <= x.lim * 1.25 && (ui === 'simple' || /non si tocca/.test(x.t)) && x.z.replace(/[^\d]/g, '').startsWith(String(x.lim)[0])), L + ': fin dove corregge è scritto giusto ' + JSON.stringify(zr));
       // Input
       await pg.evaluate(() => { location.hash = '#motore'; window.__app.D.eng.kind = 'native'; window.__app.D.eng.mode = 'asio'; window.__app.D.eng.modeSet = true; window.__app.renderDevs(); }); await pg.waitForTimeout(400);
       const iv = await pg.evaluate(() => Object.fromEntries(['#eIn', '#eOut', '#bEng', '#eMode', '#asioMapBox', '#tBtns', '#refBox'].map(s => [s, !!(document.querySelector(s) && document.querySelector(s).checkVisibility({ contentVisibilityAuto: true, opacityProperty: false }) && !(d => d && !d.open)(document.querySelector(s).closest('details')) && document.querySelector(s).getBoundingClientRect().height > 0)])));
@@ -749,7 +752,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       } else ok(Object.values(iv).every(Boolean), 'Input Esperto: tutto in vista ' + JSON.stringify(iv));
       // Sinottico: le due colonne finiscono quasi insieme
       await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
-      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
+      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'volReg', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
       ok(!sy.miss.length && sy.met === 16 && Math.min(...sy.c) / Math.max(...sy.c) > 0.75 /* con i caratteri larghi di alcuni Linux qualche nota va a capo */, L + ': Sinottico con tutte le funzioni e colonne piene ' + JSON.stringify(sy));
       // 3.16.21: volume una volta sola, pagina corta, volume e muto funzionano
       const vo = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), q = s => [...document.querySelectorAll('#v-sinottico ' + s)].filter(e => e.offsetParent), n = ['[data-a="v-up"]', '[data-a="v-dn"]', '[data-a="mute"]', '#volRange'].map(s => q(s).length), A = window.__app, v0 = A.D.vol; document.activeElement && document.activeElement.blur(); q('[data-a="v-dn"]')[0].click(); await W(250); const v1 = A.D.vol, t1 = document.querySelector('#bigVol').textContent; q('[data-a="mute"]')[0].click(); await W(250); const m = A.D.mute, tm = document.querySelector('#bMute').textContent; q('[data-a="mute"]')[0].click(); await W(100); q('[data-a="v-up"]')[0].click(); await W(100); return { n, v0, v1, t1, m, tm, v2: A.D.vol, mu: A.D.mute, h: document.documentElement.scrollHeight }; });

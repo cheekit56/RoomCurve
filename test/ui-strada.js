@@ -88,12 +88,31 @@ const ST = { input: { name: 'CABLE Output', ch: 8, rate: 48000 }, output: { name
     await to('dis'); await pg.evaluate(() => window.__app.toast('Scegli l\'uscita')); await w(300); ok(await pg.locator('#toast [data-aiu="out"]').isVisible(), 'l\'avviso ha il pulsante'); await pg.click('#toast [data-aiu="out"]'); await w(700);
     ok(await pg.evaluate(() => window.__app.D.calib.step) === 'out', 'e il pulsante porta al posto giusto'); ok(!errs.length, errs.slice(0, 2).join(' | ')); await pg.close(); }
 
+  console.log('Ogni cosa una volta sola (25 dicembre): passi in alto, pagine a sinistra, audio in un posto solo');
+  for (const ui of ['simple', 'expert']) { const { pg, errs, to, w } = await open(ui); await to('esp'); await pg.click('#avanti .wznext'); await w(3500);
+    const see = q => pg.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).length, q), txt = () => pg.evaluate(() => document.body.innerText);
+    const bad = [];
+    for (const k of ['out', 'imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp', '#sinottico', '#rta', '#dsp', '#cassa', '#impostazioni']) { if (ui === 'simple' && (k === '#dsp' || k === '#cassa')) continue;
+      if (k[0] === '#') { await pg.evaluate(h => { location.hash = h; }, k); await w(900); } else { await pg.evaluate(() => { location.hash = '#calibrazione'; }); await to(k); }
+      const n = { ferma: await see('[data-a="eng-start"]'), ab: await see('[data-a="ab"],[data-c="ab"]'), passo: /Passo \d di 4/.test(await txt()), passiSin: await see('.side [data-a="wzs"]'), strada: await see('#strada .stp'), sub: await see('#strada [data-a="wzs"]') };
+      const ok1 = n.ferma === 1 && n.ab === (k === 'fil' ? 0 : 1) && !n.passo && !n.passiSin && n.strada === 1 && n.sub === (ui === 'simple' || !['out', 'imp', 'mic', 'vol', 'dis', 'mis'].includes(k) ? 0 : 3); if (!ok1) bad.push(k + JSON.stringify(n)); }
+    ok(!bad.length, ui + ': niente doppioni in nessuna pagina ' + bad.join(' '));
+    const nav = await pg.evaluate(() => [...document.querySelectorAll('.side #shNav a')].map(e => e.textContent).join('|')); ok(nav === (ui === 'simple' ? 'Volume|Analizzatore|Opzioni' : 'Volume|Analizzatore|DSP|Correzione della cassa|Opzioni'), ui + ': a sinistra solo le pagine: ' + nav);
+    await pg.evaluate(() => { location.hash = '#sinottico'; }); await w(700); ok(await see('#bigVol') && await see('#balRange') && await see('#profRow button') === 3 && !await see('#tones') && !await see('#upAuto'), ui + ' Volume: volume, bilanciamento e profilo; il resto è chiuso');
+    await pg.click('#volReg > summary'); await w(300); ok(await see('#tones input[data-tone]') === 3 && await see('#upAuto') && await see('#eLoud'), ui + ' Volume: Regolazioni si apre e c\'è tutto');
+    await pg.click('#upAuto'); await w(500); await pg.click('#volReg > summary'); await w(200); ok(/All Channels/.test(await pg.innerText('#volRegN .on')), ui + ' Volume: anche chiuso dice cosa è acceso');
+    ok(await see('#slotSel') === 1 && await see('[data-a="slot-target"]') >= 0, ui + ' Volume: calibrazione nella barra in alto');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await to('fil'); if (!await see('#cfGraph')) { await pg.click('[data-c="det"]'); await w(900); }
+    if (ui === 'simple') { ok(await see('#cfGraph') && await see('[data-c="wbase"]') === 4 && !await see('[data-c="wint"],[data-v="wlim"],[data-c="lrsep"],[data-c="allmeas"],[data-c="wba"]'), 'Semplice: dettagli della curva leggeri'); await pg.click('[data-c="wroom"]'); await w(700); ok(await see('.wzroombox [data-c="ruse"]') && !await see('.wzroombox .rbing'), 'Semplice: curva per la stanza in poche righe'); }
+    else { const has = await pg.evaluate(() => ['wroom', 'lrsep', 'allmeas'].filter(c => !document.querySelector('#calView [data-c="' + c + '"]'))); ok(!has.length, 'Esperto: ci sono anche le funzioni che erano solo in Semplice ' + has.join()); await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await w(700); ok(await see('.wzroombox .rbing'), 'Esperto: curva per la stanza completa'); }
+    ok(!errs.length, ui + ': nessun errore ' + errs.slice(0, 2).join(' | ')); await pg.close(); }
+
   console.log('Mai silenzio: ogni azione che lavora lo fa vedere e dice com\'è finita (richiesta di ManCaveAudio)');
   { const { pg, errs, to, w } = await open('expert'); await to('esp'); await pg.click('#avanti .wznext'); await w(3500);
     ok(/correzione salvata nel posto 1/i.test(await pg.innerText('#lavoro')), 'salvataggio: «Fatto», dove e cosa fare dopo: ' + (await pg.innerText('#lavoro')).replace(/\n+/g, ' | '));
     { const vis = () => pg.evaluate(() => !document.getElementById('lavoro').hidden), su = () => pg.evaluate(() => window.RCLavoro.esito({ t: 'Fatto: prova', x: ['riga'], noreg: true }));
-      await su(); await pg.click('#lavoro .lvt'); const a = await vis(); await su(); await pg.click('#strada .stw'); const b = await vis(); await w(1600); await pg.click('#strada .stw'); const c = await vis();
-      await pg.evaluate(() => window.RCLavoro.mostra({ k: 'err', t: 'Errore: prova' })); await w(1600); await pg.click('#strada .stw'); const d = await vis(); await pg.click('#lavoro [data-lv="x"]');
+      await su(); await pg.click('#lavoro .lvt'); const a = await vis(); await su(); await pg.click('#calView .panel:not(.xoff) > h3'); const b = await vis(); await w(1600); await pg.click('#calView .panel:not(.xoff) > h3'); const c = await vis();
+      await pg.evaluate(() => window.RCLavoro.mostra({ k: 'err', t: 'Errore: prova' })); await w(1600); await pg.click('#calView .panel:not(.xoff) > h3'); const d = await vis(); await pg.click('#lavoro [data-lv="x"]');
       ok(!a && b && !c && d && !await vis(), '«Fatto» si toglie toccandolo o facendo altro, l\'errore resta finché non lo chiudi: ' + [a, b, c, d].join()); }
     const go = (k, a, mode) => pg.evaluate(async ([k, a, mode]) => { const X = window.cabina, L = window.RCLavoro, W = ms => new Promise(r => setTimeout(r, ms)), yes = mode === 'ok';
       const bad = async () => { throw new Error('disco pieno'); }, out = v => mode === 'err' ? bad : async () => yes ? v : null;

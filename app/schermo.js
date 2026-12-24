@@ -28,7 +28,7 @@
 
     /* spazio che avanza */
     const $ = (q, e) => (e || doc).querySelector(q), vis = e => e && e.offsetParent !== null;
-    const KMAX = 1.25, seen = {};
+    const KMAX = 1.25, KQ = 1.6, seen = {};   // KQ: le schermate con una domanda sola, che hanno poco contenuto
     // grafici e disegni che possono crescere in altezza, per pagina
     const GROW = ['.wz-fil canvas.fgraph,.wz-fil canvas#cfGraph', '#calView .filg #cfGraph', '#calView .disg #seatZ svg.seat3d', '#rtGraph', '.dspg .d-eq .fig'];
     let busy = false, t = 0;
@@ -44,7 +44,11 @@
     const bottom = p => Math.max(0, ...p.kids.filter(vis).map(e => e.getBoundingClientRect().bottom + sy()));
     const wide = p => doc.documentElement.scrollWidth > win.innerWidth + 1 || p.kids.some(e => vis(e) && (e.scrollWidth > e.clientWidth + 3 && win.getComputedStyle(e).overflowX !== 'visible' || e.getBoundingClientRect().right > win.innerWidth - 8));
     const setK = (p, k) => { for (const e of p.kids) if (!e.matches('.wzhead,dialog,.modal,.toast')) e.style.zoom = k > 1 ? k : ''; };
-    function clear() { for (const e of doc.querySelectorAll('[data-cresce]')) { e.style.removeProperty(e.dataset.cresce); delete e.dataset.cresce; } const n = doc.querySelectorAll('.wznav'); n.forEach(e => { e.style.marginTop = ''; }); }
+    function clear() { for (const e of doc.querySelectorAll('[data-cresce]')) { e.style.removeProperty(e.dataset.cresce); delete e.dataset.cresce; } const n = doc.querySelectorAll('.wznav,.wzhead'); n.forEach(e => { e.style.marginTop = ''; }); }
+    // Semplice, una domanda alla volta (Collega e Misura): titolo e riquadri si ingrandiscono finché ci stanno e il gruppo va al centro dello spazio libero
+    const ask = p => doc.body.classList.contains('simple') && win.innerWidth >= 1000 && p.box.matches('.wzbody') && $('.sqw,.wzmis.solo', p.box) ? $('#calView .wzhead') : null;
+    const setH = (h, k) => { if (h) h.style.zoom = k > 1 ? Math.min(k, 1.35) : ''; };
+    function centra(p, h) { const free = Math.floor(p.limit() - bottom(p)); if (free > 16) h.style.marginTop = Math.round((parseFloat(win.getComputedStyle(h).marginTop) || 0) + free * .42 / (parseFloat(h.style.zoom) || 1)) + 'px'; }
     // Sinottico: le barre dei livelli si allungano finché le due colonne finiscono alla stessa altezza (la pagina non diventa mai più lunga)
     function levels(k) {
       const c = [...doc.querySelectorAll('#v-sinottico.cur .syncol')]; if (c.length !== 2 || Math.abs(c[0].getBoundingClientRect().top - c[1].getBoundingClientRect().top) > 4) return;
@@ -55,12 +59,22 @@
       if (busy) return; const p = parts(); if (!p) return; busy = true;
       try {
         clear();
-        const y = sy(), big = win.innerWidth >= 1840 && win.innerHeight >= 940 && !$('dialog[open]');
-        if (!big) { setK(p, 1); levels(1); return; }
+        const y = sy(), q = ask(p), big = win.innerWidth >= 1840 && win.innerHeight >= 940 && !$('dialog[open]');
+        for (const h of doc.querySelectorAll('.wzhead')) h.style.zoom = '';
+        if (q && $('.sqw', p.box) && !$('dialog[open]')) {
+          const fit = () => doc.documentElement.scrollHeight <= win.innerHeight + 1 && bottom(p) <= p.limit() && !wide(p);
+          let k = KQ; for (; k > 1.001; k = Math.round((k - .05) * 100) / 100) { setK(p, k); setH(q, k); if (fit()) break; } if (k <= 1.001) { k = 1; setK(p, 1); setH(q, 1); }
+          centra(p, q); if (y && Math.abs(sy() - y) > 1) win.scrollTo(0, y); return;
+        }
+        if (!big) {
+          setK(p, 1); levels(1);
+          if (q) { const m = $('.wzmis.solo svg.seat3d', p.v), free = Math.floor(p.limit() - bottom(p)); if (m && free > 24) { const h = m.getBoundingClientRect().height; m.style.setProperty('max-height', Math.floor(h + free - 12) + 'px', 'important'); m.dataset.cresce = 'max-height'; } centra(p, q); }
+          return;
+        }
         const g = GROW.flatMap(q => [...p.v.querySelectorAll(q)]).filter(vis)[0], canvas = [...p.v.querySelectorAll('canvas')].some(vis), key = p.key + '|' + win.innerWidth + 'x' + win.innerHeight + '|' + doc.documentElement.lang + '|' + doc.body.className;
         let k = 1; const fits = () => doc.documentElement.scrollHeight <= win.innerHeight + 1 && bottom(p) <= p.limit() && !wide(p);
         if (!canvas && !g && !$('.ftabs', p.box)) {
-          k = seen[key] || KMAX; setK(p, k);
+          k = seen[key] || (doc.body.classList.contains('simple') ? KMAX : 1.5); setK(p, k);   // Esperto: con poco contenuto si ingrandisce di più
           while (k > 1.001 && !fits()) { k = Math.max(1, Math.round((k - .05) * 100) / 100); setK(p, k); }
           seen[key] = k;
         } else setK(p, 1);
@@ -75,6 +89,7 @@
           const h = m.getBoundingClientRect().height, c = m.tagName.toLowerCase() === 'svg' ? 'max-height' : 'height', min = c === 'height' ? 112 : 170; if (h <= min) continue;
           m.style.setProperty(c, Math.floor(Math.max(min, h - over) / k) + 'px', 'important'); m.dataset.cresce = c; const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev);
         }
+        if (q) centra(p, q);
         if (p.nav) { const free = Math.floor(win.innerHeight - pad() - p.nav.getBoundingClientRect().bottom - sy()); if (free > 4) p.nav.style.marginTop = (parseFloat(win.getComputedStyle(p.nav).marginTop) || 0) + free + 'px'; }
         if (g && g.dataset.cresce) { const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); }
         if (y && Math.abs(sy() - y) > 1) win.scrollTo(0, y);   // i grafici si ridisegnano alla nuova altezza
