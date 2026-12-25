@@ -29,6 +29,7 @@ public sealed class ClockReg
     public bool SetHold(bool h) { if (h == hold) return false; hold = h; Reset(false); return true; }
     // la riserva è stata spostata nel silenzio (Pull): i conti ripartono da lì
     public void Shift(double d) { avg += d; Line(); back = false; low = int.MaxValue; }
+    double Slope(double outRate) => (rn * rxy - rx * ry) / (rn * rxx - rx * rx) / outRate;
     void Line() { rn = rx = ry = rxx = rxy = 0; rt = t; }
     public double Next(int avail, int target, double outRate, int block, bool exact = false)
     {
@@ -51,14 +52,18 @@ public sealed class ClockReg
         else { double x = t - rt; rn++; rx += x; ry += avail; rxx += x * x; rxy += x * avail; if (x >= wait)
             {
                 // la cattura arriva a pacchetti da 10 ms: uno scivolamento più piccolo di un pacchetto non dice ancora niente, si aspetta il doppio
-                double k = (rn * rxy - rx * ry) / (rn * rxx - rx * rx) / outRate;
+                double k = Slope(outRate);
                 if (Math.Abs(k) > 0.016 / x || x >= 480) { drift = Math.Clamp((exact ? 0 : drift) + k, -0.003, 0.003); Line(); wait = 60; } else wait = Math.Min(wait * 2, 480);
             }
         }
         // si torna verso il centro solo se la riserva è troppo lontana, a velocità costante
         // correzione accesa: attorno al centro. Spenta: si lascia scivolare da un capo all'altro della riserva, così si copia il più a lungo possibile
         double hi = Math.Max(center * 1.25, target * (exact ? 2.0 : 1.45)), lo = Math.Min(safe, center * 0.95);
-        if (!back && (avg > hi || avg < lo)) { back = true; goal = !exact ? center : avg > hi ? Math.Min(center, lo * 1.1) : hi * 0.95; up = avg < goal; }
+        if (!back && (avg > hi || avg < lo))
+        {
+            // è arrivata al limite scivolando piano: quello scivolamento è la differenza tra gli orologi, si tiene anche se non è ancora ora di controllare
+            if (still && t - rt > 30) { drift = Math.Clamp((exact ? 0 : drift) + Slope(outRate), -0.003, 0.003); Line(); }
+            back = true; goal = !exact ? center : avg > hi ? Math.Min(center, lo * 1.1) : hi * 0.95; up = avg < goal; }
         else if (back && (up ? avg >= goal : avg <= goal)) back = false;
         double go = back ? drift + (up ? -1 : 1) * Glide * (exact ? 2 : 1) : exact ? 0 : drift;
         // quasi vuota o strapiena: prima di tutto non interrompere il suono
