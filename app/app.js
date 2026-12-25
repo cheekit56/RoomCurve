@@ -407,7 +407,9 @@ function onEng(m){
   case'devices':E.ready=true;E.devs=m.render||[];E.asio=m.asio||[];
    {const rp=window.RCReconnect&&RCReconnect.plan({want:!!D.eng.on||autoWant(),running:E.running,measuring:E.measuring,devices:E.devs,inId:D.eng.in,outId:D.eng.out,inName:D.eng.inName,outName:D.eng.outName});
     if(rp){D.eng.in=rp.inId;D.eng.out=rp.outId;D.eng.inName=rp.inName;D.eng.outName=rp.outName;save()}}
-   renderDevs();if(window.__calRefresh)window.__calRefresh();
+   renderDevs();
+   // con la scheda scollegata lo stesso elenco arriva ogni 3 secondi: la pagina si ridisegna solo se è cambiato qualcosa (prima ripartiva da capo ogni volta, anche mentre si girava il disegno)
+   {const k=JSON.stringify([E.devs,E.asio,E.running,!!E.lost,D.eng.in,D.eng.out,D.eng.inName,D.eng.outName,D.eng.mode]);if(k!==onEng.devKey){onEng.devKey=k;if(window.__calRefresh)window.__calRefresh()}}
    if(!E.running&&D.eng.on&&D.eng.in&&D.eng.out&&E.wasRunning){E.autoTried=true;startEngine()}else tryAuto();break;
   case'outmap':if(E.st&&Array.isArray(m.outputMap))E.st.outputMap=m.outputMap;break;
   case'status':{const r0=!!E.running;E.running=!!m.running;if(r0!==E.running&&window.__calAudio)window.__calAudio()}if(m.running){delete D.eng.outGuess;E.st=m;E.err='';const resumed=E.wasRunning&&E.lost;E.wasRunning=true;E.lost=false;if(camMode())camDefaults();else{D.eng.inName=m.input.name;if(m.input.id)D.eng.in=m.input.id;if(m.output.id)D.eng.out=m.output.id;if(m.output.mode!=='asio')D.eng.outName=m.output.name}save();if(!camMode())applyDSP();applyVol();if(resumed)toast('Scheda audio ricollegata: correzione ripresa');
@@ -719,9 +721,9 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#m
 async function helpPack(){try{const i=await X.appInfo(),logs=X.readLogs?await X.readLogs(3):[];let mis=null;try{mis=JSON.parse(await X.loadBlob('misure.json')||'null')}catch(e){}
  const cfg=JSON.parse(JSON.stringify(D));(cfg.calib&&cfg.calib.mics||[]).forEach(m=>{m.deviceId=''});
  // in cima al file, in righe che si leggono con il Blocco note: i tre arrivi del punto 1 e lo scivolamento tra microfono e scheda
- let tempi=[];try{tempi=window.RCTimeText?window.RCTimeText(mis):[]}catch(e){}
+ let tempi=[];try{tempi=window.RCTimeText?window.RCTimeText(mis):[]}catch(e){}let canali=[];try{canali=window.RCBandText?window.RCBandText(mis):[];canali.push('correzione della cassa durante le misure: '+(spkOn()?'accesa':'spenta')+' · collegamento: '+(D.eng.mode||'')+' · correzione: '+(D.dsp.on?'accesa':'spenta'))}catch(e){}
  const pack={type:'roomcurve-help',v:1,date:new Date().toISOString(),app:{version:i.version,platform:i.platform,arch:i.arch},engine:{running:E.running,status:E.st,err:E.err,warn:E.warn,devices:E.devs.map(d=>({name:d.name,ch:d.ch,rate:d.rate})),asio:E.asio||[]},config:cfg,misure:mis,logs};
- const d=new Date().toISOString().slice(0,10);const ok=await X.saveText('roomcurve-aiuto-'+d+'.json','{\n"controlloTempi": '+JSON.stringify(tempi,null,1)+',\n'+JSON.stringify(pack).slice(1));
+ const d=new Date().toISOString().slice(0,10);const ok=await X.saveText('roomcurve-aiuto-'+d+'.json','{\n"controlloTempi": '+JSON.stringify(tempi,null,1)+',\n"controlloCanali": '+JSON.stringify(canali,null,1)+',\n'+JSON.stringify(pack).slice(1));
  if(ok)toast('Pacchetto salvato: allegalo alla segnalazione su GitHub')}catch(e){toast('Errore: '+e.message)}}
 /* ---------- figure della guida: un disegno semplice per ogni passo ---------- */
 const GART=[
@@ -1017,13 +1019,15 @@ window.__app={calNm,guideTxt,setTrial,get trial(){return TRIAL},plainPreset,load
 
 // 3.11: nessun testo tagliato nelle tendine. Se il testo scelto non entra nella tendina, lo mostriamo intero sotto, su più righe.
 (function selFull(){
- const fix=()=>{document.querySelectorAll('select:not(.nofull)').forEach(s=>{const nx=s.nextElementSibling,has=nx&&nx.classList&&nx.classList.contains('selfull');
+ /* add: si aggiunge soltanto. Il testo intero cambia l'altezza della pagina e quindi la grandezza: togliendolo e rimettendolo la pagina saltava da sola */
+ const fix=add=>{let ch=false;document.querySelectorAll('select:not(.nofull)').forEach(s=>{const nx=s.nextElementSibling,has=nx&&nx.classList&&nx.classList.contains('selfull');
   if(!s.getClientRects().length)return;
   const o=s.options[s.selectedIndex],t=o?o.textContent.trim():'';
   const cut=t&&(s.scrollWidth>s.clientWidth+1||(()=>{const c=fix.c||(fix.c=document.createElement('canvas').getContext('2d'));const cs=getComputedStyle(s);c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;return c.measureText(t).width>s.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-22})());
-  if(cut){if(has){if(nx.textContent!==t)nx.textContent=t}else{const d=document.createElement('div');d.className='selfull';d.textContent=t;s.after(d)}}else if(has)nx.remove()})};
- let tm=0;const go=()=>{if(tm)return;tm=setTimeout(()=>{tm=0;fix()},150)};
+  if(cut){if(has){if(nx.textContent!==t)nx.textContent=t}else{const d=document.createElement('div');d.className='selfull';d.textContent=t;s.after(d);ch=true}}else if(has&&!add){nx.remove();ch=true}});return ch};
+ window.RC_selFull=fix;
+ let tm=0,rem=false;const later=()=>{if(!tm)tm=setTimeout(()=>{tm=0;const a=!rem;rem=false;fix(a)},150)},go=()=>{rem=true;later()};
  document.addEventListener('change',e=>{if(e.target&&e.target.tagName==='SELECT')go()},true);
  window.addEventListener('resize',go);window.addEventListener('hashchange',go);document.addEventListener('click',go,true);
- new MutationObserver(m=>{if(m.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!(n.classList&&n.classList.contains('selfull')))))go()}).observe(document.documentElement,{childList:true,subtree:true});
+ new MutationObserver(m=>{if(m.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!(n.classList&&n.classList.contains('selfull')))))later()}).observe(document.documentElement,{childList:true,subtree:true});
  go()})();

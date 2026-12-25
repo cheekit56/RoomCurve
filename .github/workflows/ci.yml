@@ -64,6 +64,8 @@ jobs:
           node test/ui-autostart.js
           node test/ui-strada.js
           node test/ui-microfono.js
+          node test/ui-protezioni.js
+          node test/ui-fermo.js
   docker:
     runs-on: ubuntu-latest
     steps:

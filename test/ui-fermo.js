@@ -1,0 +1,32 @@
+// RoomCurve - prova: le pagine stanno ferme da sole e il disegno della poltrona non cambia grandezza mentre lo si gira. Uso: node test/ui-fermo.js
+// (sul PC di Alessandro la pagina DSP cambiava disposizione da sola dopo pochi secondi, e in Posizione il disegno si rimpiccioliva a ogni movimento del mouse)
+const { chromium } = require('playwright'), { fakeMeasurements, serve } = require('./ui-comune.js');
+let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('  NO  ' + m); } };
+const SIZES = [[1912, 1000], [1366, 768], [1536, 830], [1920, 1040], [2560, 1400]];
+(async () => {
+  const srv = serve(fakeMeasurements()), base = `http://127.0.0.1:${srv.address().port}/index.html`, br = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const one = async ([w, h], ui) => { const at = `${w}x${h} ${ui}`, pg = await br.newPage({ viewport: { width: w, height: h } }), errs = []; pg.on('pageerror', e => errs.push(String(e)));
+    await pg.addInitScript(ui => { localStorage.setItem('rc-lang', 'it'); window.__noWzBoot = true; window.__startView = 'sinottico'; const pr = [1, 2, 3, 4].map(i => ({ id: 's' + i, name: `Slot ${i} · Musica · fase mista`, useFir: true, calib: { date: '2026-12-22T20:40:08Z', mode: 'mix' }, calibOrig: { ch: [] } }));
+      window.__disk = { cfg: JSON.stringify({ ui, seenUi: true, why: false, news: '99.0.0', eng: { on: true, outName: 'Altoparlanti (Logitech G733 Gaming Headset)', inName: 'CABLE Input (VB-Audio Virtual Cable)', mode: 'shared', modeSet: true }, dsp: { layout: '5.1', presets: pr, cur: 's1' }, calib: { mics: [{ deviceId: '', label: 'Microfono (Logitech G733 Gaming Headset) (046d:0afe)' }], step: 'mis', arr: 'chair', slots: pr.map(p => ({ id: p.id, name: p.name, date: p.calib.date })) } }) }; }, ui);
+    await pg.goto(base); await pg.waitForTimeout(900); await pg.evaluate(() => { document.getElementById('modal').hidden = true; });
+    const r = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), bad = [], vis = e => e.checkVisibility();
+      const sig = () => [...document.querySelectorAll('main .view.cur .panel,main .view.cur button,main .view.cur select,main .view.cur canvas,main .view.cur svg.seat3d,#avanti')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }).join(' ') + '|' + scrollY + '|' + document.documentElement.scrollHeight;
+      // ferma: dopo mezzo secondo la disposizione non cambia più (in 4 secondi, con la ricerca della scheda scollegata ogni 3)
+      const still = async name => { await W(700); let s = sig(), k = 0, dove = ''; const E = window.__app.E, t0 = Date.now(); let polled = 0; const mark = document.querySelector('main .view.cur .panel'); if (mark) mark.__same = 1; while (Date.now() - t0 < 2600) { if (Date.now() - t0 > 700 * (polled + 1)) { polled++; dev(); } await W(60); const q = sig(); if (q !== s) { k++; if (k === 1) { const A = s.split(' '), B = q.split(' '); dove = A.length !== B.length ? `${A.length}→${B.length} elementi` : A.map((x, i) => x !== B[i] ? x + '→' + B[i] : '').filter(Boolean).slice(0, 3).join(' ; '); } s = q; } } if (k) bad.push(`${name} ×${k} (${dove})`); if (mark && !mark.isConnected) bad.push(name + ' ridisegnata da capo'); };
+      // la scheda delle casse è scollegata: il motore rimanda lo stesso elenco ogni 3 secondi
+      const dev = () => window.__on.engine({ ev: 'devices', render: [{ id: 'v', name: 'CABLE Input (VB-Audio Virtual Cable)', ch: 2, rate: 48000 }, { id: 'r', name: 'Realtek Digital Output', ch: 2, rate: 48000 }], asio: [] }); dev();
+      const tabs = async name => { const c = [...document.querySelectorAll('main .view.cur .xtabs [data-xt],main .view.cur .ftabs [data-ft]')].filter(vis).length; if (!c) return still(name); for (let i = 0; i < c; i++) { const b = [...document.querySelectorAll('main .view.cur .xtabs [data-xt],main .view.cur .ftabs [data-ft]')].filter(vis)[i]; if (b) b.click(); await still(name + ' scheda ' + (i + 1)); } };
+      for (const p of ['motore', 'sinottico', 'rta', 'dsp', 'cassa', 'impostazioni']) { location.hash = '#' + p; await W(300); if (document.querySelector('main .view.cur')) await tabs(p); }
+      location.hash = '#calibrazione'; await W(300); for (const s of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) { window.__calGo(s); await W(200); await tabs('calibrazione ' + s); } return bad; });
+    ok(!r.length, `${at}: pagine che si muovono da sole: ${r.join(', ')}`);
+    // disegno: stessa grandezza per tutto il trascinamento, e segue il mouse
+    for (const s of ['dis', 'mis']) { await pg.evaluate(async s => { location.hash = '#calibrazione'; window.__calGo(s); await new Promise(r => setTimeout(r, 900)); }, s);
+      const b = await pg.evaluate(() => { const e = document.querySelector('#seatBox svg'); if (!e || !e.getClientRects().length) return null; const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height }; }); if (!b) continue;
+      await pg.evaluate(() => { window.__hs = []; window.__fr = 0; const f = () => { const e = document.querySelector('#seatBox svg'); if (e && window.__hs) window.__hs.push(Math.round(e.getBoundingClientRect().height)); window.__fr++; if (window.__hs) requestAnimationFrame(f); }; f(); });
+      const x0 = b.x + b.w / 2, y0 = b.y + b.h * .75, before = await pg.evaluate(() => document.querySelector('#seatBox svg').innerHTML); await pg.mouse.move(x0, y0); await pg.mouse.down(); for (let i = 1; i <= 40; i++) { await pg.mouse.move(x0 - i * 5, y0 - i); await pg.waitForTimeout(16); } await pg.mouse.up(); await pg.waitForTimeout(400);
+      const q = await pg.evaluate(() => { const h = window.__hs; window.__hs = null; const e = document.querySelector('#seatBox svg'); return { min: Math.min(...h), max: Math.max(...h), now: e.innerHTML }; });
+      ok(q.max - q.min <= 1, `${at} ${s}: il disegno cambia grandezza mentre lo giri (${q.min}-${q.max})`); ok(q.now !== before, `${at} ${s}: il disegno segue il mouse`); }
+    ok(!errs.length, `${at}: ${errs[0]}`); await pg.close(); };
+  const L = SIZES.flatMap(s => ['expert', 'simple'].map(u => [s, u])).filter(x => !process.env.SOLO || process.env.SOLO === x[0].join('x') + x[1]); for (let i = 0; i < L.length; i += 3) await Promise.all(L.slice(i, i + 3).map(x => one(...x)));
+  console.log(`Pagine ferme: ${n - fail}/${n} prove superate`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -58,7 +58,10 @@
       const low = e => Math.max(0, ...[...e.children].filter(vis).map(x => x.getBoundingClientRect().bottom)), d = Math.floor((low(c[0]) - low(c[1])) / k), m = $('.synmet', c[1]);
       if (m && d > 6) { m.style.setProperty('--met', Math.min(300, d) + 'px'); m.dataset.cresce = '--met'; }
     }
-    function fill() {
+    // i menu troppo stretti mostrano sotto il testo intero: si controlla subito, alla grandezza definitiva, e se è comparso si rifanno i conti una volta sola
+    // (prima compariva dopo qualche secondo e la pagina saltava da sola)
+    function fill() { if (busy) return; fill1(); if (typeof win.RC_selFull === 'function' && win.RC_selFull(true)) fill1(); }
+    function fill1() {
       if (busy) return; const p = parts(); if (!p) return; busy = true;
       try {
         clear();

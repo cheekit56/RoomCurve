@@ -269,6 +269,15 @@
     let o = k; for (let i = k; i >= lim; i--) if (Math.abs(ir[i]) > m * 0.2) o = i;
     return { onset: o, peak: k, amp: m };
   }
+  /* Sub: a volte arriva prima piano e poi forte. onset() guarda al massimo 10 ms prima del punto più forte: se quello forte arriva più tardi, il primo arrivo
+     resta fuori e il ritardo può sbagliare di 7-15 ms (segnalazione 31, cheekit56). Qui si cerca lo stesso 20% più indietro, ben sopra il rumore, e si dice solo di
+     quanti ms prima c'è già suono (0 = nessun dubbio). È un avviso: arrivi, ritardi e filtri non lo usano */
+  function lateOnset(ir, fs, snr) {
+    const { k, m } = peakIndex(ir); if (!(m > 0)) return 0;
+    const used = onset(ir, fs).onset, th = m * Math.max(0.2, 4 * Math.pow(10, -(snr ?? 60) / 20));
+    let o = used; for (let i = used; i >= Math.max(0, k - Math.round(fs * 0.05)); i--) if (Math.abs(ir[i]) > th) o = i;
+    const ms = (used - o) / fs * 1000; return ms >= 5 ? Math.round(ms * 10) / 10 : 0;
+  }
   // risposta complessa sulla griglia, con finestra che parte da 'start' (comune a tutti i canali di una posizione)
   function response(ir, fs, start, winMs = 300) {
     const L = Math.min(ir.length - start, Math.round(fs * winMs / 1000));
@@ -380,15 +389,21 @@
      Vale per la somma di tutto quello che alza: opts.extra è quanto alza già la «Correzione della cassa» (dB sulla griglia). Senza opts.safe non cambia niente. */
   const SAFE_MAX = 12, SAFE = [[20, 3], [50, 3], [60, 6], [80, 9], [100, 12], [1000, 12], [HF.boostF, HF.boostMax], [20000, HF.boostMax]];
   const safeCap = f => interpLog(SAFE, f);
-  // vicino a un buco stretto e profondo (almeno 3-8 dB sotto la misura lisciata a un'ottava: è una cancellazione) il tetto torna ai 2 dB di serie,
-  // per un terzo d'ottava da ogni parte: lì alzare consuma solo potenza e corsa
+  // in un buco stretto e profondo (almeno 3-5 dB sotto la misura lisciata a un'ottava: è una cancellazione) il tetto torna ai 2 dB di serie, per un terzo
+  // d'ottava da ogni parte e poi per tutta la risalita, fin dove la misura smette di salire: prima i fianchi di un buco di 25 dB salivano ancora di quasi 5 dB.
+  // Lì alzare consuma solo potenza e corsa
+  const NARROW = [3, 5];
   function capOf(opts, mb, meas) {
     if (!opts.safe) return f => boostCap(f, mb);
     const s6 = smooth(meas, 6), s1 = smooth(meas, 1), n = GRID.length, at = f => Math.max(0, Math.min(n - 1, Math.round(48 * LOG2(f / GRID[0]))));
+    const deep = GRID.map((_, i) => Math.min(1, Math.max(0, (s1[i] - s6[i] - NARROW[0]) / (NARROW[1] - NARROW[0])))), hole = deep.slice();
+    for (let i = 0; i < n; i++) if (deep[i] > 0 && !(s6[i - 1] < s6[i]) && !(s6[i + 1] < s6[i])) for (const d of [-1, 1]) {   // dal fondo di ogni buco verso i due lati
+      let top = s6[i]; for (let j = i; j >= 0 && j < n; j += d) { top = Math.max(top, s6[j]); if (Math.abs(j - i) > 16 && s6[j] < top - 0.5) break; hole[j] = Math.max(hole[j], deep[i]); }
+    }
     const lim = GRID.map((f, i) => {
-      let d = 0; for (let j = Math.max(0, i - 16); j <= Math.min(n - 1, i + 16); j++) d = Math.max(d, s1[j] - s6[j]);
-      const k = Math.min(1, Math.max(0, 1 - (d - 3) / 5)), up = opts.extra ? Math.max(0, opts.extra[i] || 0) : 0, c = Math.max(0, Math.min(mb, safeCap(f) - up));
-      return k * c + (1 - k) * Math.min(c, 2);
+      let q = hole[i]; for (let j = Math.max(0, i - 16); j <= Math.min(n - 1, i + 16); j++) q = Math.max(q, deep[j]);
+      const up = opts.extra ? Math.max(0, opts.extra[i] || 0) : 0, c = Math.max(0, Math.min(mb, safeCap(f) - up));
+      return (1 - q) * c + q * Math.min(c, 2);
     });
     // discesa dolce verso i punti dove il tetto è più basso, mai sopra il tetto
     const soft = lim.map((v, i) => { let t = 0, w = 0; for (let j = -12; j <= 12; j++) { const q = 13 - Math.abs(j); t += q * lim[Math.max(0, Math.min(n - 1, i + j))]; w += q; } return Math.min(v, t / w); });
@@ -1145,6 +1160,14 @@
     }
     // volume molto diverso dalle altre casse
     if (mains.length >= 2) for (const k of mains) { const d = lvl[k] - med; if (Math.abs(d) > 10) out.push({ k, sev: 'warn', code: d > 0 ? 'loud' : 'quiet', v: Math.round(Math.abs(d)) }); }
+    // una cassa della coppia senza bassi né medi, come se ci fosse un taglio di banda (segnalato da Mauro Ottonello): sotto 1 kHz molto più piano della gemella,
+    // sopra no. Due casse uguali nella stessa stanza non arrivano mai a 12 dB di differenza su tutta la fascia
+    for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) if (mains.includes(l) && mains.includes(r)) {
+      const d = (a, b) => bandMean(p0[r].mag, a, b) - bandMean(p0[l].mag, a, b), lo = d(150, 700), hi = d(2000, 8000), v = lo - hi;
+      if (Math.abs(v) > 12 && Math.sign(v) === Math.sign(lo) && Math.abs(lo) > 10) out.push({ k: v < 0 ? r : l, k2: v < 0 ? l : r, sev: 'bad', code: 'nolow', v: Math.round(Math.abs(lo)) });
+    }
+    // tra due casse della stessa stanza non possono passare più di 60 ms (20 metri): è un salto dell'audio e la curva di quella in ritardo esce tagliata
+    if (mains.length >= 2) { const t0 = Math.min(...mains.map(k => p0[k].arr)); for (const k of mains) { const d = (p0[k].arr - t0) * 1000; if (d > 60) out.push({ k, sev: 'bad', code: 'late', v: Math.round(d) }); } }
     // sub e centrale scambiati: sul canale del sub suona una cassa con gli alti, oppure sul centrale non ci sono alti
     const hiLo = k => { const m = smooth(p0[k].mag, 3); return bandMean(m, 1000, 4000) - bandMean(m, 40, 90); };
     if (has(3) && p0[3].snr >= 12 && hiLo(3) > -12) out.push({ k: 3, sev: 'bad', code: 'fullrange-on-lfe', v: Math.round(hiLo(3)) });
@@ -1488,7 +1511,7 @@
     return out;
   }
 
-  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { SAFE_MAX, lateOnset, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
