@@ -398,6 +398,8 @@ const camOff=()=>{if(A.viaVirt()&&!A.E.running){A.toast(A.camMode()?'Con Camilla
 // arrivo spostato di dt secondi (dt>0 = prima): la stessa correzione va anche sulla fase della risposta salvata,
 // se no il sub (allineato con la fase) resta sfasato. Un ritardo d moltiplica la risposta per e^(-jωd): si toglie con e^(+jω·dt).
 function shiftResp(e,dt){if(!e||!dt||!e.re||!e.im)return e;for(let i=0;i<e.re.length&&i<GRID.length;i++){const w=2*Math.PI*GRID[i]*dt,c=Math.cos(w),sn=Math.sin(w),a=e.re[i],b=e.im[i];e.re[i]=Math.round((a*c-b*sn)*1000)/1000;e.im[i]=Math.round((a*sn+b*c)*1000)/1000}return e}
+// segnalazione 31: arrivo del sub letto forse tardi. Solo un avviso (vedi CAL.lateOnset)
+const subLate=(k,pt,ir,snr,fs)=>{const v=CAL.lateOnset(ir,fs,snr);return v?[TR(`${NAMES[k]} al punto ${pt}: prima dell'onda più forte ne arriva un'altra, circa ${v} ms prima. Il ritardo del sub può essere sbagliato: controllalo`)]:[]};
 const TR=x=>(window.RC_tr||(y=>y))(x);   // messaggi con numeri: tradotti subito, pezzo per pezzo
 const TREF_GAP=0.5,TREF_MIN=0.00004,TREF_PPM=0.0003,TREF_NOTE=0.00025;
 function trefFix(starts,arr0,arrR,tRef){const span=tRef-starts[0],dt=arrR-arr0;if(!(span>0)||!isFinite(dt))return null;
@@ -516,7 +518,8 @@ async function measure(pi,only){
     const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs);const o=CAL.onset(ir,fs);
     let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
     const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30)),q1=Math.round(starts[0]*fs)-first-Math.round(fs*0.02),rise=CAL.levelRise(data,sf,sf+Math.round(SWEEP_T*fs),q1-Math.round(fs*0.25),q1);irs[k]={ir,o,snr,rise,off:a-sf};
-    if(snr>=MIN_SNR&&snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`)});
+    if(snr>=MIN_SNR&&snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`);
+    if(k===3&&(only==null||k===only))warn.push(...subLate(k,p+1,ir,snr,fs))});
    // il microfono non sente il segnale (scollegato, sbagliato, cassa spenta): niente misura invece di una curva inventata
    // fatta solo di rumore (prima si salvava una «risposta» inventata dal rumore di fondo, salendo verso gli alti)
    let pk=0;for(let j=0;j<data.length;j++){const v=Math.abs(data[j]);if(v>pk)pk=v}
@@ -560,12 +563,14 @@ async function measure(pi,only){
     const sf=Math.round(t1*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
     const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
     const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));if(snr<MIN_SNR){warn.push(`${NAMES[k]} al punto ${p+1}: il microfono non lo sente, non salvato`);return}if(snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`);
+    warn.push(...subLate(k,p+1,ir,snr,fs));
     pos.ch[k]=chData({ir,o,snr,off:a-sf},3,pos.t0??Math.max(0,o.onset-Math.round(fs*0.002)),c.mics[mi].pts,fs);
     if(pos.tref&&pos.tref.ok&&starts.length){const sp=tRef-starts[0];if(sp>0){const d=pos.tref.ms/1000/sp*(t1-starts[0]);pos.ch[k].arr-=d;shiftResp(pos.ch[k],d)}}})}
   if(A.E.measSub){A.E.measSub=0;await A.applyDSP()}
   // controllo: un punto troppo lontano dal principale
   const p0=M.positions[0];
-  if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const d=Math.max(...chs.filter(k=>k!==3&&p.ch[k]&&p0.ch[k]).map(k=>Math.abs(p.ch[k].arr-p0.ch[k].arr)*343));if(d>1.3)warn.push(`punto ${pi+mi+1}: sembra a ${d.toFixed(1)} m dal punto 1, controlla la posizione`)}
+  if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const q=CAL.pointShift(p,p0,chs.filter(k=>k!==3));if(!q||!(q.d>CAL.PT_FAR))continue;const dm=q.d.toFixed(1);
+   warn.push(q.common?TR(`punto ${pi+mi+1}: tutte le casse arrivano circa ${String(Math.abs(q.ms)).replace('.',',')} ms ${q.ms<0?'prima':'dopo'} rispetto al punto 1. O il microfono è a ${dm} m, o è cambiato il ritardo della scheda: se la posizione è giusta va bene così`):`punto ${pi+mi+1}: sembra a ${dm} m dal punto 1, controlla la posizione`)}
   M.date=new Date().toISOString();await saveM();R=null;
   // controllo dei collegamenti fatto con le misure vere: dopo il punto 1 (casse che non suonano, livelli, sub/centrale)
   // e dopo il punto 2, che sta a sinistra del primo (sinistra/destra scambiate, posizione delle casse)

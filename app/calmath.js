@@ -269,6 +269,24 @@
     let o = k; for (let i = k; i >= lim; i--) if (Math.abs(ir[i]) > m * 0.2) o = i;
     return { onset: o, peak: k, amp: m };
   }
+  /* Sub: un'onda più debole può arrivare più di 10 ms prima di quella più forte (risonanze e riflessioni nei bassi); onset() non guarda così indietro e
+     l'arrivo risulta in ritardo. Qui si cerca fino a 40 ms prima, con la stessa soglia del 20%, e si restituisce di quanti ms (0 = tutto a posto).
+     Serve solo per avvisare: arrivo, fase e ritardi non si toccano. Sotto i 30 dB di segnale il rumore può passare la soglia: niente avviso.
+     40 ms, 3 ms e 30 dB sono scelte nostre, provate in simulazione. */
+  function lateOnset(ir, fs, snr) {
+    if (!(snr >= 30)) return 0;
+    const { onset: o, peak, amp } = onset(ir, fs); let e = o;
+    for (let i = o; i >= Math.max(0, peak - Math.round(fs * 0.04)); i--) if (Math.abs(ir[i]) > amp * 0.2) e = i;
+    const ms = (o - e) / fs * 1000; return ms >= 3 ? Math.round(ms) : 0;
+  }
+  /* Quanto un punto è lontano dal punto 1 secondo gli arrivi. d: spostamento più grande (m); ms: quello comune a tutte le casse (mediana);
+     common: tolto quello, nessuna cassa si sposta più di 1,3 m, quindi può essere anche solo il ritardo della scheda, che cambia da una registrazione all'altra. */
+  const PT_FAR = 1.3;
+  function pointShift(p, p0, ks) {
+    const v = ks.filter(k => p.ch[k] && p0.ch[k] && p.ch[k].arr != null && p0.ch[k].arr != null).map(k => p.ch[k].arr - p0.ch[k].arr); if (!v.length) return null;
+    const s = [...v].sort((a, b) => a - b), n = s.length, m = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    return { d: Math.max(...v.map(Math.abs)) * 343, ms: Math.round(m * 1e4) / 10, common: n > 1 && v.every(x => Math.abs(x - m) * 343 <= PT_FAR) };
+  }
   // risposta complessa sulla griglia, con finestra che parte da 'start' (comune a tutti i canali di una posizione)
   function response(ir, fs, start, winMs = 300) {
     const L = Math.min(ir.length - start, Math.round(fs * winMs / 1000));
@@ -1488,7 +1506,7 @@
     return out;
   }
 
-  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { lateOnset, pointShift, PT_FAR, SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

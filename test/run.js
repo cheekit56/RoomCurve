@@ -1378,6 +1378,23 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   ok(/s\.back=go\('Indietro',bk\[0\]\)/.test(CU) && /const wzNav=\(\)=>''/.test(CU) && !/class="wznext[" ]/.test(CU), 'calibrazione: «Indietro» in ogni passo e un solo pulsante grande, disegnato solo da strada.js');
   ok(/\+wzBar\(\)\+\(c\.step===.fil.\|\|c\.step===.esp.\?timeNote\(\):..\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
   ok(!/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && !/wzbacktop/.test(CU) && (CU.match(/go\('Indietro',bk\[0\]\)/g) || []).length === 1, 'calibrazione: i passi cliccabili e «Indietro» ci sono una volta sola');
+  { // segnalazione 31: arrivo del sub letto tardi e ritardo della scheda scambiato per distanza. Solo avvisi, i tempi salvati non cambiano
+    const C = require('../app/calmath.js'), D = require('../app/dsp.js'), fs = 48000, sw = C.makeSweep(fs, 3);
+    const flt = (c, x) => { let a = 0, b = 0; return x.map(v => { const o = c[0] * v + a; a = c[1] * v - c[4] * o + b; b = c[2] * v - c[5] * o; return o; }); };
+    const late = (hp, lp, refl, noise = 1e-4) => { let x = Float64Array.from(sw), s = 5; for (let i = 0; i < 2; i++) x = flt(D.biquadCoefs('lowpass', lp, D.BW_DB, 0, fs), flt(D.biquadCoefs('highpass', hp, D.BW_DB, 0, fs), x));
+      const y = new Float32Array(sw.length + fs * 1.2); for (const [ms, g] of [[0, 1], ...refl]) { const d = Math.round((62 + ms) * fs / 1000); for (let i = 0; i < x.length; i++) y[i + d] += x[i] * g; }
+      for (let i = 0; i < y.length; i++) { s = s * 16807 % 2147483647; y[i] += (s / 2147483647 - 0.5) * noise; }
+      const ir = C.deconvolve(y, sw, fs), o = C.onset(ir, fs); let n = 0, c = 0; for (let j = o.peak + Math.round(fs * 0.6); j < Math.min(ir.length, o.peak + fs * 0.9); j++) { n += ir[j] * ir[j]; c++; } return C.lateOnset(ir, fs, 20 * Math.log10(o.amp / Math.sqrt(n / c))); };
+    ok([[25, 80], [30, 60], [18, 120]].every(([h, l]) => late(h, l, []) === 0) && late(25, 80, [[8, 0.8]]) === 0 && late(25, 80, [[16, 0.63]]) === 0, 'Arrivo del sub: nessun avviso con sub normali e riflessioni più deboli o vicine');
+    { const v = late(25, 80, [[16, 2.5]]); ok(v > 12 && v < 18, `Arrivo del sub: con l'onda più forte 16 ms dopo la prima, avviso (${v} ms)`); }
+    ok(late(25, 80, [], 0.1) === 0, 'Arrivo del sub: col rumore alto non si inventa un arrivo');
+    const pt = a => ({ ch: Object.fromEntries(a.map((v, k) => [k, { arr: 0.02 + v / fs }])) }), P0 = pt([0, 0, 0, 500, 0, 0]), sh = a => C.pointShift(pt(a), P0, [0, 1, 2, 4, 5]);
+    { const r = sh([167, 170, 160, 900, 244, 251]); ok(r.common && Math.abs(r.d - 1.79) < 0.02 && r.ms === 3.5, `Distanza tra i punti: stesso ritardo per tutte le casse (dati della segnalazione 31): ${r.ms} ms, non solo ${r.d.toFixed(1)} m`); }
+    { const r = sh([-200, 200, 0, 0, -150, 150]); ok(!r.common && r.d > 1.3, 'Distanza tra i punti: casse con spostamenti opposti, il microfono è davvero lontano'); }
+    ok(sh([10, -12, 3, 0, 8, -9]).d < 0.1 && C.pointShift({ ch: {} }, P0, [0, 1]) === null, 'Distanza tra i punti: vicini niente avviso, senza casse in comune nessun numero');
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), tr = require('fs').readFileSync(require('path').join(__dirname, '../app/i18n-strada.js'), 'utf8');
+    ok((src.match(/subLate\(k,/g) || []).length === 2 && /CAL\.pointShift\(/.test(src) && tr.includes('["{} al punto {}: prima dell\'onda più forte ne arriva') && tr.includes('["punto {}: tutte le casse arrivano'), 'Arrivo del sub e distanza: avvisi collegati (sub principale e sub in più) e tradotti');
+  }
   { // 3.18.0: «Aumento fino a 12 dB», solo Esperto e confermato a mano. Limiti, buchi, somma dei filtri, margine; senza la scelta non cambia niente
     const C = require('../app/calmath.js'), D = require('../app/dsp.js'), G = C.GRID, fs = 48000, near = f => G.findIndex(x => x >= f);
     const flat = f => (f < 40 ? -24 * Math.log2(40 / f) : 0), room = (...L) => G.map(f => flat(f) + L.reduce((t, x) => t + D.peqResponse([{ on: true, type: x.t || 'peaking', f: x.f, q: x.q, g: x.g }], [f], fs)[0], 0));
