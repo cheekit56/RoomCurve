@@ -1,0 +1,28 @@
+# RoomCurve OS, prova: costruisce le immagini e accende quella per PC in una macchina virtuale. Non pubblica niente: i file restano 3 giorni tra i risultati.
+name: Prova immagine RoomCurve OS
+on: { push: { branches: [prova-os-immagine] } }
+permissions: { contents: read }
+jobs:
+  immagine:
+    strategy: { fail-fast: false, matrix: { include: [{ k: amd64, on: ubuntu-24.04 }, { k: rpi, on: ubuntu-24.04-arm }] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y systemd-container cloud-guest-utils gdisk zerofree xz-utils
+      - run: sudo bash ansible/image/build.sh ${{ matrix.k }} "$PWD/out"
+      - name: Accensione in una macchina virtuale da chiavetta USB, con scheda audio USB finta (UEFI e BIOS)
+        if: matrix.k == 'amd64'
+        run: sudo apt-get install -y qemu-system-x86 ovmf && sudo bash ansible/image/test-boot.sh "$PWD/out/RoomCurve-OS-amd64.img"
+      - run: ls -l out
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RoomCurve-OS-${{ matrix.k }}
+          path: |
+            out/*.xz
+            out/*.sha256
+            out/*.log
+          retention-days: 3
+          compression-level: 0
