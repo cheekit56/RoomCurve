@@ -136,8 +136,10 @@
     if (lay === '2.0' || lay === '2.1') {
       // riduzione a stereo (come i lettori: centrale e surround a -3 dB sui due lati), poi tutto a -3 dB per non saturare
       const pass = I(), g = Math.SQRT1_2; pass[0][0] = g; pass[1][1] = g; pass[0][2] = pass[1][2] = g * g; pass[0][4] = pass[1][5] = g * g; pass[0][6] = pass[1][7] = g * 0.5;
-      if (lay === '2.1') pass[3][3] = 1; else { pass[0][3] = pass[1][3] = g * 0.5; }
-      const up = I(); up[0][0] = 1; up[1][1] = 1; if (lay === '2.1') up[3][3] = 1; return { pass, up, fill: pass };
+      if (lay === '2.1') pass[3][3] = g; else {   // anche l'LFE scende come le casse: a 0 dB i bassi dei film erano 3 dB troppo forti
+        pass[0][3] = pass[1][3] = g * 0.5; }
+      // All Channels qui non aggiunge casse: stessa matrice, così il passaggio automatico non alza la musica di 3 dB dopo 2 secondi
+      return { pass, up: pass.map(r => r.slice()), fill: pass };
     }
     const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
     if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
