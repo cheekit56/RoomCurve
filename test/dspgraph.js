@@ -72,7 +72,7 @@ const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
     const low = Math.max(...v.marks.map(m => m.pts[0][1])), top = Math.min(...v.lines.filter(l => !v.marks.includes(l)).flatMap(l => l.pts.map(p => p[1])));
     ok(v.marks.length === 4 && low < top, 'la legenda sta sopra il grafico e non copre le curve');
     ok(/calcolat/.test(v.note), 'dice che «Dopo la correzione» è un calcolo');
-    ok(maxDiff(toDb(v, byColor(v, AFTER)), meas.meas.map((m, i) => m + DSP.peqResponse(PEQ, G, 48000)[i])) < 0.01, 'filtri parametrici: dopo = misura + correzione');
+    ok(maxDiff(toDb(v, byColor(v, AFTER)), meas.meas.map((m, i) => 4 + m + DSP.peqResponse(PEQ, G, 48000)[i])) < 0.01, 'filtri parametrici: dopo = misura + correzione');
   }
   {
     const tr = s => ({ 'Curva misurata (prima)': 'Gemessene Kurve (vorher) sehr lang', 'Obiettivo': 'Ziel' })[s] || s;
@@ -100,7 +100,7 @@ const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
     const c = byColor(v, CORR), a = byColor(v, AFTER);
     ok(Math.max(...f.correction.map(Math.abs)) > 3, 'la correzione di prova non è piatta');
     ok(c && maxDiff(toDb(v, c), f.correction, 40, 15000) < 0.3, 'correzione applicata = quella chiesta al FIR, scarto ' + (c ? maxDiff(toDb(v, c), f.correction, 40, 15000).toFixed(2) : '?') + ' dB');
-    ok(a && maxDiff(toDb(v, a), meas.meas.map((m, i) => m + f.correction[i]), 40, 15000) < 0.3, 'dopo la correzione = misura + FIR');
+    ok(a && maxDiff(toDb(v, a), meas.meas.map((m, i) => 4 + m + f.correction[i]), 40, 15000) < 0.3, 'dopo la correzione = misura + FIR');
     ok(/comprende i filtri FIR/.test(v.note), 'dice che i FIR sono compresi');
     const two = await page({ preset: mk({ p: { useFir: true }, ch: { peq: PEQ } }), firs: { p1: [f.fir, null] }, meas }).draw(), pq = DSP.peqResponse(PEQ, G, 48000);
     ok(maxDiff(toDb(two, byColor(two, CORR)), f.correction.map((x, i) => Math.max(-24, x + pq[i])), 40, 15000) < 0.35, 'FIR e filtri parametrici si sommano');

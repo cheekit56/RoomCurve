@@ -24,5 +24,14 @@
     // voce della legenda con lo stesso segno della linea: piena o tratteggiata
     voce: (c, t, tr) => `<span class="gv"><i class="gl${tr ? ' tr' : ''}" style="border-color:${c}"></i>${t}</span>`
   };
+  // grafico grande: lo stesso riquadro, a tutto schermo. Si chiude con Esc, con il pulsante o premendo fuori
+  G.grande = c => {
+    const p = c && c.closest('.panel'), d = root.document; if (!p || d.querySelector('.panel.grande')) return; const giu = d.createElement('div'); giu.className = 'grande-sotto'; const x = d.createElement('button'); x.className = 'grande-x'; x.textContent = 'Chiudi'; x.setAttribute('aria-label', 'Chiudi il grafico grande');
+    const ridisegna = () => { const e = new Event('resize'); e.rc = true; root.dispatchEvent(e); };
+    const via = () => { d.removeEventListener('keydown', esc, true); giu.remove(); x.remove(); p.classList.remove('grande'); mo.disconnect(); ridisegna(); if (root.RC_fill) root.RC_fill(); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); via(); } };
+    const mo = new MutationObserver(() => { if (!p.isConnected) via(); }); mo.observe(d.body, { childList: true, subtree: true });
+    p.querySelectorAll('[data-cresce]').forEach(q => { q.style.removeProperty(q.dataset.cresce); delete q.dataset.cresce; }); p.classList.add('grande'); p.appendChild(x); d.body.appendChild(giu); giu.onclick = via; x.onclick = via; d.addEventListener('keydown', esc, true); ridisegna(); x.focus();
+  };
+  if (root.document) root.document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.chkg canvas,#dsGraph'); if (c) G.grande(c); });
   root.RCGraf = G;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -36,3 +36,8 @@ Trademarks / marchi:
   certified or endorsed by Dolby Laboratories and uses none of its logos.
 - "Curva X" refers to the X-curve defined in the public standards
   SMPTE ST 202 / ISO 2969.
+
+Interleaved pink-noise measurement (experimental, app/righe.js)
+- Based on an idea by Mauro Ottonello, from his program StanzaEQ 2.3: periodic
+  pink noise on alternate frequency lines and clock-difference correction by
+  comparing two periods. Rewritten for RoomCurve and used with his permission.

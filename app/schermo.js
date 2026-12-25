@@ -30,7 +30,7 @@
     const $ = (q, e) => (e || doc).querySelector(q), vis = e => e && e.offsetParent !== null;
     const KMAX = 1.25, KQ = 1.75, KE = 1.7, seen = {};   // KQ: le schermate con una domanda sola, che hanno poco contenuto
     // grafici e disegni che possono crescere in altezza, per pagina
-    const GROW = ['.wz-fil canvas.fgraph,.wz-fil canvas#cfGraph', '#calView .filg #cfGraph', '#calView .disg #seatZ svg.seat3d', '#rtGraph', '.dspg .d-eq .fig'];
+    const GROW = ['.wz-fil canvas.fgraph,.wz-fil canvas#cfGraph', '#calView .filg #cfGraph', '#calView .disg #seatZ svg.seat3d', '#rtGraph', '.dspg .d-eq .fig', '.chkg .panel .bagraph', '.chkg .panel .agraph', '.chkg .panel .dgraph'];
     let busy = false, t = 0;
     const pad = () => { const m = $('main'); return Math.max(8, m ? parseFloat(win.getComputedStyle(m).paddingBottom) || 0 : 0); }, sy = () => win.scrollY || 0;
     function parts() {
@@ -62,7 +62,7 @@
     // (prima compariva dopo qualche secondo e la pagina saltava da sola)
     function fill() { if (busy) return; fill1(); if (typeof win.RC_selFull === 'function' && win.RC_selFull(true)) fill1(); }
     function fill1() {
-      if (busy) return; const p = parts(); if (!p) return; busy = true;
+      if (busy || $('.panel.grande')) return; const p = parts(); if (!p) return; busy = true;
       try {
         clear();
         const y = sy(), q = ask(p), big = win.innerWidth >= 1840 && win.innerHeight >= 940 && !$('dialog[open]');

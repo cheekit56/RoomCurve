@@ -408,7 +408,23 @@ const T=[
 ["Salta tutto il controllo: centrale, surround e subwoofer restano come sono.", "Skips the whole check: centre, surrounds and subwoofer stay as they are.", "Überspringt die ganze Prüfung: Center, Surrounds und Subwoofer bleiben, wie sie sind."],
 ["1 cosa da guardare", "1 thing to look at", "1 Sache zu prüfen"],
 ["{} cose da guardare", "{} things to look at", "{} Sachen zu prüfen"],
-["Subwoofer ({})", "Subwoofer ({})", "Subwoofer ({})"]
+["Subwoofer ({})", "Subwoofer ({})", "Subwoofer ({})"],
+["nessun filtro qui: questa cassa è già a posto", "no filter here: this speaker is already fine", "hier kein Filter: Dieser Lautsprecher ist schon in Ordnung"],
+["nessun filtro qui: fino a {} questa cassa è già a posto", "no filter here: up to {} this speaker is already fine", "hier kein Filter: Bis {} ist dieser Lautsprecher schon in Ordnung"],
+["Passa sul grafico per leggere i valori, premilo per ingrandirlo.", "Move over the graph to read the values, press it to enlarge it.", "Über die Grafik fahren, um Werte zu lesen; antippen, um sie zu vergrößern."],
+["Quanto durano i bassi", "How long the bass lasts", "Wie lange der Bass nachklingt"],
+["Volume delle prove", "Test volume", "Testlautstärke"],
+["Molto basso", "Very low", "Sehr leise"],
+["Basso (consigliato)", "Low (recommended)", "Leise (empfohlen)"],
+["Più forte, per stanze rumorose", "Louder, for noisy rooms", "Lauter, für laute Räume"],
+["Volume delle prove cambiato: vale dalla prossima misura", "Test volume changed: it applies from the next measurement", "Testlautstärke geändert: gilt ab der nächsten Messung"],
+["Quanto forte escono i suoni di prova", "How loud the test sounds are", "Wie laut die Testsignale sind"],
+["Rumore rosa veloce (sperimentale)", "Fast pink noise (experimental)", "Schnelles rosa Rauschen (experimentell)"],
+["Rumore rosa veloce, sperimentale: tutte le casse suonano insieme e ogni punto dura circa un terzo. Se qualcosa non torna, rifai con lo sweep.", "Fast pink noise, experimental: all speakers play together and each point takes about a third of the time. If something looks wrong, repeat with the sweep.", "Schnelles rosa Rauschen, experimentell: Alle Lautsprecher spielen zusammen, jeder Punkt dauert etwa ein Drittel. Wenn etwas nicht stimmt, mit dem Sweep wiederholen."],
+["Punto {}: tutte le casse suonano insieme…", "Point {}: all speakers are playing together…", "Punkt {}: Alle Lautsprecher spielen zusammen…"],
+["Errore: il tempo tra microfono e scheda non è stabile: rimisura il punto, oppure usa lo sweep", "Error: the timing between microphone and card is not stable: measure the point again, or use the sweep", "Fehler: Der Takt zwischen Mikrofon und Karte ist nicht stabil: Punkt neu messen oder den Sweep verwenden"],
+["Errore: la registrazione si è interrotta: rimisura il punto", "Error: the recording was interrupted: measure the point again", "Fehler: Die Aufnahme wurde unterbrochen: Punkt neu messen"],
+["Quale grafico", "Which graph", "Welche Grafik"]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

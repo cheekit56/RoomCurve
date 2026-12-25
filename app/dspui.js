@@ -36,7 +36,7 @@ function drawGraph(cv,series,o={}){
  const css=getComputedStyle(document.body);
  g.fillStyle=css.getPropertyValue('--mu');g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
  for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),H-B);g.stroke();const t=f>=1000?f/1000+'k':String(f),w=g.measureText(t).width;g.fillText(t,Math.min(W-w-2,x(f)-w/2),H-8)}
- const step=(H-T-B)/((ymax-ymin)/6)<20?12:(ymax-ymin)>40?10:6;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-8,y(d)+5);g.textAlign='left'}
+ const px=(H-T-B)/(ymax-ymin),step=[3,6,12].find(q=>px*q>=26)||24;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-8,y(d)+5);g.textAlign='left'}
  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();
  if(o.range){g.fillStyle='rgba(76,155,232,.07)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
  for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();
@@ -87,6 +87,7 @@ function render(){
 
  <div class="panel d-eq" data-s="1"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
  <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>${window.RCGraf.dice('Il suono di questa cassa, dai bassi a sinistra agli acuti a destra. La linea arancione dice quanto i filtri alzano (sopra lo 0) o abbassano (sotto lo 0).')}
+ <p class="gsay" id="dsSay" style="font-weight:600"></p>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
  <div id="dsPeq"></div></div></div>
 
@@ -125,12 +126,16 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
   if(!F)fn='lost';else if(F[k]){fn='fir';const r=DSP.firResponse(F[k],GRID,+(p.firFs||(p.calib&&p.calib.fs))||fs);eq=eq.map((v,i)=>v+r[i])}}}
  const mia=!window.__calMia||window.__calMia(p),m=mia?window.__calData&&window.__calData(k):null,piatta=eq.every(v=>Math.abs(v)<.05);
  $('#dsNote').innerHTML=[!mia?'altra':m&&m.meas?'meas':'none',fn,m&&m.meas&&piatta&&!fn?'zero':null].filter(Boolean).map(x=>`<span>${DSN[x]}</span>`).join(' ');
- const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
- if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
- if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:window.RCGraf.C.dopo,width:3.4});
+ // la misura è nel livello del microfono (per esempio −30 dB): si sposta tutto insieme così l'obiettivo sta a 0, dove sta anche la correzione. Le distanze tra le linee non cambiano
+ const rf=m&&(m.target||m.meas),of=rf?-CAL.bandMean(rf,500,2000):0,up=a=>a.map(v=>v+of);
+ const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:up(m.meas),color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
+ if(m&&m.target)series.push({name:'Obiettivo',data:up(m.target),color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
+ if(m&&m.meas)series.push({name:'Dopo la correzione',data:up(m.meas.map((v,i)=>v+eq[i])),color:window.RCGraf.C.dopo,width:3.4});
  series.push({name:'Correzione applicata',data:eq,color:window.RCGraf.C.filtro,width:2.4,dash:[3,4]});
- const all=series.flatMap(s=>s.data);const mx=Math.max(12,Math.ceil(Math.max(...all)/6)*6),mn=Math.min(-24,Math.floor(Math.min(...all)/6)*6);
- drawGraph(cv,series,{ymin:Math.max(mn,-48),ymax:Math.min(mx,24),legend:true})}
+ // la scala sta intorno alle curve: quello che succede sotto i 30 e sopra i 16.000 Hz (dove la cassa si spegne) non la schiaccia
+ const all=series.flatMap(s=>s.data.filter((v,i)=>GRID[i]>=30&&GRID[i]<=16000)),mx=Math.ceil((Math.max(...all)+2)/3)*3,mn=Math.floor((Math.min(...all)-2)/3)*3;
+ drawGraph(cv,series,{ymin:Math.max(Math.min(mn,-6),-30),ymax:Math.min(Math.max(mx,6),30),legend:true});
+ {const e=$('#dsSay');if(e)e.textContent=window.RCCorrSay&&!(fn==='off'||fn==='lost')?window.RCCorrSay(eq,20,20000):''}}
 function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(ds.some(d=>d==null||d===''||isNaN(d)))return;
  const mx=Math.max(...ds.map(Number));L.map(k=>p.ch[k]).forEach(c=>{c.delay=Math.round((mx-c.dist)/343*1e5)/100})}
 

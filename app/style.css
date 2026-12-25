@@ -1462,3 +1462,16 @@ body .wzwrap.sqw.laypick{max-width:1200px}.laycard{padding:22px 16px}.layx{text-
 .ctl{grid-column:1/-1;list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:7px;font-size:15px;line-height:1.35}.ctl li{display:flex;gap:9px;align-items:flex-start}.ctl i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--p2);color:var(--mu)}.ctl .ok i{background:#1d8f5f;color:#fff}.ctl .bad i{background:#c9560a;color:#fff}.ctl small{display:block;color:var(--mu);font-size:14px}
 .zbox.seq>.row{grid-column:1/-1;align-items:center}.zbox.seq>.row small{color:var(--mu);font-size:13.5px}.zbox>summary .bad{color:var(--cue);margin-left:8px}
 .zbox.seq.seqdone{display:block!important;background:var(--p)}.ctl li,.ctl li.ok,.ctl li.bad{color:var(--ink)}.ctl li.bad>span>span{font-weight:600}@media(min-width:1100px){.ctl{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 24px}}.zbox.seq.seqdone>.row{display:flex;margin-top:8px}
+.vpq{display:inline-flex;align-items:center;gap:10px;font-size:15.5px;flex-wrap:wrap}
+/* Ascolta, Prima e dopo: un grafico per volta, grande; premuto riempie lo schermo */
+.chkt{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.chkt button{min-height:42px;font-size:16px;padding:0 18px}
+.chkg.uno{display:block!important}.chkg.uno>.panel{display:none}.chkg.g1>.panel:nth-child(1),.chkg.g2>.panel:nth-child(2),.chkg.g3>.panel:nth-child(3),.chkg.tutti>.panel{display:block!important}
+.chkg.uno canvas,#dsGraph{width:100%;display:block;cursor:zoom-in}.chkg.uno .bagraph{height:clamp(230px,calc(100vh - 660px),520px)}.chkg.uno .bagraph2{height:130px}.chkg.uno .agraph,.chkg.uno .dgraph{height:clamp(260px,calc(100vh - 620px),640px)}
+.chkg.uno .leg,.chkg.uno .leg span,.chkg.uno .avrow,.chkg.uno .avrow select,.chkg.uno .chk{font-size:15px}.chkg.uno .note{font-size:14px}.chkg.uno .avrow{display:flex!important;flex-wrap:wrap;gap:8px 12px;align-items:center}.chkg.uno .avrow select{width:auto}.chkg.uno .gsay{font-size:16px}
+.grande-sotto{position:fixed;inset:0;background:rgba(6,9,13,.72);z-index:9400;cursor:zoom-out}
+.panel.grande{position:fixed!important;inset:2.5vh 2.5vw!important;z-index:9500;margin:0!important;overflow:auto;display:flex!important;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.45);background:var(--p)!important}
+.panel.grande canvas{cursor:default!important}.panel.grande .bagraph{flex:3 1 0;min-height:240px;height:auto!important}.panel.grande .bagraph2{flex:1 1 0;min-height:120px;height:auto!important}.panel.grande .agraph,.panel.grande .dgraph{flex:1 1 0;min-height:320px;height:auto!important}
+.panel.grande .d-eqg,.panel.grande .d-eql{display:flex!important;flex-direction:column;flex:1;min-height:0}.panel.grande .d-eql .fig{flex:1 1 0;height:auto!important;min-height:300px!important}
+.grande-x{position:absolute;top:6px;right:10px;min-height:38px;z-index:2}
+.chkrow .chkt{margin:0}.chkrow .sp1{flex:1}.vpq select{width:auto!important;max-width:100%}
+.chkg.uno>.panel.grande{display:flex!important}.chkg.uno .panel.grande canvas{flex-shrink:0}.chkg.uno .panel.grande .bagraph{height:auto!important;flex:3 1 0}.chkg.uno .panel.grande .bagraph2{height:auto!important;flex:1 1 0}.chkg.uno .panel.grande .agraph,.chkg.uno .panel.grande .dgraph{height:auto!important;flex:1 1 0}
