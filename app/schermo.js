@@ -74,6 +74,9 @@
         }
         if (!big) {
           setK(p, 1); levels(1);
+          // Ascolta con i dettagli aperti: il grafico cede qualche riga, così legenda e spiegazione si leggono senza scorrere
+          { const m = $('.wzfil #cfGraph', p.v), over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit()));
+            if (m && vis(m) && over > 1) { const h = m.getBoundingClientRect().height; if (h > 200) { m.style.setProperty('height', Math.floor(Math.max(200, h - over - 2)) + 'px', 'important'); m.dataset.cresce = 'height'; const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); } } }
           if (q) { const m = $('.wzmis.solo svg.seat3d', p.v), free = Math.floor(p.limit() - bottom(p)); if (m && free > 24) { const h = m.getBoundingClientRect().height; m.style.setProperty('max-height', Math.floor(h + free - 12) + 'px', 'important'); m.dataset.cresce = 'max-height'; } centra(p, q); }
           return;
         }
@@ -87,8 +90,12 @@
         levels(k);
         if (g) {
           const free = Math.floor(p.limit() - bottom(p)), svg = g.tagName.toLowerCase() === 'svg', prop = svg ? 'max-height' : 'height', h = g.getBoundingClientRect().height;
-          if (free > 12) { const add = Math.min(free, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
+          if (free > 12) { const add = Math.min(free - 6, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
         }
+        // Misura in Esperto: lo spazio che avanza va al disegno e al grafico, insieme (sono uno accanto all'altro)
+        if (!g) { const m = [['.misg svg.seat3d', 'max-height'], ['.misg #cmGraph', 'height']].map(([q, c]) => [$(q, p.v), c]).filter(([e]) => e && vis(e)), free = Math.floor(p.limit() - bottom(p)) - 6;
+          if (m.length === 2 && free > 24) { const h0 = m.map(([e]) => e.getBoundingClientRect().height);
+            for (let add = Math.min(free, 320); add > 24; add -= 40) { m.forEach(([e, c], i) => { e.style.setProperty(c, Math.floor(h0[i] + add) + 'px', 'important'); e.dataset.cresce = c; }); if (fits()) { const ev = new Event('resize'); ev.rc = true; win.dispatchEvent(ev); break; } m.forEach(([e, c]) => { e.style.removeProperty(c); delete e.dataset.cresce; }); } } }
         // passo Misura con un avviso o un dettaglio in più: il grafico cede qualche riga, così i pulsanti sotto restano nello schermo
         for (const q of ['.misg #cmGraph,.wzmis #cmGraph', '.misg svg.seat3d,.wzmis svg.seat3d', '.misg #cmGraph,.wzmis #cmGraph']) {
           const m = $(q, p.v), over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit())); if (!m || !vis(m) || over <= 1) continue;

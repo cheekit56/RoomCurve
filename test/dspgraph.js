@@ -8,7 +8,7 @@ const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } }
 const maxDiff = (a, b, lo = 20, hi = 20000) => a && b ? Math.max(...G.map((f, i) => f >= lo && f <= hi ? Math.abs(a[i] - b[i]) : 0)) : Infinity;
 
 /* pagina finta: registra ogni linea disegnata (colore, tratteggio, spessore, punti) e ogni scritta */
-function page({ preset, firs = {}, meas = null, firOff = false, width = 1000, tr = null, loadFir = null }) {
+function page({ preset, firs = {}, meas = null, firOff = false, width = 1000, tr = null, loadFir = null, light = false }) {
   const lines = [], texts = []; let cur = null, st = { dash: [] };
   const ctx = {
     setTransform() { }, clearRect() { }, fillRect() { }, save() { }, restore() { }, measureText: t => ({ width: String(t).length * 7 }),
@@ -21,9 +21,10 @@ function page({ preset, firs = {}, meas = null, firOff = false, width = 1000, tr
     D, $: el, $$: () => [], esc: s => String(s), uid: () => 'x', clamp: (v, a, b) => Math.max(a, Math.min(b, v)), curPreset: () => preset, LBL: ['L', 'R'], AC: { sampleRate: 48000 }, toast() { }, save() { }, applyDSP() { }, HR: 0, camMode: () => false,
     loadFir: loadFir || (async id => firs[id] || null), chList: () => [0, 1]
   };
-  const win = { __app: A, CinemaDSP: DSP, CinemaCal: CAL, addEventListener() { }, __calData: () => meas, devicePixelRatio: 1, RC_tr: tr || undefined };
+  const win = { RC_THEME: light ? 'light' : 'dark', __app: A, CinemaDSP: DSP, CinemaCal: CAL, addEventListener() { }, __calData: () => meas, devicePixelRatio: 1, RC_tr: tr || undefined };
   const sb = { window: win, document: { addEventListener() { }, body: {}, querySelector: el, getElementById: el }, location: { hash: '#dsp' }, getComputedStyle: () => ({ getPropertyValue: v => v }), console, setTimeout, clearTimeout, Math, Object, Array, Number, String, Promise };
   if (!win.RCLavoro) win.RCLavoro = { su: (k, f) => f };   // il riquadro «cosa sto facendo» ha le sue prove in ui-strada
+  vm.runInNewContext(app('grafici.js'), sb, { filename: 'grafici.js' });
   vm.runInNewContext(app('dspui.js'), sb, { filename: 'dspui.js' });
   const draw = async () => { lines.length = 0; texts.length = 0; await win.__dspGraph(); await new Promise(r => setTimeout(r, 5)); return view(); };
   const view = () => {
@@ -33,9 +34,9 @@ function page({ preset, firs = {}, meas = null, firOff = false, width = 1000, tr
   return { draw, view, D, A, els };
 }
 /* da pixel a dB, con le tacche dell'asse a sinistra */
-const toDb = (v, c) => { const t = v.texts.filter(q => q.x === 6 && /^[+-]?\d+$/.test(q.t)).map(q => [+q.t, q.y - 4]), [a, b] = [t[0], t[t.length - 1]]; return c.pts.map(p => a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); };
+const toDb = (v, c) => {  const t = v.texts.filter(q => q.x === 44 && /^[+-]?\d+$/.test(q.t)).map(q => [+q.t, q.y - 5]), [a, b] = [t[0], t[t.length - 1]]; return c.pts.map(p => a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); };
 const byColor = (v, c) => v.curves.find(q => q.color === c);
-const MEAS = '#c8ccd2', GOAL = '#ffcf5c', AFTER = '#3fcf8e', CORR = '#4c9be8';
+const MEAS = '#a9b8c8', GOAL = '#ffcf5c', AFTER = '#3fcf8e', CORR = '#ff9f4a';
 const mk = o => ({ id: 'p1', name: 'Slot 1', calib: { fs: 48000 }, ch: [{ gain: 0, delay: 0, peq: [], ...o.ch }, { gain: 0, delay: 0, peq: [] }], ...o.p });
 const meas = { meas: G.map(f => -4 + 6 * Math.exp(-(Math.log2(f / 60) ** 2) * 4) + 3 * Math.exp(-(Math.log2(f / 3000) ** 2) * 2)), target: G.map(() => -4) };
 const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
@@ -76,7 +77,7 @@ const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
   {
     const tr = s => ({ 'Curva misurata (prima)': 'Gemessene Kurve (vorher) sehr lang', 'Obiettivo': 'Ziel' })[s] || s;
     for (const [w, t] of [[330, null], [560, tr], [1000, tr]]) {
-      const v = await page({ preset: mk({}), meas, width: w, tr: t }).draw(), names = v.marks.map(m => v.texts.find(q => Math.abs(q.y - 4 - m.pts[0][1]) < 1 && q.x > m.pts[1][0] && q.x < m.pts[1][0] + 12));
+      const v = await page({ preset: mk({}), meas, width: w, tr: t }).draw(), names = v.marks.map(m => v.texts.find(q => Math.abs(q.y - 5 - m.pts[0][1]) < 1 && q.x > m.pts[1][0] && q.x < m.pts[1][0] + 12));
       const box = names.map((q, i) => q && [v.marks[i].pts[0][0], q.x + q.t.length * 7, q.y]);
       ok(box.length === 4 && box.every(b => b && b[1] <= w), `legenda larga ${w}: nessuna voce esce dal riquadro`);
       ok(box.length === 4 && box.every((b, i) => box.every((c, j) => i === j || !b || !c || b[2] !== c[2] || b[1] < c[0] || c[1] < b[0])), `legenda larga ${w}: nessuna voce sopra l'altra`);
@@ -85,7 +86,7 @@ const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
 
   console.log('3) Tema chiaro: ogni curva si vede sul bianco');
   {
-    const m = app('theme.js').match(/const MAP = (\{[\s\S]*?\n  \});/), MAP = vm.runInNewContext('(' + m[1] + ')'), v = await page({ preset: mk({}), meas }).draw();
+    const m = app('theme.js').match(/const MAP = (\{[\s\S]*?\n  \});/), MAP = vm.runInNewContext('(' + m[1] + ')'), v = await page({ preset: mk({}), meas, light: true }).draw();
     const lum = c => { const h = /^#(..)(..)(..)$/.exec(MAP[c] || c); if (!h) return 1; const [r, g, b] = h.slice(1).map(x => { const s = parseInt(x, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ct = c => 1.05 / (lum(c) + 0.05);
     ok(v.curves.length === 4 && ct(v.curves[0].color) > 4.5, 'curva misurata: contrasto col bianco ' + ct(v.curves[0].color).toFixed(1));

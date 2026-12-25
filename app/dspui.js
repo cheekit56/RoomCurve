@@ -126,7 +126,7 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
  const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
  if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
  if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:window.RCGraf.C.dopo,width:3.4});
- series.push({name:'Correzione applicata',data:eq,color:window.RCGraf.C.filtro,width:2.4});
+ series.push({name:'Correzione applicata',data:eq,color:window.RCGraf.C.filtro,width:2.4,dash:[3,4]});
  const all=series.flatMap(s=>s.data);const mx=Math.max(12,Math.ceil(Math.max(...all)/6)*6),mn=Math.min(-24,Math.floor(Math.min(...all)/6)*6);
  drawGraph(cv,series,{ymin:Math.max(mn,-48),ymax:Math.min(mx,24),legend:true})}
 function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(ds.some(d=>d==null||d===''||isNaN(d)))return;

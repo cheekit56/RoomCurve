@@ -2009,7 +2009,7 @@ function drawBA(){const d=baData(),cv=$('#cfBA'),cv2=$('#cfBAc');if(!d||!cv||!cv
   const gy=frame(g,w,h,-lim,lim,st,true,8,20);g.save();g.beginPath();g.rect(GL,8,w-GW,h-28);g.clip();
   const z=gy(0);for(const [sg,col] of [[1,'rgba(63,207,142,.28)'],[-1,'rgba(255,145,77,.30)']]){g.fillStyle=col;g.beginPath();g.moveTo(gx(GRID[iv[0]],w),z);for(const i of iv)g.lineTo(gx(GRID[i],w),gy(sg>0?Math.max(0,cr[i]):Math.min(0,cr[i])));g.lineTo(gx(GRID[iv[iv.length-1]],w),z);g.closePath();g.fill()}
   g.strokeStyle='#c8ccd2';g.lineWidth=1.2;g.beginPath();g.moveTo(GL,z);g.lineTo(w-GR2,z);g.stroke();path(g,w,gy,cr,GC.filtro,2.6);cur(g,w,h,8,20);g.restore();
-  const T=TR;g.textAlign='left';g.font=GR.font(w,1);g.fillStyle=GC.dopo;g.fillText(T('alza'),GL+10,24);g.fillStyle=GC.filtro;g.fillText(T('abbassa'),GL+10,h-28)}}
+  const T=TR;g.textAlign='right';g.font=GR.font(w,1);g.fillStyle=GC.dopo;g.fillText(T('alza'),w-GR2-8,24);g.fillStyle=GC.filtro;g.fillText(T('abbassa'),w-GR2-8,h-28);g.textAlign='left'}}
 function bindBA(){for(const id of ['#cfBA','#cfBAc']){const cv=$(id);if(!cv||cv._ba)continue;cv._ba=1;
  const pick=e=>{const d=baData();if(!d)return;const b=cv.getBoundingClientRect(),w=b.width,X=e.clientX-b.left;if(X<GL||X>w-GR2)return;
   const f=FMIN*Math.pow(FMAX/FMIN,(X-GL)/(w-GW));let i=0,best=1e9;GRID.forEach((g,j)=>{const q=Math.abs(Math.log(g/f));if(q<best){best=q;i=j}});ba.f=GRID[i];

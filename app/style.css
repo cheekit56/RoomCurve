@@ -699,7 +699,7 @@ html:not(.light) body{background:var(--bg)}
 .wzfil .wzsa .wzscore b{font-size:20px;white-space:nowrap}
 .wzfil .wzsa .wzscore span{font-size:11.5px}
 .wzfil .wzsa .wzab{min-height:0;font-size:13.5px;line-height:1.2;padding:4px 8px}
-.wzfil{padding-bottom:64px}
+.wzfil{padding-bottom:64px}body.stnav .wzfil{padding-bottom:0}
 @media(max-height:820px){.wztop .wzbar{margin-top:4px}.wzhead p{font-size:14px}.wzfil .wzside h3{font-size:11px;margin:1px 0 0}
  .wzfil .wzside .wzseg.wrap button,.wzfil .wzside .wzseg:not(.wrap) button,.wzfil .wzgrp button,.wzfil .wzside select{min-height:30px;font-size:13.5px}
  .wzfil .wzgraph .fgraph{height:clamp(200px,calc(100vh - 330px),430px)}}
