@@ -33,6 +33,51 @@
     return p;
   }
 
+  /* ---------- coerenza tra il rumore di prova e il microfono (Analizzatore) ----------
+     Il suono arriva al microfono in ritardo (schede, motore, aria): prima si trova il ritardo e si confrontano gli stessi istanti, poi si
+     misura la coerenza frequenza per frequenza e solo alla fine si fa la media nella banda. Senza queste due cose una cassa perfetta
+     sembrava guasta: con 10 ms di ritardo la coerenza scendeva a 28% a 250 Hz e a 0% sopra i 2 kHz.
+     ref e mic: gli ultimi campioni dei due segnali, lunghi uguali e finiti nello stesso istante. Ritardo massimo = metà della lunghezza. */
+  const COH_AVG = 0.18;   // peso di ogni nuova lettura, dopo le prime 8 (media di circa 10 letture)
+  function cohNew() { return { n: 0, q: 1 }; }
+  function cohAdd(S, ref, mic, fs) {
+    const NR = ref.length, N = NR / 2, H = N / 2, Rr = Float64Array.from(ref), Ri = new Float64Array(NR), Mr = new Float64Array(NR), Mi = new Float64Array(NR);
+    for (let i = 0; i < N; i++) Mr[i] = mic[NR - N + i];
+    fft(Rr, Ri); fft(Mr, Mi);
+    // ritardo: correlazione con tutte le frequenze allo stesso peso (così il picco è stretto), solo dove il segnale di prova c'è davvero
+    let top = 0; for (let k = 1; k < NR / 2; k++) top = Math.max(top, Rr[k] * Rr[k] + Ri[k] * Ri[k]);
+    const cr = new Float64Array(NR), ci = new Float64Array(NR);
+    for (let k = 1; k < NR / 2; k++) {
+      if (Rr[k] * Rr[k] + Ri[k] * Ri[k] < top * 1e-7) continue;
+      const a = Rr[k] * Mr[k] + Ri[k] * Mi[k], b = Ri[k] * Mr[k] - Rr[k] * Mi[k], m = Math.hypot(a, b) || 1;
+      cr[k] = cr[NR - k] = a / m; ci[k] = b / m; ci[NR - k] = -b / m;
+    }
+    fft(cr, ci, true);
+    let l = 0; for (let i = 0; i <= NR - N; i++) if (Math.abs(cr[i]) > Math.abs(cr[l])) l = i;   // valore assoluto: vale anche con la cassa invertita
+    // la parte di campione che resta si toglie come rotazione di fase
+    let fr = 0; if (l > 0 && l < NR - N) { const y0 = Math.abs(cr[l - 1]), y1 = Math.abs(cr[l]), y2 = Math.abs(cr[l + 1]), d = y0 - 2 * y1 + y2; if (d < 0) fr = Math.max(-0.5, Math.min(0.5, 0.5 * (y0 - y2) / d)); }
+    const xr = new Float64Array(N), xi = new Float64Array(N), yr = new Float64Array(N), yi = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); xr[i] = ref[l + i] * w; yr[i] = mic[NR - N + i] * w; }
+    fft(xr, xi); fft(yr, yi);
+    if (!S.xx) for (const k of ['xx', 'yy', 'cr', 'ci']) S[k] = new Float64Array(H);
+    const a = S.n < 8 ? 1 / (S.n + 1) : COH_AVG; S.n++; S.q = (1 - a) * (1 - a) * S.q + a * a; S.delay = (NR - N - l - fr) / fs;
+    for (let k = 1; k < H; k++) {
+      const p = 2 * Math.PI * k * fr / N, c = Math.cos(p), s = Math.sin(p), ur = xr[k] * c - xi[k] * s, ui = xr[k] * s + xi[k] * c;
+      S.xx[k] += (ur * ur + ui * ui - S.xx[k]) * a; S.yy[k] += (yr[k] * yr[k] + yi[k] * yi[k] - S.yy[k]) * a;
+      S.cr[k] += (ur * yr[k] + ui * yi[k] - S.cr[k]) * a; S.ci[k] += (ur * yi[k] - ui * yr[k] - S.ci[k]) * a;
+    }
+  }
+  // coerenza (0-1) in terzi d'ottava. Con poche letture anche due rumori estranei sembrano un po' legati (1 su n): quella parte si toglie
+  function cohBands(S, bands, fs) {
+    if (!S.xx || S.q >= 1) return bands.map(() => null);
+    const H = S.xx.length, bw = fs / (2 * H);
+    return bands.map(fc => {
+      let s = 0, t = 0;
+      for (let k = Math.max(1, Math.floor(fc / Math.pow(2, 1 / 6) / bw)); k <= Math.min(H - 1, Math.ceil(fc * Math.pow(2, 1 / 6) / bw)); k++) { const p = S.xx[k] * S.yy[k]; if (p > 0) { s += (S.cr[k] * S.cr[k] + S.ci[k] * S.ci[k]) / p; t++; } }
+      return t ? Math.max(0, Math.min(1, (s / t - S.q) / (1 - S.q))) : null;
+    });
+  }
+
   /* ---------- griglia logaritmica 20 Hz - 20 kHz a 1/48 di ottava ---------- */
   const GRID = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 48)) GRID.push(f);
   const LOG2 = Math.log2;
@@ -1488,7 +1533,7 @@
     return out;
   }
 
-  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { cohNew, cohAdd, cohBands, SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
