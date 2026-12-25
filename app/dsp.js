@@ -63,8 +63,9 @@
       case 'highpass': al = sw / (2 * Math.pow(10, q / 20)); b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; break;
       case 'peaking': { const m = matchedPeak(f, q, g, fs); if (m) return m; al = sw / (2 * q); b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; break; }
       case 'notch': al = sw / (2 * q); b0 = 1; b1 = -2 * cw; b2 = 1; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; break;
-      case 'lowshelf': { al = sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) - (A - 1) * cw + s); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - s); a0 = (A + 1) + (A - 1) * cw + s; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - s; break; }
-      case 'highshelf': { al = sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * cw + s); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - s); a0 = (A + 1) - (A - 1) * cw + s; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - s; break; }
+      // gli shelf semplici hanno il Q fisso (0,707) e ignorano quello scritto; «lowshelfq» e «highshelfq» lo usano (filtri importati)
+      case 'lowshelf': case 'lowshelfq': { al = type === 'lowshelfq' ? sw / (2 * q) : sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) - (A - 1) * cw + s); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - s); a0 = (A + 1) + (A - 1) * cw + s; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - s; break; }
+      case 'highshelf': case 'highshelfq': { al = type === 'highshelfq' ? sw / (2 * q) : sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * cw + s); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - s); a0 = (A + 1) - (A - 1) * cw + s; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - s; break; }
       default: return [1, 0, 0, 1, 0, 0];
     }
     return [b0 / a0, b1 / a0, b2 / a0, 1, a1 / a0, a2 / a0];
@@ -83,41 +84,42 @@
     return freqs.map(fr => { let re = 1, im = 0; for (const c of cs) { const [a, b] = biquadH(c, fr, fs); const r = re * a - im * b; im = re * b + im * a; re = r; } return 10 * Math.log10(re * re + im * im + 1e-30); });
   }
 
-  // Import dei filtri esportati da REW ("Filter 1: ON PK Fc 63.0 Hz Gain -6.0 dB Q 4.000")
-  function parseREW(text) {
-    const out = [];
-    const T = { PK: 'peaking', PEQ: 'peaking', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf', HSQ: 'highshelf', HP: 'highpass', HPQ: 'highpass', LP: 'lowpass', LPQ: 'lowpass', NO: 'notch' };
-    text = String(text).replace(/^\uFEFF/, '').replace(/\u0000/g, '');
-    for (const line of text.split(/\r?\n/)) {
-      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)\s+Fc\s+([\d.,]+)\s*(k?)Hz(?:\s+Gain\s+([-\d.,]+)\s*dB)?(?:\s+Q\s+([\d.,]+))?/i.exec(line);
-      if (!m || !T[m[2].toUpperCase()]) continue;
-      const type = T[m[2].toUpperCase()];
-      let f = parseFloat(m[3].replace(',', '.')) * (m[4] ? 1000 : 1);
-      let q = m[6] ? parseFloat(m[6].replace(',', '.')) : 0.707;
-      if (type === 'highpass' || type === 'lowpass') q = 20 * Math.log10(q);
-      out.push({ on: m[1].toUpperCase() === 'ON', type, f, g: m[5] ? parseFloat(m[5].replace(',', '.')) : 0, q });
-    }
-    return out;
-  }
-
-
   // Import di file PEQ .txt: formato REW, Topping e AutoEq (stesso schema "Filter N: ON|OFF TIPO Fc ... Hz Gain ... dB Q ...")
   // più la riga "Preamp: -12,0 dB". Restituisce anche le righe con tipi non supportati, da mostrare all'utente.
+  /* Regole di REW per quello che nel file non è scritto, le stesse di Equalizer APO (BiQuadFilterFactory.cpp, ricavate provando REW):
+       · notch senza Q: 30 (stretto);
+       · «LS 6dB», «HS 12dB»: la frequenza è quella d'angolo e la pendenza è x/12; qui si passa alla frequenza di centro e al Q;
+       · «1.234»: separatore delle migliaia, REW usa quello della lingua del computer. */
+  const NOTCH_Q = 30, Q_STD = 0.707, F_TOP = 24000;
+  function parseNum(x) {
+    let s = String(x); const d = s.lastIndexOf('.'), c = s.lastIndexOf(',');
+    if (d >= 0 && c >= 0) s = s.split(d > c ? ',' : '.').join('');   // ci sono tutti e due: quello a destra è il decimale
+    return parseFloat(s.replace(',', '.'));
+  }
+  const parseFreq = (x, kilo) => { const v = parseNum(x), t = v * 1000; return kilo ? t : /^\d{1,3}[.,]\d{3}$/.test(x) && t <= F_TOP ? t : v; };
+  // pendenza S degli shelf -> Q (R. Bristow-Johnson, Audio EQ Cookbook)
+  const slopeQ = (S, g) => { const A = Math.pow(10, g / 40); return 1 / Math.sqrt((A + 1 / A) * (1 / S - 1) + 2); };
   function parsePEQ(text) {
     const T = { PK: 'peaking', PEQ: 'peaking', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf', HSQ: 'highshelf', HP: 'highpass', HPQ: 'highpass', LP: 'lowpass', LPQ: 'lowpass', NO: 'notch' };
-    const num = x => parseFloat(String(x).replace(',', '.'));
     const filters = [], skipped = []; let preamp = null;
-    for (const line of String(text).split(/\r?\n/)) {
-      const pa = /^\s*Preamp\s*:\s*([-+]?[\d.,]+)\s*dB/i.exec(line); if (pa) { preamp = num(pa[1]); continue; }
+    for (const raw of String(text).split(/\r?\n/)) {
+      const line = raw.replace(/(\d)[\u00A0\u202F](?=\d{3})/g, '$1');   // spazio delle migliaia
+      const pa = /^\s*Preamp\s*:\s*([-+]?[\d.,]+)\s*dB/i.exec(line); if (pa) { preamp = parseNum(pa[1]); continue; }
       const h = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\S+)/i.exec(line); if (!h) continue;
       // REW scrive anche «LS 6dB», «HS 12dB», «Fc 1.000 Hz»/«Fc 1000Hz», «Gain -8,00 dB», «Q 4,000» oppure «BW Oct 0,333»
-      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)(?:\s+\d+\s*dB)?\s+Fc\s*([\d.,]+)\s*(k?)Hz(?:\s+Gain\s*([-+]?[\d.,]+)\s*dB)?(?:\s+(?:Q\s*([\d.,]+)|BW\s*(?:Oct\s*)?([\d.,]+)))?/i.exec(line);
-      const ty = h[2].toUpperCase();
-      if (!m || !T[m[2].toUpperCase()]) { if (ty === 'NONE') continue; skipped.push({ line: line.trim(), type: ty }); continue; }
-      const type = T[m[2].toUpperCase()], f = num(m[3]) * (m[4] ? 1000 : 1);
-      let q = m[6] ? num(m[6]) : m[7] ? (() => { const n = num(m[7]), t = Math.pow(2, n); return Math.sqrt(t) / (t - 1); })() : 0.707;
+      const m = /Filter\s*\d+\s*:\s*(ON|OFF)\s+(\w+)(?:\s+([\d.,]+)\s*dB)?\s+Fc\s*([\d.,]+)\s*(k?)Hz(?:\s+Gain\s*([-+]?[\d.,]+)\s*dB)?(?:\s+(?:Q\s*([\d.,]+)|BW\s*(?:Oct\s*)?([\d.,]+)))?/i.exec(line);
+      const ty = h[2].toUpperCase(), base = m && T[m[2].toUpperCase()], noWidth = base === 'peaking' && !(parseNum(m[7]) > 0 || parseNum(m[8]) > 0);
+      if (!base || noWidth) { if (ty === 'NONE') continue; skipped.push({ line: line.trim(), type: ty }); continue; }
+      const g = m[6] ? parseNum(m[6]) : 0, bell = base === 'lowshelf' || base === 'highshelf';
+      let type = base, f = parseFreq(m[4], m[5]), q = Q_STD;
+      if (m[7]) q = parseNum(m[7]); else if (m[8] && !bell) { const t = Math.pow(2, parseNum(m[8])); q = Math.sqrt(t) / (t - 1); } else if (base === 'notch') q = NOTCH_Q;
+      if (bell) {
+        const S = m[3] ? parseNum(m[3]) / 12 : 0;
+        if (S > 0) { q = slopeQ(S, g); if (!/C$/i.test(m[2])) f *= Math.pow(10, (base === 'lowshelf' ? 1 : -1) * Math.abs(g) / 80 / S); }
+        if (Math.abs(q - Q_STD) > 0.01) type = base + 'q';   // gli shelf senza Q restano quelli di sempre
+      }
       if (type === 'highpass' || type === 'lowpass') q = 20 * Math.log10(q);
-      filters.push({ on: m[1].toUpperCase() === 'ON', type, f, g: m[5] ? num(m[5]) : 0, q });
+      filters.push({ on: m[1].toUpperCase() === 'ON', type, f, g, q });
     }
     return { filters, preamp, skipped };
   }
@@ -368,7 +370,7 @@
     if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
   }
 
-  const api = { firResponse, parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { firResponse, parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

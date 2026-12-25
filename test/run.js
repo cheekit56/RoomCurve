@@ -1072,7 +1072,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   ok(RW.guessCh('SW1_P01') === 3 && RW.guessCh('SW2_P01') === 8 && RW.guessCh('SW4_P14') === 10 && RW.guessCh('Sub 3') === 9 && RW.guessPt('SW1_P14') === 13 && RW.guessPt('SW3_P01') === 0, 'mappa: SW1 → LFE/Sub 1, SW2…SW4 → Sub 2…4, P01…P14 → punti 1…14');
   const rew = 'Filter Settings file\r\n\r\nRoom EQ V5.40\r\nEqualiser: Generic\r\nFilter  1: ON  PK       Fc   32,50 Hz  Gain  -8,00 dB  Q  4,000\r\nFilter  2: ON  LS 6dB   Fc   80,0 Hz  Gain   3,0 dB\r\nFilter  3: ON  None\r\nFilter  4: ON  PK       Fc   120 Hz  Gain  -4.0 dB  BW Oct  0.333\r\n';
   const P = D5.parsePEQ('\uFEFF' + rew);
-  ok(P.filters.length === 3 && P.filters[0].f === 32.5 && P.filters[0].g === -8 && P.filters[1].type === 'lowshelf' && Math.abs(P.filters[2].q - 4.32) < 0.02 && !P.skipped.length, 'PEQ di REW: virgola decimale, «LS 6dB», «BW Oct», filtri «None» ignorati');
+  ok(P.filters.length === 3 && P.filters[0].f === 32.5 && P.filters[0].g === -8 && P.filters[1].type === 'lowshelfq' && Math.abs(P.filters[2].q - 4.32) < 0.02 && !P.skipped.length, 'PEQ di REW: virgola decimale, «LS 6dB», «BW Oct», filtri «None» ignorati');
   const DU = require('fs').readFileSync(require('path').join(__dirname, '../app/dspui.js'), 'utf8');
   ok(!/A\.toast\('File non valido'\)/.test(DU) && /openText\(\['json','txt'\]\)/.test(DU), 'Importa nel DSP: un .txt di filtri viene letto come PEQ, niente più «File non valido»');
   const AP = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
@@ -1461,4 +1461,20 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(toc === 0, 'sedute: numeri mai sovrapposti in ' + viste + ' viste'); ok(gialli === 0, 'sedute: un solo punto giallo, verdi quelli fatti'); ok(posto === 0, 'sedute: il punto sta nella posizione esatta del microfono');
     const fin = ART.seat3d('chair', ARR.chair.pts, { cur: 3, done: ARR.chair.pts.map((_, i) => i) }); ok(!/class="halo"/.test(fin) && (fin.match(/class="pt ok/g) || []).length === 9, 'sedute: finite le misure tutti verdi, nessun giallo');
   }
+}
+{ const D = require('../app/dsp.js'), G = require('../app/calmath.js').GRID, one = l => D.parsePEQ(l).filters[0];
+  console.log('Importazione dei filtri: Q degli shelf, notch, separatore delle migliaia');
+  // shelf con Q: confronto con la formula analogica
+  const shelf = (hi, f0, g, q, f) => { const x = f / f0, A = Math.pow(10, g / 40), r = Math.sqrt(A) / q * x, m = (a, b) => 10 * Math.log10(a * a + b * b); return hi ? m(A * (1 - A * x * x), A * r) - m(A - x * x, r) : m(A * (A - x * x), A * r) - m(1 - A * x * x, r); };
+  for (const [hi, q] of [[0, 0.4], [0, 1.2], [1, 0.5], [1, 1]]) { const f0 = hi ? 2000 : 105, h = D.peqResponse([one(`Filter 1: ON ${hi ? 'HSC' : 'LSC'} Fc ${f0} Hz Gain 5.5 dB Q ${q}`)], G, 192000);
+    const w = Math.max(...G.map((f, i) => f < 10000 ? Math.abs(h[i] - shelf(hi, f0, 5.5, q, f)) : 0)); ok(w < 0.05, `import PEQ: shelf ${hi ? 'alti' : 'bassi'} con Q ${q} come nel file (scarto ${w.toFixed(2)} dB)`); }
+  // «LS 6dB / 12dB» di REW: frequenza d'angolo, non di centro (regola di Equalizer APO, ricavata provando REW)
+  { const a = one('Filter 1: ON LS 6dB Fc 80,0 Hz Gain 3,0 dB'), b = one('Filter 1: ON HS 12dB Fc 8000 Hz Gain -4.0 dB'), c = one('Filter 1: ON LSC 10.8 dB Fc 300 Hz Gain 5.0 dB');
+    near(a.f, 80 * Math.pow(10, 3 / 40), 0.01, 'LS 6dB: dall\'angolo al centro'); near(b.f, 8000 / Math.pow(10, 4 / 80), 0.5, 'HS 12dB: dall\'angolo al centro'); ok(c && c.f === 300, 'LSC 10.8 dB: frequenza già di centro'); }
+  near(one('Filter 1: ON NO Fc 50.0 Hz').q, 30, 1e-9, 'notch senza Q: stretto (30) come in REW, non mezzo spettro');
+  near(D.peqResponse([one('Filter 1: ON NO Fc 50.0 Hz')], [40], fsr)[0], 0, 0.1, 'notch a 50 Hz: a 40 Hz non toglie niente');
+  for (const [s, v] of [['1.234,5', 1234.5], ['1,234.5', 1234.5], ['1.000', 1000], ['1,250', 1250], ['63,0', 63], ['63.000', 63], ['32,50', 32.5], ['1\u00A0250,0', 1250]]) near(one(`Filter 1: ON PK Fc ${s} Hz Gain -3,0 dB Q 2,0`).f, v, 1e-6, `frequenza «${s} Hz»`);
+  near(one('Filter 1: ON PK Fc 1.250 kHz Gain -3.0 dB Q 2.0').f, 1250, 1e-6, 'frequenza in kHz');
+  { const p = D.parsePEQ('Filter 1: ON PK Fc 100 Hz Gain -3.0 dB BW/60 20'); ok(!p.filters.length && p.skipped.length === 1, 'campana senza larghezza leggibile: segnalata, non inventata'); }
+  { const p = D.normPreset({ ch: [{ peq: [{ type: 'lowshelf', f: 100, g: 6, q: 3 }] }] }); near(D.peqResponse(p.ch[0].peq, [100], fsr)[0], 3, 0.05, 'preset già salvati: gli shelf suonano come prima'); }
 }
