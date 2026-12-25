@@ -89,14 +89,15 @@
   /* Regole di REW per quello che nel file non è scritto, le stesse di Equalizer APO (BiQuadFilterFactory.cpp, ricavate provando REW):
        · notch senza Q: 30 (stretto);
        · «LS 6dB», «HS 12dB»: la frequenza è quella d'angolo e la pendenza è x/12; qui si passa alla frequenza di centro e al Q;
-       · «1.234»: separatore delle migliaia, REW usa quello della lingua del computer. */
-  const NOTCH_Q = 30, Q_STD = 0.707, F_TOP = 24000;
+       · «1.234»: separatore delle migliaia, REW usa quello della lingua del computer. Vale solo se letto come decimale starebbe
+         sotto i 20 Hz: «22.201» può essere solo 22 Hz. */
+  const NOTCH_Q = 30, Q_STD = 0.707, F_LOW = 20;
   function parseNum(x) {
     let s = String(x); const d = s.lastIndexOf('.'), c = s.lastIndexOf(',');
     if (d >= 0 && c >= 0) s = s.split(d > c ? ',' : '.').join('');   // ci sono tutti e due: quello a destra è il decimale
     return parseFloat(s.replace(',', '.'));
   }
-  const parseFreq = (x, kilo) => { const v = parseNum(x), t = v * 1000; return kilo ? t : /^\d{1,3}[.,]\d{3}$/.test(x) && t <= F_TOP ? t : v; };
+  const parseFreq = (x, kilo) => { const v = parseNum(x), t = v * 1000; return kilo ? t : /^\d{1,3}[.,]\d{3}$/.test(x) && v < F_LOW ? t : v; };
   // pendenza S degli shelf -> Q (R. Bristow-Johnson, Audio EQ Cookbook)
   const slopeQ = (S, g) => { const A = Math.pow(10, g / 40); return 1 / Math.sqrt((A + 1 / A) * (1 / S - 1) + 2); };
   function parsePEQ(text) {

@@ -1473,7 +1473,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     near(a.f, 80 * Math.pow(10, 3 / 40), 0.01, 'LS 6dB: dall\'angolo al centro'); near(b.f, 8000 / Math.pow(10, 4 / 80), 0.5, 'HS 12dB: dall\'angolo al centro'); ok(c && c.f === 300, 'LSC 10.8 dB: frequenza già di centro'); }
   near(one('Filter 1: ON NO Fc 50.0 Hz').q, 30, 1e-9, 'notch senza Q: stretto (30) come in REW, non mezzo spettro');
   near(D.peqResponse([one('Filter 1: ON NO Fc 50.0 Hz')], [40], fsr)[0], 0, 0.1, 'notch a 50 Hz: a 40 Hz non toglie niente');
-  for (const [s, v] of [['1.234,5', 1234.5], ['1,234.5', 1234.5], ['1.000', 1000], ['1,250', 1250], ['63,0', 63], ['63.000', 63], ['32,50', 32.5], ['1\u00A0250,0', 1250]]) near(one(`Filter 1: ON PK Fc ${s} Hz Gain -3,0 dB Q 2,0`).f, v, 1e-6, `frequenza «${s} Hz»`);
+  for (const [s, v] of [['1.234,5', 1234.5], ['1,234.5', 1234.5], ['1.000', 1000], ['1,250', 1250], ['63,0', 63], ['63.000', 63], ['32,50', 32.5], ['22.201', 22.201], ['12.500', 12500], ['1\u00A0250,0', 1250]]) near(one(`Filter 1: ON PK Fc ${s} Hz Gain -3,0 dB Q 2,0`).f, v, 1e-6, `frequenza «${s} Hz»`);
   near(one('Filter 1: ON PK Fc 1.250 kHz Gain -3.0 dB Q 2.0').f, 1250, 1e-6, 'frequenza in kHz');
   { const p = D.parsePEQ('Filter 1: ON PK Fc 100 Hz Gain -3.0 dB BW/60 20'); ok(!p.filters.length && p.skipped.length === 1, 'campana senza larghezza leggibile: segnalata, non inventata'); }
   { const p = D.normPreset({ ch: [{ peq: [{ type: 'lowshelf', f: 100, g: 6, q: 3 }] }] }); near(D.peqResponse(p.ch[0].peq, [100], fsr)[0], 3, 0.05, 'preset già salvati: gli shelf suonano come prima'); }
