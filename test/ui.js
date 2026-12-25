@@ -630,7 +630,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
     ok(r.seen.every(x => x.n === 1 && x.back), 'in ogni schermata un solo pulsante grande e «Indietro»: ' + JSON.stringify(r.seen.map(x => [x.k, x.n, x.back])));
     ok(new Set(r.seen.map(x => x.x + ',' + x.y)).size === 1, 'il pulsante grande è sempre nello stesso posto: ' + [...new Set(r.seen.map(x => x.x + ',' + x.y))].join(' '));
     ok(r.seen.every(x => !/Passo [1-4] di 4/.test(x.riga) && /\S/.test(x.riga)), 'niente «Passo 1 di 4»; la riga dice cosa manca: ' + r.seen.map(x => x.riga).join(' | '));
-    ok(/audio/.test(r.fermo), 'Misura con l\'audio fermo: il pulsante grande sistema o avvia l\'audio (' + r.fermo + ')');
+    ok(/audio|Collega/.test(r.fermo), 'Misura con l\'audio fermo: il pulsante grande sistema o avvia l\'audio (' + r.fermo + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
     ok(r.shell, 'all\'avvio si apre la strada a tutto schermo con il pannello a sinistra');
     ok(r.noMc && r.misNow, 'Misura: niente zero, centratura e null test; si misura subito');
@@ -696,8 +696,8 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       window.__dspGraph(); await w(200);
       const cv = document.getElementById('dsGraph'), im = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), dpr = window.devicePixelRatio || 1;
       const rows = (r, g, b) => { const c = {}; for (let y = 40 * dpr | 0; y < cv.height - 30 * dpr; y++) for (let x = 50 * dpr | 0; x < cv.width; x++) { const i = (y * cv.width + x) * 4; if (im.data[i + 3] > 200 && Math.abs(im.data[i] - r) + Math.abs(im.data[i + 1] - g) + Math.abs(im.data[i + 2] - b) < 40) c[y] = (c[y] || 0) + 1; } return c; };
-      const n = o => Object.values(o).reduce((a, b) => a + b, 0), blu = rows(76, 155, 232), on = note(); A.D.dsp.firOff = true; window.__dspGraph(); await w(200); const off = note(); A.D.dsp.firOff = false;
-      return { theme: window.RC_THEME, dark: n(rows(61, 71, 84)), blueRows: Object.keys(blu).length, blue: n(blu), on, off };
+      const n = o => Object.values(o).reduce((a, b) => a + b, 0), blu = rows(201, 86, 10), on = note(); A.D.dsp.firOff = true; window.__dspGraph(); await w(200); const off = note(); A.D.dsp.firOff = false;
+      return { theme: window.RC_THEME, dark: n(rows(100, 116, 139)), blueRows: Object.keys(blu).length, blue: n(blu), on, off };
     });
     ok(gr.theme === 'light' && gr.dark > 60, 'tema chiaro: la curva misurata si vede sul bianco (' + gr.dark + ' punti scuri)');
     ok(gr.blue > 100 && gr.blueRows <= 6, 'FIR che abbassa tutto: correzione piatta su una riga sola (' + gr.blueRows + ')');
@@ -725,7 +725,7 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       }
       ok(seen.every(x => x.step === x.s && x.nav === 1 && x.h), L + ': una sola strada in alto e un titolo in ogni schermata ' + JSON.stringify(seen.filter(x => x.step !== x.s || x.nav !== 1 || !x.h)));
       ok(seen.every(x => x.back && x.next && x.one === 1 && x.tor === 1), L + ': «Indietro» e un solo pulsante grande, in vista a 1280x720 in ogni schermata ' + JSON.stringify(seen.filter(x => !x.back || !x.next || x.one !== 1 || x.tor !== 1)));
-      for (let j = 0; j < 6; j++) { await pg.click('#avanti .wzback'); await pg.waitForTimeout(300); }
+      for (let j = 0; j < 7; j++) { await pg.click('#avanti .wzback'); await pg.waitForTimeout(300); }
       ok(await pg.evaluate(() => window.__app.D.calib.step) === 'imp', L + ': con Indietro si torna fino all\'impianto');
       ok(await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch)))) === M0, L + ': cambiando passo le misure restano');
       // Misura: ordine dei punti (con l'audio acceso il pulsante grande misura)
@@ -748,9 +748,9 @@ const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sis
       if (ui === 'simple') {
         ok(iv['#eIn'] && iv['#eOut'] && iv['#bEng'] && !iv['#eMode'] && !iv['#asioMapBox'] && !iv['#tBtns'] && !iv['#refBox'], 'Input Semplice: in vista solo le quattro cose che servono ' + JSON.stringify(iv));
         for (const [p, x] of [['#asioMapPanel', '#asioMapBox'], ['#testPanel', '#tBtns'], ['#refPanel', '#refBox']]) { await pg.click(p + ' > h3'); await pg.waitForTimeout(150); ok(await pg.isVisible(x), 'Input Semplice: ' + p + ' si apre'); }
-        await pg.click('#inMode > summary'); await pg.waitForTimeout(150); ok(await pg.isVisible('#eMode'), 'Input Semplice: il collegamento si apre');
+        await pg.click('#outMore > summary'); await pg.waitForTimeout(150); ok(await pg.isVisible('#eMode'), 'Input Semplice: il collegamento si apre');
         await pg.evaluate(() => window.__app.renderDevs()); ok(await pg.isVisible('#tBtns') && await pg.isVisible('#eMode'), 'Input Semplice: quello che apri resta aperto');
-      } else ok(Object.values(iv).every(Boolean), 'Input Esperto: tutto in vista ' + JSON.stringify(iv));
+      } else ok(Object.entries(iv).every(([k, v]) => v || k === '#eMode'), 'Input Esperto: tutto in vista, il collegamento sotto «Vedi i dettagli» ' + JSON.stringify(iv));
       // Sinottico: le due colonne finiscono quasi insieme
       await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
       const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'volReg', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });

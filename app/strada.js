@@ -9,7 +9,7 @@
   const put = (e, h) => { if (e && e.__h !== h) { e.__h = h; e.innerHTML = h; } };
   // la riga sotto i passi si vede solo se c'è qualcosa da sistemare; se no la legge solo chi usa un lettore di schermo
   function bar(s) {
-    const say = !!s.bad;
+    const say = !!s.bad && !s.hush;
     return `<div class="strt"><ol class="stp" aria-label="La strada in quattro passi">${PASSI.map((n, i) => {
       const k = i + 1, cur = s.step === k && !s.end, ok = s.done[i] && !cur, off = !s.can[i];
       return `<li><button data-c="vaia" data-p="${k}" class="${cur ? 'cur' : ''}${ok ? ' ok' : ''}" aria-current="${cur ? 'step' : 'false'}"${off ? ` disabled title="${esc(s.why || '')}"` : ''}><i>${ok ? '✓' : k}</i><span>${n}</span></button></li>`;
@@ -23,8 +23,11 @@
     const A = document.getElementById('strada'), B = document.getElementById('avanti'); if (!A || !B || !window.__strada) return;
     let s = null; try { s = window.__strada(); } catch (e) { console.error(e); }
     if (s && window.__app && window.__app.D.ui === 'expert') { s.whyBtn = true; s.whyOn = !!window.__app.D.why; }
+    // un avviso sta in un posto solo: se la pagina ha già il suo riquadro con il pulsante, la riga in alto non lo ripete; il pulsante che serve è quello grande in basso
+    const box = s && s.bad && [...document.querySelectorAll('main .view.cur .vbbox')].find(e => e.offsetParent !== null);
+    if (box) s.hush = 1;
     if (!s) { A.hidden = true; B.hidden = true; document.body.classList.remove('stnav'); return; }
-    A.hidden = false; put(A, bar(s));
+    A.hidden = !!s.solo; put(A, bar(s));
     const h = s.next || s.back || s.skip ? foot(s) : ''; put(B, h); B.hidden = !h; document.body.classList.toggle('stnav', !!h);
   }
   window.RCStrada = { render, PASSI };

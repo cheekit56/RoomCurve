@@ -321,8 +321,8 @@ ol.howto li.cur{color:#9ccaf5}
 @media(max-width:760px){.sumver{grid-column:1}}
 .hist{width:100%;height:auto;max-height:180px}
 .hist line{stroke:#262c34}.hist .ax{fill:var(--mu);font:11px "IBM Plex Sans",sans-serif}
-.hist polyline{fill:none;stroke-width:2}.hist .l-cal{stroke:var(--ok)}.hist .l-ver{stroke:var(--blue)}
-.hist .d-cal{fill:var(--ok)}.hist .d-ver{fill:var(--blue)}
+.hist polyline{fill:none;stroke-width:2}.hist .l-cal{stroke:var(--ok)}.hist .l-ver{stroke:var(--ink)}
+.hist .d-cal{fill:var(--ok)}.hist .d-ver{fill:var(--ink)}
 .mycv{margin:8px 0 4px}.mycl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .mycl span{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:14px;background:var(--p2);font-size:13px}
 .mycl .x{min-width:28px;min-height:28px;padding:0}
@@ -1103,7 +1103,7 @@ html.light .spkwarn{background:#fdeaea;color:#5f1212}
 .spkst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.spkst i{width:12px;height:12px;border-radius:50%;background:#7b8694}.spkst.on i{background:var(--ok)}
 .spkg>div>.panel+.panel{margin-top:14px}.spkhead{margin-bottom:14px}.spkrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin:10px 0}.spkrows select{width:100%}
 .spknums{gap:4px 18px;align-items:flex-end}.spkn{display:grid;gap:4px}.spkn input{width:5.6em}.spkcv{display:block;width:100%;height:320px;border-radius:8px}.spkcv.spkt{height:190px;touch-action:none}.spkcut{align-items:flex-end}
-.spklegs{gap:4px 18px;margin:8px 0}.spkleg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin:0 6px 0 2px;vertical-align:middle}.l-meas{background:#c8ccd2}.l-corr{background:#ffcf5c}.l-pred{background:#3fcf8e}html.light .l-meas{background:#3d4754}html.light .l-corr{background:#d18f00}.spkerr{padding:12px 0}
+.spklegs{gap:4px 18px;margin:8px 0}.spkleg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin:0 6px 0 2px;vertical-align:middle}.l-meas{background:#a9b8c8}.l-corr{background:#ff9f4a}.l-pred{background:#3fcf8e}html.light .l-meas{background:#3d4754}html.light .l-corr{background:#d18f00}.spkerr{padding:12px 0}
 @media(max-width:760px){.spkwarn{position:static}}
 
 /* ---------- 3.16.20: grafica più ordinata, stesse funzioni ---------- */
@@ -1118,7 +1118,6 @@ html.light .spkwarn{background:#fdeaea;color:#5f1212}
 .wznextpt small,.misg .next small{color:var(--mu);font-size:13px}
 /* Input: righe da aprire in Semplice */
 .inmore>summary{cursor:pointer;margin:10px 0 2px;font-size:14px;color:var(--mu)}.inmore>summary b{color:var(--ink);font-weight:600}
-body:not(.simple) .inmore>summary{display:none}
 body.simple .simhide{display:none}
 #v-motore .acc>h3{cursor:pointer}
 @media(min-width:901px){#v-motore .ovg2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:repeat(5,max-content) 1fr}
@@ -1133,7 +1132,7 @@ body.simple #nextPanel{order:-1}body.simple #engPanel{order:-2}
 .spkmic{align-items:flex-end}.spkmic .lbl{flex:1 1 220px;margin:0}.spkmic select{width:100%}
 .spkch{display:flex;flex-wrap:wrap;gap:6px}.spkch .done{border-color:var(--ok)}.spkch .skip{opacity:.6}
 .spknow{margin:12px 0;padding:12px 14px;border:1px solid var(--blue);border-radius:10px}.spknow>b{font-size:18px}.spknow p{margin:6px 0 0;font-size:15px}.spknow p.note{font-size:13.5px}
-.l-ver{background:#4ba5ff}
+.l-ver{background:var(--ink)}
 #v-motore .panel.acc.closed>h3{border-bottom:0;margin-bottom:0}
 .wzsteps .wzn{margin-left:auto;opacity:.85}
 .wztimer select{min-width:126px}
@@ -1252,7 +1251,7 @@ html.light .ptchips button:not(.done):not(.cur){background:#66727f!important}
  .d-eq .peqt td{padding:0 4px}.d-eq .peqt th{padding:2px 4px;font-size:12.5px}.d-eq .peqt input,.d-eq .peqt select{min-height:28px;height:28px;font-size:14px}.d-eq .peqt input[type=checkbox]{height:20px;min-height:20px}.d-eq .peqt button{min-height:26px;height:26px}.d-eql .row{margin-top:8px}.d-eql .row button{min-height:36px;padding:0 10px;font-size:14px}
  .d-sub .peqt td{padding:1px 4px}.d-sub .peqt input[type=number]{min-height:28px;height:28px;width:68px;padding-inline:8px 2px;font-size:14px}.d-sub .peqt input[type=checkbox]{height:20px}
  .dspg table input[type=checkbox]{height:20px!important;min-height:20px!important;width:20px;margin:0!important;vertical-align:middle}.d-eq .peqt input:not([type=checkbox]),.d-eq .peqt select{min-height:27px!important;height:27px!important}.d-sub .peqt td{padding:0 4px!important}
- .d-eq .fig{min-height:0!important;height:clamp(190px,calc(100vh - 770px),420px)}#dsGraph{height:100%}.dspg>.panel{margin:0!important}
+ .d-eq .fig{min-height:0!important;height:clamp(146px,calc(100vh - 914px),420px)}#dsGraph{height:100%}.dspg>.panel{margin:0!important}
  /* Input */
  #asioMapBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}#asioMapBox .tone{margin:0;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
  #v-motore .panel{padding-bottom:8px}#v-motore .note{margin-block:4px}
@@ -1431,3 +1430,30 @@ body .top.listen{margin-bottom:10px;padding:8px 12px}
 .mst small{overflow-wrap:anywhere}
 .wzroombox .rball>summary{cursor:pointer;font-weight:600;padding:6px 0}
 .mbtns .wzimp.one{font-size:inherit!important;margin:0!important;padding:0!important;border:0!important;background:none!important}
+
+/* 25 dicembre, sera: testi più grandi, una spiegazione semplice sotto grafici e numeri, un avviso in un posto solo */
+.gsay{margin:8px 0 4px;font-size:16px;line-height:1.45;color:var(--ink);max-width:110ch}
+.diz{margin:5px 0 10px;font-size:15px;line-height:1.4;color:var(--mu);max-width:95ch}
+.leg.big{gap:6px 20px;font-size:16px;color:var(--ink);margin:8px 0 2px}.leg.big .sw{width:16px;height:16px;border-radius:4px}
+.gv{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink);white-space:nowrap}.gl{display:inline-block;width:34px;height:0;border-top:4px solid}.gl.tr{border-top-style:dashed;border-top-width:3px}
+.leg{font-size:15px}.mzleg{font-size:15px!important}.mzleg i.tr{height:0!important;background:none!important;border-top:3px dashed currentColor}
+.numsay{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;font-size:15.5px;line-height:1.45}.numsay b{display:inline-block;min-width:5.2em}
+.lbl{font-size:15px;color:var(--ink)}.note{font-size:14px}select,input[type=number],button{font-size:15px}
+.outmore{margin-top:14px;border-top:1px solid var(--ln);padding-top:6px}.outmore>summary{font-size:17px;font-weight:600;color:var(--ink);padding:8px 0;min-height:40px}.outmore>summary span{margin-left:10px;font-weight:400;font-size:15px;color:var(--mu)}
+#v-motore #engPanel .lbl{font-size:18px;font-weight:600;margin:16px 0 6px}#v-motore #engPanel select{font-size:17px;min-height:46px}#v-motore #outMore .lbl{font-size:16px}#v-motore #outMore select{font-size:16px;min-height:42px}
+#v-motore #engPanel label.chk{font-size:16px}
+/* Che impianto hai? */
+.laypick{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:1100px}.laycard{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border-radius:16px;background:var(--p);border:2px solid var(--ln);color:var(--ink);cursor:pointer}.laycard:hover,.laycard:focus-visible,.laycard.sel{border-color:var(--blue)}.laycard b{font-size:18px;line-height:1.3}.laycard small{font-size:15px;color:var(--mu)}
+.layart{width:100%;max-width:230px}.layart .rm{fill:none;stroke:var(--ln);stroke-width:2}.layart .sc{fill:var(--mu)}.layart .sk{fill:var(--blue)}.layart .sb{fill:#9b8fe0}.layart .tu{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+@media(max-width:900px){.laypick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.viaw .sq.via .sqp{padding-block:12px}.casr{margin:4px 0 0}
+.resmini>span small{display:block;font-size:13.5px;font-weight:400;color:var(--mu)}
+.wzskip,.wznextw .sm{font-size:16px;min-height:44px}
+.sbs button.act{color:var(--ink)!important}.sbs button.act small{opacity:.8}
+.voto1{display:block;margin-top:4px;font-size:15px;font-weight:400;line-height:1.4;color:var(--ink)}
+/* DSP, scheda dei bassi: due riquadri larghi, niente mezza pagina vuota */
+@media(min-width:1101px){#dspView .dspg:has(>.d-ch.xoff){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:none!important}#dspView .dspg:has(>.d-ch.xoff)>*{grid-area:auto!important}#dspView .dspg:has(>.d-ch.xoff)>.d-head{grid-column:1/-1!important}}
+body .wzwrap.sqw.laypick{max-width:1200px}.laycard{padding:22px 16px}.layx{text-align:center}
+.wznextw>.sm{padding:8px 26px;font-weight:600;font-size:17px;border-radius:24px}
+
+@media(min-width:1840px){#dspView .diz{font-size:14px;margin:3px 0}#dspView .gsay{font-size:15px;margin:4px 0 2px}}

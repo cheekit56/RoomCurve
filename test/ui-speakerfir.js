@@ -62,7 +62,7 @@ const cfg0 = x => ({ eng: { outName: 'Scheda USB', mode: 'exclusive', modeSet: t
     const { pg, errs } = await open('it'), off = await cfgOf(pg), vol0 = await volOf(pg);
     ok(!/"Spk"/.test(JSON.stringify(off)), 'di serie spenta: il motore non riceve nessun filtro della cassa');
     ok(await banner(pg) === '', 'di serie: nessun avviso');
-    ok(await pg.evaluate(() => document.querySelector('#v-cassa').classList.contains('cur') && !!document.querySelector('#shNav a[href="#cassa"].cur')), 'la pagina si apre dal menu');
+    ok(await pg.evaluate(() => document.querySelector('#v-cassa').classList.contains('cur') && !document.querySelector('#shNav a[href="#cassa"]') && /Salta/.test(document.querySelector('#avanti').textContent)), 'la pagina è dentro Misura, non nel menu, e «Salta» è sempre in vista');
     ok(/sperimentale/i.test(await pg.innerText('#spkView')), 'dice che è sperimentale'); await shot(pg, '1-vuota');
     ok(await pg.isDisabled('#spkView [data-s="save"]'), 'senza misure non si può salvare');
     await loadTwo(pg);

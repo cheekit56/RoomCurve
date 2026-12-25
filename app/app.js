@@ -315,7 +315,7 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  if(!D.eng.modeSet&&rec&&D.eng.mode!=='asio'){D.eng.mode='asio';D.eng.asio=rec;save()}
  const md=D.eng.mode||'exclusive';$('#eMode').value=md;$('#asioRow').hidden=md!=='asio'||bitsOn();$('#eMode').disabled=bitsOn();renderAsioMap();
  {const eb=$('#eBits'),bn=$('#bitNote');if(eb){const s71=D.dsp.layout==='7.1';eb.value=D.eng.bits||'';eb.disabled=s71&&!D.eng.bits;
-  if(bn)bn.textContent=s71?'Disponibile solo con un impianto fino al 5.1: AC3 ed E-AC-3 qui portano al massimo 5.1 canali.':D.eng.bits?'Codificato: l\'uscita scelta sopra deve essere quella ottica o HDMI collegata all\'amplificatore. Il collegamento è sempre esclusivo; ASIO e condiviso non si usano. Aggiunge circa 100–150 ms di ritardo, già contati nel ritardo da dare al lettore video. Sperimentale: se senti scatti o silenzio, rimettilo su Spenta.':'Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull\'uscita scelta qui sopra (ottica o HDMI collegata all\'amplificatore), sempre in modo esclusivo. Aggiunge circa 100–150 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.'}}
+  if(bn){bn.hidden=!s71&&!D.eng.bits;bn.textContent=s71?'Disponibile solo con un impianto fino al 5.1: AC3 ed E-AC-3 qui portano al massimo 5.1 canali.':D.eng.bits?'Codificato: l\'uscita scelta sopra deve essere quella ottica o HDMI collegata all\'amplificatore. Il collegamento è sempre esclusivo; ASIO e condiviso non si usano. Aggiunge circa 100–150 ms di ritardo, già contati nel ritardo da dare al lettore video. Sperimentale: se senti scatti o silenzio, rimettilo su Spenta.':'Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull\'uscita scelta qui sopra (ottica o HDMI collegata all\'amplificatore), sempre in modo esclusivo. Aggiunge circa 100–150 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.'}}}
  $('#eAsio').innerHTML=AS.length?AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
  const vb=renderVbc();
@@ -345,10 +345,13 @@ const INOPEN={};
 function inputFold(){const sim=D&&D.ui!=='expert';for(const p of $$('#v-motore .inacc')){const h=p.querySelector(':scope > h3'),bad=p.id==='asioMapPanel'&&!$('#asioMapWarn').hidden,op=!sim||(INOPEN[p.id]??bad);
   p.classList.toggle('acc',sim);p.classList.toggle('closed',!op);
   if(sim){h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',op)}else{h.removeAttribute('role');h.removeAttribute('tabindex');h.removeAttribute('aria-expanded')}}
- const d=$('#inMode');if(d){const m=$('#eMode'),err=!!E.err;if(!sim)d.open=true;else if(d.__sim!==true)d.open=false;if(sim&&err&&!d.__err)d.open=true;d.__err=err;d.__sim=sim;const v=m.value;if(d.__v!==v){d.__v=v;$('#inModeNow').textContent=((m.options[m.selectedIndex]||{}).text||'')}}
+ // «Vedi i dettagli» parte chiuso; si apre da solo se la scheda dà un errore. In Semplice niente sigle: i collegamenti hanno nomi comuni
+ const d=$('#outMore');if(d){const m=$('#eMode'),err=!!E.err;if(err&&!d.__err)d.open=true;d.__err=err;const k=(sim?'s':'e')+m.value;if(d.__v!==k){d.__v=k;const T=window.RC_tr||(x=>x);
+   for(const o of m.options)o.textContent=T((sim?{exclusive:'Diretto alla scheda (consigliato)',asio:'Con il driver della scheda',shared:'Attraverso Windows'}:{exclusive:'WASAPI esclusivo (consigliato)',asio:'ASIO (driver della scheda)',shared:'WASAPI condiviso (passa dal mixer di Windows)'})[o.value]);
+   $('#modeSay').textContent=T({exclusive:'Il suono va dritto alla scheda, senza passare da Windows. Di solito è la scelta giusta.',asio:'Il collegamento fatto da chi produce la scheda: il più diretto, se la scheda ce l\'ha.',shared:'Il suono passa da Windows insieme agli altri. Funziona con tutte le schede.'}[m.value]||'')}}
  const k=$('#engKindRow');if(k)k.classList.toggle('simhide',D.eng.kind!=='camilla'||PLAT!=='win32')}
 {const tog=e=>{const h=e.target.closest&&e.target.closest('#v-motore .inacc.acc > h3');if(!h||(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();const p=h.parentNode;INOPEN[p.id]=p.classList.contains('closed');inputFold()};document.addEventListener('click',tog);document.addEventListener('keydown',tog)}
-function renderEngKind(){if(!D)return;const k=$('#eKind');if(k){k.value=D.eng.kind||'native';k.options[0].disabled=PLAT!=='win32'}const c=camMode();$('#natBox').hidden=c;$('#camBox').hidden=!c;
+function renderEngKind(){if(!D)return;{const m=$('#natMore');if(m)m.hidden=camMode()}const k=$('#eKind');if(k){k.value=D.eng.kind||'native';k.options[0].disabled=PLAT!=='win32'}const c=camMode();$('#natBox').hidden=c;$('#camBox').hidden=!c;
  if(c)renderCam();else renderDevs();inputFold()}
 // cosa scaricare per CamillaDSP su questo sistema, con i pulsanti (prima la scheda virtuale, poi il programma)
 function camGet(){const mac=PLAT==='darwin',win=PLAT==='win32';
@@ -389,7 +392,7 @@ const autoCheck=()=>window.RCAutoStart.check({ready:!!E.ready,devs:E.devs,eng:D.
 const autoWant=()=>!!D&&!!D.auto&&!E.running&&!E.autoTried&&!E.userStop&&!webPage();
 function tryAuto(){if(!autoWant()||E.measuring||E.testSig||autoCheck().k!=='ok')return;E.autoTried=true;startEngine()}
 // cosa manca, da mostrare solo se l'audio sarebbe dovuto partire da solo
-function autoMiss(){if(!autoWant()||E.err)return null;const s=autoCheck();return s.k==='ok'||s.k==='wait'?null:s}
+function autoMiss(){if(!D||E.running||E.err)return null;const s=autoCheck();return s.k==='ok'||s.k==='wait'||!autoWant()&&!(D.eng.on&&/gone$/.test(s.k)&&!webPage())?null:s}
 function renderAuto(){const b=$('#autoBox');if(!b||!window.RCAutoStart)return;const s=autoMiss(),vb=$('#vbcBox'),dup=s&&vb&&!vb.hidden&&/^(cable|in0|ingone|ch)$/.test(s.k),h=s&&!dup?window.RCAutoStart.html(s,window.RC_LANG||'it'):'';
  if(b.__h!==h){b.__h=h;b.innerHTML=h}b.hidden=!h}
 function startEngine(){E.warn='';E.userStop=false;
@@ -518,19 +521,20 @@ async function selectSlotTarget(p,key){
  LV.esito({t:volumeText('Fatto: ora ascolti la curva «'+nm[0]+'»','Done: you are now listening to the “'+nm[1]+'” curve','Fertig: Du hörst jetzt die Kurve „'+nm[2]+'“'),ms:4000});
 }
 // sotto «Audio fermo», in ogni pagina: cosa manca in due parole (porta a Input)
-function autoNote(){const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
+// l'avviso sta in un posto solo: nel riquadro della pagina, se la pagina ce l'ha; a sinistra solo nelle altre
+function autoNote(){if(['motore','calibrazione'].includes(curView()))return'';const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
 // la barra con calibrazione e curva è una sola: si sposta nella pagina aperta
 function barHome(v){const tp=$('.top.listen'),h=v==='rta'||v==='dsp'?v:'sinottico',to=$('#v-'+h);if(!tp||!to||tp.parentElement===to)return;to.prepend(tp)}
 function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  const it=[(cal||camMode())&&['sinottico','Volume']].filter(Boolean);   // i quattro passi stanno in alto (strada.js); qui la pagina di tutti i giorni e il resto
- const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],(xp||D.spk)&&['cassa','Correzione della cassa'],['impostazioni','Opzioni']].filter(Boolean);
+ const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],['impostazioni','Opzioni']].filter(Boolean);
  const n=it.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('')+extra.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('');
  const fp=curPreset(),fo=!!D.dsp.firOff;
  // in basso a sinistra: stato della correzione e, se lo slot usa i FIR, il pulsante per confrontare con e senza FIR
  // Avvia/Ferma l'audio sta solo qui, uguale in tutte le pagine; sparisce quando il pulsante grande in basso fa già la stessa cosa. In Ascolta con e senza correzione lo fanno «Ascolta prima» e «Ascolta dopo»
  const hc=hasCorr(fp),sn=window.__strada&&window.__strada(),dupAb=v==='calibrazione'&&D.calib.step==='fil',eng=`<button class="wzpbtn wzpeng" data-a="eng-start" id="bEng"${!run&&sn&&sn.next&&sn.next.at.c==='wstart'?' hidden':''}>${run?'Ferma l\'audio':hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`;
  const st=run&&TRIAL?`<div class="wzstate ${on?'on':'pass'}"><i></i><span>${on?'Prova: con la correzione nuova':'Prova: senza correzione'}</span></div><small class="wzpnote">Non ancora salvata</small>${eng}`:`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?'':autoNote())+(run?(hc||cal||camMode()||!on?(dupAb?'':`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`):'<small class="wzpnote">Correzione non ancora fatta</small>'):hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>')+eng
-  +(xp&&fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="Confronta con e senza i filtri FIR">FIR ${fo?'spento · accendi':'acceso · spegni'}</button>`:'')+(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
+  +(xp&&fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="FIR: i filtri che correggono il suono. Spegnili solo per sentire la differenza.">Filtri FIR ${fo?'spenti · accendi':'accesi · spegni'}</button>`:'')+(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
  const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);put('#shState',st);// a sinistra solo le pagine, in Semplice e in Esperto. Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume, Analizzatore e DSP
  put('#volCurve',TRIAL?'':targetPicker(fp));{const e=$('#volCurve');e.hidden=!e.firstChild}barHome(v);window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
 function renderStatus(){if(!D)return;syncVolumeKeys();renderAuto();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
@@ -837,6 +841,7 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'spk-meas':if(E.measuring){toast('Aspetta la fine della misura');break}location.hash='#calibrazione';setTimeout(()=>window.__calGo&&window.__calGo('mis'),60);break;
   case'slot-target':await selectSlotTarget(p,b.dataset.v);break;
   case'eng-start':E.running?stopEngine():startCorr();break;
+  case'dev-pick':{const e=$('#eOut'),q=autoMiss(),o=q&&/^in/.test(q.k)?$('#eIn'):e;if(curView()!=='motore'){location.hash='#calibrazione';window.__calGo&&window.__calGo('out')}else if(o){o.scrollIntoView({block:'center'});o.focus();try{o.showPicker()}catch(_){}}break}
   case'dev-ref':vbcAgain();break;
   case'rem-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Link copiato')}catch(e){toast(b.dataset.v)}break;
   case'rem-new':D.remote={...(D.remote||{}),key:remKeyNew()};save();await remoteApply();toast('Nuovo codice: riapri il link nel browser');break;
@@ -995,7 +1000,8 @@ window.__app={calNm,guideTxt,setTrial,get trial(){return TRIAL},plainPreset,load
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||(savedSlots().length?'sinottico':home());
  let ver='';try{const inf=await X.appInfo();ver=inf.version;PLAT=inf.platform||'win32'}catch(e){}
- if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
+ // prima volta in assoluto: niente finestra da leggere, si parte da Semplice con una domanda sola («Che impianto hai?»)
+ if(!raw||!raw.ui){if(savedSlots().length)welcome();else{D.ui='simple';D.guide.on=true;save();renderStatus();if(!window.__startView)location.hash=home();window.__calRefresh&&window.__calRefresh()}}else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
  ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000);

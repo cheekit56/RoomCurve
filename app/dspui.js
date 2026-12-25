@@ -24,23 +24,23 @@ const DSN={
 function drawGraph(cv,series,o={}){
  const W=cv.clientWidth||600,H=cv.clientHeight||260,dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
- const L=44,R=10,B=24,ymin=o.ymin??-24,ymax=o.ymax??12,LH=18,LM=28;
+ const G=window.RCGraf,L=52,R=G.R,B=28,ymin=o.ymin??-24,ymax=o.ymax??12,LH=24,LM=34;
  // legenda sopra il grafico: ogni voce ha lo stesso segno (colore, tratteggio, spessore) della sua linea e va a capo se non ci sta
- g.font='12px "IBM Plex Sans",system-ui';const tr=window.RC_tr||(s=>s),leg=[];let lx=L,ly=0;
- if(o.legend)for(const s of series){if(!s||!s.data||!s.name)continue;const t=tr(s.name),w=LM+6+g.measureText(t).width;if(lx>L&&lx+w>W-R){lx=L;ly+=LH}leg.push({s,t,x:lx,y:ly+10});lx+=w+16}
+ g.font=G.font(W);const tr=window.RC_tr||(s=>s),leg=[];let lx=L,ly=0;
+ if(o.legend)for(const s of series){if(!s||!s.data||!s.name)continue;const t=tr(s.name),w=LM+6+g.measureText(t).width;if(lx>L&&lx+w>W-R){lx=L;ly+=LH}leg.push({s,t,x:lx,y:ly+12});lx+=w+16}
  const T=leg.length?ly+LH+8:10;
  const x=f=>L+(Math.log10(f)-Math.log10(20))/(Math.log10(20000)-Math.log10(20))*(W-L-R);
  const y=d=>T+(ymax-clamp(d,ymin,ymax))/(ymax-ymin)*(H-T-B);
  const css=getComputedStyle(document.body);
  g.fillStyle=css.getPropertyValue('--mu');g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
- for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),H-B);g.stroke();const t=f>=1000?f/1000+'k':String(f),w=g.measureText(t).width;g.fillText(t,Math.min(W-w-2,x(f)-w/2),H-6)}
- const step=(ymax-ymin)>40?10:6;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.fillText((d>0?'+':'')+d,6,y(d)+4)}
+ for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),H-B);g.stroke();const t=f>=1000?f/1000+'k':String(f),w=g.measureText(t).width;g.fillText(t,Math.min(W-w-2,x(f)-w/2),H-8)}
+ const step=(H-T-B)/((ymax-ymin)/6)<20?12:(ymax-ymin)>40?10:6;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-8,y(d)+5);g.textAlign='left'}
  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();
  if(o.range){g.fillStyle='rgba(76,155,232,.07)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
  for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();
   s.data.forEach((v,i)=>{const X=x(GRID[i]),Y=y(v);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
  g.fillStyle=css.getPropertyValue('--ink');
- for(const {s,t,x:X,y:Y} of leg){g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();g.moveTo(X,Y);g.lineTo(X+LM,Y);g.stroke();g.fillText(t,X+LM+6,Y+4)}
+ for(const {s,t,x:X,y:Y} of leg){g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();g.moveTo(X,Y);g.lineTo(X+LM,Y);g.stroke();g.fillText(t,X+LM+6,Y+5)}
  g.setLineDash([]);
 }
 window.__graph=drawGraph;
@@ -84,7 +84,7 @@ function render(){
  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></details></div>
 
  <div class="panel d-eq" data-s="1"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
- <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>
+ <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>${window.RCGraf.dice('Il suono di questa cassa, dai bassi a sinistra agli acuti a destra. La linea arancione dice quanto i filtri alzano (sopra lo 0) o abbassano (sotto lo 0).')}
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
  <div id="dsPeq"></div></div></div>
 
@@ -123,10 +123,10 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
   if(!F)fn='lost';else if(F[k]){fn='fir';const r=DSP.firResponse(F[k],GRID,+(p.firFs||(p.calib&&p.calib.fs))||fs);eq=eq.map((v,i)=>v+r[i])}}}
  const m=window.__calData&&window.__calData(k);
  $('#dsNote').innerHTML=[m&&m.meas?'meas':'none',fn].filter(Boolean).map(x=>`<span>${DSN[x]}</span>`).join(' ');
- const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:'#c8ccd2',width:1.6,dash:[5,4]});
- if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:'#ffcf5c',width:1.8,dash:[10,5]});
- if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:'#3fcf8e',width:3});
- series.push({name:'Correzione applicata',data:eq,color:'#4c9be8',width:2.2,dash:[2,3]});
+ const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
+ if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
+ if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:window.RCGraf.C.dopo,width:3.4});
+ series.push({name:'Correzione applicata',data:eq,color:window.RCGraf.C.filtro,width:2.4});
  const all=series.flatMap(s=>s.data);const mx=Math.max(12,Math.ceil(Math.max(...all)/6)*6),mn=Math.min(-24,Math.floor(Math.min(...all)/6)*6);
  drawGraph(cv,series,{ymin:Math.max(mn,-48),ymax:Math.min(mx,24),legend:true})}
 function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(ds.some(d=>d==null||d===''||isNaN(d)))return;

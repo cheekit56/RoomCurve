@@ -48,7 +48,7 @@ async function measureNear(check){const k=check?S.tab:cur();if(k==null||S.busy||
  S.busy=false;S.prog=0;
  if(!r){S.msg='Misura annullata: le altre casse restano come sono.';render();return}
  if(r.fail){S.bad=true;S.msg=r.fail==='gap'?'Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.':r.fail==='clip'?'Il microfono satura: abbassa il volume di ingresso del microfono o l\'amplificatore, poi riprova.':'Il microfono non sente '+NAMES[k]+': controlla che la cassa suoni, che il microfono scelto sia quello giusto e che sia davanti alla cassa, poi riprova.';render();return}
- if(check){try{S.ver[k]=SF.design(r.ir,r.fs,{delay:exact(k)/1000,maxBoost:S.boost,cal:S.mic&&S.mic.pts}).meas;S.msg='✓ Controllo fatto: la linea blu è la cassa misurata adesso con il filtro acceso.'}catch(e){S.bad=true;S.msg=e.message}render();return}
+ if(check){try{S.ver[k]=SF.design(r.ir,r.fs,{delay:exact(k)/1000,maxBoost:S.boost,cal:S.mic&&S.mic.pts}).meas;S.msg='✓ Controllo fatto: la linea più scura (bianca sul nero) è la cassa misurata adesso con il filtro acceso.'}catch(e){S.bad=true;S.msg=e.message}render();return}
  autoMic();const it={name:NAMES[k]+' · misurata qui',own:k,ir:r.ir,fs:r.fs,snr:r.snr,date:new Date().toISOString(),dist:S.dist,hs:S.hs,ht:S.ht,hm:S.hm},j=S.items.findIndex(x=>x.own===k);
  if(j>=0){S.items[j]=it;S.sel[k]=j}else{S.items.push(it);S.sel[k]=S.items.length-1}
  delete S.cut[k];delete S.ver[k];delete S.skip[k];delete S.off[k];S.tab=k;calcAll();await keep();const nx=nextAfter(k),weak=r.snr<25;S.bad=weak;if(nx!=null)S.now=nx;
@@ -81,11 +81,11 @@ function geoHtml(){const g=geo();return g.err?`<span class="bad">${esc(g.err)}</
 function resHtml(){const L=tabs();if(!L.length)return'<p class="note">Qui compaiono le curve dopo aver caricato almeno una misura.</p>';
  if(!L.includes(S.tab))S.tab=L[0];const k=S.tab,r=shown()[k],live=used().length>0,b=(id,t)=>`<label class="chk spkleg"><input type="checkbox" data-show="${id}"${S.show[id]?' checked':''}><i class="l-${id}"></i>${t}</label>`;
  return`<div class="chips">${L.map(i=>`<button data-s="tab" data-k="${i}" class="${i===k?'cur':''}">${NAMES[i]}</button>`).join('')}</div>
- ${r.err?`<p class="bad spkerr">${esc(r.err)}</p>`:`<div class="row spklegs">${b('meas','Cassa misurata')}${b('corr','Filtro calcolato')}${b('pred','Risultato calcolato')}${S.ver[k]?b('ver','Misurato con il filtro'):''}</div><canvas id="spkGraph" class="spkcv"></canvas>
+ ${r.err?`<p class="bad spkerr">${esc(r.err)}</p>`:`<div class="row spklegs">${b('meas','Cassa misurata')}${b('corr','Filtro calcolato')}${b('pred','Risultato calcolato')}${S.ver[k]?b('ver','Misurato con il filtro'):''}</div><canvas id="spkGraph" class="spkcv"></canvas>${GR.dice('Il suono di questa cassa da vicino. Grigio: com\'è adesso. Verde: come diventa. Più il verde è piatto, meglio è. Le zone grigie ai lati non si toccano.')}
  <p class="note" id="spkTip">Zona grigia: non corretta. Passa sul grafico per leggere i valori.</p>
  <p class="note">Zona corretta: <b>${Math.round(r.range[0])} Hz – ${Math.round(r.range[1])} Hz</b>, aumento massimo <b>${dec(r.peakDb,1)} dB</b>. ${r.cal?'Il file del microfono è applicato.':'Senza il file del microfono.'}</p>`}
  ${A.spkOn()&&(A.SPK.r||{})[k]&&own(k)?`<div class="row"><button data-s="ncheck"${S.busy?' disabled':''}>Controlla: rimisura con il filtro acceso</button></div><p class="note">Rimetti il microfono dov'era per questa cassa. È l'unico modo per vedere il risultato misurato e non solo calcolato.</p>`:''}
- ${live?`<h4 class="sub">Dove tagliare la misura</h4><canvas id="spkTime" class="spkcv spkt"></canvas>
+ ${live?`<h4 class="sub">Dove tagliare la misura</h4><canvas id="spkTime" class="spkcv spkt"></canvas>${GR.dice('Il suono nel tempo. Prima arriva la cassa, poi il primo rimbalzo dalla stanza: la riga arancione deve stare tra i due.')}
  <div class="row spkcut">${num('spkCut','Taglio',cutOf(k),0.1,20,0.01,'ms')}<button data-s="cutreset"${S.cut[k]==null?' disabled':''}>Torna alle distanze</button></div>
  <p class="note">Trascina la riga appena prima del primo rimbalzo che si vede. Nel dubbio, tagliare prima: si corregge meno ma non si corregge la stanza.</p>`:''}`}
 function html(){const ch=chans(),m0=((A.D.calib||{}).mics||[])[0],hasCal=m0&&m0.pts&&m0.pts.length;
@@ -119,21 +119,21 @@ const redo=()=>{calcAll();refresh()};
 function refresh(){const g=$('#spkGeo');if(!g)return;g.innerHTML=geoHtml();$('#spkResIn').innerHTML=resHtml();$('#spkStepIn').innerHTML=stepHtml();$('#spkState').innerHTML=stateHtml();$('#spkView [data-s="save"]').disabled=!good();draw()}
 
 /* ---------- grafici (stesso aspetto di quelli di Calibrazione) ---------- */
-const COL={meas:'#c8ccd2',corr:'#ffcf5c',pred:'#3fcf8e',ver:'#4ba5ff'},L0=46,R0=14,gx=(f,w)=>L0+Math.log(f/20)/Math.log(1000)*(w-L0-R0),fx=(x,w)=>20*Math.pow(1000,(x-L0)/(w-L0-R0));
-function ctx(cv){const d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.font='11px IBM Plex Sans, sans-serif';return{g,w,h}}
+const GR=window.RCGraf,COL={meas:GR.C.prima,corr:GR.C.filtro,pred:GR.C.dopo,ver:GR.C.misurato},L0=GR.L,R0=GR.R,gx=(f,w)=>L0+Math.log(f/20)/Math.log(1000)*(w-L0-R0),fx=(x,w)=>20*Math.pow(1000,(x-L0)/(w-L0-R0));
+function ctx(cv){const d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.font=GR.font(w);return{g,w,h}}
 function draw(){const n=++draws;requestAnimationFrame(()=>{if(n!==draws)return;drawFreq();drawTime()})}
 function drawFreq(){const cv=$('#spkGraph');if(!cv)return;const r=shown()[S.tab],{g,w,h}=ctx(cv),all=[...r.pred,...r.meas].filter((v,i)=>GRID[i%GRID.length]>=r.range[0]),hi=Math.ceil((Math.max(3,...all)+2)/5)*5,lo=Math.max(hi-50,Math.floor((Math.min(-10,...all)-2)/5)*5),gy=v=>12+(hi-v)/(hi-lo)*(h-40);
  g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.lineWidth=1;g.textAlign='center';for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){const x=gx(f,w);g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillText(f>=1000?f/1000+'k':f,Math.min(x,w-12),h-12)}
- g.textAlign='right';for(let d=lo;d<=hi;d+=5){const y=gy(d);g.beginPath();g.moveTo(L0,y);g.lineTo(w-R0,y);g.stroke();g.fillText(d+' dB',42,y+4)}
+ g.textAlign='right';for(let d=lo;d<=hi;d+=5){const y=gy(d);g.beginPath();g.moveTo(L0,y);g.lineTo(w-R0,y);g.stroke();g.fillText(d+' dB',L0-7,y+5)}
  g.save();g.beginPath();g.rect(L0,12,w-L0-R0,h-40);g.clip();g.fillStyle='rgba(120,130,145,.22)';const x1=gx(r.range[0],w),x2=gx(r.range[1],w);g.fillRect(L0,12,x1-L0,h-40);g.fillRect(x2,12,w-R0-x2,h-40);
  const line=(a,c,wd,ds)=>{g.strokeStyle=c;g.lineWidth=wd;g.setLineDash(ds);g.beginPath();a.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])};
- if(S.show.meas)line(r.meas,COL.meas,1.5,[5,4]);if(S.show.corr)line(r.corr,COL.corr,2,[]);if(S.show.pred)line(r.pred,COL.pred,3,[]);if(S.show.ver&&S.ver[S.tab])line(S.ver[S.tab],COL.ver,2.2,[]);g.restore();
+ if(S.show.meas)line(r.meas,COL.meas,2,GR.TR);if(S.show.corr)line(r.corr,COL.corr,2.4,[]);if(S.show.pred)line(r.pred,COL.pred,3.4,[]);if(S.show.ver&&S.ver[S.tab])line(S.ver[S.tab],COL.ver,2.2,[]);g.restore();
  cv.onpointermove=e=>{const x=e.clientX-cv.getBoundingClientRect().left,f=Math.min(20000,Math.max(20,fx(x,w)));let i=GRID.findIndex(q=>q>=f);if(i<0)i=GRID.length-1;const p=v=>(v>0?'+':'')+dec(v,1)+' dB',q=GRID[i];
   $('#spkTip').textContent=`${q>=1000?dec(q/1000,2)+' kHz':Math.round(q)+' Hz'} · cassa ${p(r.meas[i])} · filtro ${p(r.corr[i])} · risultato ${p(r.pred[i])}`}}
 const TMIN=-1;let tb={ms:10,w:0},drag=false;const tx=t=>L0+(t-TMIN)/(tb.ms-TMIN)*(tb.w-L0-R0);
 function drawTime(){const cv=$('#spkTime');if(!cv)return;const k=S.tab,it=S.items[S.sel[k]],{g,w,h}=ctx(cv),c=exact(k);tb.w=w;if(!drag)tb.ms=Math.max(10,Math.ceil(Math.max(geo(k).t||0,c)*2));   // mentre si trascina la scala resta ferma
  const lo=-60,gy=v=>12+v/lo*(h-40);g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.textAlign='center';const st=tb.ms>20?5:tb.ms>10?2:1;
- for(let t=0;t<=tb.ms;t+=st){const x=tx(t);g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillText(t+' ms',Math.min(x,w-16),h-12)}g.textAlign='right';for(let d=0;d>=lo;d-=20){g.beginPath();g.moveTo(L0,gy(d));g.lineTo(w-R0,gy(d));g.stroke();g.fillText(d+' dB',42,gy(d)+4)}
+ for(let t=0;t<=tb.ms;t+=st){const x=tx(t);g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillText(t+' ms',Math.min(x,w-16),h-12)}g.textAlign='right';for(let d=0;d>=lo;d-=20){g.beginPath();g.moveTo(L0,gy(d));g.lineTo(w-R0,gy(d));g.stroke();g.fillText(d+' dB',L0-7,gy(d)+5)}
  g.save();g.beginPath();g.rect(L0,12,w-L0-R0,h-40);g.clip();g.fillStyle='rgba(120,130,145,.22)';g.fillRect(tx(c),12,w,h-40);g.strokeStyle=COL.meas;g.lineWidth=1.5;g.beginPath();SF.envelope(it.ir,it.fs,tb.ms,-TMIN).forEach((p,i)=>{const x=tx(p.t),y=gy(Math.max(lo,p.db));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
  g.strokeStyle=COL.corr;g.lineWidth=2.5;g.beginPath();g.moveTo(tx(c),12);g.lineTo(tx(c),h-28);g.stroke();g.restore();
  const pos=e=>e.clientX-cv.getBoundingClientRect().left;cv.style.touchAction='none';

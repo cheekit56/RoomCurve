@@ -66,6 +66,7 @@ jobs:
           node test/ui-microfono.js
           node test/ui-protezioni.js
           node test/ui-fermo.js
+          node test/ui-primo.js
   docker:
     runs-on: ubuntu-latest
     steps:

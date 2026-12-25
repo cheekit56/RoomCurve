@@ -49,7 +49,7 @@
     const ask = p => doc.body.classList.contains('simple') && win.innerWidth >= 1000 && p.box.matches('.wzbody') && $('.sqw,.wzmis.solo', p.box) ? $('#calView .wzhead') : null;
     const setH = (h, k) => { if (h) h.style.zoom = k > 1 ? Math.min(k, 1.5) : ''; };
     // Collega, Microfono, Opzioni e Correzione della cassa hanno poco contenuto: più grandi, e quello che avanza si divide sopra e sotto i riquadri (le schede restano ferme in alto)
-    const poco = p => /^v-(motore|impostazioni|cassa)$/.test(p.v.id) || p.v.id === 'v-calibrazione' && !doc.body.classList.contains('simple') && /^(imp|mic)$/.test((((win.__app || {}).D || {}).calib || {}).step);
+    const poco = p => /^v-(motore|impostazioni|cassa)$/.test(p.v.id) || p.v.id === 'v-calibrazione' && !doc.body.classList.contains('simple') && /^(imp|mic|cas)$/.test((((win.__app || {}).D || {}).calib || {}).step);
     function mezzo(p) { const e = p.kids.filter(e => vis(e) && !e.matches('.xtabs,.wzhead,.top,.opthead,dialog')).pop(), free = Math.floor(p.limit() - bottom(p)); if (!e || free < 24) return; e.style.marginTop = Math.round((parseFloat(win.getComputedStyle(e).marginTop) || 0) + free * .4 / (parseFloat(e.style.zoom) || 1)) + 'px'; e.dataset.cresce = 'margin-top'; }
     function centra(p, h) { const free = Math.floor(p.limit() - bottom(p)); if (free > 16) h.style.marginTop = Math.round((parseFloat(win.getComputedStyle(h).marginTop) || 0) + free * .42 / (parseFloat(h.style.zoom) || 1)) + 'px'; }
     // Sinottico: le barre dei livelli si allungano finché le due colonne finiscono alla stessa altezza (la pagina non diventa mai più lunga)
