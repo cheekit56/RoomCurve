@@ -31,11 +31,14 @@ const CASI = { mono: {}, in1: { st: 'in1', vol: 1 }, in2: { st: 'in2', vol: 1 },
       await go('mis'); out.box = document.querySelector('#calView').innerText; log.length = 0; document.querySelector('#avanti [data-c="meas"]').click(); await W(1500); while (A.E.measuring) await W(200); await W(500);
       const p = (window.__calM() || { positions: [] }).positions[0]; out.sent = [...new Set(log)].sort(); out.msg = msg(); out.ch = p ? Object.fromEntries(Object.entries(p.ch).map(([k, x]) => [k, { snr: x.snr, arr: x.arr }])) : null; out.sel = A.D.calib.mics[0].ch; return out; }, o);
     r.errs = errs; await pg.close(); return r; };
-  const K = Object.keys(CASI), R = {}; for (let i = 0; i < K.length; i += 3) await Promise.all(K.slice(i, i + 3).map(async k => { R[k] = await run(CASI[k]); }));
+  // The real-time Web Audio clock may jump backwards under concurrent headless
+  // AudioContexts on a shared CI runner. A point must reject that discontinuity;
+  // run the independent loopback cases serially instead of weakening the guard.
+  const K = Object.keys(CASI), R = {}; for (const k of K) R[k] = await run(CASI[k]);
   const two = r => r.ch && r.ch[0] && r.ch[1] && Math.abs((r.ch[1].arr - r.ch[0].arr) * 1000 - 0.4) < 0.05;
   for (const k of K) ok(!R[k].errs.length, k + ': ' + R[k].errs[0]);
   ok(two(R.mono) && R.mono.test.join() === '0,1' && R.mono.sent.join() === '0,1', 'mono: test e misura sulle stesse uscite, lette tutte e due con i tempi giusti');
-  ok(two(R.in1) && R.in1.sel === 0, 'ingresso stereo, microfono nel 1: lette tutte e due, canale di sempre'); ok(two(R.in2) && R.in2.sel === 1, 'microfono nell\'ingresso 2: lette tutte e due ' + JSON.stringify(R.in2.ch));
+  ok(two(R.in1) && R.in1.sel === 0, 'ingresso stereo, microfono nel 1: lette tutte e due, canale di sempre'); ok(two(R.in2) && R.in2.sel === 1, 'microfono nell\'ingresso 2: lette tutte e due ' + JSON.stringify(R.in2.ch) + ' · ' + R.in2.msg);
   ok(Math.abs(R.in1.read[0] - R.in2.read[0]) < 1.5 && /Livelli a posto/.test(R.in2.vol), 'Livelli legge lo stesso canale della misura');
   ok(/suono del PC, non un microfono/.test(R.pc.vol) && /suono del PC, non un microfono/.test(R.pc.msg) && !R.pc.ch, 'loopback: Livelli e misura dicono la stessa cosa e non si salva niente: ' + R.pc.msg.slice(0, 90));
   ok(/Escluse dalla misura: Destro/.test(R.escl.box) && /Misura anche queste/.test(R.escl.box) && /escluse: Destro/.test(R.escl.msg) && !/✓ Punto fatto/.test(R.escl.msg), 'cassa esclusa: detto prima e dopo la misura: ' + R.escl.msg.slice(0, 90));
