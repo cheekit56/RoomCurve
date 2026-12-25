@@ -234,7 +234,7 @@ async function sinkCtx(ctx,name){const id=await sinkFor(name);if(id&&ctx.setSink
 function audio(){if(AC){AC.resume().catch(()=>{});return}
  try{AC=new AudioContext({latencyHint:'playback'});sinkCtx(AC,measSink())}catch(e){AC=null;toast('Audio del browser non disponibile')}}
 // La calibrazione misura gli altoparlanti senza correzione: durante la misura il motore resta muto
-function stopAll(){stopTest();E.measuring=true;applyVol();if(viaVirt())applyDSP()}
+function stopAll(){stopTest();E.measuring=true;applyVol();if(viaVirt())return applyDSP()}
 function measureEnd(){E.measuring=false;applyVol();if(viaVirt())applyDSP()}
 function noiseBuf(ctx){const n=ctx.sampleRate*4,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
