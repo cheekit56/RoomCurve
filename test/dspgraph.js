@@ -131,7 +131,7 @@ const PEQ = [{ on: true, type: 'peaking', f: 60, g: -6, q: 2 }];
     ok(!/Tratteggiata chiara/.test(U + X), 'via la vecchia riga che elencava sempre quattro linee');
     const T = vm.runInNewContext(U.match(/const DSN=(\{[\s\S]*?\n\});/) ? '(' + U.match(/const DSN=(\{[\s\S]*?\n\});/)[1] + ')' : '({})');
     ok(Object.keys(T).length >= 5, 'testi della nota raccolti in un posto solo');
-    for (const s of [...Object.values(T), 'Curva misurata (prima)', 'Obiettivo', 'Dopo la correzione', 'Correzione applicata']) { const k = (app('i18n.js') + app('i18n-de.js') + X).split(JSON.stringify(s) + ':').length - 1; ok(k >= 2, `tradotto in inglese e tedesco: «${s.slice(0, 50)}» (${k})`); }
+    for (const s of [...Object.values(T), 'Curva misurata (prima)', 'Obiettivo', 'Dopo la correzione', 'Correzione applicata']) { const k = (app('i18n.js') + app('i18n-de.js') + X).split(JSON.stringify(s) + ':').length - 1 + 2 * (app('i18n-strada.js').split('[' + JSON.stringify(s) + ', "').length - 1); ok(k >= 2, `tradotto in inglese e tedesco: «${s.slice(0, 50)}» (${k})`); }
     ok(/case'fir-tog':[^\n]*__dspGraph/.test(app('app.js')), 'il pulsante FIR acceso/spento ridisegna il grafico');
   }
   console.log(`\n${n - fail}/${n} controlli superati`); process.exit(fail ? 1 : 0);

@@ -18,6 +18,8 @@ const DSN={
  none:'Qui c\'è solo la correzione applicata. Curva misurata, obiettivo e risultato compaiono quando ci sono le misure della calibrazione.',
  fir:'La correzione comprende i filtri FIR dello slot.',
  off:'I filtri FIR sono spenti: il grafico mostra la correzione senza FIR.',
+ altra:'Le misure aperte adesso sono di un\'altra calibrazione: qui c\'è solo la correzione applicata. Per vedere anche prima e dopo riapri questa calibrazione da Salva.',
+ zero:'Questa calibrazione non ha filtri su questa cassa: la linea arancione resta a zero e «Dopo» è uguale a «Prima».',
  lost:'I filtri FIR di questo slot non si trovano: il grafico mostra solo i filtri parametrici.'
 };
 /* ---------- grafico in frequenza (condiviso con la calibrazione) ---------- */
@@ -70,7 +72,7 @@ function render(){
 </div></div>
 
  <div class="panel d-ch" data-s="1"><h3>Canali</h3>
- <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
+ <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th class="cks">Fase<small>girata</small></th><th class="cks">Muto<small>tace</small></th><th class="cks">Solo<small>suona solo lei</small></th><th>EQ</th><th></th></tr></thead><tbody>
  ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td${k===3&&p.bm.on?` title="livello con i +${p.bm.lfeTrim??10} dB LFE"`:''}><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
  <td><input type="number" step="0.1" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
  <td><input type="number" step="0.01" min="0" max="20" value="${c.dist??''}" placeholder="${c.dist==null&&+c.delay>0&&k!==3?'−'+(c.delay*0.343).toFixed(2):'—'}" title="${c.dist==null&&+c.delay>0&&k!==3?'Dalla calibrazione: '+(c.delay*0.343).toFixed(2)+' m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.':'Distanza dal punto d\'ascolto'}" data-ch="${k}" data-f="dist" aria-label="Distanza ${A.LBL[k]}"></td>
@@ -121,8 +123,8 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
  // con i FIR (il caso di serie) la correzione sta soprattutto lì: senza contarli la linea sarebbe piatta e «Dopo» uguale alla misura
  if(p.useFir){if(A.D.dsp.firOff)fn='off';else{const F=await A.loadFir(p.id);if(my!==gSeq)return;
   if(!F)fn='lost';else if(F[k]){fn='fir';const r=DSP.firResponse(F[k],GRID,+(p.firFs||(p.calib&&p.calib.fs))||fs);eq=eq.map((v,i)=>v+r[i])}}}
- const m=window.__calData&&window.__calData(k);
- $('#dsNote').innerHTML=[m&&m.meas?'meas':'none',fn].filter(Boolean).map(x=>`<span>${DSN[x]}</span>`).join(' ');
+ const mia=!window.__calMia||window.__calMia(p),m=mia?window.__calData&&window.__calData(k):null,piatta=eq.every(v=>Math.abs(v)<.05);
+ $('#dsNote').innerHTML=[!mia?'altra':m&&m.meas?'meas':'none',fn,m&&m.meas&&piatta&&!fn?'zero':null].filter(Boolean).map(x=>`<span>${DSN[x]}</span>`).join(' ');
  const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
  if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
  if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:window.RCGraf.C.dopo,width:3.4});

@@ -7,11 +7,12 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const at = o => Object.entries(o || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
   const put = (e, h) => { if (e && e.__h !== h) { e.__h = h; e.innerHTML = h; } };
+  // la spunta verde: solo sui passi finiti prima di quello dove sei. Quelli dopo restano numeri anche se una calibrazione vecchia c'è già
   // la riga sotto i passi si vede solo se c'è qualcosa da sistemare; se no la legge solo chi usa un lettore di schermo
   function bar(s) {
     const say = !!s.bad && !s.hush;
     return `<div class="strt"><ol class="stp" aria-label="La strada in quattro passi">${PASSI.map((n, i) => {
-      const k = i + 1, cur = s.step === k && !s.end, ok = s.done[i] && !cur, off = !s.can[i];
+      const k = i + 1, cur = s.step === k && !s.end, ok = s.done[i] && !cur && (!!s.end || k < s.step), off = !s.can[i];
       return `<li><button data-c="vaia" data-p="${k}" class="${cur ? 'cur' : ''}${ok ? ' ok' : ''}" aria-current="${cur ? 'step' : 'false'}"${off ? ` disabled title="${esc(s.why || '')}"` : ''}><i>${ok ? '✓' : k}</i><span>${n}</span></button></li>`;
     }).join('')}</ol>${s.whyBtn ? `<button class="stq${s.whyOn ? ' act' : ''}" data-why aria-pressed="${s.whyOn}" title="Mostra o nasconde le spiegazioni sotto ai comandi">? Spiegazioni</button>` : ''}</div>${s.sub || say ? `<div class="strw">` : ''}${s.sub ? `<div class="sbs" role="group" aria-label="Schermate del passo">${s.sub.map(x => `<button data-a="wzs" data-v="${x.k}" class="${x.cur ? 'act' : ''}" aria-current="${x.cur}">${x.d ? '<i>✓</i> ' : ''}<span>${esc(x.l)}</span>${x.n ? ` <small>${esc(x.n)}</small>` : ''}${x.warn ? ' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>' : ''}</button>`).join('')}</div>` : ''}<p class="stw${s.bad ? ' bad' : s.end ? ' ok' : ''}${say ? '' : ' sr'}" role="status"><span>${esc(s.end ? s.where.charAt(0).toUpperCase() + s.where.slice(1) : s.where)}</span>${s.fix ? ` <button class="sm"${at(s.fix.at)}>${esc(s.fix.t)}</button>` : ''}</p>${s.sub || say ? '</div>' : ''}${s.help ? `<p class="sth">${s.help}</p>` : ''}`;
   }

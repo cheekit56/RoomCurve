@@ -1457,3 +1457,15 @@ body .wzwrap.sqw.laypick{max-width:1200px}.laycard{padding:22px 16px}.layx{text-
 .wznextw>.sm{padding:8px 26px;font-weight:600;font-size:17px;border-radius:24px}
 
 @media(min-width:1840px){#dspView .diz{font-size:14px;margin:3px 0}#dspView .gsay{font-size:15px;margin:4px 0 2px}}
+
+/* voto con il nome della calibrazione, Misura meno fitta, caselline e barre leggibili */
+.votn{font-weight:600;color:var(--ink)}p.votn{margin:6px 0 2px;font-size:16px}.resmini .votn{display:block;font-size:15px}.sumbox .votn{display:block;font-size:.95em;color:var(--mu)}.scorebadge .votn{display:block}
+.snr{margin:6px 0 0;font-size:14.5px;color:var(--mu)}.snr.ok{color:var(--ok)}.snr.bad{color:var(--red)}
+.mism{flex:0 1 auto}.mism>summary{cursor:pointer;font-weight:600;padding:9px 4px}.mism>summary small{font-weight:400;color:var(--mu);margin-left:8px;font-size:13.5px}.mismr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0 2px}
+.misg .chk small{display:block;color:var(--mu);font-size:13.5px}
+.dsct .cks{text-align:center}.dsct .cks small{display:block;font-weight:400;color:var(--mu);font-size:12px}.dsct td:has(input[type=checkbox]){text-align:center}
+#v-dsp .dsct input[type=checkbox]{width:27px!important;height:27px!important;min-height:27px!important}
+#v-sinottico .met small{font-size:15px;font-weight:600;color:var(--ink)}
+/* DSP su schermo grande: tabella a sinistra, grafico alto a destra (sotto solo se ci sono filtri da scrivere) */
+@media(min-width:1840px){.dspg:has(>.d-bm.xoff):not(:has(.peqt)){grid-template-columns:max-content minmax(0,1fr)!important}.dspg:has(>.d-bm.xoff):not(:has(.peqt)) .d-ch{grid-column:1;grid-row:2}.dspg:has(>.d-bm.xoff):not(:has(.peqt)) .d-eq{grid-column:2!important;grid-row:2}
+ .dspg:has(>.d-bm.xoff):not(:has(.peqt)) .fig{height:clamp(300px,calc(100vh - 640px),700px)}.d-ch .dsct td{padding:9px 5px!important}.d-ch .dsct td:first-child{white-space:nowrap!important}}

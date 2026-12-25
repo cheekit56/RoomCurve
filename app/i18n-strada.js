@@ -365,6 +365,25 @@ const T=[
 ["Bassi verificati al punto {}: è la linea più scura nel grafico (bianca nel tema scuro).", "Bass verified at point {}: it is the darkest line in the graph (white in the dark theme).", "Bass an Punkt {} geprüft: Es ist die dunkelste Linie in der Grafik (weiß im dunklen Design)."],
 ["Il tuo posto", "Your seat", "Dein Platz"],
 
+["Suono troppo debole:", "Sound too weak:", "Ton zu schwach:"],
+["Alza il volume o fai silenzio e rimisura il punto.", "Raise the volume or keep the room quiet and measure this point again.", "Lautstärke erhöhen oder für Ruhe sorgen und den Punkt neu messen."],
+["Suono un po' debole, ma basta:", "Sound a little weak, but enough:", "Ton etwas schwach, reicht aber:"],
+["Il microfono ha sentito bene tutte le casse.", "The microphone heard every speaker well.", "Das Mikrofon hat alle Lautsprecher gut gehört."],
+["Veloce: finisco e salvo da solo", "Quick: I finish and save by myself", "Schnell: Ich mache alles fertig und speichere selbst"],
+["dopo l'ultimo punto calcolo incroci e bassi e salvo nel posto 1", "after the last point I work out crossovers and bass and save in place 1", "nach dem letzten Punkt berechne ich Übergänge und Bass und speichere auf Platz 1"],
+["Veloce: calcolo incroci, bassi e filtri…", "Quick: working out crossovers, bass and filters…", "Schnell: Übergänge, Bass und Filter werden berechnet…"],
+["Veloce: fatto. Filtri salvati e accesi nel posto 1. Ora premi \"Verifica con il microfono\" al posto principale.", "Quick: done. Filters saved and switched on in place 1. Now press \"Verify with the microphone\" at the main seat.", "Schnell: fertig. Filter auf Platz 1 gespeichert und aktiv. Jetzt am Hauptplatz „Mit dem Mikrofon prüfen“ drücken."],
+["Veloce: calibrazione salvata nel posto 1", "Quick: calibration saved in place 1", "Schnell: Kalibrierung auf Platz 1 gespeichert"],
+["segnale di prova, importa, cancella", "test signal, import, delete", "Testsignal, importieren, löschen"],
+["Segnale", "Signal", "Signal"],
+["Calibrazione nuova, non ancora salvata", "New calibration, not saved yet", "Neue Kalibrierung, noch nicht gespeichert"],
+["voto della stanza: più alto è meglio, sopra 80 è già buono", "room score: higher is better, above 80 is already good", "Raumnote: Höher ist besser, über 80 ist schon gut"],
+["libero: qui puoi salvare un'altra calibrazione", "free: you can save another calibration here", "frei: Hier kannst du eine weitere Kalibrierung speichern"],
+["Le misure aperte adesso sono di un'altra calibrazione: qui c'è solo la correzione applicata. Per vedere anche prima e dopo riapri questa calibrazione da Salva.", "The measurements open now belong to another calibration: only the applied correction is shown here. To see before and after too, reopen this calibration from Save.", "Die jetzt geöffneten Messungen gehören zu einer anderen Kalibrierung: Hier steht nur die angewendete Korrektur. Für Vorher und Nachher diese Kalibrierung unter Speichern wieder öffnen."],
+["Questa calibrazione non ha filtri su questa cassa: la linea arancione resta a zero e «Dopo» è uguale a «Prima».", "This calibration has no filters on this speaker: the orange line stays at zero and “After” is the same as “Before”.", "Diese Kalibrierung hat keine Filter für diesen Lautsprecher: Die orange Linie bleibt bei null und „Nachher“ ist gleich „Vorher“."],
+["girata", "flipped", "gedreht"],
+["tace", "silent", "stumm"],
+["suona solo lei", "only this one plays", "nur dieser spielt"]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}
