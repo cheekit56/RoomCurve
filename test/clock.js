@@ -8,9 +8,8 @@ let bad = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? '  ok  ' : '  N
 const fn = k => { const i = CU.indexOf('function ' + k + '('); let d = 0; for (let j = CU.indexOf('{', CU.indexOf(')', i)); ; j++) { if (CU[j] === '{') d++; if (CU[j] === '}' && !--d) return CU.slice(i, j + 1); } };
 const num = (k, t = CU) => +new RegExp(k + '\\s*=\\s*([\\d.e-]+)').exec(t)[1], K = ['TREF_MIN', 'TREF_PPM', 'REP_TOL', 'REP_TOL_SUB'];
 const { trefFix, repCheck } = new Function(K.map(k => 'const ' + k + '=' + num(k) + ';').join('') + fn('trefFix') + fn('repCheck') + 'return{trefFix,repCheck}')();
-// stesse costanti del motore, lette dal sorgente: se cambiano là, cambiano anche qui
-const reg = EN.slice(EN.indexOf('public sealed class ClockReg'), EN.indexOf('public static bool SelfTest', EN.indexOf('public sealed class ClockReg')));
-const KF = +/errF \+= ([\d.]+) \* \(err - errF\)/.exec(reg)[1], [, K1, K2] = /outRate \* 4 \? ([\de-]+) : ([\de-]+)/.exec(reg).map(Number), KP = +/errF \* ([\de-]+) \+ integ/.exec(reg)[1];
+// costanti del regolatore com'era fino alla 3.19.0: servono a ricordare perché in misura la velocità deve restare fissa
+const KF = 0.02, K1 = 2e-5, K2 = 2e-6, KP = 2e-3, reg = EN.slice(EN.indexOf('public sealed class ClockReg'), EN.indexOf('public static bool SelfTest', EN.indexOf('public sealed class ClockReg')));
 const hold = /if \(hold && avail > target \* 0\.25 && avail < target \* 3\) return Adj = 0;/.test(reg);
 function slip({ fixed, ppm = 0, buf = 512, secs = 100, stall = 0, seed = 1 }) {   // quanto il tempo è scivolato a ogni istante, in secondi
   const T = 2880, B = 512, fI = 48000 * (1 + ppm * 1e-6), q = []; let s = seed, got = 0, rp = 63, on = false, integ = 0, e = 0, nb = 0, a = 0, d = 0, nx = 0; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;

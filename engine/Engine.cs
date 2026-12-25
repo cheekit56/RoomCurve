@@ -6,32 +6,64 @@ using NAudio.Wave;
 
 namespace RoomCurve;
 
-// Regolatore dei due orologi (scheda virtuale e scheda vera): cambia di pochissimo la velocità di lettura per tenere la riserva a metà.
-// Per l'ascolto va bene: sinistra e destra cambiano insieme. Durante una MISURA no: le casse suonano una dopo l'altra, e una velocità che
-// cambia sposta gli arrivi (600-700 ppm nei primi 20 secondi = circa 3 ms falsi tra sinistra e destra, visti nelle misure di Mauro Ottonello)
-// e spalma la risposta all'impulso, quindi la fase. Mentre si misura la velocità resta fissa: rimane solo la differenza vera tra i due
-// orologi, piccola e costante, che la calibrazione misura e toglie (riferimento di tempo).
+// Regolatore dei due orologi (scheda virtuale e scheda vera): tiene la riserva di audio a metà cambiando di pochissimo la velocità di lettura.
+// Durante una MISURA la velocità resta fissa: le casse suonano una dopo l'altra, e una velocità che cambia sposta gli arrivi (600-700 ppm nei
+// primi 20 secondi = circa 3 ms falsi tra sinistra e destra, visti nelle misure di Mauro Ottonello) e spalma la risposta all'impulso.
+// 25-12-2026 (Mauro Ottonello: «in bypass la distorsione multitono è molto alta»). Prima la velocità inseguiva di continuo la riserva, che sale e
+// scende a ogni pacchetto della cattura: la velocità tremava sempre, anche con la correzione spenta e con orologi uguali, e ogni nota si sporcava
+// (multitono -23/-30 dB, fino a 1500 ppm nel primo minuto). Ora la velocità resta FERMA per minuti: si misura quanto la riserva scivola davvero e
+// si corregge una volta sola, con un passo piccolo e lento. Con la correzione spenta e la stessa frequenza la velocità è esattamente 1 e i
+// campioni si copiano uguali (vedi Pull).
 public sealed class ClockReg
 {
-    double integ, errF; long blocks; bool hold;
+    const double Warm = 2, Tau = 4, Glide = 150e-6, Slew = 1e-6;
+    // r*: retta che passa per la riserva da quando la velocità è ferma
+    double drift, avg, sum, t, wait = 30, rn, rx, ry, rxx, rxy, rt; long blocks; bool hold, back, up;
+    int low = int.MaxValue; double lowT, center, dip = 1500, goal;   // dip: quanto scende la riserva sotto la sua media tra un pacchetto e l'altro
     public double Adj { get; private set; }
-    public double Drift => integ;   // solo la parte lenta = differenza vera tra i due orologi
-    public void Reset(bool all) { integ = 0; errF = 0; blocks = 0; if (all) { Adj = 0; hold = false; } }
+    public double Drift => drift;   // differenza vera tra i due orologi, misurata
+    public double Avg => avg;
+    public bool Ready => t > Warm;
+    public void Reset(bool all) { avg = sum = t = 0; Line(); wait = 30; blocks = 0; back = false; low = int.MaxValue; lowT = 0; center = 0; if (all) { Adj = 0; drift = 0; hold = false; } else Adj = drift; }
     // true se si entra o si esce dalla misura
     public bool SetHold(bool h) { if (h == hold) return false; hold = h; Reset(false); return true; }
-    public double Next(int avail, int target, double outRate, int block)
+    // la riserva è stata spostata nel silenzio (Pull): i conti ripartono da lì
+    public void Shift(double d) { avg += d; Line(); back = false; low = int.MaxValue; }
+    void Line() { rn = rx = ry = rxx = rxy = 0; rt = t; }
+    public double Next(int avail, int target, double outRate, int block, bool exact = false)
     {
         // riserva quasi finita o tripla (orologi lontanissimi o computer bloccato): il regolatore riprende. La calibrazione se ne accorge
         // dal riferimento di tempo e chiede di rimisurare
         if (hold && avail > target * 0.25 && avail < target * 3) return Adj = 0;
-        // 3.12: la cattura arriva a pacchetti irregolari (10 ms e più): l'errore si filtra (~0,3 s) e la parte integrale è lenta,
-        // così la velocità non «insegue» i pacchetti (prima oscillava di ±0,1–0,2%). Nei primi 4 s l'integrale è più rapido per
-        // agganciare subito la differenza vera tra i due orologi. Simulato con pacchetti irregolari e derive da 0 a ±1500 ppm.
-        double err = (avail - target) / (double)target;
-        errF += 0.02 * (err - errF); blocks++;
-        double ki = blocks * block < outRate * 4 ? 2e-5 : 2e-6;
-        integ = Math.Clamp(integ + errF * ki, -0.002, 0.002);
-        return Adj = Math.Clamp(errF * 2e-3 + integ, -0.003, 0.003);
+        double dt = block / outRate; t += dt; blocks++;
+        if (t <= Warm) { sum += avail; avg = sum / blocks; Line(); return Adj = exact ? 0 : drift; }   // due secondi per sapere dov'è la riserva
+        avg += dt / Tau * (avail - avg);
+        // i pacchetti della cattura arrivano a strappi: se nei momenti peggiori resta troppo poco, il livello giusto della riserva è un po' più alto
+        int margin = block + SincResampler.H + 32;
+        if (center < target) center = target;
+        if (avail < low) low = avail;
+        if (avg - low > dip) dip = avg - low;
+        if ((lowT += dt) > 10) { dip = Math.Max(avg - low, dip * 0.98); lowT = 0; low = avail; }
+        double safe = dip + margin + 300;   // sotto questa media, nei momenti peggiori resterebbe troppo poco
+        center = Math.Clamp(safe * 1.1, target, target * 1.8);
+        // quanto è scivolata da quando la velocità è ferma: è la differenza vera tra i due orologi, sempre più precisa (30 s, 1 min, 2, 4...)
+        bool still = !back && Math.Abs(Adj - (exact ? 0 : drift)) < 1e-9; if (!still) Line();
+        else { double x = t - rt; rn++; rx += x; ry += avail; rxx += x * x; rxy += x * avail; if (x >= wait)
+            {
+                // la cattura arriva a pacchetti da 10 ms: uno scivolamento più piccolo di un pacchetto non dice ancora niente, si aspetta il doppio
+                double k = (rn * rxy - rx * ry) / (rn * rxx - rx * rx) / outRate;
+                if (Math.Abs(k) > 0.016 / x || x >= 480) { drift = Math.Clamp((exact ? 0 : drift) + k, -0.003, 0.003); Line(); wait = 60; } else wait = Math.Min(wait * 2, 480);
+            }
+        }
+        // si torna verso il centro solo se la riserva è troppo lontana, a velocità costante
+        // correzione accesa: attorno al centro. Spenta: si lascia scivolare da un capo all'altro della riserva, così si copia il più a lungo possibile
+        double hi = Math.Max(center * 1.25, target * (exact ? 2.0 : 1.45)), lo = Math.Min(safe, center * 0.95);
+        if (!back && (avg > hi || avg < lo)) { back = true; goal = !exact ? center : avg > hi ? Math.Min(center, lo * 1.1) : hi * 0.95; up = avg < goal; }
+        else if (back && (up ? avg >= goal : avg <= goal)) back = false;
+        double go = back ? drift + (up ? -1 : 1) * Glide * (exact ? 2 : 1) : exact ? 0 : drift;
+        // quasi vuota o strapiena: prima di tutto non interrompere il suono
+        if (avail < margin || avail > target * 3.5) { go = drift + (avail > target ? 1500e-6 : -1500e-6); return Adj = go; }
+        return Adj = Math.Abs(go - Adj) <= Slew ? go : Adj + Math.Sign(go - Adj) * Slew;
     }
     // autoverifica (RoomCurveEngine.exe --test-upmix): quanto si sposta il tempo tra uno sweep e quello dopo 4,6 s, all'inizio di una misura
     public static bool SelfTest(Action<string> say)
@@ -50,11 +82,11 @@ public sealed class ClockReg
             }
             return (s2 - s1, (hi - lo) * 1e6, holes, adj * 1e6);
         }
-        var free = Run(false, 0, 60); Check(Math.Abs(free.ms) > 1, $"ascolto: il regolatore da solo sposterebbe la seconda cassa di {free.ms:0.00} ms (per questo in misura si ferma)");
+        foreach (double ppm in new[] { 0.0, 30, -30 }) { var free = Run(false, ppm, 60); Check(free.holes == 0 && free.spread < 60, $"ascolto con orologi diversi di {ppm} ppm: la velocità resta ferma, si sposta al massimo di {free.spread:0} ppm (prima 1500-2600)"); }
         foreach (double ppm in new[] { 0.0, 100, -100, 300, -300 })
         { var m = Run(true, ppm, 90); Check(Math.Abs(m.ms) < 1e-9 && m.spread == 0 && m.holes == 0, $"misura con orologi diversi di {ppm} ppm: velocità fissa per 90 s, nessun buco"); }
         var far = Run(true, -600, 45); Check(far.holes == 0, "misura con orologi molto lontani (-600 ppm, più di qualsiasi scheda): nessun buco per 45 s");
-        var after = Run(false, 100, 900); Check(after.holes == 0 && Math.Abs(after.tail - 100) < 60, $"ascolto: come prima, si aggancia alla differenza vera ({after.tail:0} ppm su 100)");
+        var after = Run(false, 100, 900); Check(after.holes == 0 && Math.Abs(after.tail - 100) < 60, $"ascolto: si aggancia alla differenza vera ({after.tail:0} ppm su 100)");
         return ok;
     }
 }
@@ -438,6 +470,33 @@ public sealed class Engine : IDisposable
     // Riempie sempre un blocco: quando la sorgente si ferma (cambio di file, pausa: la cattura loopback smette di mandare dati)
     // il segnale scende a zero con una breve dissolvenza e il DSP continua a lavorare sul silenzio, così filtri e code dei FIR
     // si spengono da soli invece di interrompersi di colpo. Quando i dati tornano si riparte con una dissolvenza in entrata.
+    int zeros;   // da quanti campioni l'ingresso è silenzio digitale
+    // nel silenzio la riserva si rimette a metà in un colpo solo: si tolgono o si aggiungono solo zeri, nella musica non si tocca niente
+    void Recenter(ref int avail)
+    {
+        if (!reg.Ready || zeros < outRate * 0.1) return;
+        int d = (int)Math.Round(reg.Avg - target), p0 = (int)readPos, m = 0;
+        if (d > 480) { while (m < d && p0 + m + SincResampler.H + Block < fifoLen && Zero(p0 + m + SincResampler.H)) m++; }
+        else if (d < -480) { int most = Math.Min(-d, Math.Min(zeros - 2 * SincResampler.H, p0 - SincResampler.H)); m = -Math.Max(0, most); }
+        if (m == 0) return;
+        readPos += m; avail -= m; reg.Shift(-m);
+    }
+    bool Zero(int q) { for (int k = 0; k < 8; k++) if (fifo[k][q] != 0) return false; return true; }
+    bool CopyBlock()
+    {
+        int p0 = (int)readPos; if (p0 + Block > fifoLen || fadeIn > 0) return false;   // per copiare bastano i campioni del blocco
+        for (int k = 0; k < 8; k++) Array.Copy(fifo[k], p0, blkIn[k], 0, Block);
+        readPos = p0 + Block; Compact(); CountZeros(); return true;
+    }
+    void CountZeros() { bool z = true; for (int k = 0; k < 8 && z; k++) for (int i = 0; i < Block; i++) if (blkIn[k][i] != 0) { z = false; break; } zeros = z ? zeros + Block : 0; }
+    // compatta la FIFO tenendo i campioni prima che servono al ricampionatore
+    void Compact()
+    {
+        int drop = (int)readPos - SincResampler.H; if (zeros > 0) drop -= target;   // nel silenzio si tiene un po' di passato: può servire a Recenter
+        if (drop <= 4096) return;
+        for (int k = 0; k < 8; k++) Array.Copy(fifo[k], drop, fifo[k], 0, fifoLen - drop);
+        fifoLen -= drop; readPos -= drop;
+    }
     void Pull()
     {
         double baseRatio = inRate / outRate;
@@ -447,9 +506,13 @@ public sealed class Engine : IDisposable
         if (!primed)
         {
             if (avail < target) { ZeroIn(); return; }
-            primed = true; reg.Reset(false); fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
+            primed = true; reg.Reset(false); fadeIn = Fade; zeros = 0; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
-        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block));   // regolatore degli orologi (ClockReg)
+        // correzione spenta, stessa frequenza, nessuna misura: i campioni passano uguali, senza ricampionare
+        bool exact = Config != null && Config.Bypass && !Config.Measuring && inRate == outRate;
+        if (!(Config != null && Config.Measuring)) Recenter(ref avail);
+        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block, exact));   // regolatore degli orologi (ClockReg)
+        if (exact && r == 1) { double fr = readPos - Math.Floor(readPos); if (fr > 1e-9 && fr < 1 - 1e-9) r += (fr < 0.5 ? -fr : 1 - fr) / Block; else { readPos = Math.Round(readPos); if (CopyBlock()) return; } }   // in un blocco si arriva a un campione intero, poi copia
         const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
         int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;
         bool starving = need >= fifoLen;
@@ -484,13 +547,7 @@ public sealed class Engine : IDisposable
             return;
         }
         readPos = p;
-        // compatta la FIFO tenendo i campioni prima che servono al ricampionatore
-        int drop = (int)readPos - SH;
-        if (drop > 4096)
-        {
-            for (int k = 0; k < 8; k++) Array.Copy(fifo[k], drop, fifo[k], 0, fifoLen - drop);
-            fifoLen -= drop; readPos -= drop;
-        }
+        Compact(); CountZeros();
     }
 
     // Rileva il tipo d'ingresso per All Channels automatico (stessa logica di app/camilla.js detectAllChannels):
@@ -582,6 +639,32 @@ public sealed class Engine : IDisposable
         }
     }
 
+    // autoverifica: con la correzione spenta e la stessa frequenza i campioni escono uguali a come sono entrati, bit per bit
+    public static bool BypassSelfTest(Action<string> say)
+    {
+        bool ok = true;
+        foreach (var (ppm, bm) in new[] { (0.0, 48000), (30.0, 48000), (0.0, 44100) })
+        {
+            var e = new Engine(_ => { }) { inCh = 2, inRate = bm, outRate = bm, inMap = new[] { 0, 1 }, outMap = new[] { 0, 1 }, outCh = 2, target = (int)(bm * 0.060) };
+            var c = new GraphConfig { Layout = 6, Upmix = "off", BmOn = false, Bypass = true, Ch = new ChannelConfig[Graph.CH] }; for (int k = 0; k < Graph.CH; k++) c.Ch[k] = new ChannelConfig(); e.SetConfig(c);
+            var rnd = new Random(7); var src = new List<float>(); var dst = new float[960]; long same = 0, cnt = 0; int lag = -1; double next = 0.05, fi = bm * (1 + ppm * 1e-6);
+            for (long o = 0; o < bm * 40L; o += 480)
+            {
+                for (; next <= o / (double)bm; next += 0.050 + rnd.NextDouble() * 0.012)
+                {
+                    int n = (int)((long)(next * fi / 480) * 480 - src.Count); if (n <= 0) continue; var b = new byte[n * 8]; var f = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(b.AsSpan());
+                    for (int i = 0; i < n; i++) { float v = (rnd.Next(1 << 24) - (1 << 23)) / 8388608f; src.Add(v); f[2 * i] = f[2 * i + 1] = v; }
+                    e.OnData(null, new WaveInEventArgs(b, b.Length));
+                }
+                e.Render(dst, 480, 2); if (o < bm * 3L) continue;
+                if (lag < 0) for (int d = 0; d < src.Count - 480 && lag < 0; d++) if (src[src.Count - 480 - d] == dst[0] && src[src.Count - 479 - d] == dst[2]) lag = (int)o - (src.Count - 480 - d);
+                for (int i = 0; i < 480; i++) { cnt++; int q = (int)o + i - lag; if (lag >= 0 && q >= 0 && q < src.Count && src[q] == dst[2 * i] && src[q] == dst[2 * i + 1]) same++; }
+            }
+            bool good = cnt > 0 && same == cnt; ok &= good; say($"{(good ? "ok  " : "NO  ")}correzione spenta, {bm} Hz, orologi diversi di {ppm} ppm: {same} campioni uguali su {cnt}");
+        }
+        return ok;
+    }
+
     public void Dispose() => Stop();
 
     // Dà alla scheda i campioni nel formato che vuole: float 32, intero 32 (anche 24 dentro 32), intero 24, intero 16
@@ -607,9 +690,10 @@ public sealed class Engine : IDisposable
             for (int i = 0; i < n; i++)
             {
                 double v = Math.Clamp((double)tmp[i], -1.0, 1.0);
-                if (bytes == 4) { int x = (int)Math.Clamp(Math.Round(v * 2147483647.0), int.MinValue, int.MaxValue); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); buffer[o + 3] = (byte)(x >> 24); }
-                else if (bytes == 3) { int x = (int)Math.Clamp(Math.Round(v * 8388607.0), -8388608, 8388607); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); }
-                else { int x = (int)Math.Clamp(Math.Round(v * 32767.0 + R01() - R01()), -32768, 32767); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); }
+                if (bytes == 4) { int x = (int)Math.Clamp(Math.Round(v * 2147483648.0), int.MinValue, int.MaxValue); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); buffer[o + 3] = (byte)(x >> 24); }
+                else if (bytes == 3) { int x = (int)Math.Clamp(Math.Round(v * 8388608.0), -8388608, 8388607); buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); buffer[o + 2] = (byte)(x >> 16); }
+                else { double y = v * 32768.0; int x = (int)Math.Clamp(y == Math.Round(y) ? y : Math.Round(y + R01() - R01()), -32768, 32767);   // già a 16 bit: passa uguale, senza dither
+                     buffer[o] = (byte)x; buffer[o + 1] = (byte)(x >> 8); }
                 o += bytes;
             }
             return n * bytes;

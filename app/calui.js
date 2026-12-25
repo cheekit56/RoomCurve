@@ -88,9 +88,9 @@ if(c.maxBoost==null)c.maxBoost=2;if(!c.mb2){c.mb2=1;if(c.maxBoost===3)c.maxBoost
  for(const id in (c.groups||{})){const o=c.groups[id];if(!o)continue;const key=o.pts?o.pts.map(p=>p.f+','+p.db).join('|'):'';
   if(GONE[o.base]){if(o.pts&&key!==GONE[o.base])o.base='custom';else{o.base='home';o.pts=null}}
   else if(o.base==='x'&&(!o.pts||key===OLDX))o.pts=null}
- c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};if(g.id!=='sub'&&(o.base||'music')==='music'&&o.pts&&o.pts.map(p=>p.f+','+p.db).join('|')===OLDMUS)o.pts=null;c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null}}
+ c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};if(g.id!=='sub'&&(o.base||'music')==='music'&&o.pts&&o.pts.map(p=>p.f+','+p.db).join('|')===OLDMUS)o.pts=null;c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null,...(o.zone?{zone:o.zone}:{})}}
  // curve delle singole casse: se mancano partono da quella del loro gruppo
- for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
+ for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi,...(o.zone?{zone:o.zone}:{})}}
  if(c.perCh&&c.same)c.same=false;
  if(c.same==null)c.same=true;
  return c}
@@ -768,6 +768,12 @@ function weightsFor(k){const zw=zWeights(k);return M.positions.map((p,i)=>p&&p.c
 // incrocio di un canale: numero in Hz oppure 'large' (nessun taglio); senza gestione bassi = 'large'
 function xoFor(k){const c=C();if(!c.bm.on||k===3||calcLayout()==='2.0')return'large';const v=(c.bmx||{})[groupOf(k)];return v==null?c.bm.xover:v}
 function subTop(){const c=C(),xs=chans().filter(k=>k!==3).map(xoFor).filter(v=>typeof v==='number');return (xs.length?Math.max(...xs):(c.bm.on?c.bm.xover:90))*1.8}
+/* «Dove correggere»: fin dove arriva la correzione di una cassa. Con una curva sola e «Delicata» o «Normale» vale c.limit, uguale in Semplice ed Esperto.
+   Con «Decisa», o con curve diverse per gruppo, vale la scelta del gruppo (zone). Prima quella scelta si salvava ma il calcolo non la leggeva:
+   i filtri restavano su tutta la gamma (Decisa) o fino al limite comune (curve per gruppo). I vecchi valori lo/hi restano ignorati, così le calibrazioni
+   già fatte danno gli stessi filtri finché non si tocca la scelta. */
+const rangeAll=c=>c.same&&(c.intensity||'normal')!=='strong';
+function limitOf(c,id){const z=!rangeAll(c)&&c.groups[id]&&c.groups[id].zone;return z||((c.intensity||'normal')==='strong'?20000:(+c.limit||500))}
 function rangeFor(g,k,pr){const c=C(),o=c.groups[g],isSub=k===3,x=xoFor(k);
  return{fmin:isSub?15:(x==='large'?20:x*0.7),fmax:isSub?subTop():20000,fixed:false}}
 // curva automatica: bassi come «Musica», alti che seguono la discesa naturale delle casse misurate (media dei punti, 1/3 d'ottava),
@@ -885,8 +891,8 @@ function compute(only){
   const trim0=(isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k));let trim=clamp(trim0,-15,15);
   if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
   const it=INTENS[c.intensity]||INTENS.normal,big=bigOn(),prot=protOn();
-  const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:big?Math.min(CAL.SAFE_MAX,(+c.maxBoost||0)+it.boost):(+c.maxBoost||0)+it.boost,...(prot?{safe:true,extra:spkUp(k)}:{}),maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:it.full?20000:(+c.limit||500)};
-  if(c.mode==='peq'&&!isSub&&!rg.fixed&&!it.full)opts.fmax=Math.min(opts.fmax,(+c.limit||500)*1.2);
+  const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:big?Math.min(CAL.SAFE_MAX,(+c.maxBoost||0)+it.boost):(+c.maxBoost||0)+it.boost,...(prot?{safe:true,extra:spkUp(k)}:{}),maxCut:(+c.maxCut||12)+it.cut,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192,deadband:it.dz,natural:!!it.nat,limit:isSub?(it.full?20000:(+c.limit||500)):limitOf(c,cgOf(k))};
+  if(c.mode==='peq'&&!isSub&&!rg.fixed&&opts.limit<20000)opts.fmax=Math.min(opts.fmax,opts.limit*1.2);
   // più punti: dove le curve dei punti non sono d'accordo si corregge meno (la media si avvicina all'obiettivo); con «Delicata» resta com'è
   const av=cw[k]&&!opts.natural?CAL.towardTarget(avg[k],CAL.autoPEQ(avg[k],{...opts,maxFilters:0,limit:20000,natural:false}).target,cw[k]):avg[k];
   let res;
@@ -917,7 +923,7 @@ function compute(only){
   // 3.12 «non peggiorare»: se nella sua banda il canale è già vicino all'obiettivo, o la correzione lo migliorerebbe poco,
   // resta com'è (solo livello e ritardo). Utile con impianti già tarati (es. processore cinema con la sua EQ).
   if(!isSub){   // regola fissa, senza interruttore
-  const o=out.ch[k],rg=o.range||[60,16000],ix=GRID.map((f,i)=>f>=rg[0]&&f<=rg[1]?i:-1).filter(i=>i>=0);
+  const o=out.ch[k],rg=o.range||[60,16000],top=c.zs?Math.min(rg[1],opts.limit):rg[1],ix=GRID.map((f,i)=>f>=rg[0]&&f<=top?i:-1).filter(i=>i>=0);
    const dev=a0=>{if(!a0||!o.target||!ix.length)return null;const a=CAL.smooth(a0,3),d=ix.map(i=>a[i]-o.target[i]),m=d.reduce((x,y)=>x+y,0)/d.length;return Math.sqrt(d.reduce((x,y)=>x+(y-m)*(y-m),0)/d.length)};
    const b=dev(o.meas),af=dev(o.pred);o.dev={before:b,after:af};
    if(b!=null&&af!=null&&(af>b*0.95||b<1.0)){
@@ -1188,10 +1194,10 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
 // fin dove arriva la correzione del gruppo: scritto sotto il grafico (le tende colorate sono state tolte)
 /* fin dove si corregge davvero. Con «Correggi fino a» sotto tutta la banda, sopra quel limite il filtro non tocca il suono della cassa
    (calmath designFIR: sfuma in mezza ottava); tra 300 e 500 Hz passa dai singoli picchi all'andamento largo. Il grafico diceva «fino a 20 kHz». */
-function rangeInfo(){const k=R&&(cgFind(selG)||{ch:[]}).ch.find(k=>R.ch[k]);if(k==null)return null;const c=C(),r=R.ch[k],lim=k===3||c.intensity==='strong'?20000:(+c.limit||500);
+function rangeInfo(){const k=R&&(cgFind(selG)||{ch:[]}).ch.find(k=>R.ch[k]);if(k==null)return null;const c=C(),r=R.ch[k],lim=k===3?20000:limitOf(c,cgOf(k));
  return{k,lo:r.range[0],hi:Math.min(r.range[1],lim>=20000?20000:lim),lim,full:lim>=20000,kept:!!r.kept,sub:k===3}}
 const fHz=v=>v>=1000?(v/1000).toFixed(1).replace('.0','').replace('.',window.RC_LANG==='en'?'.':',')+' kHz':Math.round(v)+' Hz';
-function rangeTxt(){const q=rangeInfo();return q&&!q.kept?`<span>zona corretta: ${fHz(q.lo)} – ${fHz(q.hi)}</span>`:''}
+function rangeTxt(){const q=rangeInfo();return!q?'':q.kept?`<span>${TR(q.full?'nessun filtro qui: questa cassa è già a posto':'nessun filtro qui: fino a '+fHz(q.hi)+' questa cassa è già a posto')}</span>`:`<span>zona corretta: ${fHz(q.lo)} – ${fHz(q.hi)}</span>`}
 function rangeHelp(){const q=rangeInfo();if(!q)return'';let t;
  if(q.kept)t='Questa cassa è già a posto: resta com\'è, cambiano solo livello e ritardo.';
  else if(q.sub)t=`Subwoofer: corregge a fondo da ${fHz(q.lo)} a ${fHz(q.hi)}.`;
@@ -1277,7 +1283,7 @@ const rewIn=()=>!!(M&&M.src==='REW'&&measured().length);
 function wzBar(){const c=C(),W=c.step==='mis'&&rewIn()?['Le tue misure di REW','Sono già dentro: controlla cosa c\'è, poi vai avanti.']:wz()&&WZQ[c.step];return`<div class="wzhead"><div><h1>${esc(W?W[0]:(STEPS.find(s=>s[0]===c.step)||['',''])[1])}</h1><p>${esc(W?W[1]:WZT[c.step]||'')}</p></div></div>`}
 const nMin=()=>M&&M.src==='REW'?1:Math.min(3,ARR[C().arr].pts.length);
 // la calibrazione che si sta guardando è già salvata così com'è? (stesse misure e stesse scelte)
-const calKey=()=>{const c=C();return JSON.stringify([M&&M.date,Object.entries(c.groups||{}).map(([k,g])=>[k,g.base,g.base==='custom'||g.base==='room'?g.pts:0]),c.same,c.perCh,c.intensity||'normal',c.limit,c.maxBoost,!!c.bigBoost,c.maxCut,c.mode,c.bm,c.bmx,c.art,c.subs,c.excl,c.linkLR,!!c.softFixBig,!!c.lrSame,c.subOffset,c.bassTrim,c.subNudge,c.subFlip])};
+const calKey=()=>{const c=C();return JSON.stringify([M&&M.date,Object.entries(c.groups||{}).map(([k,g])=>[k,g.base,g.base==='custom'||g.base==='room'?g.pts:0,...(g.zone&&!rangeAll(c)?[g.zone]:[])]),c.same,c.perCh,c.intensity||'normal',c.limit,c.maxBoost,!!c.bigBoost,c.maxCut,c.mode,c.bm,c.bmx,c.art,c.subs,c.excl,c.linkLR,!!c.softFixBig,!!c.lrSame,c.subOffset,c.bassTrim,c.subNudge,c.subFlip,...(c.zs?[1]:[])])};
 function savedNow(){const c=C();if(!M||!measured().length)return false;const p=(c.slots||[]).map(s=>s&&A.D.dsp.presets.find(q=>q.id===s.id)).filter(p=>p&&p.calib&&!(Date.parse(p.calib.date)<Date.parse(M.date||0)));return p.length>0&&(!c.savedKey||c.savedKey===calKey())}
 // dove si salva: la calibrazione riaperta, se no il primo posto libero, se no quella attiva
 function saveTo(){const c=C(),ok=i=>c.slots[i]&&A.D.dsp.presets.some(p=>p.id===c.slots[i].id);if(c.saveTo!=null&&c.saveTo>=0&&c.saveTo<4)return c.saveTo;
@@ -1823,8 +1829,7 @@ let cvOpen=true,cvMine=false;
 const cvShort=n=>{const t=window.RC_tr?window.RC_tr(n):n,m=/^(.*?)\s*\((.*)\)\s*$/.exec(t);return m?[m[1],m[2]]:[t,'']};
 /* quanto si corregge: la stessa scelta di «Correggi fino a» in Semplice, così nei due modi succede la stessa cosa.
    Con «Decisa», o con curve diverse per gruppo, il limite vale per il gruppo scelto (com'era prima). */
-const rangeAll=c=>c.same&&(c.intensity||'normal')!=='strong';
-function rangeNow(){const c=C(),h=c.groups[selG]&&c.groups[selG].hi;if(h)return h;const l=(c.intensity||'normal')==='strong'?20000:(+c.limit||500);return l>=20000?0:l}
+function rangeNow(){const l=limitOf(C(),selG);return l>=20000?0:l}
 function rangeBtns(){if(selG==='sub')return'';const v=rangeNow(),B=[[300,'Solo bassi, fino a 300 Hz'],[500,'Solo bassi, fino a 500 Hz'],[0,'Tutta la gamma']];
  if(!B.some(b=>b[0]===v))B.splice(2,0,[v,`Fino a ${fHz(v)}`]);
  return`<label class="lbl">Dove correggere</label><div class="rngb" role="group" aria-label="Dove correggere">${B.map(([k,t])=>`<button data-c="chi" data-v="${k}" aria-pressed="${k===v}" class="${k===v?'act':''}">${t}</button>`).join('')}</div>`}
@@ -2020,9 +2025,9 @@ function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  for(const b of bands){g.globalAlpha=.16;g.fillStyle=COL[b.k];g.beginPath();b.hi.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=b.lo.length-1;i>=0;i--)g.lineTo(gx(GRID[i],w),gy(b.lo[i]));g.closePath();g.fill()}
  for(const l of lines){g.globalAlpha=l.a;g.strokeStyle=COL[l.k];g.lineWidth=l.wd;g.setLineDash(l.ds?GR.TR:[]);g.beginPath();l.v.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
  g.restore();g.globalAlpha=1}
-function snapT(){const c=C(),k=gKey(),g=c.groups[k];(undo[k]=undo[k]||[]).push(JSON.stringify({pts:g.pts,base:g.base,lo:c.groups[selG].lo,hi:c.groups[selG].hi,lim:c.limit}));if(undo[k].length>50)undo[k].shift();redo[k]=[]}
-function restoreT(st){const c=C(),o=JSON.parse(st),g=c.groups[gKey()];g.pts=o.pts;g.base=o.base;c.groups[selG].lo=o.lo;c.groups[selG].hi=o.hi;if(o.lim)c.limit=o.lim}
-function curT(){const c=C(),g=c.groups[gKey()];return JSON.stringify({pts:g.pts,base:g.base,lo:c.groups[selG].lo,hi:c.groups[selG].hi,lim:c.limit})}
+function snapT(){const c=C(),k=gKey(),g=c.groups[k];(undo[k]=undo[k]||[]).push(JSON.stringify({pts:g.pts,base:g.base,lo:c.groups[selG].lo,hi:c.groups[selG].hi,zone:c.groups[selG].zone,lim:c.limit}));if(undo[k].length>50)undo[k].shift();redo[k]=[]}
+function restoreT(st){const c=C(),o=JSON.parse(st),g=c.groups[gKey()];g.pts=o.pts;g.base=o.base;c.groups[selG].lo=o.lo;c.groups[selG].hi=o.hi;if(o.zone)c.groups[selG].zone=o.zone;else delete c.groups[selG].zone;if(o.lim)c.limit=o.lim}
+function curT(){const c=C(),g=c.groups[gKey()];return JSON.stringify({pts:g.pts,base:g.base,lo:c.groups[selG].lo,hi:c.groups[selG].hi,zone:c.groups[selG].zone,lim:c.limit})}
 
 function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai le misure.</p></div>';
  R=R||compute();
@@ -2185,7 +2190,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'abset':{const on=t.dataset.v==='1';if(!A.E.running){A.toast('Prima avvia l\'audio');return}if(c.step==='fil'||c.step==='esp'){tryPlay(on);render();return}if(A.D.dsp.on!==on){A.D.dsp.on=on;A.save();await A.applyDSP()}break}
   case'det':c.det={...(c.det||{}),[isEx()?'x':'s']:!detOn()};A.save();break;
   case'posto':c.saveTo=+t.dataset.i;A.save();break;
-  case'rlim':c.limit=+t.dataset.v;A.save();R=null;break;
+  case'rlim':c.limit=+t.dataset.v;c.zs=1;A.save();R=null;break;
   case'rbase':setBase(t.dataset.v);return;
   case'exno':c.excl=[];R=null;A.save();break;
   case'rewgo':SQ.rew=true;goTo('mis');return;
@@ -2250,7 +2255,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'goesp':window.__calGo('esp');return;
   case'undo':{const k=gKey();if(!(undo[k]||[]).length)return;(redo[k]=redo[k]||[]).push(curT());restoreT(undo[k].pop());A.save();R=null;break}
   case'redo':{const k=gKey();if(!(redo[k]||[]).length)return;(undo[k]=undo[k]||[]).push(curT());restoreT(redo[k].pop());A.save();R=null;break}
-  case'treset':{snapT();const g=c.groups[gKey()];if(g.base==='custom')g.base='music';g.pts=CAL.targetPts(g.base);c.groups[selG].lo=null;c.groups[selG].hi=null;A.save();R=null;break}
+  case'treset':{snapT();const g=c.groups[gKey()];if(g.base==='custom')g.base='music';g.pts=CAL.targetPts(g.base);c.groups[selG].lo=null;c.groups[selG].hi=null;delete c.groups[selG].zone;A.save();R=null;break}
   case'tfit':{R=R||compute();const ks=cgFind(selG).ch.filter(k=>R.ch[k]);if(!ks.length)return;
    const sm=CAL.smooth(GRID.map((_,i)=>ks.reduce((a,k)=>a+R.ch[k].meas[i],0)/ks.length),3),ref=CAL.bandMean(sm,300,2000);let f3=20;for(let i=GRID.findIndex(f=>f>=200);i>0;i--)if(sm[i]<ref-6){f3=GRID[i];break}
    if(f3<=25){A.toast('Il diffusore arriva già in fondo ai bassi: curva invariata');break}snapT();
@@ -2273,9 +2278,9 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
     A.toast(ok?'Grafico copiato: incollalo su Facebook, Discord o in un forum (Ctrl+V)':'Non riesco a copiare: usa «Salva immagine del risultato»');return}
    const r=await (A.X.saveImage?A.X.saveImage('RoomCurve-risultato.png',o.toDataURL('image/png')):Promise.resolve(false));
    if(r)A.toast('Immagine salvata');else if(!A.X.saveImage)A.toast('Disponibile solo nel programma installato');return}
-  case'chi':{const v=+t.dataset.v;if(v===rangeNow()&&!c.groups[selG].lo)return;snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];
-   if(rangeAll(c)){for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}c.limit=v||20000}
-   else{if(!v&&selG!=='sub'&&(+c.limit||500)<20000){for(const id of Object.keys(c.groups))if(id!=='sub'&&!g.includes(id)&&!c.groups[id].hi)c.groups[id].hi=+c.limit||500;c.limit=20000}for(const id of g){c.groups[id].lo=null;c.groups[id].hi=v||null}}
+  case'chi':{const v=+t.dataset.v;if(v===rangeNow()&&!c.groups[selG].lo)return;snapT();c.zs=1;const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];
+   for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}
+   if(rangeAll(c)){for(const id of g)delete c.groups[id].zone;c.limit=v||20000}else for(const id of g)c.groups[id].zone=v||20000;
    A.save();R=null;msg=v?'Correzione solo fino a '+v+' Hz: sopra resta il suono delle casse':'Correzione su tutta la gamma';break}
   case'shape':{snapT();const b=clamp(+($('#shB')||{}).value||0,0,10),tl=clamp(+($('#shT')||{}).value||0,-3,1);c.shape={b,t:tl};const g=c.groups[gKey()];
    g.pts=[[20,b],[50,b],[100,b/2],[200,b/8],[500,0],[1000,0],[2000,tl],[4000,tl*2],[8000,tl*3],[16000,tl*4],[20000,tl*4.32]].map(([f,db])=>({f,db:Math.round(db*10)/10}));g.base='custom';A.save();R=null;msg='Curva creata: bassi +'+b+' dB, alti '+tl+' dB/ottava';break}
@@ -2333,7 +2338,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'roomspk':c.room=c.room||{};c.room.spk=CAL.SPK[t.value]?t.value:null;A.save();render();return;
   case'roomfurn':c.room=c.room||{};c.room.furn=CAL.FURN[t.value]?t.value:null;A.save();render();return;
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;A.syncBassCoord();break;case'arthp':c.art.hp=+t.value;A.syncBassCoord();break;
-  case'mode':c.mode=t.value;break;case'intens':c.intensity=t.value;break;case'wlim':c.limit=+t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,bigOn()?CAL.SAFE_MAX:9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
+  case'mode':c.mode=t.value;break;case'intens':c.intensity=t.value;break;case'wlim':c.limit=+t.value;c.zs=1;break;case'mb':c.maxBoost=clamp(+t.value,0,bigOn()?CAL.SAFE_MAX:9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;
   default:return}
  A.syncCalChoice();A.save();R=null;msg='Ricalcolo…';render()});

@@ -1321,7 +1321,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   ok(/data-v="art"/.test(CU) && /c\.art&&c\.art\.on\)L\.push\('Bassi coordinati'\)/.test(CU), 'bassi coordinati: si regolano in Esperto, e Semplice dice se sono attivi');
   ok(/M\.src==='REW'&&n>0/.test(CU) && /const nMin=\(\)=>M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va ad Ascolta anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
-  ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');
+  ok(/bool exact = false/.test(EN) && /BypassSelfTest\(Console\.WriteLine\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8')) && !/errF/.test(EN), 'motore: la velocità resta ferma (non insegue i pacchetti della cattura) e da spento i campioni passano uguali');
   // issue #9: ASIO con endpoint di Windows stereo e scheda a 8 canali
   const asioFn = EN.match(/internal static int\[\] AsioOrder\(int ch\)[\s\S]*?\n    \}/)[0];
   const ord8 = asioFn.match(/ch >= 8 \? new\[\] \{ ([^}]*) \}/)[1].split(',').map(Number);
