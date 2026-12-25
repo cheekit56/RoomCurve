@@ -3,9 +3,9 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.19.0 — 2026-12-24
-- **Quattro passi, sempre in alto: Collega, Misura, Ascolta, Salva.** Una riga dice dove sei e cosa manca, e il pulsante grande che va avanti è uno solo, sempre nello stesso posto. Si torna indietro quando vuoi, le misure restano.
-- **Semplice: una domanda alla volta**, con la risposta giusta già proposta. Il resto sta sotto «Cambia» o «Vedi i dettagli». Niente è stato tolto.
+## 3.19.0 — 2026-12-25
+- **Quattro passi, sempre in alto: Collega, Misura, Ascolta, Salva.** Il pulsante grande che va avanti è uno solo, sempre nello stesso posto; se manca qualcosa, una riga lo dice. Si torna indietro quando vuoi, le misure restano.
+- **Semplice: una domanda alla volta**, con la risposta giusta già proposta. Titolo e riquadri sono grandi e al centro. Il resto sta sotto «Cambia» o «Vedi i dettagli», e i dettagli della curva sono leggeri: quelli completi sono in Esperto.
 - **Ascolti prima di salvare**: finite le misure vedi il voto prima e dopo e premi «Ascolta prima» e «Ascolta dopo» con la tua musica. È una prova: se non salvi, tutto torna com'era.
 - **Mai più silenzio** (richiesta di ManCaveAudio): quando il programma lavora dice «Sto…», poi «Fatto», cosa manca e cosa fare adesso. «Cosa è stato fatto» apre il registro. Vale per misure REW, calcolo, salvataggi ed esportazioni.
 - **Misure di REW più facili**: si caricano da Microfono o da Misura. RoomCurve dice quante casse e quanti punti ha riconosciuto, cosa manca, e va avanti senza chiedere il microfono.
@@ -13,6 +13,9 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - **L'audio parte da solo quando apri RoomCurve** (segnalato da Mauro Ottonello), se è tutto a posto; altrimenti dice cosa manca. Lo fermi quando vuoi e si può togliere.
 - **Una curva di ascolto per ogni calibrazione salvata**, di **cheekit56**: Salvata, Piatta, Musica, Calda o Cinema senza rimisurare, anche per chi calibra in Semplice. La prima volta il calcolo dura qualche secondo.
 - **Esperto ordinato in schede**: ogni pagina è divisa per compito e «? Spiegazioni» accende e spegne i testi. Il Sinottico ora si chiama **Volume**, Input è il passo **Collega**.
+- **Ogni cosa una volta sola**, in Semplice e in Esperto: i passi stanno solo in alto, a sinistra ci sono solo le pagine e il riquadro dell'audio (stato, Ferma l'audio, con e senza correzione). Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume. Tolti solo i doppioni, nessuna funzione.
+- **Volume più chiaro**: a schermo volume, bilanciamento e profilo; bassi, alti, dialoghi e All Channels sono sotto «Regolazioni», che anche chiusa dice cosa hai cambiato. Testi più grandi.
+- **Esperto ha anche** la curva per la tua stanza, L e R separati e «Tutte le misure» nel passo Ascolta, che prima erano solo in Semplice.
 - **Errori che dicono cosa fare**, con il pulsante giusto accanto.
 - **RoomCurve OS** (sperimentale, facoltativo e separato), di **Jordan Koehn**: un mini PC Linux che fa solo la correzione, comandato dal browser. Uscita rimessa sulla scheda giusta da **Stefano Barucchi**. Bluetooth spento di base; gli adattatori USB non sono provati.
 - **Calibrazioni salvate**: suonano come prima, con gli stessi dati mandati all'audio della 3.18.0. La nuova strada è provata al computer e in simulazione: dicci come ti trovi.

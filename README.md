@@ -19,6 +19,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 > 🆕 **Stable version 3.19.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
 > - Four steps always at the top (Connect, Measure, Listen, Save) and a single big button to go on; in Simple, one question at a time
+> - Everything once: pages on the left, audio on/off in one place, bass/treble/dialogue under “Adjustments” on the Volume page
 > - Listen before and after with your own music before saving
 > - The program always says what it is doing, what it has done and what is missing; REW measurements are easier to load
 > - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one
@@ -145,6 +146,7 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 **Novità della 3.19.0**
 - Quattro passi sempre in alto (Collega, Misura, Ascolta, Salva) e un solo pulsante grande per andare avanti; in Semplice una domanda alla volta
+- Ogni cosa una volta sola: a sinistra le pagine, l'audio si ferma e parte in un posto solo, bassi/alti/dialoghi sotto «Regolazioni» nella pagina Volume
 - Ascolti prima e dopo con la tua musica, prima di salvare
 - Il programma dice sempre cosa sta facendo, cosa ha fatto e cosa manca; misure di REW più facili da caricare
 - Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due

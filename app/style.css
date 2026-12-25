@@ -1425,3 +1425,4 @@ body .top.listen{margin-bottom:10px;padding:8px 12px}
 @media(min-width:1500px){body:not(.simple) #v-impostazioni .ovg2{columns:2;column-gap:14px}}
 .stw>span{display:inline-block}.stw>span::first-letter{text-transform:uppercase}
 #v-dsp>.top.listen{padding:3px 12px;margin-bottom:6px}#v-dsp .volcurve .wzpslot{min-height:34px;padding:2px 14px}
+.resmini .wzab2 button{white-space:nowrap;min-width:max-content;padding-inline:16px}
