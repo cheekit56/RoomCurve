@@ -253,7 +253,7 @@ ${ks.map(k => `${LBL[k]}: livello / level ${(R.ch[k].trim || 0).toFixed(1)} dB Â
     // FIR corti con i taps scelti (processori poco potenti): fase minima, stessa correzione d'ampiezza; livelli e ritardi a parte (LEGGIMI)
     if (info.taps && ks.some(k => R.ch[k].corr)) {
       const dir = `FIR corti - short/${info.taps} taps`;
-      for (const k of ks) { const r = R.ch[k]; if (!r.corr) continue; const h = CAL.shortFir(r.corr, fs, info.taps), g = Math.pow(10, (r.trim || 0) / 20) * (r.inv ? -1 : 1); for (let i = 0; i < h.length; i++) h[i] *= g;
+      for (const k of ks) { const r = R.ch[k]; if (!r.corr) continue; const h = CAL.shortFir(r.corr, fs, info.taps, r.src && r.src.opts && r.src.opts.low0), g = Math.pow(10, (r.trim || 0) / 20) * (r.inv ? -1 : 1); for (let i = 0; i < h.length; i++) h[i] *= g;
         files.push({ name: `${dir}/${LBL[k]}_${info.taps}taps_${fs}.wav`, b64: abToB64(wavEncode([h], fs)) }); }
       files.push({ name: `${dir}/LEGGIMI - README.txt`, b64: abToB64(new TextEncoder().encode(shortReadme(R, ks, info.taps, fs)).buffer) });
     }

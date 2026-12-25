@@ -424,7 +424,30 @@ const T=[
 ["Punto {}: tutte le casse suonano insieme…", "Point {}: all speakers are playing together…", "Punkt {}: Alle Lautsprecher spielen zusammen…"],
 ["Errore: il tempo tra microfono e scheda non è stabile: rimisura il punto, oppure usa lo sweep", "Error: the timing between microphone and card is not stable: measure the point again, or use the sweep", "Fehler: Der Takt zwischen Mikrofon und Karte ist nicht stabil: Punkt neu messen oder den Sweep verwenden"],
 ["Errore: la registrazione si è interrotta: rimisura il punto", "Error: the recording was interrupted: measure the point again", "Fehler: Die Aufnahme wurde unterbrochen: Punkt neu messen"],
-["Quale grafico", "Which graph", "Welche Grafik"]
+["Quale grafico", "Which graph", "Welche Grafik"],
+["Il punto dopo parte da solo", "The next point starts by itself", "Der nächste Punkt startet von selbst"],
+["Partenza da sola del punto dopo", "Automatic start of the next point", "Automatischer Start des nächsten Punkts"],
+["Dopo ogni punto riuscito hai questo tempo per spostare il microfono", "After every good point you have this much time to move the microphone", "Nach jedem gelungenen Punkt hast du so viel Zeit, das Mikrofon umzustellen"],
+["dopo {} secondi", "after {} seconds", "nach {} Sekunden"],
+["Metti il microfono al punto {}:", "Put the microphone at point {}:", "Stell das Mikrofon an Punkt {}:"],
+["La misura parte da sola. Per fermarla premi «Ferma il conto» o Esc.", "The measurement starts by itself. To stop it press “Stop the countdown” or Esc.", "Die Messung startet von selbst. Zum Anhalten „Countdown stoppen“ oder Esc drücken."],
+["Ferma il conto", "Stop the countdown", "Countdown stoppen"],
+["Parti subito", "Start now", "Sofort starten"],
+["il punto {} parte tra {} s", "point {} starts in {} s", "Punkt {} startet in {} s"],
+["Partenza da sola fermata: premi «Misura» quando sei pronto.", "Automatic start stopped: press “Measure” when you are ready.", "Automatischer Start gestoppt: „Messen“ drücken, wenn du bereit bist."],
+["Rifai con le stesse scelte", "Redo with the same choices", "Mit denselben Einstellungen wiederholen"],
+["Stesse scelte di prima: metti il microfono al punto 1. La calibrazione salvata resta al suo posto.", "Same choices as before: put the microphone at point 1. The saved calibration stays where it is.", "Gleiche Einstellungen wie vorher: Stell das Mikrofon an Punkt 1. Die gespeicherte Kalibrierung bleibt, wo sie ist."],
+["Sinistra e destra sono messe in fase sul suono diretto.", "Left and right are aligned in phase on the direct sound.", "Links und rechts sind auf den Direktschall phasengleich ausgerichtet."],
+["La fase tra sinistra e destra non è chiara in queste misure: uso il momento in cui arriva il suono. Per una risposta più sicura misura almeno 5 punti.", "The phase between left and right is not clear in these measurements: I use the moment the sound arrives. For a surer answer measure at least 5 points.", "Die Phase zwischen links und rechts ist in diesen Messungen nicht eindeutig: Ich verwende den Zeitpunkt, an dem der Schall ankommt. Für ein sichereres Ergebnis mindestens 5 Punkte messen."],
+["Il punto 1 dura circa {} s: ogni cassa suona {} volte, la seconda e la terza più corte, per controllare che i ritardi siano uguali.", "Point 1 takes about {} s: every speaker plays {} times, the second and third shorter, to check that the delays are the same.", "Punkt 1 dauert etwa {} s: Jeder Lautsprecher spielt {}-mal, das zweite und dritte Mal kürzer, um zu prüfen, ob die Verzögerungen gleich sind."],
+["Livello: più forte o più piano. Ritardo: quanto la cassa aspetta le altre. Incrocio: sotto quale nota i bassi vanno al subwoofer. Fase: gira + e −. Muto: la cassa tace. Solo: suona solo lei. Se non sai cosa toccare, lascia com'è.", "Level: louder or quieter. Delay: how long the speaker waits for the others. Crossover: below which note the bass goes to the subwoofer. Phase: swaps + and −. Mute: the speaker is silent. Solo: only this one plays. If you are not sure, leave it as it is.", "Pegel: lauter oder leiser. Verzögerung: wie lange der Lautsprecher auf die anderen wartet. Übergang: unter welchem Ton der Bass an den Subwoofer geht. Phase: tauscht + und −. Stumm: der Lautsprecher schweigt. Solo: nur dieser spielt. Im Zweifel so lassen."],
+["La cassa tace", "The speaker is silent", "Der Lautsprecher schweigt"],
+["Suona solo questa cassa", "Only this speaker plays", "Nur dieser Lautsprecher spielt"],
+["Tratteggio: calcolata. Linea piena: misurata.", "Dashed: calculated. Solid line: measured.", "Gestrichelt: berechnet. Durchgezogen: gemessen."],
+["Tratteggio: prima. Linea piena: dopo la correzione.", "Dashed: before. Solid line: after the correction.", "Gestrichelt: vorher. Durchgezogen: nach der Korrektur."],
+["Linee: prima della correzione.", "Lines: before the correction.", "Linien: vor der Korrektur."],
+["Linee: dopo la correzione.", "Lines: after the correction.", "Linien: nach der Korrektur."],
+["Controlla il risultato vero: salva, metti il microfono al punto 1 e premi.", "Check the real result: save, put the microphone at point 1 and press.", "Echtes Ergebnis prüfen: speichern, Mikrofon an Punkt 1 stellen und drücken."]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

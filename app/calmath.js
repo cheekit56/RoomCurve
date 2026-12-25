@@ -557,6 +557,10 @@
     return { filters, target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
   }
 
+  /* Sotto i 20 Hz non c'è misura: il filtro teneva il valore dei 20 Hz fino a 0 Hz, quindi un taglio lì toglieva anche i 10-15 Hz che il sub sa fare.
+     Con low0 la correzione torna a zero tra 20 e 16 Hz e sotto il suono passa intero (solo il livello del sub). Misure nuove: quelle di prima restano identiche */
+  const lowPts = (pts, low0) => low0 ? [[1, 0], [16, 0], [17.9, pts[0][1] / 2], ...pts] : pts, fLow = low0 => low0 ? 1 : GRID[0];
+
   /* ---------- FIR a fase minima per la correzione ---------- */
   function designFIR(meas, opts) {
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
@@ -589,11 +593,11 @@
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });
-    const N = 4 * pow2(taps);
+    const N = 4 * pow2(taps), ptsC = lowPts(GRID.map((g, i) => [g, C[i]]), opts.low0);
     const lr = new Float64Array(N), li = new Float64Array(N);
     for (let k = 0; k <= N / 2; k++) {
-      const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N));
-      const db = interpLog(GRID.map((g, i) => [g, C[i]]), f);
+      const f = Math.max(fLow(opts.low0), Math.min(GRID[GRID.length - 1], k * fs / N));
+      const db = interpLog(ptsC, f);
       lr[k] = db / 20 * Math.LN10; if (k > 0 && k < N / 2) lr[N - k] = lr[k];
     }
     fft(lr, li, true); // cepstro reale
@@ -611,9 +615,9 @@
   /* ---------- FIR corto a fase minima (export per processori poco potenti, per esempio 1023 taps) ----------
      stessa correzione d'ampiezza della calibrazione, rifatta con il numero di taps scelto. Meno taps = meno risoluzione
      nei bassi: con 1023 taps a 48 kHz la finestra dura 21 ms, quindi sotto circa 100-150 Hz la correzione diventa larga. */
-  function shortFir(corrDb, fs, taps) {
-    taps = Math.max(64, Math.min(65536, Math.round(taps) || 1024)); const N = 4 * pow2(taps), lr = new Float64Array(N), li = new Float64Array(N), pts = GRID.map((g, i) => [g, corrDb[i] || 0]);
-    for (let k = 0; k <= N / 2; k++) { const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N)); lr[k] = interpLog(pts, f) / 20 * Math.LN10; if (k > 0 && k < N / 2) lr[N - k] = lr[k]; }
+  function shortFir(corrDb, fs, taps, low0) {
+    taps = Math.max(64, Math.min(65536, Math.round(taps) || 1024)); const N = 4 * pow2(taps), lr = new Float64Array(N), li = new Float64Array(N), pts = lowPts(GRID.map((g, i) => [g, corrDb[i] || 0]), low0);
+    for (let k = 0; k <= N / 2; k++) { const f = Math.max(fLow(low0), Math.min(GRID[GRID.length - 1], k * fs / N)); lr[k] = interpLog(pts, f) / 20 * Math.LN10; if (k > 0 && k < N / 2) lr[N - k] = lr[k]; }
     fft(lr, li, true); for (let n = 1; n < N / 2; n++) { lr[n] *= 2; li[n] *= 2; } for (let n = N / 2 + 1; n < N; n++) { lr[n] = 0; li[n] = 0; } fft(lr, li);
     for (let k = 0; k < N; k++) { const m = Math.exp(lr[k]); const re = m * Math.cos(li[k]), im = m * Math.sin(li[k]); lr[k] = re; li[k] = im; }
     fft(lr, li, true);
@@ -625,10 +629,10 @@
   /* ---------- FIR a fase lineare («solo ampiezza»): stessa correzione d'ampiezza, fase non toccata ----------
      modulo dalla correzione in dB sulla griglia, fase zero, poi spostato a metà lunghezza e finestrato (Blackman):
      ritardo costante = taps/2 campioni, uguale su tutte le frequenze e su tutti i canali */
-  function linearFir(corrDb, fs, taps) {
-    taps = taps || 8192; const N = pow2(taps), re = new Float64Array(N), im = new Float64Array(N), pts = GRID.map((g, i) => [g, corrDb[i] || 0]);
+  function linearFir(corrDb, fs, taps, low0) {
+    taps = taps || 8192; const N = pow2(taps), re = new Float64Array(N), im = new Float64Array(N), pts = lowPts(GRID.map((g, i) => [g, corrDb[i] || 0]), low0);
     for (let k = 0; k <= N / 2; k++) {
-      const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N)), a = Math.pow(10, interpLog(pts, f) / 20);
+      const f = Math.max(fLow(low0), Math.min(GRID[GRID.length - 1], k * fs / N)), a = Math.pow(10, interpLog(pts, f) / 20);
       re[k] = a; if (k > 0 && k < N / 2) re[N - k] = a;
     }
     fft(re, im, true);
@@ -875,6 +879,48 @@
       out.push({ k, n, delta: Math.round(delta * 1000) / 1000, inv, spread: Math.round(spread * 1000) / 1000, apply: C && !inv && Math.abs(delta) >= 0.02 && Math.abs(delta) <= 0.25 && spread <= 0.15, far: Math.abs(delta) > tol * 0.9 });
     }
     return out;
+  }
+  /* ---------- ritardo tra sinistra e destra dalla fase del suono diretto ----------
+     onset() dice quando il suono passa una soglia: se le due casse (o le prime riflessioni) hanno una forma diversa sbaglia di decimi di ms.
+     Qui si cerca lo spostamento che mette in fase i primi millisecondi delle due risposte tra 500 e 5000 Hz. Una cassa in stanza può dare
+     due risposte possibili (un ciclo più in là): decidono gli altri punti misurati, perché spostando il microfono la differenza cambia
+     come vuole la geometria. Se il dubbio resta, risponde ok:false e il programma tiene gli arrivi come prima. */
+  const LRW = 0.15;   // ms: quanto può sbagliare un punto (il microfono messo a mano, circa 3-5 cm)
+  const LRMAX = 0.7, lrPr = d => Math.exp(-0.5 * (d / 0.7) ** 2);   // gli arrivi sbagliano di decimi, non di ms: una risposta lontana vale meno, oltre LRMAX non si usa mai
+  function lrCands(eL, eR, fs, f1 = 500, f2 = 5000) {
+    const N = 8192, pre = Math.round(fs * 0.002), po = Math.round(fs * 0.004);
+    const spec = e => { const h = irDec(e.ir), o = onset(h, fs).onset, x = new Float64Array(N), y = new Float64Array(N); for (let i = -pre; i < po; i++) { const j = o + i; if (j < 0 || j >= h.length) continue; x[i + pre] = h[j] * (i < -pre / 2 ? 0.5 + 0.5 * Math.cos(Math.PI * (i + pre / 2) / (pre / 2)) : i > po / 2 ? 0.5 + 0.5 * Math.cos(Math.PI * (i - po / 2) / (po / 2)) : 1); } fft(x, y); return [x, y]; };
+    const [ar, ai] = spec(eL), [br, bi] = spec(eR), df = fs / N, X = []; let E = 0, ea = 0, eb = 0;
+    for (let k = Math.ceil(f1 / df); k <= f2 / df; k++) { const re = ar[k] * br[k] + ai[k] * bi[k], im = ai[k] * br[k] - ar[k] * bi[k]; X.push([2 * Math.PI * k * df / 1000, re, im]); E += Math.hypot(re, im); }
+    const v = d => { let s = 0; for (const x of X) s += x[1] * Math.cos(x[0] * d) - x[2] * Math.sin(x[0] * d); return s / (E + 1e-30); };
+    const st = 0.01, n = 150, z = []; for (let i = -n; i <= n; i++) z.push(v(i * st)); const out = [];
+    for (let i = 1; i < z.length - 1; i++) if (z[i] > z[i - 1] && z[i] >= z[i + 1]) { let d = (i - n) * st, c = z[i]; for (let h = st / 2; h > 0.0004; h /= 2) for (const q of [d - h, d + h]) { const w = v(q); if (w > c) { c = w; d = q; } } out.push({ d, c }); }
+    return out.sort((x, y) => y.c - x.c);
+  }
+  // positions: punti misurati; pts: dove stava il microfono (m, dal punto 1). fix = ms da togliere alla differenza degli arrivi (L - R)
+  function lrPhase(positions, pts, fs) {
+    const has = p => p && p.ch[0] && p.ch[1] && p.ch[0].ir && p.ch[1].ir && p.ch[0].arr != null && p.ch[1].arr != null, i0 = positions.findIndex(p => p), P = [];
+    if (i0 < 0 || !has(positions[i0])) return { ok: false, why: 'dati' };
+    positions.forEach((p, i) => { if (!has(p)) return; const on = (p.ch[0].arr - p.ch[1].arr) * 1000, c = lrCands(p.ch[0], p.ch[1], fs); if (c.length) P.push({ i, on, c: c.filter(x => x.c >= 0.25 && x.c >= 0.5 * c[0].c).slice(0, 5).map(x => ({ t: on + x.d, d: x.d, c: x.c, w: x.c / c[0].c * lrPr(x.d) })), top: c[0].c, two: c[1] ? c[1].c : 0 }); });
+    const A = P.find(q => q.i === i0); if (!A || !A.c.length) return { ok: false, why: 'dati' };
+    const res = (x, how, n) => Math.abs(x.d) > LRMAX ? { ok: false, why: 'lontano' } : ({ ok: true, d: Math.round(x.d * 1000) / 1000, c: Math.round(x.c * 100) / 100, how, n });
+    // gli altri punti: differenza = t1 + a·destra + b·indietro + e·alto, con il candidato di ogni punto più vicino
+    const Q = P.filter(q => pts && pts[q.i] && q.c.length), X = q => pts[q.i], xs = new Set(Q.map(q => X(q)[0])); let fit = null;
+    if (Q.length >= 5 && xs.size >= 3) {
+      const L = Q.filter(q => X(q)[0] < 0), R = Q.filter(q => X(q)[0] > 0), H = [];
+      const solve = m => { let g = null, it; for (it = 0; it < 6; it++) { const S = Array.from({ length: 4 }, () => new Float64Array(5)), rg = [1e-9, 1e-3, 0.02, 0.05]; for (let j = 0; j < 4; j++) S[j][j] += rg[j];
+          for (const q of Q) { const x = [1, ...X(q)], pr = x.slice(0, 4).reduce((s, v, j) => s + v * m[j], 0), b = q.c.reduce((u, w) => Math.abs(w.t - pr) < Math.abs(u.t - pr) ? w : u), w = b.w * Math.exp(-0.5 * ((b.t - pr) / LRW) ** 2) + 1e-6; for (let j = 0; j < 4; j++) { for (let k = 0; k < 4; k++) S[j][k] += w * (x[j] || 0) * (x[k] || 0); S[j][4] += w * (x[j] || 0) * b.t; } }
+          for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) if (k !== j) { const f = S[k][j] / S[j][j]; for (let l = j; l < 5; l++) S[k][l] -= f * S[j][l]; }
+          const nm = S.map((r, j) => r[4] / r[j]); if (g && nm.every((v, j) => Math.abs(v - m[j]) < 1e-4)) break; g = m = nm; }
+        let s = 0, n = 0; for (const q of Q) { const pr = m[0] + m[1] * X(q)[0] + m[2] * X(q)[1] + m[3] * (X(q)[2] || 0), b = Math.max(...q.c.map(w => w.w * Math.exp(-0.5 * ((w.t - pr) / LRW) ** 2))); s += b; if (q.c.some(w => Math.abs(w.t - pr) < 2 * LRW)) n++; } return { m, s: s / Q.length, n }; };
+      for (const l of L) for (const r of R) for (const u of l.c) for (const w of r.c) { const a = (w.t - u.t) / (X(r)[0] - X(l)[0]); if (Math.abs(a) > 5.9) continue; H.push(solve([u.t - a * X(l)[0], a, 0, 0])); }
+      H.sort((x, y) => y.s - x.s); const b = H.find(h => Math.abs(h.m[1]) < 5.9 && Math.abs(h.m[2]) < 3);
+      if (b && b.n >= Math.ceil(Q.length * 0.75) && b.s >= 0.5) { const near = t => A.c.reduce((u, w) => Math.abs(w.t - t) < Math.abs(u.t - t) ? w : u), me = near(b.m[0]), alt = H.find(h => near(h.m[0]) !== me); fit = { t: Math.round(b.m[0] * 1000) / 1000, s: b.s, alt: alt ? alt.s : 0, altT: alt ? near(alt.m[0]).t : null, n: b.n, of: Q.length, sure: !alt || alt.s < 0.88 * b.s }; }
+    }
+    if (fit && fit.sure) { const x = A.c.reduce((u, w) => Math.abs(w.t - fit.t) < Math.abs(u.t - fit.t) ? w : u); return Math.abs(x.t - fit.t) <= 2 * LRW && (x.c >= 0.5 || fit.n === fit.of) ? res(x, 'punti', fit.n) : { ok: false, why: 'punti', fit }; }
+    // un punto solo (o pochi): serve una risposta netta, uguale anche negli acuti
+    if (A.top >= 0.65 && A.two <= 0.6 * A.top) { const hi = lrCands(positions[i0].ch[0], positions[i0].ch[1], fs, 1000, 8000)[0]; if (hi && Math.abs(hi.d - A.c[0].d) < 0.1) return res(A.c[0], 'netta', 1); }
+    return { ok: false, why: 'dubbio', fit };
   }
   function polarityCheck(positions, chans, fs) {
     const has = k => chans.includes(k), out = [], lag = Math.round(fs * 0.0005);
@@ -1511,7 +1557,7 @@
     return out;
   }
 
-  const api = { SAFE_MAX, lateOnset, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { SAFE_MAX, lateOnset, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,7 +12,7 @@
     ['#dspView #bmT', 'LFE è il canale dei bassi dei film. 10 è il valore giusto per i film: di solito non si tocca.', 1],
     ['#dspView #hmU', 'All Channels fa suonare la musica stereo su tutte le casse.', 1],
     ['#dspView #lmC', 'Il limitatore ferma i picchi troppo forti prima che distorcano. −1 va bene.', 1],
-    ['#dspView .d-ch > .scroll', 'Livello: più forte o più piano. Ritardo: quanto la cassa aspetta le altre. Incrocio: sotto quale nota i bassi vanno al subwoofer. Fase: gira + e −. Se non sai cosa toccare, lascia com\'è.', 0],
+    ['#dspView .d-ch > .scroll', 'Livello: più forte o più piano. Ritardo: quanto la cassa aspetta le altre. Incrocio: sotto quale nota i bassi vanno al subwoofer. Fase: gira + e −. Muto: la cassa tace. Solo: suona solo lei. Se non sai cosa toccare, lascia com\'è.', 0],
     ['#dspView .d-head > .row', 'DSP: qui il suono si regola a mano. Uno slot è un posto dove è salvata una calibrazione.', 0],
     ['#rtaView [data-r="cycle"], #rtaView [data-r="cyclestop"]', 'Il rumore rosa è un fruscio con tutte le note alla stessa forza: serve a controllare le casse una per una.', 2],
     ['#calView [data-v="exptaps"]', 'I taps dicono quanto è lungo un filtro FIR: più sono, più precisi sono i bassi.', 2]
