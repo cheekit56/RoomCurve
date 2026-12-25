@@ -112,7 +112,66 @@ let micsP=null;
 function openMics(){if(!micsP)micsP=openMics1().finally(()=>{micsP=null});return micsP}
 async function openMics1(){A.audio();const AC=A.AC;if(!AC)throw new Error('audio non disponibile');
  if(mics.length&&mics.every(m=>m.stream.active))return mics;closeMics();
- const code=`class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.port.onmessage=e=>{this.on=e.data}}process(i){const c=i[0]&&i[0][0];if(this.on&&c)this.port.postMessage({f:currentFrame,d:c.slice(0)});return true}}registerProcessor('cdsp-rec',R)`;
+ const code=`class R extends AudioWorkletProcessor {
+ constructor(){
+  super(); this.id=0;this.live=false;
+  this.port.onmessage=({data:m})=>{
+   if(typeof m==='boolean'){this.live=m;return}
+   if(m.cmd==='begin'){
+    this.id=m.id;this.next=null;this.gap=null;this.count=0;this.used=0;this.live=false;
+    this.warm=true;this.resets=0;this.lastReset=null;
+    this.block=new Float32Array(Math.ceil(sampleRate*.6));
+   }else if(this.id===m.id&&m.cmd==='end'){
+    if(!this.warm)this.flush();
+    this.port.postMessage({id:this.id,end:true,count:this.count,next:this.next,gap:this.gap});
+    this.id=0;this.block=null;
+   }
+  }
+ }
+ flush(){
+  if(!this.used)return;
+  const d=this.block.subarray(0,this.used);
+  this.port.postMessage({id:this.id,f:this.next-this.used,d},[d.buffer]);
+  this.used=0;this.block=null;
+ }
+ process(inputs){
+  const c=inputs[0]?.[0];
+  if(!this.id){if(this.live&&c)this.port.postMessage({f:currentFrame,d:c.slice(0)});return true}
+  // Discard only uncommitted pre-roll. No source can be scheduled before ready.
+  if(this.warm){
+   if(this.next!==null&&(!c?.length||this.next!==currentFrame)){
+    this.lastReset={expected:this.next,actual:currentFrame,missing:!c?.length};
+    this.resets++;this.used=this.count=0;this.next=null;
+   }
+   if(!c?.length)return true;
+   if(this.next===null)this.origin=currentFrame;
+  }
+  if(!c?.length){
+   if(this.next!==null)this.gap??={expected:this.next,missingAt:currentFrame};
+   return true;
+  }
+  if(this.next!==null&&currentFrame!==this.next){
+   this.gap??={expected:this.next,actual:currentFrame};this.flush();
+  }
+
+  this.next=currentFrame;
+  for(let i=0;i<c.length;){
+   this.block??=new Float32Array(4096);
+   const n=Math.min(c.length-i,this.block.length-this.used);
+   this.block.set(n===c.length?c:c.subarray(i,i+n),this.used);
+   this.used+=n;this.next+=n;this.count+=n;i+=n;
+   if(this.used===this.block.length){
+    if(this.warm){
+     this.warm=false;
+     this.port.postMessage({id:this.id,ready:true,f:this.origin,resets:this.resets,lastReset:this.lastReset});
+    }
+    this.flush();
+   }
+  }
+  return true;
+ }
+}
+registerProcessor('cdsp-rec',R)`;
  if(!AC.__rec){await AC.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));AC.__rec=true}
  const z=AC.createGain();z.gain.value=0;z.connect(AC.destination);
  for(const [i,m] of C().mics.entries()){
@@ -449,8 +508,68 @@ window.RCNear={measure:nearMeasure,cancel:()=>{cancel=true},busy:()=>busy,device
 /* 3.16.21: con WASAPI esclusivo e ASIO lo sweep passa dal motore, che per l'ascolto cambia di pochissimo la velocità per seguire i due orologi.
    In misura spostava gli arrivi (circa 3 ms falsi tra L e R) e spalmava la fase: si aspetta che il motore sia davvero in «misura», a velocità fissa */
 async function clockHold(){if(A.viaVirt()){await A.applyDSP();await sleep(700)}}
+let pointCaptureId=0;
+function pointRecorder(m){
+ const port=m.node.port,id=++pointCaptureId,chunks=[];
+ let first=null,next=null,count=0,gap=null,closed=false,ending=false,readyResolve,doneResolve;
+ const ready=new Promise(r=>readyResolve=r),done=new Promise(r=>doneResolve=r);
+ function finish(reason){
+  if(closed)return;
+  closed=true;clearTimeout(timer);port.removeEventListener('message',receive);
+  readyResolve(false);doneResolve({first,count,chunks,gap:gap||reason,id});
+ }
+ function stop(){
+  if(!ending&&!closed){
+   ending=true;clearTimeout(timer);timer=setTimeout(()=>finish('drain timeout'),4000);
+   port.postMessage({cmd:'end',id});
+  }
+  return done;
+ }
+ function receive({data:b}){
+  if(b.id!==id||closed)return;
+  if(b.ready){
+   if(ending)return;
+   first=next=b.f;clearTimeout(timer);readyResolve(true);
+   A.ev('info','mic warmup '+JSON.stringify({id,first,resets:b.resets,lastReset:b.lastReset}));return;
+  }
+  if(b.end){
+   if(!ending||b.count!==count||b.next!==next)gap??={received:count,produced:b.count,expected:next,actual:b.next};
+   finish(b.gap);return;
+  }
+  if(b.f!==next)gap??={expected:next,actual:b.f};
+  next=b.f+b.d.length;count+=b.d.length;chunks.push(b.d);
+ }
+ const timerStart=()=>{readyResolve(false);stop()};
+ let timer=setTimeout(timerStart,3000);
+ port.addEventListener('message',receive);port.start();port.postMessage({cmd:'begin',id});
+ return {ready,stop};
+}
+async function beginPointCapture(){
+ const list=mics.map(pointRecorder);
+ if(!list.length||!(await Promise.all(list.map(r=>r.ready))).every(Boolean)){
+  await Promise.all(list.map(r=>r.stop()));
+  throw Error('Microphone start timeout. Point not saved.');
+ }
+ return list;
+}
+async function finishPointCapture(list,label,start,end){
+ const result=await Promise.all(list.map(r=>r.stop()));
+ if(cancel)return [];
+ return result.map(({first,count,chunks,gap,id},mic)=>{
+  const info={id,label,mic,first,count,start,end,gap,lead:first==null?null:start-first,tail:first==null?null:first+count-end};
+  const reason=gap?'frame gap / transport':first==null?'no input':first>start?'late start':first+count<end?'short tail':'';
+  A.ev(reason?'err':'info','mic capture '+JSON.stringify({...info,reason}));
+  if(reason)throw Error(label+' microphone '+reason+'. Point not saved.');
+  const data=new Float32Array(count);let p=0;
+  for(const d of chunks){data.set(d,p);p+=d.length}
+  chunks.length=0;
+  return {data,first,gap:false};
+ });
+}
 async function measure(pi,only){
  if(busy||camOff())return;busy=true;misPt=pi;cancel=false;stopLevel();A.stopAll();render();   // 3.16.12: subito «Annulla la misura» al posto di «Misura» (prima restava il pulsante di partenza)
+ let activeCapture=null,saved=false;
+ const scheduled=[],previous=M;
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;
  // i punti di una stessa calibrazione devono avere tutti la stessa correzione della cassa
  const spk=A.spkKey(),spkOld=RCSpeakerFir.measKey(M),spkNew=spkOld!==null&&spkOld!==spk;
@@ -459,16 +578,20 @@ async function measure(pi,only){
   await openMics();await clockHold();const AC=A.AC,fs=AC.sampleRate,chs=chans();
   const sweep=(C().sig==='pink'?CAL.makePink:CAL.makeSweep)(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
   const again=!!(M&&M.positions[pi]&&!spkNew&&M.arr===arrKey());
-  const recs=recordAll();await sleep(400);
+  const recs=activeCapture=await beginPointCapture();if(cancel){msg='Misura annullata';return}
   const t0=AC.currentTime+0.3,starts=[],startsR=[],REP=pi===0?REP_N:1;   // punto 1: ogni cassa 3 volte di fila (vedi repCheck)
-  for(let r=0;r<REP;r++){startsR.push([]);chs.forEach((k,i)=>{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(k);s.connect(g);g.connect(measOut(),0,A.wch(AC,k));const t=t0+(r*chs.length+i)*(SWEEP_T+GAP);s.start(t);startsR[r].push(t);if(!r)starts.push(t)})}
+  for(let r=0;r<REP;r++){startsR.push([]);chs.forEach((k,i)=>{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(k);s.connect(g);g.connect(measOut(),0,A.wch(AC,k));const t=t0+(r*chs.length+i)*(SWEEP_T+GAP);scheduled.push(s);s.start(t);startsR[r].push(t);if(!r)starts.push(t)})}
   // riferimento di tempo: la prima cassa di nuovo, stesso segnale
-  const tRef=t0+REP*chs.length*(SWEEP_T+GAP);{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(chs[0]);s.connect(g);g.connect(measOut(),0,A.wch(AC,chs[0]));s.start(tRef)}
+  const tRef=t0+REP*chs.length*(SWEEP_T+GAP);{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(chs[0]);s.connect(g);g.connect(measOut(),0,A.wch(AC,chs[0]));scheduled.push(s);s.start(tRef)}
   const end=tRef+SWEEP_T+TREF_GAP+0.3;
   while(AC.currentTime<end){if(cancel)break;const sl=clamp(Math.floor((AC.currentTime-t0)/(SWEEP_T+GAP)),0,REP*chs.length-1),i=sl%chs.length,rr=Math.floor(sl/chs.length);progress=(AC.currentTime-t0)/(end-t0);msg=AC.currentTime>=tRef?`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: ${NAMES[chs[0]]} suona di nuovo, controllo del tempo (è normale)…`:`${again?'Rimisura di controllo, punto':'Punto'} ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[chs[i]]}${REP>1?` (${rr+1} di ${REP})`:''}…`;paintMeas();await sleep(150)}
-  const outs=recs.map(r=>r.stop());progress=0;
+  if(cancel){msg='Misura annullata';return}
+  const outs=await finishPointCapture(recs,'P'+(pi+1),t0*fs,(tRef+SWEEP_T)*fs);
+  activeCapture=null;progress=0;
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
+  // Stage changes until the extra sub captures have also passed.
+  if(M)M=structuredClone(M);
   if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey()||spkNew)M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};
   const warn=[],fail=[],notes=[];if(spkNew)warn.push('la correzione della cassa è cambiata: le misure di prima non valgono più, rifai tutti i punti');
   outs.forEach(({data,first},mi)=>{
@@ -515,10 +638,12 @@ async function measure(pi,only){
   // sub in più: uno alla volta, con il segnale del canale LFE mandato solo a lui (stessa scala dei tempi degli altri canali)
   for(const k of (only!=null?[]:extraSubs())){if(cancel)break;
    A.E.measSub=k;await A.applyDSP();await sleep(600);
-   const recs2=recordAll();await sleep(400);const t1=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=outGain(3);src.connect(g);
-   g.connect(measOut(),0,A.viaVirt()?A.wch(AC,3):+C().subs.out[k-8]);src.start(t1);
+   const recs2=activeCapture=await beginPointCapture();if(cancel)break;const t1=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=outGain(3);src.connect(g);
+   g.connect(measOut(),0,A.viaVirt()?A.wch(AC,3):+C().subs.out[k-8]);scheduled.push(src);src.start(t1);
    const end2=t1+SWEEP_T+GAP;while(AC.currentTime<end2){if(cancel)break;progress=(AC.currentTime-t1)/(end2-t1);msg=`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[k]}…`;paintMeas();await sleep(150)}
-   const outs2=recs2.map(r=>r.stop());if(cancel)break;
+   if(cancel)break;
+   const outs2=await finishPointCapture(recs2,'P'+(pi+1)+' sub '+k,t1*fs,(t1+SWEEP_T)*fs);
+   activeCapture=null;if(cancel)break;
    outs2.forEach(({data,first},mi)=>{const p=pi+mi,pos=M.positions[p];if(!pos||p>=pts.length)return;
     const sf=Math.round(t1*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
     const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
@@ -529,7 +654,8 @@ async function measure(pi,only){
   // controllo: un punto troppo lontano dal principale
   const p0=M.positions[0];
   if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const d=Math.max(...chs.filter(k=>k!==3&&p.ch[k]&&p0.ch[k]).map(k=>Math.abs(p.ch[k].arr-p0.ch[k].arr)*343));if(d>1.3)warn.push(`punto ${pi+mi+1}: sembra a ${d.toFixed(1)} m dal punto 1, controlla la posizione`)}
-  M.date=new Date().toISOString();await saveM();R=null;
+  if(cancel){msg='Misura annullata';return}
+  M.date=new Date().toISOString();await saveM();saved=true;R=null;
   // controllo dei collegamenti fatto con le misure vere: dopo il punto 1 (casse che non suonano, livelli, sub/centrale)
   // e dopo il punto 2, che sta a sinistra del primo (sinistra/destra scambiate, posizione delle casse)
   const ck=autoCheck();if(ck&&!ck.ok)warn.unshift('controlla i collegamenti (riquadro qui sotto)');
@@ -540,8 +666,13 @@ async function measure(pi,only){
   if(only!=null&&!warn.length)msg=`${NAMES[only]} rimisurata al punto ${pi+1}.`;
   A.ev('info','Calibrazione: '+msg);A.toast(warn.length?'Misurato con avvisi: guarda sotto il grafico':'Punto misurato');selPt=null;A.save();
  }catch(e){msg=errMsg(e);A.ev('err','Calibrazione: '+e.message)}
- finally{busy=false;A.measureEnd();render()}
- if(only==null&&C().express&&M&&ARR[C().arr].pts.every((_,i)=>M.positions[i]))await expressFinish()}
+ finally{
+  for(const src of scheduled){try{src.stop();src.disconnect()}catch{}}
+  if(activeCapture)await Promise.all(activeCapture.map(r=>r.stop()));
+  if(!saved)M=previous;
+  A.E.measSub=0;busy=false;A.measureEnd();render();
+ }
+ if(saved&&only==null&&C().express&&M&&ARR[C().arr].pts.every((_,i)=>M.positions[i]))await expressFinish()}
 /* ---------- modalità Express: finite le misure fa da solo il resto (come i programmi "1 clic"):
    incroci consigliati, bassi su tutti i punti, filtri salvati e accesi nello slot 1, poi la verifica col microfono ---------- */
 async function expressFinish(){const c=C();if(busy)return;busy=true;
