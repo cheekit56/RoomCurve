@@ -148,15 +148,16 @@ public sealed class Dynamics
         if (over <= 0) return 0;
         return -(1 - 1 / ratio) * over;
     }
-    public void Process(double[] x, int n)
+    // i canali ks lavorano insieme: comanda il più forte e scendono tutti della stessa quantità, così il rapporto tra loro non cambia
+    public void Process(double[][] x, int[] ks, int n)
     {
         for (int i = 0; i < n; i++)
         {
-            double a = Math.Abs(x[i]);
+            double a = 0; foreach (int k in ks) a = Math.Max(a, Math.Abs(x[k][i]));
             env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
             if (env < 1e-9) continue;
             double gdb = GainDb(20 * Math.Log10(env));
-            if (gdb < 0) x[i] *= Math.Pow(10, gdb / 20);
+            if (gdb < 0) { double g = Math.Pow(10, gdb / 20); foreach (int k in ks) x[k][i] *= g; }
         }
     }
 }
@@ -420,7 +421,10 @@ public sealed class Graph
     readonly Chain[] bmHp = new Chain[CH], bmLp = new Chain[CH]; readonly bool[] large = new bool[CH]; readonly Chain bmLfe; readonly double[] bass;
     readonly Chain[] peq = new Chain[CH]; readonly DelayLine[] delay = new DelayLine[CH];
     readonly PartConvolver[] fir = new PartConvolver[CH], spk = new PartConvolver[CH];
-    readonly Dynamics[] night = new Dynamics[CH];
+    // Notte: un compressore per coppia (davanti, surround, posteriori), uno per il centrale e uno per tutti i sub. Con uno per cassa un suono
+    // 20 dB più forte a sinistra restava più forte solo di 5,6 dB: la scena si stringeva al centro. La voce resta per conto suo, al centrale.
+    static readonly int[][] NightGroups = { new[] { 0, 1 }, new[] { 2 }, new[] { 4, 5 }, new[] { 6, 7 }, new[] { 3, 8, 9, 10, 11, 12 } };
+    readonly Dynamics[] night;
     readonly LinkedLimiter limAll;   // limitatore unico per tutti i canali: un picco su una cassa abbassa tutte insieme (il centro non si sposta)
     readonly double[] gain = new double[CH];
     readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly PartConvolver[] supFir = new PartConvolver[CH]; readonly double[] subOut; bool anySup; DelayLine subOwn;
@@ -468,9 +472,9 @@ public sealed class Graph
                 catch { fir[k] = null; }
             }
             if (!string.IsNullOrEmpty(ch.Spk)) spk[k] = SpkConv(ch.Spk, k);
-            if (c.Night) night[k] = new Dynamics(-32, 12, 4, 0.01, 0.35, fs);
         }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
+        if (c.Night) night = NightGroups.Select(_ => new Dynamics(-32, 12, 4, 0.01, 0.35, fs)).ToArray();
         if (c.LimOn) limAll = new LinkedLimiter(c.LimCeilDb, 20, 0.001, 0.1, fs);
         if (c.Sup != null) foreach (var sp in c.Sup)
             if (sp != null && sp.Ch >= 0 && sp.Ch < CH && sp.Ch != 3 && sp.Gain != 0)
@@ -582,11 +586,35 @@ public sealed class Graph
                 else for (int i = 0; i < n; i++) w[i] += a[i] * (m0 + (m1 - m0) * (i + 1) / n);
             }
             spk[k]?.Process(w, n);   // sul segnale completo della cassa, bassi aggiunti compresi
-            night[k]?.Process(w, n);
             Array.Copy(w, o, n);
         }
+        if (night != null) for (int j = 0; j < night.Length; j++) night[j].Process(output, NightGroups[j], n);
         limAll?.Process(output, n, CH);
         curMaster = m1;
+    }
+
+    // autoverifica (RoomCurveEngine.exe --test-upmix): con «Notte» un suono spostato a sinistra resta a sinistra, e i sub restano in proporzione
+    public static bool NightSelfTest(Action<string> say)
+    {
+        bool ok = true; const int B = 480, N = 48000; void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
+        double[] Run(double[] amp, BassSupport[] sup = null)
+        {
+            var c = new GraphConfig { Layout = 8, Upmix = "off", BmOn = false, Night = true, Sup = sup, Ch = new ChannelConfig[CH] }; for (int k = 0; k < CH; k++) c.Ch[k] = new ChannelConfig();
+            var g = new Graph(c, 48000, B); var x = new double[IN][]; var o = new double[CH][]; var pk = new double[CH];
+            for (int k = 0; k < IN; k++) x[k] = new double[B]; for (int k = 0; k < CH; k++) o[k] = new double[B];
+            for (int s = 0; s < N; s += B)
+            {
+                for (int k = 0; k < IN; k++) for (int i = 0; i < B; i++) x[k][i] = amp[k] * Math.Sin(2 * Math.PI * 1000 * (s + i) / 48000);
+                g.Process(x, o); if (s >= N / 2) for (int k = 0; k < CH; k++) for (int i = 0; i < B; i++) pk[k] = Math.Max(pk[k], Math.Abs(o[k][i]));
+            }
+            return pk;
+        }
+        double Db(double v) => 20 * Math.Log10(v + 1e-12);
+        foreach (var (a, b, n) in new[] { (0, 1, "sinistra e destra"), (4, 5, "surround"), (6, 7, "posteriori") })
+        { var amp = new double[IN]; amp[a] = 0.316; amp[b] = 0.0316; var y = Run(amp); double d = Db(y[a]) - Db(y[b]); Check(Math.Abs(d - 20) < 0.1, $"Notte, {n}: un suono 20 dB più forte da un lato resta a {d:0.0} dB"); }
+        { var y = Run(new double[] { 0.9, 0.9, 0.01, 0, 0, 0, 0, 0 }); Check(Math.Abs(Db(y[2]) + 40) < 0.1 && Db(y[0]) < -15, $"Notte: un'esplosione davanti scende ({Db(y[0]):0.0} dB) e la voce piano al centrale no ({Db(y[2]):0.0} dB)"); }
+        { var y = Run(new double[] { 0, 0, 0, 0.5, 0, 0, 0, 0 }, new[] { new BassSupport { Ch = 8, Gain = 0.25 } }); double d = Db(y[8]) - Db(y[3]); Check(Math.Abs(d + 12.04) < 0.1, $"Notte: il secondo sub resta a {d:0.0} dB dal primo (regolato a -12,0)"); }
+        return ok;
     }
 
     // autoverifica (RoomCurveEngine.exe --test-upmix): la correzione della cassa esce uguale con e senza passante, solo sulla sua cassa
