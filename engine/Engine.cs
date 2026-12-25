@@ -13,25 +13,36 @@ namespace RoomCurve;
 // orologi, piccola e costante, che la calibrazione misura e toglie (riferimento di tempo).
 public sealed class ClockReg
 {
-    double integ, errF; long blocks; bool hold;
+    // Ascolto: velocità = Kp * errore + parte lenta. I valori sono in secondi, quindi non dipendono dalla grandezza dei blocchi, e danno uno
+    // smorzamento 1 con una riserva di 60 ms (errore = scarto / riserva: 1/0,06 = 16,7 al secondo; 16,7*Kp = 2*w e 16,7*Ki = w*w, con w = 1/60 s).
+    // Prima lo smorzamento era circa 0,2 (0,07 nei primi 4 s): dopo ogni avvio la velocità ondeggiava di oltre 1000 ppm per un paio di minuti.
+    const double Kp = 2e-3, Ki = 1.67e-5, Smooth = 3, Learn = 1;
+    double integ, errF, time, sum, start; long blocks; bool hold;
     public double Adj { get; private set; }
     public double Drift => integ;   // solo la parte lenta = differenza vera tra i due orologi
-    public void Reset(bool all) { integ = 0; errF = 0; blocks = 0; if (all) { Adj = 0; hold = false; } }
+    // quando la musica riparte la differenza tra gli orologi (integ) resta: le schede sono le stesse. Si azzera solo aprendo le schede (all)
+    public void Reset(bool all) { errF = 0; time = 0; sum = 0; start = 0; blocks = 0; if (all) { integ = 0; Adj = 0; hold = false; } }
     // true se si entra o si esce dalla misura
     public bool SetHold(bool h) { if (h == hold) return false; hold = h; Reset(false); return true; }
-    public double Next(int avail, int target, double outRate, int block)
+    // ahead = campioni che la scheda virtuale ha già suonato ma non ha ancora consegnato: la cattura arriva a pacchetti da 10 ms e senza questo
+    // conto la riserva sembra salire e scendere di un pacchetto intero
+    public double Next(int avail, int target, double outRate, int block, double ahead = 0)
     {
         // riserva quasi finita o tripla (orologi lontanissimi o computer bloccato): il regolatore riprende. La calibrazione se ne accorge
         // dal riferimento di tempo e chiede di rimisurare
         if (hold && avail > target * 0.25 && avail < target * 3) return Adj = 0;
-        // 3.12: la cattura arriva a pacchetti irregolari (10 ms e più): l'errore si filtra (~0,3 s) e la parte integrale è lenta,
-        // così la velocità non «insegue» i pacchetti (prima oscillava di ±0,1–0,2%). Nei primi 4 s l'integrale è più rapido per
-        // agganciare subito la differenza vera tra i due orologi. Simulato con pacchetti irregolari e derive da 0 a ±1500 ppm.
-        double err = (avail - target) / (double)target;
-        errF += 0.02 * (err - errF); blocks++;
-        double ki = blocks * block < outRate * 4 ? 2e-5 : 2e-6;
-        integ = Math.Clamp(integ + errF * ki, -0.002, 0.002);
-        return Adj = Math.Clamp(errF * 2e-3 + integ, -0.003, 0.003);
+        double dt = block / outRate, level = avail + ahead; time += dt;
+        if (hold) start = target;
+        else if (time <= Learn || blocks == 0)
+        {
+            // primo secondo: velocità ferma alla differenza già nota, si impara solo a che livello sta la riserva. Tenere quello, invece di
+            // correre verso il valore esatto, evita la spinta iniziale; i limiti proteggono da un avvio con troppi o pochi dati
+            sum += level; blocks++; start = Math.Clamp(sum / blocks, target * 0.75, target * 1.75);
+            return Adj = integ;
+        }
+        errF += dt / Smooth * ((level - start) / target - errF);
+        integ = Math.Clamp(integ + Ki * dt * errF, -0.002, 0.002);
+        return Adj = Math.Clamp(errF * Kp + integ, -0.003, 0.003);
     }
     // autoverifica (RoomCurveEngine.exe --test-upmix): quanto si sposta il tempo tra uno sweep e quello dopo 4,6 s, all'inizio di una misura
     public static bool SelfTest(Action<string> say)
@@ -50,11 +61,39 @@ public sealed class ClockReg
             }
             return (s2 - s1, (hi - lo) * 1e6, holes, adj * 1e6);
         }
-        var free = Run(false, 0, 60); Check(Math.Abs(free.ms) > 1, $"ascolto: il regolatore da solo sposterebbe la seconda cassa di {free.ms:0.00} ms (per questo in misura si ferma)");
+        // ascolto: la velocità non deve ondeggiare, altrimenti un segnale di prova con più toni si allarga e sembra distorto. Pacchetti da 10 ms
+        // con arrivi irregolari, blocchi veri del motore (256), scheda che chiede 441, 480 o 1024 campioni per volta, orologi diversi fino a
+        // 1500 ppm; a metà la sorgente si ferma e riparte. Si guarda quanto cambia la velocità in 2,7 s (131072 campioni), senza salti.
+        (double wob, int holes, double again, double tail) Listen(double ppm, int cb, int seed)
+        {
+            const int B = Engine.Block, T = 2880, H = SincResampler.H; const double S = 360, Off = 240; var g = new ClockReg(); var rnd = new Random(seed); double fsI = 48000 * (1 + ppm * 1e-6), rp = H - 1, last = 0, next = 480 / fsI, sum = 0, wob = 0, again = 0;
+            long got = 0, pk = 1; int acc = 0, holes = 0; bool primed = false, off = false; var av = new Queue<double>(); double nb = 0;
+            for (long n = 0; n * cb < S * 48000; n++)
+            {
+                double t = n * cb / 48000.0;
+                while (next <= t) { got += 480; last = next; pk++; next = Math.Max(next, pk * 480 / fsI + 0.004 * rnd.NextDouble()); }
+                if (!off && t > Off) { off = true; got = 0; rp = 0; primed = false; av.Clear(); sum = 0; }   // la sorgente riparte
+                double ahead = Math.Min((t - last) * 48000, 960);
+                for (acc += cb; acc >= B; acc -= B, ahead += B)
+                {
+                    int avail = (int)(got - (long)rp); if (!primed) { if (avail < T) continue; primed = true; g.Reset(false); rp = Math.Max(rp, H - 1); nb = 0; }
+                    double a = g.Next(avail, T, 48000, B, ahead); if (rp + B * (1 + a) + H + 1 > got) holes++; rp += (1 + a) * B; nb++;
+                    // media su 0,34 s contro la stessa 2,7 s dopo
+                    av.Enqueue(a); sum += a; if (av.Count > 512) sum -= av.Dequeue();
+                    if (av.Count == 512) { var w = av.ToArray(); double m0 = 0, m1 = 0; if (nb % 64 == 0) { for (int i = 0; i < 64; i++) { m0 += w[i]; m1 += w[448 + i]; } wob = Math.Max(wob, Math.Abs(m1 - m0) / 64 * 1e6); } }
+                    if (off && t < Off + 2) again = a * 1e6;
+                }
+            }
+            return (wob, holes, again, g.Adj * 1e6);
+        }
+        foreach (double ppm in new[] { 0.0, 50, -100, 300 })
+        { double w = 0; int h = 0; foreach (int cb in new[] { 441, 480, 1024 }) { var l = Listen(ppm, cb, cb); w = Math.Max(w, l.wob); h += l.holes; } double max = 15 + Math.Abs(ppm) * 0.1; Check(w < max && h == 0, $"ascolto con orologi diversi di {ppm} ppm: la velocità cambia al massimo di {w:0} ppm in 2,7 s (limite {max:0}), buchi {h}"); }
+        foreach (double ppm in new[] { 1500.0, -1500 }) { var l = Listen(ppm, 480, 7); Check(l.holes == 0, $"ascolto con orologi lontanissimi ({ppm} ppm): nessun buco"); }
+        var re = Listen(-100, 480, 9); Check(Math.Abs(re.again + 100) < 30, $"ascolto: quando la musica riparte dopo 4 minuti la differenza tra gli orologi è già nota ({re.again:0} ppm su -100)");
         foreach (double ppm in new[] { 0.0, 100, -100, 300, -300 })
         { var m = Run(true, ppm, 90); Check(Math.Abs(m.ms) < 1e-9 && m.spread == 0 && m.holes == 0, $"misura con orologi diversi di {ppm} ppm: velocità fissa per 90 s, nessun buco"); }
         var far = Run(true, -600, 45); Check(far.holes == 0, "misura con orologi molto lontani (-600 ppm, più di qualsiasi scheda): nessun buco per 45 s");
-        var after = Run(false, 100, 900); Check(after.holes == 0 && Math.Abs(after.tail - 100) < 60, $"ascolto: come prima, si aggancia alla differenza vera ({after.tail:0} ppm su 100)");
+        var after = Run(false, 100, 900); Check(after.holes == 0 && Math.Abs(after.tail - 100) < 60, $"ascolto: si aggancia alla differenza vera ({after.tail:0} ppm su 100)");
         return ok;
     }
 }
@@ -132,6 +171,7 @@ public sealed class Engine : IDisposable
     // misure
     readonly double[] inPeak = new double[8], outPeak = new double[8];
     readonly ClockReg reg = new ClockReg(); bool primed;
+    long lastPkt; double ahead;                // arrivo dell'ultimo pacchetto e campioni non ancora consegnati (vedi ClockReg.Next)
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
     double stereoMs = 0, fillMs = 0;
@@ -427,7 +467,7 @@ public sealed class Engine : IDisposable
                 for (int k = 0; k < 8; k++) fifo[k][w] = 0;
                 for (int c = 0; c < inCh; c++) { int m = inMap[c]; if (m >= 0) { double v = span[f * inCh + c]; fifo[m][w] += v; double a = Math.Abs(v); if (a > inPeak[m]) inPeak[m] = a; } }
             }
-            fifoLen += frames;
+            fifoLen += frames; lastPkt = System.Diagnostics.Stopwatch.GetTimestamp();
         }
     }
 
@@ -449,7 +489,7 @@ public sealed class Engine : IDisposable
             if (avail < target) { ZeroIn(); return; }
             primed = true; reg.Reset(false); fadeIn = Fade; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
-        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block));   // regolatore degli orologi (ClockReg)
+        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block, ahead));   // regolatore degli orologi (ClockReg)
         const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
         int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;
         bool starving = need >= fifoLen;
@@ -528,11 +568,13 @@ public sealed class Engine : IDisposable
         int written = 0;
         lock (lk)
         {
+            // al massimo 20 ms: se la sorgente si ferma il conto non deve crescere
+            ahead = Math.Min(System.Diagnostics.Stopwatch.GetElapsedTime(lastPkt).TotalSeconds, 0.02) * inRate;
             while (written < frames)
             {
                 if (cur == null || curPos >= Block)
                 {
-                    Pull();
+                    Pull(); ahead += Block * inRate / outRate;   // i blocchi dopo il primo, nella stessa richiesta, suonano più tardi
                     DetectStereo();
                     if (graph != null)
                     {
