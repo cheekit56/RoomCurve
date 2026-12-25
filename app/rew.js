@@ -62,10 +62,10 @@
     return h;
   }
   const fx = (v, n) => (Math.round(v * Math.pow(10, n)) / Math.pow(10, n)).toFixed(n);
-  const REWTYPE = { peaking: 'PK', lowshelf: 'LS', highshelf: 'HS', lowpass: 'LP', highpass: 'HP', notch: 'NO' };
+  const REWTYPE = { peaking: 'PK', lowshelf: 'LS', highshelf: 'HS', lowshelfq: 'LSC', highshelfq: 'HSC', lowpass: 'LP', highpass: 'HP', notch: 'NO' };
   function rewLine(f, i) {
     const t = REWTYPE[f.type] || 'PK', pad = s => (s + '        ').slice(0, 8);
-    if (t === 'PK') return `Filter ${String(i + 1).padStart(2)}: ON  ${pad(t)} Fc ${fx(f.f, 1).padStart(7)} Hz  Gain ${fx(f.g, 1).padStart(5)} dB  Q ${fx(f.q, 3).padStart(6)}`;
+    if (t === 'PK' || t === 'LSC' || t === 'HSC') return `Filter ${String(i + 1).padStart(2)}: ON  ${pad(t)} Fc ${fx(f.f, 1).padStart(7)} Hz  Gain ${fx(f.g, 1).padStart(5)} dB  Q ${fx(f.q, 3).padStart(6)}`;
     if (t === 'LS' || t === 'HS') return `Filter ${String(i + 1).padStart(2)}: ON  ${pad(t)} Fc ${fx(f.f, 1).padStart(7)} Hz  Gain ${fx(f.g, 1).padStart(5)} dB`;
     return `Filter ${String(i + 1).padStart(2)}: ON  ${pad(t)} Fc ${fx(f.f, 1).padStart(7)} Hz`;
   }
@@ -139,7 +139,7 @@
   /* ---------- esportazioni aggiuntive: PEQ generico, curva obiettivo, pacchetto Roon ---------- */
   // PEQ generico: .txt leggibile e .csv (internazionale: virgola + punto; Excel italiano: punto e virgola + virgola)
   function peqGeneric(R, ks, peqOf, date) {
-    const TY = { peaking: 'PK', lowshelf: 'LS', highshelf: 'HS', lowpass: 'LP', highpass: 'HP', notch: 'NO' };
+    const TY = { peaking: 'PK', lowshelf: 'LS', highshelf: 'HS', lowshelfq: 'LSC', highshelfq: 'HSC', lowpass: 'LP', highpass: 'HP', notch: 'NO' };
     let txt = `RoomCurve - PEQ (${date})\nFormato / format: canale, filtro, tipo, frequenza Hz, guadagno dB, Q\nLivello e ritardo vanno impostati a parte / set level and delay separately.\n`;
     const rows = [];
     for (const k of ks) {

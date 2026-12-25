@@ -5,7 +5,7 @@ const A=window.__app,DSP=window.CinemaDSP,CAL=window.CinemaCal;
 function hrText(p){if(p.safeBoost){const h=A.HR||0;return`Sempre acceso: in questo slot la correzione può alzare più di 2 dB. Volume abbassato di ${String(h).replace('.',',')} dB, quanto alzano i filtri, sub compreso.`}if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare.';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
 const {$,esc,uid,clamp}=A;
 const GRID=CAL.GRID;
-const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];
+const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['lowshelfq','Shelf bassi con Q'],['highshelfq','Shelf alti con Q'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];
 const NAMES=['Sinistro (L)','Destro (R)','Centrale (C)','Subwoofer (LFE)','Surround sinistro (Ls)','Surround destro (Rs)','Posteriore sinistro (Lr)','Posteriore destro (Rr)'];
 let sel=0,delPreset='';
 const P=()=>A.curPreset();
