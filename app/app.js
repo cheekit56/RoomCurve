@@ -776,7 +776,7 @@ function renderChecklist(){const ul=$('#gCheck');if(!ul||!D)return;const cs=(win
   [!!(m0.pts&&m0.deviceId),'Microfono con il suo file di calibrazione',m0.pts&&m0.deviceId?esc(m0.label||m0.file||''):m0.pts?'file caricato, ma scegli il microfono in Collega › Microfono':'carica il file in Collega › Microfono','calibrazione'],
   [!!cs.some,'Misure fatte',cs.some?'fatto':'Misura','calibrazione'],
   [!!cs.fil,'Calibrazione salvata',cs.fil?esc(calNm(curPreset().name)):'passo 4 · Salva','calibrazione'],
-  [!!D.dsp.on,'Correzione accesa (Dopo)',D.dsp.on?'stai ascoltando con la correzione':'premi Prima/Dopo in alto','motore']].filter(Boolean);
+  [!!D.dsp.on,'Correzione accesa (Dopo)',D.dsp.on?'stai ascoltando con la correzione':'premi «Audio con correzione» a sinistra','motore']].filter(Boolean);
  const next=it.findIndex(x=>!x[0]);
  const h=it.map((x,i)=>`<li class="${x[0]?'ok':i===next?'nx':''}"><i>${x[0]?'✓':i+1}</i><div><b>${x[1]}</b><small>${x[2]}</small></div>${!x[0]&&i===next?`<a class="sm btn" href="#${x[3]}">Vai</a>`:''}</li>`).join('');
  if(ul.__h!==h){ul.__h=h;ul.innerHTML=h}
@@ -871,7 +871,7 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'g-next':guideGo(guideCur()+1);break;
   case'g-prev':guideGo(guideCur()-1);break;
   case'g-off':D.guide.on=false;save();toast('Guida nascosta: la riattivi da Opzioni');break;
-  case'g-end':D.guide.on=false;save();location.hash='sinottico';toast('Calibrazione finita. Prova Prima/Dopo in alto e scegli il profilo d\'ascolto');break;
+  case'g-end':D.guide.on=false;save();location.hash='sinottico';toast('Calibrazione finita. Prova «Audio senza correzione» a sinistra e scegli il profilo d\'ascolto');break;
   case'fix':{const v=b.dataset.v;if(v==='mode-shared'||v==='mode-excl'){D.eng.mode=v==='mode-shared'?'shared':'exclusive';D.eng.modeSet=true;E.err='';save();renderDevs();startEngine()}
    else if(v==='cpl')X.openSoundCpl();else if(v==='dev-ref'){E.err='';ENG({cmd:'devices'})}else if(v==='cal-mic')window.RCWz.goTo('mic');else if(v==='go-out')window.RCWz.goTo('out');else if(v==='restart'){E.err='';ENG({cmd:'devices'});setTimeout(()=>startEngine(),600)}else if(v==='rem-port'){D.remote={...(D.remote||{}),port:((D.remote&&D.remote.port)||8780)+1};save();remoteApply()}else if(v.startsWith('url:'))X.openUrl(v.slice(4));break}
   case'tch':{const i=+b.dataset.i;if(i===tCh)stopTest();else test(i);break}

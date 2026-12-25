@@ -107,6 +107,9 @@ const ST = { input: { name: 'CABLE Output', ch: 8, rate: 48000 }, output: { name
     else { const has = await pg.evaluate(() => ['wroom', 'lrsep', 'allmeas'].filter(c => !document.querySelector('#calView [data-c="' + c + '"]'))); ok(!has.length, 'Esperto: ci sono anche le funzioni che erano solo in Semplice ' + has.join()); await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await w(700); ok(await see('.wzroombox .rbing'), 'Esperto: curva per la stanza completa'); }
     ok(!errs.length, ui + ': nessun errore ' + errs.slice(0, 2).join(' | ')); await pg.close(); }
 
+  { const { pg, errs, w } = await open('expert'); await pg.evaluate(() => { location.hash = '#calibrazione'; }); await w(500); await pg.addInitScript(() => { let c; Object.defineProperty(window, 'cabina', { get: () => c, set: v => { const l = v.loadCfg; v.loadCfg = async () => { await new Promise(r => setTimeout(r, 600)); return l(); }; c = v; } }); const t = setInterval(() => window.dispatchEvent(new Event('resize')), 2); setTimeout(() => clearInterval(t), 1500); }); await pg.reload(); await w(2500);
+    ok(!errs.length, 'riaperto sul passo Calibrazione mentre la finestra cambia misura: nessun errore ' + errs.slice(0, 2).join(' | ')); await pg.close(); }
+
   console.log('Mai silenzio: ogni azione che lavora lo fa vedere e dice com\'è finita (richiesta di ManCaveAudio)');
   { const { pg, errs, to, w } = await open('expert'); await to('esp'); await pg.click('#avanti .wznext'); await w(3500);
     ok(/correzione salvata nel posto 1/i.test(await pg.innerText('#lavoro')), 'salvataggio: «Fatto», dove e cosa fare dopo: ' + (await pg.innerText('#lavoro')).replace(/\n+/g, ' | '));

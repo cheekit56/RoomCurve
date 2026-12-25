@@ -58,7 +58,7 @@ const arrBase=k=>String(k||'').split(':')[0];
 /* ---------- configurazione (con i valori mancanti) ---------- */
 let wzBoot=true;
 // audio avviato o fermato: Livelli e Misura tolgono o mostrano il riquadro
-window.__calAudio=()=>{if(location.hash==='#calibrazione'&&!busy&&!levelTest&&['vol','mis'].includes(C().step))setTimeout(()=>{if(!busy&&!levelTest)render()},0)};
+window.__calAudio=()=>{if(A&&A.D&&location.hash==='#calibrazione'&&!busy&&!levelTest&&['vol','mis'].includes(C().step))setTimeout(()=>{if(!busy&&!levelTest)render()},0)};
 const audBox=()=>A.viaVirt()&&!A.E.running&&!busy&&window.RCAutoStart?window.RCAutoStart.calHtml(A.autoCheck(),window.RC_LANG||'it'):'';
 window.__calRefresh=()=>{if(location.hash==='#calibrazione'&&!busy)render()};
 // Un solo limite manuale per stato, cursore e canale successivo.
@@ -2355,7 +2355,7 @@ window.__calM=()=>M;window.__calRes=()=>R||(M&&measured().length?(R=compute()):n
 window.__calR=fresh=>{if(fresh)R=null;if(!R&&M&&A.D){ensure();R=compute()}return R};
 window.__calData=k=>{if(!M||!measured().length||!A.D)return null;ensure();if(!R)R=compute();return R&&R.ch[k]?{meas:R.ch[k].meas,target:R.ch[k].target}:null};
 const prevRouted=window.__routed;window.__routed=v=>{if(v==='calibrazione')render();else{stopLevel();if(!busy)closeMics();clearInterval(meterT)}prevRouted&&prevRouted(v)};
-window.addEventListener('resize',()=>{if(location.hash==='#calibrazione'&&C().step==='mis')drawMeas();if(location.hash==='#calibrazione'&&C().step==='fil'){drawFil();drawAll();drawBass();if(view.time)drawTime();try{drawBA()}catch(e){}}});
+window.addEventListener('resize',()=>{if(!A||!A.D)return;if(location.hash==='#calibrazione'&&C().step==='mis')drawMeas();if(location.hash==='#calibrazione'&&C().step==='fil'){drawFil();drawAll();drawBass();if(view.time)drawTime();try{drawBA()}catch(e){}}});
 loadM().then(()=>{if(location.hash==='#calibrazione')render();else if(A.D)A.renderStatus()});
 window.addEventListener('hashchange',()=>{if(location.hash!=='#calibrazione')document.body.classList.remove('wzon')});
 }
