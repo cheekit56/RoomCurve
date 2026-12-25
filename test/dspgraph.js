@@ -23,6 +23,7 @@ function page({ preset, firs = {}, meas = null, firOff = false, width = 1000, tr
   };
   const win = { __app: A, CinemaDSP: DSP, CinemaCal: CAL, addEventListener() { }, __calData: () => meas, devicePixelRatio: 1, RC_tr: tr || undefined };
   const sb = { window: win, document: { addEventListener() { }, body: {}, querySelector: el, getElementById: el }, location: { hash: '#dsp' }, getComputedStyle: () => ({ getPropertyValue: v => v }), console, setTimeout, clearTimeout, Math, Object, Array, Number, String, Promise };
+  if (!win.RCLavoro) win.RCLavoro = { su: (k, f) => f };   // il riquadro «cosa sto facendo» ha le sue prove in ui-strada
   vm.runInNewContext(app('dspui.js'), sb, { filename: 'dspui.js' });
   const draw = async () => { lines.length = 0; texts.length = 0; await win.__dspGraph(); await new Promise(r => setTimeout(r, 5)); return view(); };
   const view = () => {

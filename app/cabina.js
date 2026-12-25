@@ -269,10 +269,13 @@
     remoteState: () => {},
     remoteSnapshot: () => {},
     pulseSinks: () => invoke('pulse-sinks'),
+    pulseRoute: (target, fix) => invoke('pulse-route', target, fix),
     camRemember: o => invoke('cam-remember', o).catch(() => false),
     pulseVirtual: (d, ch) => invoke('pulse-virtual', d, ch),
     aiModels: () => invoke('ai-models'),
     aiChat: req => invoke('ai-chat', req),
+    bluetoothStatus: () => invoke('bluetooth-status'),
+    bluetoothPairing: mode => invoke('bluetooth-pairing', mode),
     on
   };
 })();

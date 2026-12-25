@@ -1,69 +1,21 @@
 // RoomCurve - prove dell'interfaccia: apre il vero programma (app/index.html) in un browser senza finestra, con il motore audio
 // finto (registra i comandi che riceverebbe) e misure finte generate qui, poi fa clic come un utente e controlla cosa arriva al motore.
 // Uso: node test/ui.js   (serve playwright; per usare il Chrome di sistema: CHROME_PATH=/usr/bin/google-chrome node test/ui.js)
-const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const CAL = require('../app/calmath.js'), DSP = require('../app/dsp.js');
-const APP = path.join(__dirname, '..', 'app');
 let fail = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
 
-/* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
-const STUB = `<script>
-window.__cmds=[];window.__blobs={};window.__aiCalls=[];
-window.__availableModels=['roomcurve-test','qwen3:4b'];
-window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
- loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true},ui:window.__wz?'simple':'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
- saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
- saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
- clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
- appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
- importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
- updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[],
- aiModels:async()=>({ok:true,models:window.__availableModels}),aiChat:async req=>{window.__aiCalls.push(JSON.parse(JSON.stringify(req)));return{ok:true,answer:'Risposta IA locale di prova.',actions:req.message==='Proponi una modifica sicura.'?[{type:'gain',channel:0,value:-1}]:[]}}};
-</script>`;
-
-/* ---------- misure finte: 9 punti, 5.1, casse con passa-alto a 50 Hz, sub fino a 120 Hz, riflessioni e una risonanza ---------- */
-function fakeMeasurements() {
-  const fs = 48000, L = Math.round(fs * 0.4), on = Math.round(fs * 0.02), dist = [3.0, 3.0, 2.8, 3.2, 2.2, 2.2];
-  const run = (c, x) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = c[0] * x[i] + c[1] * x1 + c[2] * x2 - c[4] * y1 - c[5] * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
-  const positions = [];
-  for (let j = 0; j < 9; j++) {
-    const ch = {};
-    for (let k = 0; k < 6; k++) {
-      let x = new Float64Array(L); x[on] = 0.5; x[on + Math.round(fs * (0.0031 + j * 0.0004))] += 0.25; x[on + Math.round(fs * 0.0072)] -= 0.15;
-      for (let i = on; i < L; i++) { const t = (i - on) / fs; x[i] += 0.01 * Math.exp(-t * 6) * Math.sin(2 * Math.PI * 45 * t + j); }
-      if (k === 3) { x = run(DSP.biquadCoefs('lowpass', 120, DSP.BW_DB, 0, fs), run(DSP.biquadCoefs('lowpass', 120, DSP.BW_DB, 0, fs), x)); }
-      else { x = run(DSP.biquadCoefs('highpass', 50, DSP.BW_DB, 0, fs), x); x = run(DSP.biquadCoefs('lowpass', 18000, DSP.BW_DB, 0, fs), x); }
-      const res = CAL.response(x, fs, on - Math.round(fs * 0.002)), r3 = a => a.map(v => Math.round(v * 1000) / 1000);
-      ch[k] = { mag: r3(res.mag), re: r3(res.re.map(v => v * 1e3)), im: r3(res.im.map(v => v * 1e3)), arr: dist[k] / 343 + 0.3, snr: 60, ir: CAL.irEnc(Float32Array.from(x.slice(0, L))) };
-    }
-    positions.push({ ch, mic: 0, date: '2026-12-08T10:00:00Z', t0: 0 });
-  }
-  return JSON.stringify({ v: 2, fs, layout: '5.1', arr: 'chair', positions, date: '2026-12-08T10:00:00Z' });
-}
-
-function serve(meas) {
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
-  return http.createServer((q, r) => {
-    const u = decodeURIComponent(q.url.split('?')[0].split('#')[0]);
-    if (u === '/misure.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(meas); }
-    const f = path.join(APP, u === '/' ? 'index.html' : u);
-    if (!f.startsWith(APP) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-    let b = fs.readFileSync(f);
-    if (u === '/' || u === '/index.html') b = Buffer.from(b.toString().replace('<script src="i18n.js"></script>', STUB + '<script src="i18n.js"></script>'));
-    r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b);
-  }).listen(0);
-}
+const { fakeMeasurements, serve } = require('./ui-comune.js');   // motore e sistema finti, misure finte
 
 (async () => {
   const srv = serve(fakeMeasurements()), port = srv.address().port, base = `http://127.0.0.1:${port}/index.html`;
   const FAKE_MIC = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: FAKE_MIC } : { args: FAKE_MIC });
-  const open = async (lang, wzOn) => {
+  const open = async (lang, wzOn, disk) => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
+    if (disk) await pg.addInitScript(d => { window.__disk = d; }, disk);
     if (wzOn) await pg.addInitScript(() => { window.__wz = true; });
-    else await pg.addInitScript(() => { window.__startView = 'sinottico'; window.__noWzBoot = true; });
+    else await pg.addInitScript(() => { window.__startView = 'sinottico'; window.__noWzBoot = true; window.__noTabs = true; /* qui si prova cosa fanno i comandi: pannelli tutti aperti. Le schede si provano in ui-strada.js */ });
     pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
@@ -77,7 +29,7 @@ function serve(meas) {
 
   console.log('Livelli: cursore e volume del bypass senza riproduzione');
   {
-    const { pg, errs } = await open('it', true);
+    const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#calibrazione'; });
     await settle(pg);
     await pg.evaluate(() => { window.__calGo('vol'); });
@@ -126,7 +78,7 @@ function serve(meas) {
     ok(errs.length === 0, 'nessun errore in italiano: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
     const en = await open('en');
-    const txt = await en.pg.evaluate(() => document.body.innerText);
+    await en.pg.click("#volReg > summary"); const txt = await en.pg.evaluate(() => document.body.innerText);
     ok(/All Channels/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti, All Channels resta All Channels');
     ok(await en.pg.evaluate(() => window.RC_tr('Audio senza correzione (passante, DSP spento)')) === 'Audio without correction (pass-through, DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
@@ -179,7 +131,7 @@ function serve(meas) {
 
   console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');
   {
-    const { pg, errs } = await open('it');
+    const { pg, errs } = await open('it'); await pg.click('#volReg > summary');
     for (const prof of ['film', 'music', 'night']) {
       await pg.click(`.top [data-a="prof"][data-v="${prof}"]`).catch(() => pg.evaluate(p => { window.__app.D.profile = p; window.__app.applyDSP(); }, prof));
       await pg.click('#upAuto'); await settle(pg);
@@ -199,7 +151,7 @@ function serve(meas) {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { const A = window.__app; A.D.profile = 'music'; A.D.tone.music = { b: 4, t: -3, d: 2 }; A.save(); });
     await pg.click('.top [data-a="prof"][data-v="music"]').catch(() => {}); await settle(pg);
-    await pg.evaluate(() => { document.getElementById('tones').__h = ''; });
+    await pg.evaluate(() => { document.getElementById('tones').__h = ''; }); await pg.click('#volReg > summary');
     await pg.click('[data-a="tone-reset"]'); await settle(pg);
     const v = await pg.evaluate(() => [...document.querySelectorAll('#tones input[data-tone]')].map(i => +i.value));
     ok(v.length === 3 && v.every(x => x === 0), 'dopo «Azzera» i tre cursori (bassi, alti, dialoghi) sono a 0: ' + v.join(', '));
@@ -234,7 +186,8 @@ function serve(meas) {
     await pg.waitForTimeout(6000);
     const note = await pg.evaluate(() => [...document.querySelectorAll('.note')].some(e => /Sopra gli 8 kHz la correzione è dolce/.test(e.innerText)));
     ok(note, 'nella pagina delle curve c\'è la nota sugli alti');
-    const slot = pg.locator('[data-c="toslot"]').first();
+    await pg.evaluate(() => window.__calGo('esp')); await pg.waitForTimeout(700);
+    const slot = pg.locator('#avanti .wznext[data-c="toslot"]');
     ok(await slot.count() === 1, 'c\'è il pulsante per salvare nello slot');
     if (await slot.count()) { await slot.click(); await pg.waitForTimeout(2500); }
     const P = await pg.evaluate(() => window.__app.curPreset());
@@ -245,6 +198,139 @@ function serve(meas) {
     ok(P.calib && P.calib.eqLevelV === 2 && Number.isFinite(P.calib.eqLevel), `Prima/Dopo alla pari: differenza di volume calcolata su tutta la banda (${P.calib && P.calib.eqLevel} dB)`);
     const cfg = await lastCfg(pg);
     ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    await pg.evaluate(()=>{location.hash='#sinottico'});
+    await settle(pg);
+    const snapshot=()=>pg.evaluate(()=>{const a=window.__app,p=a.curPreset();return JSON.stringify([p.ch,p.calib,p.subs,p.bm,p.limiter,a.D.calib.groups,window.__calM(),window.__blobs])});
+    // An unused target is calculated from a saved snapshot even if the wizard
+    // has since changed. The same snapshot object and live wizard must survive.
+    const isolation=await pg.evaluate(()=>{
+      const a=window.__app,c=a.D.calib,p=a.curPreset(),data=JSON.parse(window.__blobs['cal-'+p.id+'.json']);
+      const saved=JSON.stringify(data), before=JSON.stringify([c,window.__calM()]);
+      const baseline=window.__slotCurveCalc(data,'harman',p).v;
+      const changes={maxBoost:0,maxCut:1,limit:100,firstWeight:9,excl:[2],mode:'mix',bm:{on:false,xover:150},art:{on:true,set:'all',hp:100}};
+      const old=Object.fromEntries(Object.keys(changes).map(k=>[k,c[k]]));Object.assign(c,changes);
+      const live=JSON.stringify([c,window.__calM()]);
+      const variant=window.__slotCurveCalc(data,'harman',p).v;
+      const wizardUnchanged=live===JSON.stringify([c,window.__calM()]);
+      Object.assign(c,old);
+      for(const k of Object.keys(old))if(old[k]===undefined)delete c[k];
+      return {same:!!baseline&&JSON.stringify(baseline)===JSON.stringify(variant),snapshot:saved===JSON.stringify(data),wizard:wizardUnchanged&&before===JSON.stringify([c,window.__calM()])};
+    });
+    for(const [k,v] of Object.entries(isolation))ok(v,'target snapshot isolation: '+k);
+    // Observe an animation frame before the first synchronous calculation.
+    await pg.evaluate(()=>{
+      let visible=false;
+      const tick=()=>{const b=document.querySelector('[data-a="slot-target"][aria-busy="true"]');if(b&&b.disabled&&/Calcolo/.test(b.textContent)&&[...document.querySelectorAll('[data-a="slot-target"]')].every(x=>x.disabled))visible=true;if(!window.__targetFrameDone)requestAnimationFrame(tick)};
+      requestAnimationFrame(tick);
+      const run=window.__slotCurveCalc;
+      window.__slotCurveCalc=(...args)=>{window.__targetFrameDone=true;window.__targetPainted=visible;window.__slotCurveCalc=run;return run(...args)};
+    });
+    const original=await snapshot(), outputs=new Set();
+    for(const k of ['flat','music','harman','home','saved']){
+      await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').click({timeout:4000});
+      await pg.waitForFunction(k=>window.__app.curPreset().slotCurve?.key===k,k,{timeout:5000});
+      await settle(pg);
+      const config=await lastCfg(pg);
+      if(k!=='saved')outputs.add(JSON.stringify(config.Ch));
+    }
+    ok(await pg.evaluate(()=>window.__targetPainted),'first-use calculating button is disabled and appears before compute');
+    ok(outputs.size===4,'quattro curve diverse arrivano al motore');
+    ok(original===await snapshot(),'la curva salvata ripristina filtri e livelli senza cambiare le misure');
+    // Give two valid slots their own measurements and independent targets.
+    const ids=await pg.evaluate(()=>{
+      const a=window.__app,p=a.curPreset(),d=a.D,clone=JSON.parse(JSON.stringify(p));
+      clone.id='second-curve-test';delete clone.slotCurve;
+      d.dsp.presets.push(clone);d.calib.slots[1]={id:clone.id,name:'B',date:clone.calib.date};
+      window.__blobs['cal-'+clone.id+'.json']=window.__blobs['cal-'+p.id+'.json'];
+      a.save();a.renderStatus();return [p.id,clone.id];
+    });
+    const target=async k=>{
+      await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').click({timeout:6000});
+      await pg.waitForFunction(k=>window.__app.curPreset().slotCurve?.key===k,k,{timeout:20000});await settle(pg);
+      ok(await pg.locator('[data-a="slot-target"][data-v="'+k+'"]').getAttribute('aria-pressed')==='true','selected button: '+k);
+    };
+    const use=async (page,id)=>{
+      await page.evaluate(id=>{const e=document.getElementById('slotSel');e.value=id;e.dispatchEvent(new Event('change',{bubbles:true}))},id);
+      await page.waitForFunction(id=>window.__app.D.dsp.cur===id,id);await settle(page);
+    };
+    await target('harman');
+    const warm=JSON.stringify((await lastCfg(pg)).Ch);
+    await use(pg,ids[1]);await target('home');
+    const cinema=JSON.stringify((await lastCfg(pg)).Ch);
+    await use(pg,ids[0]);
+    ok(warm!==cinema&&warm===JSON.stringify((await lastCfg(pg)).Ch)&&await pg.locator('[data-v="harman"][data-a="slot-target"]').getAttribute('aria-pressed')==='true','two valid slots retain distinct Warm/Cinema DSP and selection');
+    // Wait for the real save() debounce, then pass its serialized bytes and
+    // saved blobs to a fresh browser page/context, not an in-memory object.
+    await pg.waitForFunction(ids=>{try{const d=JSON.parse(window.__savedCfg);return d.dsp.cur===ids[0]&&d.dsp.presets.find(p=>p.id===ids[0]).slotCurve.key==='harman'&&d.dsp.presets.find(p=>p.id===ids[1]).slotCurve.key==='home'}catch(e){return false}},ids);
+    const disk=await pg.evaluate(()=>({cfg:window.__savedCfg,blobs:window.__blobs}));
+    const reopened=await open('it',false,disk);
+    try{
+      await reopened.pg.evaluate(()=>window.__app.applyDSP());await settle(reopened.pg);
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="harman"]').getAttribute('aria-pressed')==='true'&&warm===JSON.stringify((await lastCfg(reopened.pg)).Ch),'restart restores Warm selection and engine filters from serialized config');
+      await use(reopened.pg,ids[1]);
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="home"]').getAttribute('aria-pressed')==='true'&&cinema===JSON.stringify((await lastCfg(reopened.pg)).Ch),'restart restores Cinema selection and engine filters from serialized config');
+      await reopened.pg.locator('[data-a="slot-target"][data-v="flat"]').click();
+      await reopened.pg.waitForFunction(()=>window.__app.curPreset().slotCurve?.key==='flat',null,{timeout:20000});
+      ok(await reopened.pg.locator('[data-a="slot-target"][data-v="flat"]').getAttribute('aria-pressed')==='true','uncached target after restart uses restored slot measurement blob');
+      ok(reopened.errs.length===0,'no browser errors after restart: '+reopened.errs.slice(0,2).join(' | '));
+    }finally{await reopened.pg.close()}
+    // 3.17.0 moved manual channel editing from Sinottico into DSP.
+    await target('saved');
+    await pg.evaluate(()=>{location.hash='#dsp'});await settle(pg);
+    const edit=async (selector,val)=>{await pg.locator(selector).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))},val);await settle(pg)};
+    const savedBefore=await pg.evaluate(()=>JSON.parse(JSON.stringify(window.__app.curPreset().ch[0])));
+    await edit('[data-ch="0"][data-f="gain"]',-11.1);
+    await edit('[data-ch="0"][data-f="delay"]',12.3);
+    const savedManual=await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]));
+    await target('flat');
+    const flatBefore=await pg.evaluate(()=>JSON.parse(JSON.stringify(window.__app.curPreset().ch[0])));
+    const flatCfg=await lastCfg(pg);
+    // il ritardo dipende dalla curva: quello di «Flat» è il suo calcolo più il ritocco fatto a mano nella curva salvata
+    const flatFresh=await pg.evaluate(()=>{const p=window.__app.curPreset();return window.__slotCurveCalc(JSON.parse(window.__blobs['cal-'+p.id+'.json']),'flat',p).v.ch[0].delay});
+    const wantD=flatFresh+(12.3-savedBefore.delay);
+    ok(flatBefore.gain!==-11.1&&Math.abs(flatBefore.delay-wantD)<.002&&Math.abs(flatCfg.Ch[0].DelayMs-wantD)<.002,'Flat calculates levels and its own delay, keeping the manual delay change ('+[flatBefore.delay,wantD]+')');
+    await pg.locator('[data-d="sel"][data-k="0"]').click();
+    await pg.locator('[data-d="f-add"]').click();await settle(pg);
+    await edit('[data-q="'+flatBefore.peq.length+'"][data-f="g"]',-4.7);
+    const flatManual=await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]));
+    const flatEngine=JSON.stringify((await lastCfg(pg)).Ch[0]);
+    await target('saved');
+    ok(savedManual===await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]))&&(await lastCfg(pg)).Ch[0].DelayMs===12.3,'Saved restores manual gain and keeps manual delay; Flat PEQ does not leak');
+    await target('flat');
+    ok(flatManual===await pg.evaluate(()=>JSON.stringify(window.__app.curPreset().ch[0]))&&flatEngine===JSON.stringify((await lastCfg(pg)).Ch[0]),'manual Flat PEQ returns intact and reaches engine');
+    await target('saved');
+    // A real packed matching speaker FIR is loaded and retained in engine commands.
+    const speaker=await pg.evaluate(async()=>{
+      const a=window.__app,p=a.curPreset(),old=p.spk;
+      await a.saveSpk({0:{fs:48000,range:[200,12000],peakDb:1,meas:[0,0],corr:[0,1],fir:Float32Array.of(0.8,0.1)}},{});
+      p.spk=a.D.spk.id;a.renderStatus();await a.applyDSP();
+      return {id:p.spk,old};
+    });
+    await settle(pg);const spkFir=(await lastCfg(pg)).Ch[0].Spk;
+    await target('home');
+    ok(!!spkFir&&(await lastCfg(pg)).Ch[0].Spk===spkFir&&await pg.evaluate(id=>window.__app.spkSet()&&window.__app.D.spk.id===id&&document.getElementById('spkWarn').hidden,speaker.id),'speaker FIR remains active, unchanged in engine and no mismatch warning');
+    await target('saved');
+    ok((await lastCfg(pg)).Ch[0].Spk===spkFir&&await pg.evaluate(()=>window.__app.spkSet()&&document.getElementById('spkWarn').hidden),'Saved keeps matching speaker FIR too');
+    await pg.evaluate(async old=>{const a=window.__app;a.curPreset().spk=old||'';await a.setSpk(false);},speaker.old);
+    // Stale data, unsupported slots and measurement guard.
+    await use(pg,ids[1]);
+    await pg.evaluate(()=>{const a=window.__app,p=a.curPreset();window.__blobs['cal-'+p.id+'.json']=JSON.stringify({date:'stale'});});
+    await pg.locator('[data-a="slot-target"][data-v="music"]').click();
+    await pg.waitForFunction(()=>!document.querySelector('[data-a="slot-target"][aria-busy="true"]'),null,{timeout:15000});
+    ok(await pg.evaluate(()=>window.__app.curPreset().slotCurve?.key==='home'),'stale snapshot cannot replace target');
+    await pg.evaluate(()=>{const a=window.__app;a.curPreset().calib.mode='mix';a.renderStatus()});
+    ok(await pg.locator('.slotTargets').count()===1,'mixed-phase slot has the target selector too (3.19.0: works with FIR)');
+    await use(pg,ids[0]);
+    const blocked=await pg.evaluate(()=>{
+      const a=window.__app,p=a.curPreset();a.E.measuring=true;a.renderStatus();
+      const b=document.querySelector('[data-a="slot-target"][data-v="music"]'),disabled=b.disabled;b.click();a.E.measuring=false;a.renderStatus();return disabled&&p.slotCurve.key==='saved';
+    });
+    ok(blocked,'measurement disables target switching');
+    await pg.evaluate(({ids,savedBefore})=>{
+      const a=window.__app,d=a.D,p=a.curPreset();
+      p.ch[0]=savedBefore;delete p.slotCurve;d.dsp.presets=d.dsp.presets.filter(q=>q.id!==ids[1]);d.calib.slots[1]=null;delete d.dsp.prev;a.save();a.applyDSP();a.renderStatus();
+    },{ids,savedBefore});
+    await pg.evaluate(()=>{location.hash='#calibrazione'});await settle(pg);
     const sf = await pg.evaluate(() => { const c = window.__app.D.calib, old = c.intensity; c.intensity = 'soft'; c.softFixBig = false; const R1 = window.__calR(true);
       const big = new Set((R1.softBig || []).filter(x => x.kind === 'level').map(x => x.k)), md = Object.entries(R1.ch).filter(([k]) => k !== '3').map(([, r]) => r.delay), allKept = Object.values(R1.ch).every(r => r.trim === 0) && Math.max(...md) - Math.min(...md) < 1e-9;
       c.softFixBig = true; const R2 = window.__calR(true); const fixed = [...big].every(k => R2.ch[k].trim !== 0);
@@ -339,7 +425,7 @@ function serve(meas) {
     await pg.evaluate(() => { const p = document.querySelector('select[data-v="artmode"]').closest('.panel.acc.closed'); if (p) p.querySelector('h3').click(); });
     if (await sel.count()) { await sel.selectOption('perch'); await pg.waitForTimeout(800); }
     ok(await pg.evaluate(() => document.body.innerText.includes('45 ms')), 'la nota avvisa del ritardo di circa 45 ms');
-    await pg.locator('[data-c="toslot"]').first().click(); await pg.waitForTimeout(30000);
+    await pg.evaluate(() => window.__calGo('esp')); await pg.waitForTimeout(700); await pg.locator('#avanti .wznext[data-c="toslot"]').click(); await pg.waitForTimeout(30000);
     const r = await pg.evaluate(() => { const A = window.__app, P = A.curPreset(), c = A.D.calib, cfg = window.__cmds.filter(x => x.cmd === 'config').pop();
       return { msg: c.artMsg, art: !!P.artch, srcs: P.artch ? Object.keys(P.artch.taps).length : 0, cfgArt: !!(cfg && cfg.cfg.Art), nTaps: cfg && cfg.cfg.Art ? cfg.cfg.Art.Taps.filter(Boolean).length : 0, sup: cfg ? cfg.cfg.Sup.length : -1 }; });
     ok(r.art ? (r.cfgArt && r.nTaps === r.srcs && r.srcs >= 5 && r.sup === 0) : !!r.msg, 'bassi per canale: o i filtri di tutti i canali arrivano al motore, o un messaggio spiega perché no (' + JSON.stringify(r) + ')');
@@ -482,12 +568,13 @@ function serve(meas) {
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { window.__app.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1 }]; });
-    await pg.locator('#bDsp').click(); await settle(pg);
+    await pg.evaluate(() => { const A = window.__app; A.E.running = true; A.curPreset().ch[0].peq[0].gain = -6; A.E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'USB', ch: 8, rate: 48000, mode: 'asio' } }; A.renderStatus(); });
+    await pg.locator('#shState [data-a="ab"]').click(); await settle(pg);
     const off = await lastCfg(pg);
-    await pg.locator('#bDsp').click(); await settle(pg);
+    await pg.locator('#shState [data-a="ab"]').click(); await settle(pg);
     const active = await lastCfg(pg);
-    ok(off.Bypass === true, 'il pulsante DSP in alto invia il bypass quando è spento');
-    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante DSP in alto applica i filtri quando è acceso');
+    ok(off.Bypass === true, 'il pulsante a sinistra invia il bypass quando è spento');
+    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante a sinistra applica i filtri quando è acceso');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }
@@ -497,7 +584,7 @@ function serve(meas) {
     const { pg, errs } = await open('it');
     const r = await pg.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), D = window.__app.D, on0 = D.dsp.on;
-      const b = document.getElementById('bAB'), small = b.querySelector('small');
+      const A = window.__app; A.E.running = true; A.E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'USB', ch: 8, rate: 48000, mode: 'asio' } }; A.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1, gain: -6 }]; A.renderStatus(); const b = document.querySelector('#shState [data-a="ab"]'), small = b;
       const t = setInterval(() => window.__on && window.__on.engine && window.__on.engine({ ev: 'meters', inp: [0, 0], outp: [0, 0] }), 20);
       const rc = small.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
       const hit = document.elementFromPoint(x, y);
@@ -513,39 +600,43 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('5w) Procedura guidata: 7 passi (senza FIR), passi in verticale a sinistra, Avanti, niente Avanzate, nessun IA, Ricomincia da capo');
+  console.log('5w) La strada in quattro passi: sempre in alto, un solo pulsante grande, una domanda alla volta');
   {
     const { pg, errs } = await open('it', true);
     await pg.setViewportSize({ width: 1280, height: 800 });
     const r = await pg.evaluate(async () => {
-      const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const w = ms => new Promise(r => setTimeout(r, ms)), out = {}, q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)], see = e => !!(e && e.offsetParent);
       location.hash = '#calibrazione'; await w(900);
-      out.bar = [...document.querySelectorAll('.shsteps button span')].map(e => e.textContent);
-      out.wzon = document.body.classList.contains('wzon');
-      out.shell = getComputedStyle(document.querySelector('.top')).display === 'none' && !!document.querySelector('.side.shell #shNav') && location.hash === '#calibrazione';
-      const seen = [];
-      for (let i = 0; i < 6; i++) { const nx = document.querySelector('.wznext'); seen.push(document.querySelector('.shsteps .cur span').textContent + (nx && nx.disabled ? '(bloccato)' : ''));
-        if (!nx || nx.disabled) { window.__calGo(['imp','mic','vol','dis','mis','fil','esp'][i + 1]); } else nx.click(); await w(500); }
-      out.seen = seen;
-      window.__calGo('mis'); await w(400); out.misBlocked = document.querySelector('.wznext').disabled;
-      out.timer = !!document.querySelector('[data-v="wtimer"]');
-      out.noMc = !document.querySelector('[data-c="mccen"]') && !document.querySelector('[data-c="zero"]') && !document.querySelector('[data-c="nullt"]');
-      out.misNow = !!document.querySelector('[data-c="meas"]') && !document.querySelector('[data-c="meas"]').disabled;
-      out.classic = ![...document.querySelectorAll('button')].some(b => b.offsetParent && /Avanzate/.test(b.textContent));
-      out.back = !!document.querySelector('.shsteps ol');
+      out.bar = qa('#strada .stp button span').map(e => e.textContent); out.wzon = document.body.classList.contains('wzon');
+      out.shell = getComputedStyle(q('.top')).display === 'none' && !!q('.side.shell #shNav') && location.hash === '#calibrazione';
+      out.seen = [];
+      for (const k of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) { window.__calGo(k); await w(500);
+        const nx = q('#avanti .wznext'), b = nx && nx.getBoundingClientRect();
+        out.seen.push({ k, passo: (q('#strada .cur span') || {}).textContent, riga: q('#strada .stw').textContent, n: qa('.wznext').filter(see).length, x: b && Math.round(innerWidth - b.right), y: b && Math.round(innerHeight - b.bottom), back: !!q('#avanti .wzback') }); }
+      { const m = window.__calM(); m.positions = m.positions.slice(0, 1); await window.__calSetM(m); window.__app.D.calib.cur = 1; }
+      window.__calGo('mis'); await w(400); out.fermo = q('#avanti .wznext').textContent;
+      { const E = window.__app.E; E.st = { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'Scheda USB', ch: 8, rate: 48000 } }; E.running = true; } window.__app.renderStatus(); window.__calRefresh(); await w(500);
+      out.misNow = q('#avanti .wznext').dataset.c === 'meas' && !q('#avanti .wznext').disabled;
+      out.noMc = !q('[data-c="mccen"]') && !q('[data-c="zero"]') && !q('[data-c="nullt"]');
+      const sq = q('#calView [data-c="sq"][data-v="mis"]'); if (sq) { sq.click(); await w(400); } out.timer = !!q('[data-v="wtimer"]');
+      out.classic = !qa('button').some(b => b.offsetParent && /Avanzate/.test(b.textContent));
       location.hash = '#impostazioni'; await w(300); out.wzoff = !document.body.classList.contains('wzon');
-      out.noAI = !document.querySelector('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText);
-      location.hash = '#impostazioni'; await w(300); out.reset = !!document.querySelector('[data-a="cfg-reset"]');
-      out.about = /Alessandro Orlandini/.test(document.querySelector('#v-impostazioni').innerText) && /Mauro Ottonello/.test(document.querySelector('#v-impostazioni').innerText) && /Stefano Barucchi/.test(document.querySelector('#v-impostazioni').innerText) && /cheekit56/.test(document.querySelector('#v-impostazioni').innerText);
+      out.noAI = !q('a[href="#assistente"]') && !/Ollama/.test(document.body.innerText); out.reset = !!q('[data-a="cfg-reset"]');
+      const t = q('#v-impostazioni').innerText; out.about = ['Alessandro Orlandini', 'Mauro Ottonello', 'Stefano Barucchi', 'cheekit56'].every(x => t.includes(x));
       return out;
     });
-    ok(r.bar.join('|') === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva' && r.wzon, 'procedura guidata: 7 passi in verticale a sinistra (' + r.bar.join(', ') + ')');
+    ok(r.bar.join('|') === 'Collega|Misura|Ascolta|Salva' && r.wzon, 'la strada: quattro passi in alto (' + r.bar.join(', ') + ')');
+    ok(r.seen.map(x => x.passo).join() === 'Collega,Collega,Misura,Misura,Misura,Ascolta,Salva', 'ogni schermata sta nel suo passo: ' + r.seen.map(x => x.passo).join());
+    ok(r.seen.every(x => x.n === 1 && x.back), 'in ogni schermata un solo pulsante grande e «Indietro»: ' + JSON.stringify(r.seen.map(x => [x.k, x.n, x.back])));
+    ok(new Set(r.seen.map(x => x.x + ',' + x.y)).size === 1, 'il pulsante grande è sempre nello stesso posto: ' + [...new Set(r.seen.map(x => x.x + ',' + x.y))].join(' '));
+    ok(r.seen.every(x => !/Passo [1-4] di 4/.test(x.riga) && /\S/.test(x.riga)), 'niente «Passo 1 di 4»; la riga dice cosa manca: ' + r.seen.map(x => x.riga).join(' | '));
+    ok(/audio/.test(r.fermo), 'Misura con l\'audio fermo: il pulsante grande sistema o avvia l\'audio (' + r.fermo + ')');
     ok(r.timer, 'Misura: c\'è il timer per allontanarsi');
-    ok(r.shell, 'all\'avvio si apre la procedura guidata a tutto schermo con il pannello a sinistra');
-    ok(r.noMc && r.misNow, '3.16.16 Misura: niente zero, centratura e null test; si misura subito');
+    ok(r.shell, 'all\'avvio si apre la strada a tutto schermo con il pannello a sinistra');
+    ok(r.noMc && r.misNow, 'Misura: niente zero, centratura e null test; si misura subito');
     ok(r.about, 'Opzioni > Informazioni: crediti Alessandro, Mauro, Stefano Barucchi, cheekit56');
-    ok(r.classic && r.back, 'niente finestre Avanzate nella procedura, passi a sinistra presenti');
-    ok(r.wzoff, 'fuori da Calibra la pagina torna normale');
+    ok(r.classic, 'niente finestre Avanzate in Semplice');
+    ok(r.wzoff, 'fuori dalla calibrazione la pagina torna normale');
     ok(r.noAI, 'assistente IA tolto dall\'interfaccia');
     ok(r.reset, 'Opzioni: c\'è «Ricomincia da capo»');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
@@ -557,27 +648,31 @@ function serve(meas) {
     const { pg, errs } = await open('it', true);
     await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
     await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'peq'; c.room = {}; window.__calGo('imp'); });
-    await pg.waitForTimeout(1500);
+    await pg.waitForTimeout(900); await pg.evaluate(() => document.querySelector('[data-c="sq"][data-v="room"]').click()); await pg.waitForTimeout(600);
     ok(await pg.locator('[data-v="roomdist"]').count() === 1 && await pg.locator('[data-c="ddpick"][data-k="roomspk"]').count() === 9 && await pg.locator('[data-c="ddpick"][data-k="roomfurn"]').count() === 6, 'Impianto: dati della stanza facoltativi (dimensioni, distanza, 8 tipi di casse e 5 arredamenti, più «Non so»)');
     { const up = await pg.evaluate(() => { const b = document.querySelector('[data-c="ddopen"]'); b.click(); const l = b.parentElement.querySelector('.ddl'), r1 = l.getBoundingClientRect(), r0 = b.getBoundingClientRect(); const o = r1.bottom <= r0.top + 1 && getComputedStyle(l).display !== 'none'; document.body.click(); return o; });
       ok(up, 'Impianto: le tendine si aprono verso l\'alto'); }
-    ok(await pg.locator('[data-c="hasmic"]').count() === 2, 'procedura guidata, Impianto: domanda «Hai un microfono di misura?» con Sì e No');
+    await pg.evaluate(() => { window.__app.D.calib.mics[0].deviceId = ''; window.__calGo('mic'); }); await pg.waitForTimeout(900);
+    ok(await pg.locator('#avanti [data-c="hasmic"][data-v="0"]').count() === 1 || await pg.locator('#calView [data-c="hasmic"]').count() === 2, 'Microfono: si può dire che il microfono non c\'è');
     await pg.evaluate(() => document.querySelector('[data-c="hasmic"][data-v="0"]').click()); await pg.waitForTimeout(1500);
     ok(await pg.evaluate(() => window.__app.D.calib.step === 'geo' && !!document.querySelector('.geohead') && window.__app.D.calib.hasMic === false), '«No, non ce l\'ho» apre la pianta con casse trascinabili');
-    await pg.evaluate(() => document.querySelector('.geohead [data-s="imp"]').click()); await pg.waitForTimeout(1200);
-    ok(await pg.evaluate(() => window.__app.D.calib.step === 'imp' && !!document.querySelector('.shsteps ol')), 'dalla pianta si torna alla procedura guidata');
+    await pg.evaluate(() => document.querySelector('.geohead button').click()); await pg.waitForTimeout(1200);
+    ok(await pg.evaluate(() => ['imp', 'mic'].includes(window.__app.D.calib.step) && window.__app.D.calib.hasMic === true && !!document.querySelector('#strada .stp')), 'dalla pianta si torna alla strada con il microfono');
     await pg.evaluate(() => window.__calGo('fil')); await pg.waitForTimeout(5000);
     const before = await pg.evaluate(() => JSON.stringify(window.__app.D.calib.groups.fr.pts));
     await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(2500);
     const t1 = await pg.evaluate(() => (document.querySelector('.wzroombox') || {}).innerText || '');
-    ok(/Da dove viene/.test(t1) && /Affidabilità: bassa/.test(t1) && /Sotto \d+ Hz/.test(t1), 'senza dati la proposta c\'è lo stesso, con affidabilità bassa e la spiegazione');
+    ok(/Affidabilità: bassa/.test(t1) && /Usala come base/.test(t1) && !/Da dove viene/.test(t1), 'Semplice: senza dati la proposta c\'è lo stesso, con affidabilità bassa, in poche righe');
     ok(JSON.stringify(await pg.evaluate(() => window.__app.D.calib.groups.fr.pts)) === before, 'la proposta non cambia la curva da sola');
     // dati della stanza inseriti: l'affidabilità sale
     await pg.evaluate(() => { const c = window.__app.D.calib; c.room = { l: 5.5, w: 4.2, h: 2.7, dist: 3, spk: 'dome', furn: 'furn' }; window.__calGo('imp'); });
     await pg.waitForTimeout(800); await pg.evaluate(() => window.__calGo('fil')); await pg.waitForTimeout(4000);
     if (!(await pg.locator('.wzroombox').count())) { await pg.evaluate(() => document.querySelector('[data-c="wroom"]').click()); await pg.waitForTimeout(1500); }
     const t2 = await pg.evaluate(() => (document.querySelector('.wzroombox') || {}).innerText || '');
-    ok(/Affidabilità: (media|alta)/.test(t2) && /62 m³ · inserito/.test(t2) && /3 m · inserito/.test(t2), 'con i dati inseriti l\'affidabilità sale e il riquadro dice da dove viene ogni dato');
+    ok(/Affidabilità: (media|alta)/.test(t2), 'Semplice: con i dati inseriti l\'affidabilità sale');
+    const t3 = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), D = window.__app.D; D.ui = 'expert'; D.calib.det = { ...(D.calib.det || {}), x: 1 }; window.__calGo('imp'); window.__calGo('fil'); await W(2500); if (!document.querySelector('.wzroombox')) { document.querySelector('[data-c="wroom"]').click(); await W(1500); } const d = document.querySelector('.wzroombox .rball'); window.__chiuso = d && !d.open; if (d) d.open = true; const t = (document.querySelector('.wzroombox') || {}).innerText || ''; D.ui = 'simple'; window.__calGo('imp'); window.__calGo('fil'); await W(2500); return t; });
+    ok(await pg.evaluate(() => window.__chiuso === true), 'Esperto: il riquadro parte corto, i dettagli sono sotto «Perché»');
+    ok(/Da dove viene/.test(t3) && /Sotto \d+ Hz/.test(t3) && /Affidabilità: (media|alta)/.test(t2) && /62 m³ · inserito/.test(t3) && /3 m · inserito/.test(t3), 'Esperto: con i dati inseriti l\'affidabilità sale e il riquadro dice da dove viene ogni dato');
     await pg.evaluate(() => document.querySelector('[data-c="ruse"]').click()); await pg.waitForTimeout(4000);
     const g = await pg.evaluate(() => window.__app.D.calib.groups.fr);
     ok(g.base === 'custom' && g.pts.length > 6 && g.pts.some(p => p.f >= 8000 && p.db < -2), '«Usala come base»: la proposta diventa la curva con i punti trascinabili');
@@ -620,53 +715,54 @@ function serve(meas) {
       await pg.evaluate(u => { window.__app.D.ui = u; window.__app.D.guide.on = true; window.__app.save(); location.hash = '#calibrazione'; }, ui); await pg.waitForTimeout(900);
       await pg.setViewportSize({ width: 1280, height: 720 });
       const M0 = await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch))));
-      names[ui] = await pg.evaluate(() => [...document.querySelectorAll('#shSteps li span')].map(e => e.textContent).join('|'));
-      const seen = []; for (const s of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) {
-        await pg.click(`#shSteps button[data-v="${s}"]`); await pg.waitForTimeout(500);
-        seen.push(await pg.evaluate(s => { const v = document.querySelector('#calView'), vis = e => e && e.offsetParent && (r => r.top >= 0 && r.bottom <= innerHeight + 1)(e.getBoundingClientRect()), b = v.querySelector('.wznav [data-c="step"]'), n = v.querySelector('.wznav .wznext'), t = v.querySelector('.wznav .wzback');
-          return { s, tor: [...v.querySelectorAll('button')].filter(e => e.offsetParent && /^\W*Torna a /.test(e.textContent)).length, h: v.querySelector('.wzhead h1').textContent, step: window.__app.D.calib.step, nav: document.querySelectorAll('.wzsteps, nav.steps, .gsteps').length, back: s === 'imp' || (vis(t) && !t.disabled), next: s === 'esp' || vis(n) }; }, s));
-        if (s === 'imp') ok(/Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56/.test(await pg.innerText('#calView')), L + ': crediti completi in Impianto');
+      names[ui] = await pg.evaluate(() => [...document.querySelectorAll('#strada .stp span')].map(e => e.textContent).join('|'));
+      const seen = []; await pg.evaluate(() => window.__calGo('imp')); await pg.waitForTimeout(400);
+      for (const s of ['imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp']) {
+        await pg.evaluate(s => window.__calGo(s), s); await pg.waitForTimeout(500);
+        seen.push(await pg.evaluate(s => { const vis = e => e && e.offsetParent && (r => r.top >= 0 && r.bottom <= innerHeight + 1)(e.getBoundingClientRect()), all = q => [...document.querySelectorAll(q)].filter(e => e.offsetParent), n = document.querySelector('#avanti .wznext'), t = document.querySelector('#avanti .wzback');
+          return { s, cur: document.querySelector('#strada .cur span').textContent, h: (document.querySelector('#calView .wzhead h1') || {}).textContent || '', step: window.__app.D.calib.step, nav: all('#strada .stp').length, one: all('.wznext').length, tor: all('.wzback').length, back: vis(t) && !t.disabled, next: vis(n) }; }, s));
+        if (s === 'imp') ok(/Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56/.test(await pg.evaluate(() => document.body.innerText + document.querySelector('#v-impostazioni').textContent)), L + ': crediti completi');
       }
-      ok(seen.every(x => x.step === x.s && x.nav === 1), L + ': una sola fila di passi, tutti cliccabili ' + JSON.stringify(seen.filter(x => x.step !== x.s || x.nav !== 1)));
-      ok(seen.every(x => x.back && x.next), L + ': Torna e Vai in vista a 1280x720 in ogni passo ' + JSON.stringify(seen.filter(x => !x.back || !x.next)));
-      ok(seen.map(x => x.h).join('|') === names[ui], L + ': il titolo della pagina è il nome del passo');
-      ok(seen.every(x => x.tor === (x.s === 'imp' ? 0 : 1)), L + ': «Torna» c\'è una volta sola in ogni passo ' + JSON.stringify(seen.map(x => x.tor)));
-      for (let j = 0; j < 6; j++) { await pg.click('.wznav .wzback'); await pg.waitForTimeout(250); }
-      ok(await pg.evaluate(() => window.__app.D.calib.step) === 'imp', L + ': con Torna si arriva fino al primo passo');
+      ok(seen.every(x => x.step === x.s && x.nav === 1 && x.h), L + ': una sola strada in alto e un titolo in ogni schermata ' + JSON.stringify(seen.filter(x => x.step !== x.s || x.nav !== 1 || !x.h)));
+      ok(seen.every(x => x.back && x.next && x.one === 1 && x.tor === 1), L + ': «Indietro» e un solo pulsante grande, in vista a 1280x720 in ogni schermata ' + JSON.stringify(seen.filter(x => !x.back || !x.next || x.one !== 1 || x.tor !== 1)));
+      for (let j = 0; j < 6; j++) { await pg.click('#avanti .wzback'); await pg.waitForTimeout(300); }
+      ok(await pg.evaluate(() => window.__app.D.calib.step) === 'imp', L + ': con Indietro si torna fino all\'impianto');
       ok(await pg.evaluate(() => JSON.stringify(window.__calM().positions.map(p => p && p.date + Object.keys(p.ch)))) === M0, L + ': cambiando passo le misure restano');
-      // Misura: import in vista e ordine dei punti
-      const say = async (keep, cur) => pg.evaluate(async ([keep, cur]) => { const m = JSON.parse(JSON.stringify(window.__M9 || (window.__M9 = window.__calM()))); m.positions = m.positions.map((p, i) => keep.includes(i) ? p : null); await window.__calSetM(m); window.__app.D.calib.cur = cur; window.__calGo('imp'); window.__calGo('mis'); await new Promise(r => setTimeout(r, 600)); return { t: document.querySelector('.wznextpt, .misg .next').innerText, b: document.querySelector('#calView [data-c="meas"]').textContent, cur: window.__app.D.calib.cur }; }, [keep, cur]);
+      // Misura: ordine dei punti (con l'audio acceso il pulsante grande misura)
+      await pg.evaluate(() => { const E = window.__app.E; E.st = E.st || { input: { name: 'CABLE', ch: 8, rate: 48000 }, output: { name: 'Scheda USB', ch: 8, rate: 48000 } }; E.running = true; window.__calGo('mis'); }); await pg.waitForTimeout(400);
+      const say = async (keep, cur) => pg.evaluate(async ([keep, cur]) => { const m = JSON.parse(JSON.stringify(window.__M9 || (window.__M9 = window.__calM()))); m.positions = m.positions.map((p, i) => keep.includes(i) ? p : null); await window.__calSetM(m); window.__app.D.calib.cur = cur; window.__calGo('imp'); window.__calGo('mis'); await new Promise(r => setTimeout(r, 600)); return { t: document.querySelector('.wznextpt, .misg .next').innerText, b: document.querySelector('#avanti [data-c="meas"]').textContent, cur: window.__app.D.calib.cur }; }, [keep, cur]);
       { const r = await say([0, 1, 2, 3, 4], 0); ok(/punto 6/.test(r.t) && /punto 6/.test(r.b) && r.cur === 5, L + ': 5 punti fatti su 9, tocca al 6 e non all\'1: ' + r.t.replace(/\n/g, ' ')); }
       { const r = await say([0, 2, 3], 1); ok(/punto 2/.test(r.b), L + ': un punto che manca in mezzo resta quello scelto'); }
-      { const r = await say([0, 1, 2, 3, 4, 5, 6, 7, 8], 4); ok(/Tutti i 9 punti sono misurati/.test(r.t) && /non si ricomincia/.test(r.t) && /per controllo/.test(r.b), L + ': a punti finiti la rimisura è detta «per controllo»'); }
+      { const r = await say([0, 1, 2, 3, 4, 5, 6, 7, 8], 4); ok(/Tutti i 9 punti sono misurati/.test(r.t) && /non si ricomincia/.test(r.t) && /Rimisura il punto 1/.test(r.b), L + ': a punti finiti si va avanti, la rimisura è a parte e non obbligatoria'); }
       { const r = await say([], 3); ok(/punto 4/.test(r.b), L + ': senza misure resta il punto scelto dall\'utente'); }
       await say([0, 1, 2, 3, 4, 5, 6, 7, 8], 0);
-      imp[ui] = await pg.evaluate(() => [...document.querySelectorAll('#calView .wzimp button')].filter(e => e.offsetParent).map(e => e.textContent).join('|'));
+      if (ui === 'simple') { await pg.click('#calView [data-c="sq"][data-v="mis"]'); await pg.waitForTimeout(400); }
+      imp[ui] = await pg.evaluate(() => [...document.querySelectorAll('#calView .wzimp button')].filter(e => e.dataset.c !== 'ddopen').map(e => e.textContent).sort().join('|'));
       await pg.click('#calView .wzimp [data-c="allmeas"]'); await pg.waitForTimeout(300); ok(await pg.isVisible('#mzBox canvas'), L + ': «Tutte le misure» apre il grafico'); await pg.click('#mzBox [data-mz="close"]');
       // Curva: la zona scritta è quella che il filtro corregge davvero
       const zr = await pg.evaluate(async () => { const c = window.__app.D.calib, out = []; for (const lim of [300, 500, 1000, 20000]) { c.limit = lim; c.mode = 'fir'; await window.__calSetM(window.__calM()); window.__calGo('imp'); window.__calGo('fil'); await new Promise(r => setTimeout(r, 900)); const R = window.__calR(), k = 0, G = window.CinemaCal.GRID, q = R.ch[k]; let top = 0; q.corr.forEach((v, i) => { if (Math.abs(v) > 0.05) top = G[i]; }); out.push({ lim, kept: !!q.kept, top, t: (document.querySelector('.rngh') || {}).textContent || '', z: (document.querySelector('#calView .leg').textContent.match(/zona corretta: [^–]*– ([\d.,]+ k?Hz)/) || [])[1] || '' }); } return out; });
-      ok(zr.every(x => x.kept ? /già a posto/.test(x.t) && !x.z : x.lim >= 20000 ? /20 kHz/.test(x.z) : x.top <= x.lim * 1.25 && /non si tocca/.test(x.t) && x.z.replace(/[^\d]/g, '').startsWith(String(x.lim)[0])), L + ': fin dove corregge è scritto giusto ' + JSON.stringify(zr));
+      ok(zr.every(x => x.kept ? /già a posto/.test(x.t) && !x.z : x.lim >= 20000 ? /20 kHz/.test(x.z) : x.top <= x.lim * 1.25 && (ui === 'simple' || /non si tocca/.test(x.t)) && x.z.replace(/[^\d]/g, '').startsWith(String(x.lim)[0])), L + ': fin dove corregge è scritto giusto ' + JSON.stringify(zr));
       // Input
       await pg.evaluate(() => { location.hash = '#motore'; window.__app.D.eng.kind = 'native'; window.__app.D.eng.mode = 'asio'; window.__app.D.eng.modeSet = true; window.__app.renderDevs(); }); await pg.waitForTimeout(400);
-      const iv = await pg.evaluate(() => Object.fromEntries(['#eIn', '#eOut', '#bEng', '#nextPanel .big', '#eMode', '#asioMapBox', '#tBtns', '#refBox'].map(s => [s, !!(document.querySelector(s) && document.querySelector(s).checkVisibility({ contentVisibilityAuto: true, opacityProperty: false }) && !(d => d && !d.open)(document.querySelector(s).closest('details')) && document.querySelector(s).getBoundingClientRect().height > 0)])));
+      const iv = await pg.evaluate(() => Object.fromEntries(['#eIn', '#eOut', '#bEng', '#eMode', '#asioMapBox', '#tBtns', '#refBox'].map(s => [s, !!(document.querySelector(s) && document.querySelector(s).checkVisibility({ contentVisibilityAuto: true, opacityProperty: false }) && !(d => d && !d.open)(document.querySelector(s).closest('details')) && document.querySelector(s).getBoundingClientRect().height > 0)])));
       if (ui === 'simple') {
-        ok(iv['#eIn'] && iv['#eOut'] && iv['#bEng'] && iv['#nextPanel .big'] && !iv['#eMode'] && !iv['#asioMapBox'] && !iv['#tBtns'] && !iv['#refBox'], 'Input Semplice: in vista solo le quattro cose che servono ' + JSON.stringify(iv));
+        ok(iv['#eIn'] && iv['#eOut'] && iv['#bEng'] && !iv['#eMode'] && !iv['#asioMapBox'] && !iv['#tBtns'] && !iv['#refBox'], 'Input Semplice: in vista solo le quattro cose che servono ' + JSON.stringify(iv));
         for (const [p, x] of [['#asioMapPanel', '#asioMapBox'], ['#testPanel', '#tBtns'], ['#refPanel', '#refBox']]) { await pg.click(p + ' > h3'); await pg.waitForTimeout(150); ok(await pg.isVisible(x), 'Input Semplice: ' + p + ' si apre'); }
         await pg.click('#inMode > summary'); await pg.waitForTimeout(150); ok(await pg.isVisible('#eMode'), 'Input Semplice: il collegamento si apre');
         await pg.evaluate(() => window.__app.renderDevs()); ok(await pg.isVisible('#tBtns') && await pg.isVisible('#eMode'), 'Input Semplice: quello che apri resta aperto');
       } else ok(Object.values(iv).every(Boolean), 'Input Esperto: tutto in vista ' + JSON.stringify(iv));
       // Sinottico: le due colonne finiscono quasi insieme
       await pg.setViewportSize({ width: 1366, height: 900 }); await pg.evaluate(() => { location.hash = '#sinottico'; }); await pg.waitForTimeout(500);
-      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'bDsp', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
+      const sy = await pg.evaluate(() => { const c = [...document.querySelectorAll('.syncol')].map(e => e.getBoundingClientRect().height), ids = ['volRange', 'balRange', 'profRow', 'eAutoProf', 'tones', 'upOff', 'upAuto', 'volReg', 'bVib', 'sumMain', 'eInfo']; return { c, miss: ids.filter(i => !document.querySelector('#v-sinottico #' + i)), met: document.querySelectorAll('#v-sinottico .met .ch').length }; });
       ok(!sy.miss.length && sy.met === 16 && Math.min(...sy.c) / Math.max(...sy.c) > 0.75 /* con i caratteri larghi di alcuni Linux qualche nota va a capo */, L + ': Sinottico con tutte le funzioni e colonne piene ' + JSON.stringify(sy));
       // 3.16.21: volume una volta sola, pagina corta, volume e muto funzionano
       const vo = await pg.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), q = s => [...document.querySelectorAll('#v-sinottico ' + s)].filter(e => e.offsetParent), n = ['[data-a="v-up"]', '[data-a="v-dn"]', '[data-a="mute"]', '#volRange'].map(s => q(s).length), A = window.__app, v0 = A.D.vol; document.activeElement && document.activeElement.blur(); q('[data-a="v-dn"]')[0].click(); await W(250); const v1 = A.D.vol, t1 = document.querySelector('#bigVol').textContent; q('[data-a="mute"]')[0].click(); await W(250); const m = A.D.mute, tm = document.querySelector('#bMute').textContent; q('[data-a="mute"]')[0].click(); await W(100); q('[data-a="v-up"]')[0].click(); await W(100); return { n, v0, v1, t1, m, tm, v2: A.D.vol, mu: A.D.mute, h: document.documentElement.scrollHeight }; });
       ok(vo.n.join() === '1,1,1,1' && vo.v1 < vo.v0 && vo.m && /Muto attivo/.test(vo.tm) && !vo.mu && Math.abs(vo.v2 - vo.v0) < 1e-9 && vo.t1.includes(vo.v1.toFixed(1)), L + ': volume e muto una volta sola nel Sinottico, e funzionano ' + JSON.stringify(vo));
-      ok(vo.h <= (ui === 'simple' ? 960 : 1200), L + ': Sinottico corto (prima 1378 px): ' + vo.h);
+      ok(vo.h <= (ui === 'simple' ? 980 : 1200) /* i caratteri di alcuni Linux sono più larghi: 972 */, L + ': Sinottico corto (prima 1378 px): ' + vo.h);
       ok(errs.length === 0, L + ': nessun errore: ' + errs.slice(0, 2).join(' | ')); await pg.close();
     }
-    ok(names.simple === names.expert && names.simple === 'Impianto|Microfono|Livelli|Posizione|Misura|Curva|Salva e attiva', 'stessi nomi dei passi in Semplice ed Esperto: ' + names.simple);
-    ok(imp.simple === imp.expert && /\.mdat/.test(imp.simple) && /WAV/.test(imp.simple) && /Tutte le misure/.test(imp.simple), 'Misura: stessi import, subito in vista, nelle due modalità: ' + imp.simple);
+    ok(names.simple === names.expert && names.simple === 'Collega|Misura|Ascolta|Salva', 'stessi nomi dei passi in Semplice ed Esperto: ' + names.simple);
+    ok(imp.simple === imp.expert && /\.mdat/.test(imp.simple) && /WAV/.test(imp.simple) && /Tutte le misure/.test(imp.simple), 'Misura: stessi import nelle due modalità: ' + imp.simple);
   }
 
   console.log('6c) 3.16.21: immagine di sfondo e tema, due scelte separate');
@@ -700,7 +796,7 @@ function serve(meas) {
     ok(r.nr.near && r.nr.near.n === 2 && r.nr.warn === 1 && sp(r.nr.t) <= 0.3, 'casse vicine e punti larghi: livelli dai 2 punti entro 35 cm, con l\'avviso (' + r.nr.t.join(' ') + ')');
     for (const [n2, q] of [['lontane', r.far], ['vicine', r.nr]]) ok(Math.abs(q.sub - q.ref - 10) < 0.5, `casse ${n2}: sub dopo l'EQ a +${(q.sub - q.ref).toFixed(1)} dB (richiesto +10)`);
     // stesso slot calibrato due volte: il pannello mostra i valori nuovi e «Sovrascrivi» non li cambia
-    const z = await pg.evaluate(async () => { const A = window.__app, W = ms => new Promise(r => setTimeout(r, ms)), save = async () => { window.__calGo('esp'); await W(700); document.querySelector('[data-c="toslot"]').click(); await W(1800); };
+    const z = await pg.evaluate(async () => { const A = window.__app, W = ms => new Promise(r => setTimeout(r, ms)), save = async () => { window.__calGo('esp'); await W(700); document.querySelector('#avanti [data-c="toslot"], #calView [data-c="toslot"]').click(); await W(1800); };
       const show = async () => { location.hash = '#dsp'; await W(900); const o = {}; document.querySelectorAll('#dspView .dsct [data-f="gain"]').forEach(i => { o[i.dataset.ch] = +i.value; }); return o; }, slot = () => A.D.dsp.presets.find(p => p.id === A.D.dsp.cur).ch.slice(0, 6).map(c => c.gain);
       A.D.ui = 'expert'; await save(); await show(); const M = window.__calM(); M.positions.forEach(p => { p.ch[1].mag = p.ch[1].mag.map(v => v + 4); }); location.hash = '#calibrazione'; await W(600); await window.__calSetM(M); window.__calR(true); await save(); const s = slot(), v = await show(); location.hash = '#sinottico'; await W(700); return { s, v, canali: !!document.querySelector('#synCh'), vol: document.querySelectorAll('#v-sinottico #volRange, #v-sinottico [data-tone="l"]').length }; });
     ok(z.s[1] < z.s[0] - 3 && z.s.every((g, k) => Math.abs(g - z.v[k]) < 0.05), 'DSP › Canali: dopo la nuova calibrazione mostra i livelli nuovi (' + JSON.stringify(z.v) + ')');

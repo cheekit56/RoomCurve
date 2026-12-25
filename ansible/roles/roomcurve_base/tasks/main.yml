@@ -1,0 +1,212 @@
+---
+- name: Check the target architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in roomcurve_supported_architectures
+    fail_msg: >-
+      RoomCurve OS supports 64-bit amd64 (x86_64) and arm64 (aarch64) systems.
+      CamillaDSP does not publish matching PulseAudio builds for 32-bit ARM.
+    quiet: true
+
+- name: Check that the target uses systemd
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['service_mgr'] == 'systemd'
+    fail_msg: RoomCurve OS requires a systemd-based Debian 13 system.
+    quiet: true
+
+- name: Check the Debian 13 base
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+      - >-
+        (ansible_facts['distribution_major_version'] | default('') | string) == '13'
+        or (ansible_facts['distribution_release'] | default('') | lower) == 'trixie'
+    fail_msg: >-
+      RoomCurve OS expects Debian 13 (Trixie) or a Debian 13 derivative.
+      Set roomcurve_skip_os_check=true only if the base really is Debian 13.
+    quiet: true
+  when: not (roomcurve_skip_os_check | bool)
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ roomcurve_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check the Node.js runtime
+  ansible.builtin.command:
+    cmd: "{{ roomcurve_node_bin }} --version"
+  register: roomcurve_node_version
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Require Node.js 20 or newer
+  ansible.builtin.assert:
+    that:
+      - roomcurve_node_version.rc == 0
+      - (roomcurve_node_version.stdout | regex_replace('^v', '') | split('.') | first | int) >= 20
+    fail_msg: >-
+      RoomCurve Server needs Node.js 20 or newer. Found
+      {{ roomcurve_node_version.stdout | default('no node binary') }}.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Install the RoomCurve virtual sink wait helper
+  ansible.builtin.copy:
+    src: roomcurve-wait-sink
+    dest: /usr/local/bin/roomcurve-wait-sink
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ensure the audio group exists
+  ansible.builtin.group:
+    name: "{{ roomcurve_audio_group }}"
+    state: present
+
+- name: Create the RoomCurve group
+  ansible.builtin.group:
+    name: "{{ roomcurve_group }}"
+    system: true
+    state: present
+
+- name: Create the RoomCurve user
+  ansible.builtin.user:
+    name: "{{ roomcurve_user }}"
+    group: "{{ roomcurve_group }}"
+    groups: "{{ roomcurve_audio_group }}"
+    append: true
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ roomcurve_home }}"
+    create_home: true
+    state: present
+  register: roomcurve_user_result
+
+- name: Look up the RoomCurve user id
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ roomcurve_user }}"
+    fail_key: false
+
+- name: Remember the RoomCurve user id
+  ansible.builtin.set_fact:
+    roomcurve_uid: >-
+      {{ ((ansible_facts['getent_passwd'] | default({})).get(roomcurve_user) or ['', '1000'])[1] }}
+
+- name: Check whether systemd linger is already enabled
+  ansible.builtin.stat:
+    path: "/var/lib/systemd/linger/{{ roomcurve_user }}"
+  register: roomcurve_base_linger_file
+
+- name: Enable systemd linger for the RoomCurve user
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ roomcurve_user }}"
+  register: roomcurve_base_linger_result
+  changed_when: (roomcurve_base_linger_result.rc | default(1)) == 0
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - not roomcurve_base_linger_file.stat.exists
+
+- name: Remember whether logind linger is available
+  ansible.builtin.set_fact:
+    roomcurve_base_use_linger: >-
+      {{ roomcurve_base_linger_file.stat.exists
+         or ((roomcurve_base_linger_result.rc | default(1)) == 0) }}
+
+# DietPi masks systemd-logind and does not ship libpam-systemd, so loginctl
+# linger cannot work there. Start user@<uid> from a normal system unit at boot
+# instead, with a per-UID drop-in that clears PAMName.
+- name: Install the user manager drop-in for systems without logind
+  ansible.builtin.template:
+    src: user@.service.conf.j2
+    dest: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d/roomcurve.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: roomcurve_user_manager_dropin
+  when: not (roomcurve_base_use_linger | bool)
+
+# A systemd user manager is not root and has no capabilities of its own, so a
+# user unit's AmbientCapabilities= (needed for roomcurve_server_port below
+# 1024, e.g. 80) fails with "Failed to apply ambient capabilities (before UID
+# change): Operation not permitted". Keep CAP_NET_BIND_SERVICE in the user
+# manager's own permitted set (and bounding set, and able to change to the
+# roomcurve uid/gid) so it can hand it to user units. This applies whether the
+# manager was started by logind/linger or by the fallback unit below.
+- name: Create the user manager drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow the RoomCurve user manager to delegate CAP_NET_BIND_SERVICE
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/user@{{ roomcurve_uid }}.service.d/roomcurve-caps.conf"
+    content: |
+      [Service]
+      AmbientCapabilities=CAP_NET_BIND_SERVICE
+      CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SETPCAP CAP_SETUID CAP_SETGID
+    owner: root
+    group: root
+    mode: "0644"
+  register: roomcurve_user_manager_caps
+
+- name: Install the boot unit that starts the RoomCurve user manager
+  ansible.builtin.template:
+    src: roomcurve-user-manager.service.j2
+    dest: /etc/systemd/system/roomcurve-user-manager.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (roomcurve_base_use_linger | bool)
+
+- name: Reload systemd for the user manager drop-ins
+  ansible.builtin.command:
+    cmd: systemctl daemon-reload
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - >-
+      not (roomcurve_base_use_linger | bool)
+      or (roomcurve_user_manager_caps.changed | default(false))
+
+- name: Enable the fallback user manager at boot
+  ansible.builtin.systemd_service:
+    name: roomcurve-user-manager.service
+    enabled: true
+    state: started
+  when:
+    - not ansible_check_mode
+    - not (roomcurve_base_use_linger | bool)
+
+- name: Start the RoomCurve systemd user manager
+  ansible.builtin.systemd_service:
+    name: "user@{{ roomcurve_uid }}.service"
+    state: started
+  when:
+    - not ansible_check_mode
+    - roomcurve_base_use_linger | bool
+
+- name: Restart the user manager after a user or group change
+  ansible.builtin.systemd_service:
+    name: "user@{{ roomcurve_uid }}.service"
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - >-
+      roomcurve_user_result.changed
+      or (roomcurve_user_manager_dropin.changed | default(false))
+      or (roomcurve_user_manager_caps.changed | default(false))
+
+- name: Wait for the RoomCurve user manager socket
+  ansible.builtin.wait_for:
+    path: "/run/user/{{ roomcurve_uid }}/systemd/private"
+    timeout: 20
+  when: not ansible_check_mode

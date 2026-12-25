@@ -821,7 +821,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     const CU = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), MJ = require('fs').readFileSync(require('path').join(__dirname, '../main.js'), 'utf8');
     const vsrc = CU.slice(CU.indexOf('async function verify(){'), CU.indexOf('M.verify=v;'));
     ok(/ir:CAL\.irEnc\(Float32Array\.from\(ir\.slice\(ia,ia\+Math\.round\(fs\*IR_MS\/1000\)\),v=>v\*gv\)\)/.test(vsrc) && /A\.D\.dsp\.on=false;await A\.applyDSP\(\)/.test(vsrc) && /pass\('senza correzione'\)/.test(vsrc) && /pass\('con la correzione'\)/.test(vsrc), 'Misura di verifica: salva anche la risposta all\'impulso, prima e dopo, con la stessa procedura di prima');
-    const mis = CU.slice(CU.indexOf('function impRow()'), CU.indexOf('function curPt()')) + CU.slice(CU.indexOf('function vMis()'), CU.indexOf('function drawMeas('));
+    const mis = CU.slice(CU.indexOf('const rewBtns='), CU.indexOf('function curPt()')) + CU.slice(CU.indexOf('function vMis()'), CU.indexOf('function drawMeas('));
     const esp = CU.slice(CU.indexOf('<h3>Esporta le misure</h3>'), CU.indexOf('<h3>Filtri per altri programmi</h3>'));
     ok(mis.length > 0 && !/data-c="(rewba|export|rew|torew)"/.test(mis) && /data-c="clear"/.test(mis) && /data-c="import"/.test(mis) && /data-c="fromrewmdat"/.test(mis), 'passo Misura: restano importazioni e «Cancella tutto», niente esportazioni');
     ok(/data-c="rewba"/.test(esp) && /data-c="torew"/.test(esp) && /data-c="rew"/.test(esp) && /data-c="export"/.test(esp) && !/allp[^]*data-c="rewba"/.test(CU.slice(CU.indexOf('function allPanel'), CU.indexOf('function allPanel') + 4000)), 'pagina Esporta: Esporta per REW (prima e dopo), Invia a REW, Per REW ed Esporta misure; niente pulsante in Curve e filtri');
@@ -902,6 +902,11 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   ok(/if \(strictAsio\) \{ CloseOut\(\); throw; \}/.test(EN2), 'riconnessione ASIO: nella ripresa niente strada sbagliata');
   ok(/devicechange/.test(AJ2) && /RCReconnect\.plan/.test(AJ2) && /Scheda audio ricollegata: correzione ripresa/.test(AJ2), 'riconnessione interfaccia: elenco aggiornato e ripresa da sola');
   ok(/camillaStuck/.test(CE2), 'riconnessione CamillaDSP: ricarica se resta fermo');
+  ok(RC.camillaRoute({ ok: true, target: 'dac', present: false, attached: false }) === 'wait'
+     && RC.camillaRoute({ ok: true, target: 'dac', present: true, attached: false, streams: [{}] }) === 'move'
+     && RC.camillaRoute({ ok: true, target: 'dac', present: true, attached: true }) === 'ok'
+     && RC.camillaRoute({ ok: false }) === 'skip', 'uscita Linux/Pulse: aspetta la scheda e sposta il flusso se finito altrove');
+  ok(/pulseRoute/.test(CE2) && /waitOutputSink/.test(CE2) && /fixRoute/.test(CE2), 'uscita Linux/Pulse: controllo e ricarica collegati a RoomCurve');
 }
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
@@ -1008,7 +1013,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   ok(['wall', 'bar', 'screen'].every(k => C3.SPK[k]) && ['lib', 'open'].every(k => C3.FURN[k]), 'nuovi tipi di cassa (parete/incasso, soundbar, cinema) e arredamento (librerie, aperta)');
   ok(['wall', 'bar', 'screen'].every(k => C3.roomTarget({ spk: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))) && ['lib', 'open'].every(k => C3.roomTarget({ furn: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))), 'curva per la stanza con i nuovi tipi: sempre valida');
   const UI3 = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), REW3 = require('fs').readFileSync(require('path').join(__dirname, '../app/rew.js'), 'utf8');
-  ok(/\['fil','Curva'\],\['esp','Salva e attiva'\]/.test(UI3) && !/\['fir','FIR'\]/.test(UI3), 'niente passo FIR nella procedura: fase mista di serie, altre scelte solo in Esperto');
+  ok(/\['fil','Curva'\],\['esp','Salva'\]/.test(UI3) && !/\['fir','FIR'\]/.test(UI3), 'niente passo FIR nella procedura: fase mista di serie, altre scelte solo in Esperto');
   ok(/if\(!c\.firStep\)\{c\.firStep=1;c\.mode='mix'\}/.test(UI3), 'FIR a fase mista già scelta (consigliata)');
   ok(/D\.dsp\.on=true;D\.dsp\.firOff=false/.test(UI3), 'dopo Salva e attiva la correzione si accende da sola');
   ok(/FIR_RATES = \[44100, 48000, 88200, 96000, 176400, 192000\]/.test(REW3), 'export FIR pronti a 44,1/48/88,2/96/176,4/192 kHz');
@@ -1107,8 +1112,8 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
     ok(/0\.6 \* 20 \* Math\.log10/.test(GE), 'senza microfono: calo di livello da stanza (~3,6 dB per raddoppio), non quello all\'aperto');
     ok(!/nearAdj/.test(CU) && /I livelli restano calcolati su tutti i punti/.test(CU), 'livelli in casa: nessun punto escluso per la distanza, nessuna compensazione doppia');
     ok(/if\(ms\.length&&PI\.length<3\)\{artFew=true/.test(CU) && /k >= 8 \? -20 : -5/.test(CM), 'bassi attivi: almeno 3 punti per le casse d\'appoggio; anticipo massimo 5 ms');
-    ok(/function accPanels/.test(CU) && /class="filhead"/.test(CU) && /class="cvtools"/.test(CU), 'Curve e filtri ed Esporta: pannelli a fisarmonica, intestazione compatta'); }
-  ok(/function nearTip\(\)/.test(CU) && /\$\{nearTip\(\)\}/.test(CU) && /done\.length<2&&!busy\?nearTip\(\)/.test(CU), 'procedura: promemoria su quanto contano pochi centimetri vicino alle casse (Posizione e Misura)');
+    ok(/function accPanels/.test(CU) && /class="cvtools"/.test(CU) && /const detOn=/.test(CU), 'Ascolta: prima il risultato, i pannelli a fisarmonica dietro «Vedi i dettagli»'); }
+  ok(/function nearTip\(\)/.test(CU) && (CU.match(/\$\{nearTip\(\)\}/g) || []).length >= 2, 'procedura: promemoria su quanto contano pochi centimetri vicino alle casse (Semplice ed Esperto)');
   { // zero facoltativo: distanza = (arrivo − zero − differenza di latenza) × 343, solo con la stessa scheda/microfono
     const FPS = CU.match(/function fpSame\(a,b\)\{[\s\S]*?\n const fpNow|function fpSame\(a,b\)\{[^\n]*\n[^\n]*\}/)[0].replace(/\n const fpNow$/, '');
     const src = FPS + ';' + CU.match(/function zDist\(e\)\{[^\n]*\}/)[0];
@@ -1154,17 +1159,17 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         const hc = new Function('curPreset', hcSrc + ';return hasCorr')(() => null);
         ok(!hc({ ch: [{ peq: [], fir: null }] }) && hc({ calib: { date: 'x' }, ch: [] }) && hc({ ch: [{ peq: [{ gain: -3 }] }] }) && !hc({ ch: [{ peq: [{ gain: -3, on: false }] }] }) && !hc(null), 'correzione: solo con una calibrazione o filtri veri');
         ok(/\$\('#bEng'\)\.textContent=r\?'Ferma l\\'audio':hasCorr\(\)\?'Avvia l\\'audio con correzione':'Avvia l\\'audio';/.test(AJ3), 'Input: «Avvia l\'audio», «con correzione» solo se c\'è una calibrazione');
-        ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3) && /on\?\(hc&&dsp\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(CU), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
-        ok(/<small class="wzpnote">Correzione non ancora fatta<\/small><button class="wzpbtn" disabled title="Prima fai la calibrazione: misura, poi Salva e attiva">Audio con correzione<\/button>/.test(AJ3), 'senza calibrazione: «Correzione non ancora fatta» e il tasto «Audio con correzione» spento');
+        ok(/run\?\(hc&&on\?'Audio attivo con correzione':'Audio attivo senza correzione'\):'Audio fermo'/.test(AJ3), 'stato a sinistra: «Audio attivo senza correzione» finché non c\'è una calibrazione accesa');
+        ok(/<small class="wzpnote">Correzione non ancora fatta<\/small>/.test(AJ3) && !/<button class="wzpbtn" disabled/.test(AJ3) && (AJ3.match(/data-a="eng-start"/g) || []).length === 1, 'senza calibrazione: «Correzione non ancora fatta», una volta sola; Avvia/Ferma l\'audio in un posto solo');
         ok(/function startCorr\(\)\{if\(hasCorr\(\)&&!D\.dsp\.on\)\{D\.dsp\.on=true;/.test(AJ3) && /case'eng-start':E\.running\?stopEngine\(\):startCorr\(\);/.test(AJ3), 'avvio a mano con calibrazione: si sente la correzione');
         ok(/async function measure\(pi,only\)\{\r?\n if\(busy\|\|camOff\(\)\)return;busy=true;misPt=pi;cancel=false;stopLevel\(\);A\.stopAll\(\);render\(\);/.test(CU), 'misura: si ridisegna subito, così compare «Annulla la misura»');
       }
       { // 3.16.12: salvare in qualsiasi slot anche da Curve e filtri; livello solo con la correzione, a passi di 0,1 dB
         const AJ4 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
         const IH = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
-        ok(/data-c="toslot" data-i="\$\{i\}" title="Salva qui questa calibrazione e attivala">Slot \$\{i\+1\} · vuoto, salva qui/.test(CU) && !/data-c="useslot" data-i="\$\{i\}"\$\{ok\?'':' disabled'\}/.test(CU), 'Curve e filtri: uno slot vuoto non è più bloccato, salva lì');
-        ok(/oppure in un altro slot: \$\{oth\}/.test(CU), 'Curve e filtri: si può salvare anche negli altri slot');
-        ok(/full=old&&A\.D\.dsp\.presets\.some\(p=>p\.id===old\.id\);if\(full&&old\.id!==\(c\.sourceSlotId\|\|A\.D\.dsp\.cur\)&&!confirmed\(t\)\)return;/.test(CU), 'sovrascrivere uno slot pieno diverso da quello in uso chiede conferma');
+        ok(/data-c="posto" data-i="\$\{i\}">Salva qui/.test(CU) && /data-c="toslot" data-i="\$\{i\}">Salva qui/.test(CU) && !/data-c="useslot" data-i="\$\{i\}"\$\{ok\?'':' disabled'\}/.test(CU), 'Salva: un posto vuoto non è bloccato, si salva lì (Semplice ed Esperto)');
+        ok(/case'posto':c\.saveTo=\+t\.dataset\.i/.test(CU) && /data-c="posto"/.test(CU), 'Salva: si può scegliere anche un altro posto');
+        ok(/full=old&&A\.D\.dsp\.presets\.some\(p=>p\.id===old\.id\);if\(full&&old\.id!==\(c\.sourceSlotId\|\|A\.D\.dsp\.cur\)&&!confirmed\(t\)\)\{window\.RCLavoro\.zitto\(\);return\}/.test(CU), 'sovrascrivere uno slot pieno diverso da quello in uso chiede conferma');
         const tl = AJ4.match(/function toneLvl\(\)\{[^\n]*/)[0];
         const run2 = (on, meas, l) => new Function('D', 'E', tl + ';return toneLvl()')({ dsp: { on }, profile: 'film', tone: { film: { l } } }, { measuring: meas });
         ok(run2(true, false, -2.3) === -2.3 && run2(false, false, -2.3) === 0 && run2(true, true, -2.3) === 0 && run2(true, false, 9) === 6, 'livello: solo con la correzione, non in misura, tra -6 e +6 dB');
@@ -1316,7 +1321,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
             const ir1 = new Float32Array(48000), ir2 = new Float32Array(48000); ir1[1000] = 1; ir2[1012] = 1; const a = CLs.response(ir1, 48000, 900), b = CLs.response(ir2, 48000, 900);
             const e = { re: Array.from(b.re), im: Array.from(b.im) }; shiftResp(e, 12 / 48000); const i = CLs.GRID.findIndex(f => f >= 500), er = Math.hypot(e.re[i] - a.re[i], e.im[i] - a.im[i]) / Math.hypot(a.re[i], a.im[i]);
             ok(er < 0.01 && /e\.arr-=d;shiftResp\(e,d\)/.test(CU) && /e\.arr=rp\.arr\[k\];shiftResp\(e,d\)/.test(CU) && /pos\.ch\[k\]\.arr-=d;shiftResp\(pos\.ch\[k\],d\)/.test(CU), `riferimento di tempo: anche la fase si sposta con l'arrivo (sub allineato giusto con UMIK-1 e DAC con orologi diversi), scarto ${(er * 100).toFixed(2)}%`); }
-          ok(/function baPanel\(\)/.test(CU) && /\$\{baPanel\(\)\}\$\{allPanel\(\)\}/.test(CU) && /\$\{view\.ba\?baPanel\(\):''\}/.test(CU) && /case'wba':view\.ba=!view\.ba;break;/.test(CU) && /case'bak':\{ba\.k=\+t\.dataset\.k/.test(CU) && /drawBA\(\);bindBA\(\)/.test(CU), 'Prima e dopo: una cassa alla volta, in Esperto (scheda 3) e in Semplice (pulsante sotto il grafico)');
+          ok(/function baPanel\(\)/.test(CU) && /\$\{baPanel\(\)\}\$\{allPanel\(\)\}/.test(CU) && /case'bak':\{ba\.k=\+t\.dataset\.k/.test(CU) && /drawBA\(\);bindBA\(\)/.test(CU), 'Prima e dopo: una cassa alla volta, in Esperto (scheda 3)');
           ok(['Prima e dopo · quanto corregge', 'Abbassa fino a {} dB (a {}) e alza fino a +{} dB (a {}).', 'Livello {} dB · ritardo {} ms.', '{}: prima {} dB · dopo {} dB · correzione {} dB', 'correzione (dB)'].every(k => EN1.includes(JSON.stringify(k) + ':') && DE1.includes(JSON.stringify(k) + ':')), 'Prima e dopo: testi tradotti in inglese e tedesco');
           ok(['Punto {}: misuro {} ({} di {})…', 'punto {}: ritardi controllati con {} misure di fila, uguali entro {} ms', 'Il punto 1 dura circa {} s: ogni cassa suona {} volte di fila per controllare che i ritardi siano uguali.'].every(k => EN1.includes(JSON.stringify(k) + ':') && DE1.includes(JSON.stringify(k) + ':')), 'tre di fila: testi tradotti in inglese e tedesco');
         }
@@ -1326,8 +1331,8 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(run({ zero: Z, arr: 'chair' }, mm(1, 3, 3.2), 0) === null, 'peso: distanze incoerenti tra i punti = standard');
     ok(/W\.push\(\(i===0\?c\.firstWeight:1\)\*zwOf\(zw,i\)\)/.test(CU) && /function weightsFor\(k\)\{const zw=zWeights\(k\)/.test(CU), 'peso: usato nella media della correzione e dei livelli');
   }
-  ok(/function wzArt\(\)/.test(CU) && /selG==='sub'&&chans\(\)\.includes\(3\)&&A\.D\.dsp\.layout!=='2\.0'\?wzArt\(\)/.test(CU), 'bassi attivi anche nella procedura (Curva › Subwoofer), non solo in Avanzate');
-  ok(/M\.src==='REW'&&n>0/.test(CU) && /const nmin=M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va a Curva anche con un solo punto e senza microfono');
+  ok(/data-v="art"/.test(CU) && /c\.art&&c\.art\.on\)L\.push\('Bassi coordinati'\)/.test(CU), 'bassi coordinati: si regolano in Esperto, e Semplice dice se sono attivi');
+  ok(/M\.src==='REW'&&n>0/.test(CU) && /const nMin=\(\)=>M&&M\.src==='REW'\?1/.test(CU), 'misure importate: si va ad Ascolta anche con un solo punto e senza microfono');
   const EN = require('fs').readFileSync(require('path').join(__dirname, '../engine/Engine.cs'), 'utf8');
   ok(/errF \+= 0\.02 \* \(err - errF\)/.test(EN) && /\? 2e-5 : 2e-6/.test(EN), 'motore: regolatore della deriva filtrato e lento (non insegue i pacchetti della cattura)');
   // issue #9: ASIO con endpoint di Windows stereo e scheda a 8 canali
@@ -1349,7 +1354,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   const IH = require('fs').readFileSync(require('path').join(__dirname, '../app/index.html'), 'utf8');
   ok(/id="asioMapPanel"/.test(IH) && !/class="panel adv" id="asioMapPanel"/.test(IH) && /surround sinistro su Uscita 5/.test(IH), 'ASIO: scelta uscite nella pagina Input, visibile anche in Semplice');
   // issue #10: Linux/CamillaDSP, la pagina con la scelta della scheda non compariva prima della prima calibrazione
-  ok(/\(cal\|\|camMode\(\)\)&&\['sinottico','3 · Sinottico'\]/.test(AJ) && /\['motore','1 · Input'\]/.test(AJ) && /\['calibrazione','2 · Calibrazione'\]/.test(AJ), 'Percorso: menu 1 Input, 2 Calibrazione, 3 Sinottico, extra sotto');
+  ok(/const PASSI = \['Collega', 'Misura', 'Ascolta', 'Salva'\]/.test(require('fs').readFileSync(require('path').join(__dirname, '../app/strada.js'), 'utf8')) && /\(cal\|\|camMode\(\)\)&&\['sinottico','Volume'\]/.test(AJ), 'Percorso: 1 Collega, 2 Misura, 3 Ascolta, 4 Salva in alto; Volume ed extra a sinistra');
   ok(/\(cal\|\|camMode\(\)\)&&\['rta','Analizzatore'\]/.test(AJ), 'CamillaDSP: anche l\'Analizzatore subito nel menu');
   ok(/!savedSlots\(\)\.length&&\(v==='dsp'\|\|\(\(v==='sinottico'\|\|v==='rta'\)&&!camMode\(\)\)\)/.test(AJ), 'Input sempre raggiungibile (primo passo); Sinottico/Analizzatore senza slot rimandano a Input');
   ok(/function camOut\(\)/.test(CU) && /\$\{cam\?camOut\(\)/.test(CU) && /case'camout':if\(A\.camPick\)A\.camPick\(t\.value\)/.test(CU) && /camPick,get CAMDEV\(\)/.test(AJ), 'CamillaDSP: uscita scelta anche nel passo Impianto');
@@ -1370,9 +1375,9 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   }
   // navigazione calibrazione: Indietro/Avanti e passi cliccabili sempre, anche in Esperto (fix 2026-12-21)
 // 3.16.20: una sola fila di passi (a sinistra), stessi nomi nelle due modalità, Torna/Vai in fondo ovunque
-  ok(/Torna a \$\{pv\[1\]\}/.test(CU) && /Vai a \$\{nx\[1\]\}/.test(CU) && /Ricomincia da capo/.test(CU) && /block=!wz\(\)\?''/.test(CU), 'calibrazione: Torna, Vai e Ricomincia in ogni passo; in Esperto niente blocchi');
+  ok(/s\.back=go\('Indietro',bk\[0\]\)/.test(CU) && /const wzNav=\(\)=>''/.test(CU) && !/class="wznext[" ]/.test(CU), 'calibrazione: «Indietro» in ogni passo e un solo pulsante grande, disegnato solo da strada.js');
   ok(/\+wzBar\(\)\+\(c\.step===.fil.\|\|c\.step===.esp.\?timeNote\(\):..\)\+body\+wzNav\(\)/.test(CU) && /\$\{wzBar\(\)\}<div class="wzbody/.test(CU), 'calibrazione: stessa intestazione e stessi pulsanti in Semplice ed Esperto');
-  ok(/<ol>\$\{STEPS\.map/.test(CU) && !/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && !/wzbacktop/.test(CU) && (CU.match(/Torna a \$\{pv\[1\]\}/g) || []).length === 1, 'calibrazione: i passi cliccabili e «Torna» ci sono una volta sola');
+  ok(!/wzsteps-top/.test(CU) && !/function stepper/.test(CU) && !/const WZ=/.test(CU) && !/wzbacktop/.test(CU) && (CU.match(/go\('Indietro',bk\[0\]\)/g) || []).length === 1, 'calibrazione: i passi cliccabili e «Indietro» ci sono una volta sola');
   { // 3.18.0: «Aumento fino a 12 dB», solo Esperto e confermato a mano. Limiti, buchi, somma dei filtri, margine; senza la scelta non cambia niente
     const C = require('../app/calmath.js'), D = require('../app/dsp.js'), G = C.GRID, fs = 48000, near = f => G.findIndex(x => x >= f);
     const flat = f => (f < 40 ? -24 * Math.log2(40 / f) : 0), room = (...L) => G.map(f => flat(f) + L.reduce((t, x) => t + D.peqResponse([{ on: true, type: x.t || 'peaking', f: x.f, q: x.q, g: x.g }], [f], fs)[0], 0));
@@ -1403,6 +1408,24 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(!/clipboard\.writeImage|[^t] clipboard\.readText\(\)\.slice/.test(MJ) && /await clipboard\.write\(\[new ClipboardItem/.test(MJ) && /await clipboard\.readText\(\)/.test(MJ), 'appunti: scritti per Electron 45');
     ok((MJ.match(/dialog\.showOpenDialog\(/g) || []).length === 1 && /ultima-cartella\.txt/.test(MJ), 'finestre «Apri»: tutte ricordano l\'ultima cartella');
     ok(/electron@(\d+\.\d+\.\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../server/Dockerfile'), 'utf8'))[1] === require('../package.json').devDependencies.electron, 'server Docker: stesso Electron del programma');
+  }
+  { // 3.19.0: l'audio parte da solo solo se schede e canali sono a posto; se no dice cosa manca
+    const AS = require('../app/autostart.js'), cab = ch => ({ id: 'c', name: 'CABLE Input (VB-Audio Virtual Cable)', ch }), usb = { id: 'u', name: 'Altoparlanti (Scheda USB)', ch: 8 }, eng = { in: 'c', out: 'u', inName: cab(8).name, outName: usb.name };
+    const k = (o, e = {}) => AS.check({ ready: true, devs: [cab(8), usb], layout: '5.1', used: false, ...o, eng: { ...eng, ...e } }).k;
+    ok(k() === 'ok', 'Avvio automatico: scheda virtuale e uscita a posto, si parte');
+    ok(k({ ready: false }) === 'wait', 'Avvio automatico: elenco non ancora arrivato, si aspetta');
+    ok(k({ devs: [usb] }) === 'cable' && k({}, { in: '', inName: '' }) === 'in0' && k({}, { in: 'x', inName: 'CABLE-A Input' }) === 'ingone', 'Avvio automatico: manca la sorgente');
+    ok(k({}, { out: '', outName: '' }) === 'out0' && k({ devs: [cab(8)] }) === 'outgone' && k({}, { out: 'c', outName: cab(8).name }) === 'same', 'Avvio automatico: uscita non scelta, scollegata o uguale alla sorgente');
+    ok(k({ devs: [cab(8), { ...usb, id: 'nuovo' }] }) === 'ok', 'Avvio automatico: stessa scheda con un ID nuovo, si parte');
+    ok(k({ devs: [cab(2), usb] }) === 'ch' && k({ devs: [cab(6), usb] }) === 'ok' && k({ devs: [cab(6), usb], layout: '7.1' }) === 'ch' && k({ devs: [cab(2), usb], layout: '2.0' }) === 'ok', 'Avvio automatico: canali della scheda virtuale');
+    ok(k({}, { outGuess: true }) === 'guess', 'Avvio automatico: uscita proposta tra più schede, prima si chiede');
+    ok(k({ devs: [cab(2), usb], used: true }, { outGuess: true }) === 'ok', 'Avvio automatico: chi usava già l\'audio parte come prima');
+    const cam = (c, L) => AS.check({ ready: true, eng: {}, layout: '5.1', cam: { backend: 'Pulse', capture: '', playback: 'usb', ...c }, camdev: { playback: [{ id: 'usb' }], capture: [], msg: '', ...L } }).k;
+    ok(cam() === 'ok' && cam({ playback: '' }) === 'out0' && cam({ playback: 'hdmi' }) === 'outgone' && cam({}, { msg: 'pactl' }) === 'sys' && cam({ backend: 'CoreAudio' }) === 'in0', 'Avvio automatico con CamillaDSP: uscita e sistema audio');
+    let bad = 0; for (const lg of ['it', 'en', 'de']) for (const q of ['cable', 'in0', 'ingone', 'ch', 'out0', 'guess', 'outgone', 'outvirt', 'same', 'sys']) { const s = { k: q, name: 'X<b>', ch: 2, need: 6, msg: 'm' }, x = AS.text(s, lg), h = AS.html(s, lg) + AS.calHtml(s, lg); if (!x || !x.s || !x.t || !x.p || /undefined|X<b>/.test(h)) bad++; }
+    ok(bad === 0 && AS.text({ k: 'ok' }) === null, 'Avvio automatico: ogni caso ha il suo testo in tre lingue');
+    const AJ = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+    ok(/function stopEngine\(\)\{E\.warn='';E\.userStop=true;/.test(AJ) && /autoWant=\(\)=>[^\n]*!E\.userStop&&!webPage\(\)/.test(AJ), 'Avvio automatico: chi ferma l\'audio non se lo ritrova acceso, e il sito del server resta com\'era');
   }
   { // VB-CABLE: chi non ce l'ha vede subito cosa fare, chi ce l'ha non vede niente
     const V = require('../app/vbcable.js'), cab = (ch, d) => ({ id: 'c', name: 'CABLE Input (VB-Audio Virtual Cable)', ch, isDefault: d }), real = { id: 'r', name: 'Altoparlanti (Realtek)', ch: 8, isDefault: true }, st = o => V.state({ ready: true, devs: [real], inId: '', layout: '5.1', status: 'missing', ...o }).k;
