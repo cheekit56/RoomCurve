@@ -22,10 +22,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 > - Everything once: pages on the left, audio on/off in one place, bass/treble/dialogue under “Adjustments” on the Volume page
 > - Listen before and after with your own music before saving
 > - The program always says what it is doing, what it has done and what is missing; REW measurements are easier to load
-> - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one
+> - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one (tested in simulation, still to be confirmed on Mauro Ottonello's Scarlett)
 > - The audio starts by itself when you open RoomCurve, if cards and channels are in order
 > - A listening curve for every saved calibration (Saved, Flat, Music, Warm, Cinema) without measuring again, by cheekit56
-> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: optional and experimental, turns a Debian 13 mini PC into a dedicated corrector
+> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: optional and **experimental**, turns a Debian 13 mini PC into a dedicated corrector; its Bluetooth receiver is experimental too and USB adapters are not tested
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
@@ -149,10 +149,10 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 - Ogni cosa una volta sola: a sinistra le pagine, l'audio si ferma e parte in un posto solo, bassi/alti/dialoghi sotto «Regolazioni» nella pagina Volume
 - Ascolti prima e dopo con la tua musica, prima di salvare
 - Il programma dice sempre cosa sta facendo, cosa ha fatto e cosa manca; misure di REW più facili da caricare
-- Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due
+- Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due (provato in simulazione, da confermare sulla Scarlett di Mauro Ottonello)
 - L'audio parte da solo quando apri RoomCurve, se schede e canali sono a posto
 - Una curva di ascolto per ogni calibrazione salvata (Salvata, Piatta, Musica, Calda, Cinema) senza rimisurare, di cheekit56
-- [RoomCurve OS](ansible/README.md), di Jordan Koehn: facoltativo e sperimentale, trasforma un mini PC con Debian 13 in un correttore dedicato
+- [RoomCurve OS](ansible/README.md), di Jordan Koehn: facoltativo e **sperimentale**, trasforma un mini PC con Debian 13 in un correttore dedicato; anche il ricevitore Bluetooth è sperimentale e gli adattatori USB non sono provati
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,
