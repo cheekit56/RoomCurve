@@ -1420,9 +1420,14 @@ body .top.listen{margin-bottom:10px;padding:8px 12px}
 .wzroomb.act,html:not(.light) .wzroomb.act{color:var(--ink)!important}
 .strt{display:flex;gap:10px;align-items:stretch}.strt .stp{flex:1;min-width:0}.strt .stq{position:static;margin:0;min-height:40px;border-radius:10px;font-size:15px;white-space:nowrap}.strada:has(.stq) .stw{padding-right:0}
 @media(max-width:900px){.strt{flex-wrap:wrap}.strt .stp{flex:1 1 100%}}
-@media(min-width:1101px){body:not(.simple) .microw{grid-template-columns:120px minmax(0,1fr) minmax(0,1.25fr) minmax(190px,auto)!important}
+@media(min-width:1101px){body:not(.simple) .microw{grid-template-columns:120px minmax(0,1fr) minmax(0,1.1fr)!important;align-items:center;gap:12px 14px}body:not(.simple) .microw>.micid{grid-row:1/span 4}body:not(.simple) .microw>.row{grid-column:2}body:not(.simple) .microw>.note{grid-column:3}body:not(.simple) .microw>.mbar{grid-column:2/-1}body:not(.simple) .microw>.tc{grid-column:2/-1}
  #v-sinottico .volp{justify-content:space-between}#v-sinottico .volp>.volreg{margin-top:14px}}
 @media(min-width:1500px){body:not(.simple) #v-impostazioni .ovg2{columns:2;column-gap:14px}}
 .stw>span{display:inline-block}.stw>span::first-letter{text-transform:uppercase}
 #v-dsp>.top.listen{padding:3px 12px;margin-bottom:6px}#v-dsp .volcurve .wzpslot{min-height:34px;padding:2px 14px}
 .resmini .wzab2 button{white-space:nowrap;min-width:max-content;padding-inline:16px}
+/* un solo «Importa da REW» in Esperto */
+.wzimp.one{display:inline-flex;gap:6px;margin:0;padding:0;border:0;background:none;width:auto}.rewdd{display:inline-block}.rewdd .ddl button{white-space:nowrap;text-align:left}
+.mst small{overflow-wrap:anywhere}
+.wzroombox .rball>summary{cursor:pointer;font-weight:600;padding:6px 0}
+.mbtns .wzimp.one{font-size:inherit!important;margin:0!important;padding:0!important;border:0!important;background:none!important}

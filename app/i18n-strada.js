@@ -243,7 +243,9 @@ const T=[
 ["Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot", "Extra features: pink-noise calibration and slot matching", "Zusatzfunktionen: Kalibrierung mit rosa Rauschen und Slot-Angleich"],
 ["Programma gratuito e open source. La centratura del microfono si basa sul metodo dello strumento Mic Centering 1.1 (licenza MIT); le altre licenze sono nel file THIRD-PARTY.txt.", "Free and open-source program. Microphone centering is based on the method of the Mic Centering 1.1 tool (MIT license); the other licenses are in the THIRD-PARTY.txt file.", "Kostenloses Open-Source-Programm. Die Mikrofonzentrierung beruht auf der Methode des Tools Mic Centering 1.1 (MIT-Lizenz); die übrigen Lizenzen stehen in der Datei THIRD-PARTY.txt."],
 ["premi «Audio con correzione» a sinistra", "press “Audio with correction” on the left", "drücke links „Audio mit Korrektur“"],
-["Calibrazione finita. Prova «Audio senza correzione» a sinistra e scegli il profilo d'ascolto", "Calibration finished. Try “Audio without correction” on the left and choose the listening profile", "Kalibrierung fertig. Probiere links „Audio ohne Korrektur“ und wähle das Hörprofil"]
+["Calibrazione finita. Prova «Audio senza correzione» a sinistra e scegli il profilo d'ascolto", "Calibration finished. Try “Audio without correction” on the left and choose the listening profile", "Kalibrierung fertig. Probiere links „Audio ohne Korrektur“ und wähle das Hörprofil"],
+["Perché", "Why", "Warum"],
+["{}: qui la fase mista darebbe pre-ringing (un pre-eco sui colpi dei bassi): per queste casse si usa la fase minima.", "{}: here mixed phase would cause pre-ringing (a pre-echo on bass hits): these speakers use minimum phase.", "{}: Hier würde die gemischte Phase Pre-Ringing (ein Vorecho bei Bassschlägen) verursachen: Diese Lautsprecher verwenden die Minimalphase."]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

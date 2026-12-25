@@ -28,7 +28,7 @@
 
     /* spazio che avanza */
     const $ = (q, e) => (e || doc).querySelector(q), vis = e => e && e.offsetParent !== null;
-    const KMAX = 1.25, KQ = 1.6, seen = {};   // KQ: le schermate con una domanda sola, che hanno poco contenuto
+    const KMAX = 1.25, KQ = 1.75, KE = 1.7, seen = {};   // KQ: le schermate con una domanda sola, che hanno poco contenuto
     // grafici e disegni che possono crescere in altezza, per pagina
     const GROW = ['.wz-fil canvas.fgraph,.wz-fil canvas#cfGraph', '#calView .filg #cfGraph', '#calView .disg #seatZ svg.seat3d', '#rtGraph', '.dspg .d-eq .fig'];
     let busy = false, t = 0;
@@ -47,7 +47,10 @@
     function clear() { for (const e of doc.querySelectorAll('[data-cresce]')) { e.style.removeProperty(e.dataset.cresce); delete e.dataset.cresce; } const n = doc.querySelectorAll('.wznav,.wzhead'); n.forEach(e => { e.style.marginTop = ''; }); }
     // Semplice, una domanda alla volta (Collega e Misura): titolo e riquadri si ingrandiscono finché ci stanno e il gruppo va al centro dello spazio libero
     const ask = p => doc.body.classList.contains('simple') && win.innerWidth >= 1000 && p.box.matches('.wzbody') && $('.sqw,.wzmis.solo', p.box) ? $('#calView .wzhead') : null;
-    const setH = (h, k) => { if (h) h.style.zoom = k > 1 ? Math.min(k, 1.35) : ''; };
+    const setH = (h, k) => { if (h) h.style.zoom = k > 1 ? Math.min(k, 1.5) : ''; };
+    // Collega, Microfono, Opzioni e Correzione della cassa hanno poco contenuto: più grandi, e quello che avanza si divide sopra e sotto i riquadri (le schede restano ferme in alto)
+    const poco = p => /^v-(motore|impostazioni|cassa)$/.test(p.v.id) || p.v.id === 'v-calibrazione' && !doc.body.classList.contains('simple') && /^(imp|mic)$/.test((((win.__app || {}).D || {}).calib || {}).step);
+    function mezzo(p) { const e = p.kids.filter(e => vis(e) && !e.matches('.xtabs,.wzhead,.top,.opthead,dialog')).pop(), free = Math.floor(p.limit() - bottom(p)); if (!e || free < 24) return; e.style.marginTop = Math.round((parseFloat(win.getComputedStyle(e).marginTop) || 0) + free * .4 / (parseFloat(e.style.zoom) || 1)) + 'px'; e.dataset.cresce = 'margin-top'; }
     function centra(p, h) { const free = Math.floor(p.limit() - bottom(p)); if (free > 16) h.style.marginTop = Math.round((parseFloat(win.getComputedStyle(h).marginTop) || 0) + free * .42 / (parseFloat(h.style.zoom) || 1)) + 'px'; }
     // Sinottico: le barre dei livelli si allungano finché le due colonne finiscono alla stessa altezza (la pagina non diventa mai più lunga)
     function levels(k) {
@@ -74,9 +77,9 @@
         const g = GROW.flatMap(q => [...p.v.querySelectorAll(q)]).filter(vis)[0], canvas = [...p.v.querySelectorAll('canvas')].some(vis), key = p.key + '|' + win.innerWidth + 'x' + win.innerHeight + '|' + doc.documentElement.lang + '|' + doc.body.className;
         let k = 1; const fits = () => doc.documentElement.scrollHeight <= win.innerHeight + 1 && bottom(p) <= p.limit() && !wide(p);
         if (!canvas && !g && !$('.ftabs', p.box)) {
-          k = seen[key] || (doc.body.classList.contains('simple') ? KMAX : 1.5); setK(p, k);   // Esperto: con poco contenuto si ingrandisce di più
+          k = seen[key] || (poco(p) ? KE : doc.body.classList.contains('simple') ? KMAX : 1.5); setK(p, k);   // Esperto: con poco contenuto si ingrandisce di più
           while (k > 1.001 && !fits()) { k = Math.max(1, Math.round((k - .05) * 100) / 100); setK(p, k); }
-          seen[key] = k;
+          seen[key] = k; if (poco(p)) mezzo(p);
         } else setK(p, 1);
         levels(k);
         if (g) {

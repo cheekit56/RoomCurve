@@ -567,7 +567,7 @@ function renderStatus(){if(!D)return;syncVolumeKeys();renderAuto();renderShell()
  const ei=$('#eInfo'),eh=r&&st?[
   ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso',ac3:'AC3 codificato (IEC 61937, esclusivo)',eac3:'E-AC-3 codificato (IEC 61937, esclusivo)'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),...(Array.isArray(st.outputMap)?[['Mappa uscite',st.outputMap.map((k,i)=>(i+1)+' '+(k<0?'—':k<8?LBL[k]:'S'+(k-6))).join(' · ')]]:[]),
   ['Ritardo aggiunto',vlcMs()!=null?latParts():'—'],...(camMode()?[['CamillaDSP',m&&m.adj!=null?String(m.adj):'—'],['Campioni tagliati',m&&m.under!=null?String(m.under):'—']]:[['Deriva orologi',m&&(m.drift??m.adj)!=null?driftTxt(stab('drift',stabDrift(m.drift??m.adj),50)):'—'],['Interruzioni',m&&m.under!=null?String(m.under):'—']]),
-  ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd${String(b).length>40||/^(Ritardo|Deriva)/.test(a)?' class="long"':''}>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>';
+  ['Stereo → 5.1',E.up?'attivo':'no']].filter(([,b])=>String(b)!=='—').map(([a,b])=>`<dt>${a}</dt><dd${String(b).length>40||/^(Ritardo|Deriva)/.test(a)?' class="long"':''}>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>';
  if(ei&&ei.__h!==eh){ei.__h=eh;ei.innerHTML=eh}}
 // manopola come sui processori cinema: 7.0 = livello di riferimento tarato con il microfono
 const faderTxt=()=>D.ref&&D.ref.vol!=null&&D.showFader!==false?window.CinemaCal.faderOf(D.vol-D.ref.vol).toFixed(1):'';

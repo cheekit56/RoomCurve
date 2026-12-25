@@ -292,14 +292,14 @@ con tutti i punti della posizione scelta la correzione vale per tutta la zona in
                          Passo 2: i punti fatti sono verdi, quello giallo è il prossimo
 
 Misure fatte con REW
-Al passo Microfono o Misura premi Caricale, poi Importa file .mdat, Importa WAV o Da REW
-aperto (con l'API attiva). RoomCurve legge solo le risposte all'impulso, dice quante casse, sub e
-punti ha riconosciuto dai nomi (SW1…SW4 = Sub 1…4, P01…P14 = punti 1…14; con più di 9 punti
-passa alla disposizione «Sala») e in Vedi i dettagli puoi correggere cassa e punto prima di
-importare. Le misure «L+R» non si importano. Alla fine scrive «Fatto: 5 casse e 1 sub», i punti
-letti e cosa manca. Poi premi Avanti: ascolta: microfono, livelli e posizione non servono. Se
-manca il riferimento di tempo i ritardi restano a 0: in REW usa il riferimento acustico, oppure
-scrivi le distanze nella pagina DSP.
+Al passo Microfono o Misura premi Caricale (in Esperto, al passo Misura, Importa da REW), poi
+Importa file .mdat, Importa WAV o Da REW aperto (con l'API attiva). RoomCurve legge solo le
+risposte all'impulso, dice quante casse, sub e punti ha riconosciuto dai nomi (SW1…SW4 = Sub
+1…4, P01…P14 = punti 1…14; con più di 9 punti passa alla disposizione «Sala») e in Vedi i dettagli
+puoi correggere cassa e punto prima di importare. Le misure «L+R» non si importano. Alla fine
+scrive «Fatto: 5 casse e 1 sub», i punti letti e cosa manca. Poi premi Avanti: ascolta: microfono,
+livelli e posizione non servono. Se manca il riferimento di tempo i ritardi restano a 0: in REW usa
+il riferimento acustico, oppure scrivi le distanze nella pagina DSP.
 
 
 
@@ -382,8 +382,8 @@ dice la Misura di verifica.
 Il pulsante Curva per la tua stanza apre una proposta di curva calcolata per la tua stanza,
 disegnata come linea azzurra tratteggiata. La proposta non è mai attiva da sola: diventa la tua
 curva solo se premi Usala come base, e dopo puoi trascinarne i punti come sempre. In
-Semplice il riquadro è breve; in Esperto (scheda Curva) mostra anche da dove viene ogni
-numero.
+Semplice il riquadro è breve; in Esperto (scheda Curva) aprendo Perché mostra anche da dove
+viene ogni numero.
    Da dove viene: dalle misure RoomCurve calcola il tempo di riverbero (RT60) per ottava, con
    il metodo pubblico della norma ISO 3382 (integrazione di Schroeder, filtri a tempo invertito
    per misurare bene anche i riverberi cortissimi). Con volume della stanza, distanza d'ascolto
@@ -410,7 +410,7 @@ numero.
 
 
 
-          Esperto: la proposta per la stanza (linea azzurra tratteggiata) con il riquadro «Da dove viene»
+          Esperto: la proposta per la stanza (linea azzurra tratteggiata); i dettagli sono sotto «Perché»
 
 
                                          Manuale RoomCurve 3.19.0 · 14/24
@@ -1019,14 +1019,15 @@ which is the best choice. A point you cannot reach can be skipped with Skip. If 
                          Step 2: finished points are green, the yellow one is next
 
 Measurements made with REW
-In the Microphone or Measure step press Load them, then Import .mdat file, Import WAV or
-From open REW (with the API on). RoomCurve reads only the impulse responses, says how
-many speakers, subs and points it recognised from the names (SW1…SW4 = Sub 1…4, P01…P14
-= points 1…14; with more than 9 points it switches to the “Room” layout), and in See the details
-you can correct speaker and point before importing. “L+R” measurements are not imported. At
-the end it says “Done: 5 speakers and 1 sub”, the points read and what is missing. Then press
-Next: listen: microphone, levels and position are not needed. Without a timing reference the
-delays stay at 0: use the acoustic reference in REW, or enter the distances on the DSP page.
+In the Microphone or Measure step press Load them (in Expert, in the Measure step, Import
+from REW), then Import .mdat file, Import WAV or From open REW (with the API on).
+RoomCurve reads only the impulse responses, says how many speakers, subs and points it
+recognised from the names (SW1…SW4 = Sub 1…4, P01…P14 = points 1…14; with more than 9
+points it switches to the “Room” layout), and in See the details you can correct speaker and
+point before importing. “L+R” measurements are not imported. At the end it says “Done: 5
+speakers and 1 sub”, the points read and what is missing. Then press Next: listen: microphone,
+levels and position are not needed. Without a timing reference the delays stay at 0: use the
+acoustic reference in REW, or enter the distances on the DSP page.
 
 
 
@@ -1110,7 +1111,8 @@ level and delay. The real sound is shown by the verification measurement.
 The Curve for your room button opens a curve suggestion calculated for your room, drawn
 as a dashed light-blue line. The suggestion is never active by itself: it becomes your curve only
 if you press Use it as a starting point, and then you can drag its points as usual. In Simple the
-panel is short; in Expert (Curve tab) it also shows where every number comes from.
+panel is short; in Expert (Curve tab), opening Why, it also shows where every number comes
+from.
    Where it comes from: from your measurements RoomCurve works out the reverberation
    time (RT60) per octave, with the public method of the ISO 3382 standard (Schroeder
    integration, time-reversed filters so that very short reverberation is measured well too). With
@@ -1141,7 +1143,7 @@ panel is short; in Expert (Curve tab) it also shows where every number comes fro
 
 
                                      RoomCurve Manual 3.19.0 · 14/24
-           Expert: the room suggestion (dashed light-blue line) with the “Where it comes from” panel
+               Expert: the room suggestion (dashed light-blue line); the details are under “Why”
 
   The score compares before and after in the same way, so it only shows what the correction
   really does. With Check with the microphone RoomCurve measures again at the same point
