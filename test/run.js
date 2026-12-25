@@ -1462,3 +1462,19 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     const fin = ART.seat3d('chair', ARR.chair.pts, { cur: 3, done: ARR.chair.pts.map((_, i) => i) }); ok(!/class="halo"/.test(fin) && (fin.match(/class="pt ok/g) || []).length === 9, 'sedute: finite le misure tutti verdi, nessun giallo');
   }
 }
+{ const CAL = require('../app/calmath.js');
+  console.log('Misura: bassi letti esatti, rumore rosa come lo sweep');
+// risposta letta frequenza per frequenza: prima tra una riga FFT e l'altra (1,5 Hz) si tirava una linea retta, e le code dei bassi si leggevano più basse
+{ const fsL = 48000, n = fsL * 0.5, ir = new Float32Array(n), W = Math.round(fsL * 0.3), fi = 48, fo = Math.round(W * 0.25);
+  ir[96] = 1; [26.3, 41.7, 58.9].forEach(f => { for (let i = 96; i < n; i++) { const t = (i - 96) / fsL; ir[i] += 0.002 * Math.sin(2 * Math.PI * f * t + f) * Math.exp(-6.91 * t / 0.8); } });
+  const x = Array.from({ length: W }, (_, i) => ir[i] * (i < fi ? 0.5 - 0.5 * Math.cos(Math.PI * i / fi) : i > W - fo ? 0.5 + 0.5 * Math.cos(Math.PI * (i - (W - fo)) / fo) : 1));
+  const r = CAL.response(ir, fsL, 0); let w = 0, wc = 0;
+  CAL.GRID.forEach((f, k) => { if (f > 120) return; let a = 0, b = 0; for (let i = 0; i < W; i++) { const p = 2 * Math.PI * f * i / fsL; a += x[i] * Math.cos(p); b -= x[i] * Math.sin(p); }
+    w = Math.max(w, Math.abs(r.mag[k] - 10 * Math.log10(a * a + b * b))); wc = Math.max(wc, Math.hypot(r.re[k] - a, r.im[k] - b)); });
+  ok(w < 0.01 && wc < 1e-3, `risposta: nei bassi uguale alla trasformata esatta (scarto massimo ${w.toFixed(3)} dB)`); }
+// il rumore rosa deve dare la stessa risposta dello sweep: la protezione contro la divisione per zero segue lo spettro del segnale
+for (const fsP of [44100, 48000]) { const lev = s => { const rec = new Float32Array(s.length + fsP); for (let i = 0; i < s.length; i++) rec[i + 4800] = s[i] * 0.1; const ir = CAL.deconvolve(rec, s, fsP), o = CAL.onset(ir, fsP);
+    return CAL.smooth(CAL.response(ir, fsP, o.onset - Math.round(fsP * 0.002)).mag, 6); };
+  const a = lev(CAL.makeSweep(fsP, 3)), b = lev(CAL.makePink(fsP, 3)); let w = 0; CAL.GRID.forEach((f, i) => { if (f > 40 && f < 16000) w = Math.max(w, Math.abs(a[i] - b[i])); });
+  ok(w < 0.2, `rumore rosa a ${fsP} Hz: stessa risposta dello sweep (scarto massimo ${w.toFixed(2)} dB)`); }
+}
