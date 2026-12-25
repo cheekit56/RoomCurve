@@ -90,7 +90,9 @@
         levels(k);
         if (g) {
           const free = Math.floor(p.limit() - bottom(p)), svg = g.tagName.toLowerCase() === 'svg', prop = svg ? 'max-height' : 'height', h = g.getBoundingClientRect().height;
-          if (free > 12) { const add = Math.min(free - 6, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
+          const over = Math.ceil(Math.max(doc.documentElement.scrollHeight - win.innerHeight, bottom(p) - p.limit()));
+          if (over > 1 && !svg && h > 120) { g.style.setProperty(prop, Math.floor(Math.max(120, h - over - 2)) + 'px', 'important'); g.dataset.cresce = prop; }   // con caratteri più larghi il grafico cede qualche riga
+          else if (free > 12) { const add = Math.min(free - 6, h * 1.2); g.style.setProperty(prop, Math.floor(h + add) + 'px', 'important'); g.dataset.cresce = prop; if (!fits()) { g.style.setProperty(prop, h + 'px', 'important'); } }
         }
         // Misura in Esperto: lo spazio che avanza va al disegno e al grafico, insieme (sono uno accanto all'altro)
         if (!g) { const m = [['.misg svg.seat3d', 'max-height'], ['.misg #cmGraph', 'height']].map(([q, c]) => [$(q, p.v), c]).filter(([e]) => e && vis(e)), free = Math.floor(p.limit() - bottom(p)) - 6;
