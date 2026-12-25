@@ -3,6 +3,26 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.19.0 — 2026-12-25
+- **Quattro passi, sempre in alto: Collega, Misura, Ascolta, Salva.** Il pulsante grande che va avanti è uno solo, sempre nello stesso posto; se manca qualcosa, una riga lo dice. Si torna indietro quando vuoi, le misure restano.
+- **Semplice: una domanda alla volta**, con la risposta giusta già proposta. Titolo e riquadri sono grandi e al centro. Il resto sta sotto «Cambia» o «Vedi i dettagli», e i dettagli della curva sono leggeri: quelli completi sono in Esperto.
+- **Ascolti prima di salvare**: finite le misure vedi il voto prima e dopo e premi «Ascolta prima» e «Ascolta dopo» con la tua musica. È una prova: se non salvi, tutto torna com'era.
+- **Mai più silenzio** (richiesta di ManCaveAudio): quando il programma lavora dice «Sto…», poi «Fatto», cosa manca e cosa fare adesso. «Cosa è stato fatto» apre il registro. Vale per misure REW, calcolo, salvataggi ed esportazioni.
+- **Misure di REW più facili**: si caricano da Microfono o da Misura. RoomCurve dice quante casse e quanti punti ha riconosciuto, cosa manca, e va avanti senza chiedere il microfono.
+- **Test e misura leggono lo stesso canale del microfono** (segnalato da Mauro Ottonello: test destro e sinistro a posto, misura solo a sinistra). Con un ingresso stereo la barra sommava i due canali e la misura ne leggeva uno solo. Ora funziona anche il microfono nell'ingresso 2, e se hai scelto il suono del PC invece del microfono RoomCurve lo dice. Se una cassa è esclusa dalla misura c'è scritto, con il pulsante per rimetterla. **La correzione è provata in simulazione: resta da confermare sulla Scarlett di Mauro.**
+- **L'audio parte da solo quando apri RoomCurve** (segnalato da Mauro Ottonello), se è tutto a posto; altrimenti dice cosa manca. Lo fermi quando vuoi e si può togliere.
+- **Una curva di ascolto per ogni calibrazione salvata**, di **cheekit56**: Salvata, Piatta, Musica, Calda o Cinema senza rimisurare, anche per chi calibra in Semplice. La prima volta il calcolo dura qualche secondo.
+- **Esperto ordinato in schede**: ogni pagina è divisa per compito e «? Spiegazioni» accende e spegne i testi. Un solo pulsante «Importa da REW» e avvisi uguali riuniti in una riga. Il Sinottico ora si chiama **Volume**, Input è il passo **Collega**.
+- **Ogni cosa una volta sola**, in Semplice e in Esperto: i passi stanno solo in alto, a sinistra ci sono solo le pagine e il riquadro dell'audio (stato, Ferma l'audio, con e senza correzione). Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume. Tolti solo i doppioni, nessuna funzione.
+- **Volume più chiaro**: a schermo volume, bilanciamento e profilo; bassi, alti, dialoghi e All Channels sono sotto «Regolazioni», che anche chiusa dice cosa hai cambiato. Testi più grandi.
+- **Esperto ha anche** la curva per la tua stanza, L e R separati e «Tutte le misure» nel passo Ascolta, che prima erano solo in Semplice.
+- **Errori che dicono cosa fare**, con il pulsante giusto accanto.
+- **RoomCurve OS e Bluetooth: sperimentali**, facoltativi e separati, di **Jordan Koehn**. RoomCurve OS è un mini PC Linux che fa solo la correzione, comandato dal browser, con l'uscita rimessa sulla scheda giusta da **Stefano Barucchi**. Il Bluetooth è spento di base, si accende per 120 secondi quando lo chiedi, e gli adattatori USB non sono provati. Il programma normale non cambia.
+- **Calibrazioni salvate**: suonano come prima, con gli stessi dati mandati all'audio della 3.18.0. La nuova strada è provata al computer e in simulazione: dicci come ti trovi.
+- **Corretto**: ripristinando una copia normale sopra una calibrazione che usava l'aumento fino a 12 dB, restava acceso il margine di volume di quella scelta.
+- **Linux**: il controllo delle schede audio non dipende più dalla lingua del sistema.
+- **Manuali e immagini rifatti** in italiano e inglese. Su Mac serve macOS 13 o successivo; con macOS 11 o 12 resta sulla 3.16.21.
+
 ## 3.18.0 — 2026-12-24
 - **La grafica si adatta allo schermo**: tutta la finestra si ingrandisce o si rimpicciolisce da sola, dal Full HD al 4K, anche con il testo di Windows ingrandito. In 4K riempie lo schermo invece di restare piccola. In Full HD e in 4K a pieno schermo le pagine stanno senza barre di scorrimento; in finestre molto piccole la barra può ancora comparire. In **Opzioni › Grandezza** trovi *Adatta allo schermo* (di partenza) e *Normale*, che lascia tutto grande come prima.
 - **La finestra ricorda grandezza e posizione**: la prima volta si apre a schermo pieno, poi come l'hai lasciata.

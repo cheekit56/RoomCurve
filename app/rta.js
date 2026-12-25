@@ -180,7 +180,7 @@ function devOf(k){const m=avgDb(k);if(!m)return null;const tp=tPts(k),t=BANDS.ma
  const dev=BANDS.map((_,i)=>m[i]-t[i]-off);return{m,t,B,dev,lvl:mean(BANDS.map((_,i)=>i).filter(i=>k===3?BANDS[i]>=31.5&&BANDS[i]<=80:BANDS[i]>=500&&BANDS[i]<=2000).map(i=>m[i]-t[i]))}}
 function summary(k){const d=devOf(k);if(!d||!d.B.length)return null;const e=d.B.map(i=>d.dev[i]);return{rms:Math.sqrt(mean(e.map(x=>x*x))),out:e.filter(x=>Math.abs(x)>3).length,n:e.length}}
 async function pinkMeasure(){
- if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Input: il rumore rosa passa dal DSP');return}
+ if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione al passo Collega: il rumore rosa passa dal DSP');return}
  PK.on=true;PK.cancel=false;const was={avg:st.avg,path:st.path};stop();st.path='dsp';st.avg='inf';
  const fail=[];
  try{for(const k of pinkCh()){if(PK.cancel)break;PK.cur=k;PK.msg=PK.mmm?`${NAMES[k]}: muovi lentamente il microfono intorno alla testa…`:`Posizione ${PK.pos+1}: ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;
@@ -199,7 +199,7 @@ async function pinkMeasure(){
 const SM={on:false,cancel:false,msg:'',res:null};
 const cW=f=>{const f2=f*f,a=12194*12194;return 20*Math.log10(a*f2/((f2+20.6*20.6)*(f2+a)))+0.06};
 async function slotMatch(){
- if(SM.on||PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Input: il rumore rosa passa dal DSP');return}
+ if(SM.on||PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione al passo Collega: il rumore rosa passa dal DSP');return}
  const sv=A.savedSlots();if(sv.length<2){A.toast('Salva almeno 2 slot per pareggiarli');return}
  if(!A.D.dsp.on){A.toast('Metti «Dopo» (correzione accesa) prima di pareggiare gli slot');return}
  SM.on=true;SM.cancel=false;SM.res=null;const was={avg:st.avg,path:st.path,cur:A.D.dsp.cur};stop();st.path='dsp';st.avg='inf';
@@ -213,7 +213,7 @@ async function slotMatch(){
    out.push({i,p,db:10*Math.log10(pw/n+1e-20)-(+p.lvlTrim||0)})}
   if(!SM.cancel&&out.length>1){const ref=out.reduce((a,x)=>a+x.db,0)/out.length;
    for(const x of out){x.trim=Math.round(Math.max(-6,Math.min(6,ref-x.db))*10)/10;x.p.lvlTrim=x.trim}A.save();
-   SM.res=out.map(x=>({i:x.i,trim:x.trim}));SM.msg='Fatto: ora gli slot suonano allo stesso volume (rumore rosa, pesatura C). Il ritocco vale con «Dopo» e si spegne in Opzioni › «Pareggia il volume tra Prima e Dopo e tra gli slot».'}
+   SM.res=out.map(x=>({i:x.i,trim:x.trim}));SM.msg='Fatto: ora gli slot suonano allo stesso volume (rumore rosa, pesatura C). Il ritocco vale con «Dopo» e si spegne in Opzioni › «Pareggia il volume tra Prima e Dopo e tra le calibrazioni salvate».'}
   else if(SM.cancel)SM.msg='Pareggio interrotto.'}
  catch(e){SM.msg='Pareggio non riuscito: '+e.message}
  finally{stop();st.avg=was.avg;st.path=was.path;A.setPreset(was.cur,'fine pareggio');SM.on=false;render()}}
@@ -258,7 +258,7 @@ function pinkPanel(){const p=A.curPreset(),E=A.E||{},has=p.ch.some(x=>x.geq&&x.g
    <label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" data-r="pklv"${PK.lv?' checked':''}> Regola anche i livelli</label></div>
   ${PK.mmm?'<p class="note">Microfono in movimento (MMM): per ogni canale una misura lunga mentre muovi piano il microfono intorno alla testa, all\'altezza delle orecchie. La media di tutta la zona toglie i picchi e i buchi che cambiano spostandosi di pochi centimetri, soprattutto negli alti. Tieni il microfono lontano dal corpo (braccio teso o asta).</p>':''}
   <p class="note">Sotto i ${PK.lo} Hz lavora la correzione dello sweep${PK.lo>=100?' (il subwoofer non viene misurato)':''}. Aumento massimo ${C().maxBoost||3} dB per banda, come nella calibrazione. Preset: <b>${esc(p.name)}</b>.</p>
-  ${!E.running?'<p class="note bad">Avvia la correzione nella pagina Input: il rumore rosa deve passare dal DSP.</p>':''}
+  ${!E.running?'<p class="note bad">L\'audio è fermo: il rumore rosa deve passare dalla correzione. <button class="sm" data-aiu="start">Avvia l\'audio</button></p>':''}
   <table class="peqt"><thead><tr><th>Canale</th><th>Posizioni misurate</th><th>Scarto medio</th><th>Bande oltre ±3 dB</th><th>EQ rumore rosa</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="row">${PK.on?'<button class="warn" data-r="pkstop">Ferma</button>':`<button class="act" data-r="pkgo">${PK.mmm?'Misura con il microfono in movimento':`Misura la posizione ${PK.pos+1}`}</button><button data-r="pkapply"${PK.pos?'':' disabled'}>Calcola e applica</button>`}
    ${PK.pos&&!PK.on?'<button data-r="pkreset">Ricomincia le misure</button>':''}${PK.undo?'<button data-r="pkundo">Annulla l\'ultima correzione</button>':''}${has?'<button data-r="pkclear">Togli l\'EQ del rumore rosa</button>':''}</div>
@@ -272,15 +272,15 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p><p class="note" id="rtCoh">${st.on&&st.ch!=null?esc(cohText()):'Coerenza: accendi il rumore rosa su un canale per misurarla.'}</p>
   <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (${st.scale==='abs'?'ferma a '+st.refSpl+' dB SPL':'allineata a 1 kHz'})</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
   ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
- <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
+ <div class="ovg" style="margin-top:14px"><div class="panel" data-s="1"><h3>Rumore rosa</h3>
   <label class="lbl xp" style="margin-top:0">Percorso</label><select class="xp" data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
-  ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Input, altrimenti il rumore non arriva alle casse.</p>':''}
+  ${st.path==='dsp'&&!E.running?'<p class="note bad">L\'audio è fermo: senza, il rumore non arriva alle casse. <button class="sm" data-aiu="start">Avvia l\'audio</button></p>':''}
   <label class="lbl">Livello del rumore</label><div class="row" style="margin:0"><input type="range" min="-40" max="-6" step="1" value="${st.level}" data-r="level"><output class="tc" id="rtL">${st.level} dBFS</output></div>
   <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p>
   <div class="row" style="margin:0">${CY.on?'<button class="warn" data-r="cyclestop">Ferma il ciclo</button>':'<button data-r="cycle">Ciclo rumore rosa su tutti i canali</button>'}</div>
   <p class="note">Il ciclo suona 4 secondi per canale e alla fine dice la coerenza di ciascuno: quanto il microfono sente il segnale di prova rispetto ai rumori della stanza.</p>
   ${CY.msg?`<p class="note">${esc(CY.msg)}</p>`:''}${(()=>{const pr=A.curPreset(),bm=pr&&pr.bm&&pr.bm.on&&A.D.dsp.layout!=='2.0'&&!pr.noSub;return bm&&st.path!=='direct'?`<p class="note">Gestione dei bassi attiva: sotto l'incrocio (${pr.bm.xover} Hz) il rumore di una cassa esce dal subwoofer, come al cinema. Se il sub è spento o lontano dal microfono i bassi sembrano tagliati: per vedere la cassa da sola a banda intera scegli «Diretto alla scheda».</p>`:''})()}</div>
- <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
+ <div class="panel" data-s="2"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
   <div class="xp"><label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
   ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}
   <label class="lbl">Curva obiettivo</label><select data-r="tgt">${[['cal','Quella della calibrazione'],...Object.entries(CAL.TARGETS).map(([k,v])=>[k,v.name]),['custom','Personalizzata (punti trascinati)']].map(([k,n])=>`<option value="${k}"${st.tgt===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -290,15 +290,15 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
   <div class="row"><button class="sm" data-r="noise"${st.noiseRun?' disabled':''}>${st.noiseRun?'Ascolto il silenzio…':'Misura il rumore di fondo'}</button>${st.noise?'<button class="sm" data-r="noisex">Togli</button>':''}</div>
   <div class="row"><button class="sm" data-r="mem">Memorizza</button>${st.mem?'<button class="sm" data-r="memx">Cancella memoria</button>':''}<button class="sm" data-r="reset">Azzera media</button></div></div></div>
- <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'— scegli il microfono di misura —')}</option></select><p class="note" id="rtMicNote"></p>
-  <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa il microfono di misura con il suo file (Calibra › Microfono).'}</p>
+ <div class="panel" data-s="3"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'— scegli il microfono di misura —')}</option></select><p class="note" id="rtMicNote"></p>
+  <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa il microfono di misura con il suo file (Collega › Microfono).'}</p>
   <div class="xp"><label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl"></div>
-  <p class="note xp">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfono.</p></div></div><details class="zdet xp"${window.__rtaExtra?" open":""} ontoggle="window.__rtaExtra=this.open"><summary>Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot</summary>${pinkPanel()}${slotMatchPanel()}</details>`;
+  <p class="note xp">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Collega › Microfono.</p></div></div><details class="zdet xp"${window.__rtaExtra?" open":""} ontoggle="window.__rtaExtra=this.open"><summary>Funzioni aggiuntive: calibrazione con rumore rosa e pareggio slot</summary>${pinkPanel()}${slotMatchPanel()}</details>`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
  const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>— scegli il microfono di misura —</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('');
  // stesso microfono e stesso file di Calibra: lo stato si vede anche qui
- const nt=document.getElementById('rtMicNote');if(nt){nt.className='note'+(cur&&cm.pts?' good':' bad');nt.textContent=!cur?'Nessun microfono di misura scelto: sceglilo qui o in Calibra › Microfono (vale per tutti e due).':cm.pts?'File di calibrazione caricato: '+(cm.file||'ok')+'.':'Senza file di calibrazione: le letture non sono corrette. Caricalo in Calibra › Microfono.'}}
+ const nt=document.getElementById('rtMicNote');if(nt){nt.className='note'+(cur&&cm.pts?' good':' bad');nt.textContent=!cur?'Nessun microfono di misura scelto: sceglilo qui o in Collega › Microfono (vale per tutti e due).':cm.pts?'File di calibrazione caricato: '+(cm.file||'ok')+'.':'Senza file di calibrazione: le letture non sono corrette. Caricalo in Collega › Microfono.'}}
 
 window.__slotMatch=slotMatch;window.__SM=SM;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;

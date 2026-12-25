@@ -1,0 +1,26 @@
+# Managed by Ansible. Root daemon that turns Bluetooth pairing mode on and off
+# on request from the RoomCurve web UI (local socket, no network).
+[Unit]
+Description=RoomCurve Bluetooth pairing mode control
+Wants=bluetooth.service
+After=bluetooth.service roomcurve-bluetooth-pairing-off.timer
+Before=roomcurve-server.service
+
+[Service]
+Type=simple
+# RuntimeDirectory= creates /run/roomcurve-bluetooth owned by root; the
+# roomcurve server user only needs the socket (0666) and the world-readable state.
+ExecStart=/usr/local/bin/roomcurve-bluetooth-pairing
+Restart=always
+RestartSec=2
+RuntimeDirectory=roomcurve-bluetooth
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+StateDirectory=roomcurve-bluetooth
+StateDirectoryMode=0755
+
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

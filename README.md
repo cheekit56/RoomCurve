@@ -4,9 +4,9 @@
 Created by Alessandro Orlandini, Mauro Ottonello and Stefano Barucchi, with contributions from cheekit56.
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
-<p align="center"><img src="docs/img/en-curva.jpg" width="49%" alt="Curve step: response before and after the correction, target curve and room score"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points and the response of every speaker"></p>
-<p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Position step: six seating layouts"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Synoptic page: volume, profiles, levels and status"></p>
-<p align="center"><sub>Version 3.18.0. Top: curve step with before/after and room score; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><img src="docs/img/en-risultato.jpg" width="49%" alt="Listen step: room score before and after, with buttons to hear the difference before saving"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points"></p>
+<p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Measure step: where you sit"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Volume page: volume, profiles and levels"></p>
+<p align="center"><sub>Version 3.19.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -17,19 +17,22 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.18.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
-> - The graphics fit your screen by themselves, from Full HD to 4K (Options › Size to go back)
-> - Tidier Curve page in Expert; “Full range” now really corrects the full range
-> - Max boost up to 12 dB, Expert only, with a warning and fixed protections: if you do not touch it, nothing changes
-> - VB-CABLE for newcomers: a clear button in Input, restart recommended, then RoomCurve guides you to the next step
-> - Timing check of point 1 readable in Expert and in the help package
+> 🆕 **Stable version 3.19.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
+> - Four steps always at the top (Connect, Measure, Listen, Save) and a single big button to go on; in Simple, one question at a time
+> - Everything once: pages on the left, audio on/off in one place, bass/treble/dialogue under “Adjustments” on the Volume page
+> - Listen before and after with your own music before saving
+> - The program always says what it is doing, what it has done and what is missing; REW measurements are easier to load
+> - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one (tested in simulation, still to be confirmed on Mauro Ottonello's Scarlett)
+> - The audio starts by itself when you open RoomCurve, if cards and channels are in order
+> - A listening curve for every saved calibration (Saved, Flat, Music, Warm, Cinema) without measuring again, by cheekit56
+> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: optional and **experimental**, turns a Debian 13 mini PC into a dedicated corrector; its Bluetooth receiver is experimental too and USB adapters are not tested
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
 >
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
 >
-> *Versione stabile 3.18.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
+> *Versione stabile 3.19.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -105,10 +108,18 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 ## Install
 From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage`, `RoomCurve-Linux.deb`, or `RoomCurve-Linux.rpm` (Linux; Fedora users can use the RPM to avoid the AppImage FUSE 2 dependency),
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
-On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it on the *1 · Input* page),
-pick the real sound card as output (on the *1 · Input* page or in the System step) and press *Start the audio*.
+On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in the *Connect* step, Expert),
+pick the real sound card as output (in the *Connect* step) and press *Start the audio*.
 The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program is in English, Italian and German; the installer in English and Italian.
+
+## Headless server (Linux / Raspberry Pi / Docker)
+RoomCurve Server runs without a monitor, Electron or Xvfb as a plain Node process:
+```bash
+npm install                 # once
+npm run server              # or: node server/headless.js
+```
+Requirements: Node 20+, PulseAudio/PipeWire (`pactl`) and CamillaDSP 4. Stable port and secret code are saved in `~/.config/RoomCurve/server.json`; open `http://MINI-PC-ADDRESS:8780/?k=CODE` from a phone or another PC on the home network. Home network only; do not open router ports. Docker: `docker compose -f server/docker-compose.yml up --build`. systemd unit: `server/roomcurve-server.service`. To provision a dedicated Debian 13 mini PC, Raspberry Pi or Orange Pi with Ansible (including optional Bluetooth, AirPlay 2 and Spotify Connect receivers), see [`ansible/README.md`](ansible/README.md). Details: [`server/README-EN.md`](server/README-EN.md).
 
 ## How it is built
 | Part | What it does | Runs on the audio in real time? |
@@ -133,12 +144,15 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
-**Novità della 3.18.0**
-- La grafica si adatta da sola allo schermo, dal Full HD al 4K (Opzioni › Grandezza per tornare come prima)
-- Pagina Curva più ordinata in Esperto; «Tutta la gamma» ora corregge davvero tutta la gamma
-- Aumento massimo fino a 12 dB, solo in Esperto, con avviso e protezioni fisse: chi non lo tocca non cambia niente
-- VB-CABLE per chi inizia: pulsante chiaro in Input, riavvio consigliato, poi RoomCurve guida al passo successivo
-- Controllo dei tempi del punto 1 leggibile in Esperto e nel pacchetto per l'aiuto
+**Novità della 3.19.0**
+- Quattro passi sempre in alto (Collega, Misura, Ascolta, Salva) e un solo pulsante grande per andare avanti; in Semplice una domanda alla volta
+- Ogni cosa una volta sola: a sinistra le pagine, l'audio si ferma e parte in un posto solo, bassi/alti/dialoghi sotto «Regolazioni» nella pagina Volume
+- Ascolti prima e dopo con la tua musica, prima di salvare
+- Il programma dice sempre cosa sta facendo, cosa ha fatto e cosa manca; misure di REW più facili da caricare
+- Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due (provato in simulazione, da confermare sulla Scarlett di Mauro Ottonello)
+- L'audio parte da solo quando apri RoomCurve, se schede e canali sono a posto
+- Una curva di ascolto per ogni calibrazione salvata (Salvata, Piatta, Musica, Calda, Cinema) senza rimisurare, di cheekit56
+- [RoomCurve OS](ansible/README.md), di Jordan Koehn: facoltativo e **sperimentale**, trasforma un mini PC con Debian 13 in un correttore dedicato; anche il ricevitore Bluetooth è sperimentale e gli adattatori USB non sono provati
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,
@@ -180,6 +194,14 @@ l'AppImage, il .deb o il .rpm per Linux (su Fedora puoi usare il pacchetto RPM p
 il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` versione 4 (dalla 4.0 alla 4.1.x, consigliata la 4.1.3; la 5 beta non è ancora supportata; su Linux il file `camilladsp-linux-pulseaudio-amd64`, più il pacchetto `libasound2-plugins` o, su Fedora, `alsa-plugins-pulseaudio`)
 nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma in italiano, inglese e tedesco; installazione in italiano e inglese.
+
+## Server headless (Linux / Raspberry Pi / Docker)
+RoomCurve Server gira senza monitor, senza Electron e senza Xvfb come normale processo Node:
+```bash
+npm install                 # una volta sola
+npm run server              # oppure: node server/headless.js
+```
+Servono Node 20+, PulseAudio/PipeWire (`pactl`) e CamillaDSP 4. Porta e codice stabili sono salvati in `~/.config/RoomCurve/server.json`; apri `http://INDIRIZZO-DEL-MINI-PC:8780/?k=CODICE` dal telefono o da un altro PC sulla rete di casa. Solo rete di casa: non aprire porte sul router. Docker: `docker compose -f server/docker-compose.yml up --build`. Servizio systemd: `server/roomcurve-server.service`. Per preparare con Ansible un mini PC, Raspberry Pi o Orange Pi dedicato con Debian 13 (con gli opzionali ricevitori Bluetooth, AirPlay 2 e Spotify Connect), vedi [`ansible/README.md`](ansible/README.md). Dettagli: [`server/README-IT.md`](server/README-IT.md).
 
 ## License / Licenza
 GPL-3.0-or-later (from version 3.6.2; earlier versions were MIT), see `LICENSE.txt`. Copyright (C) 2026 orlandinialle12 and RoomCurve contributors. You can use, change and share RoomCurve; anyone who distributes a modified version must publish its source code under the same licence. / Puoi usare, modificare e condividere RoomCurve; chi distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Third-party components in `THIRD-PARTY.txt`.
