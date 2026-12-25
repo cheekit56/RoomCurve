@@ -22,7 +22,7 @@ const ARR={
  bed:{name:'Letto · due persone',seat:'bed',pts:[[0,0,0],[-.4,0,0],[.4,0,0],[-.7,0,0],[.7,0,0],[0,-.25,0],[-.4,-.25,0],[.4,-.25,0],[0,0,.15],[-.4,0,-.2],[.4,0,-.2]]},
  room:{name:'Sala · più file, 17 punti',seat:'rows',pts:[[0,0,0],[-.5,0,0],[.5,0,0],[-1,0,0],[1,0,0],[0,-.9,0],[-.5,-.9,0],[.5,-.9,0],[-1,-.9,0],[1,-.9,0],[0,.9,0],[-.5,.9,0],[.5,.9,0],[-1,.9,0],[1,.9,0],[0,0,.15],[0,-.9,-.1]]}};
 const MODES={peq:'EQ parametrica (fino a 12 filtri per canale)',fir:'FIR a fase minima (correzione precisa della risposta)',mix:'FIR a fase mista (corregge anche la risposta all\'impulso dei bassi)',lin:'FIR a fase lineare, solo ampiezza (il ritardo più alto: circa 85 ms a 48 kHz)'};
-const LINTAPS=8192;   // «solo ampiezza»: FIR a fase lineare, ritardo = metà dei tap
+const LINTAPS=CAL.linTaps;   // «solo ampiezza»: FIR a fase lineare, ritardo = metà dei tap
 let M=null,R=null,busy=false,cancel=false,msg='',selG='fr',view={spread:true,meas:true,target:true,pred:true,snap:true,time:false},snap=null,progress=0;
 let mimoKey='',mimoRes=null;
 let filTab='curve',selPt=null,undo={},redo={},mics=[],levelTest=null,meterT=null,autoVol=false,misPt=null,recalcT=null,drag=null,gbox=null;
@@ -903,7 +903,7 @@ function compute(only){
   let res;
   if(c.mode==='peq')res=CAL.autoPEQ(av,opts);
   else if(c.mode==='fir')res=CAL.designFIR(av,opts);
-  else if(c.mode==='lin'){const f=CAL.designFIR(av,{...opts,taps:LINTAPS});res={...f,fir:CAL.linearFir(f.correction,fs,LINTAPS)}}
+  else if(c.mode==='lin'){res=CAL.linearDesign(CAL.designFIR(av,opts),fs)}
   else if(isSub&&art&&art.sup.length){const f=CAL.designFIR(av,opts);res={...f,fir:CAL.delayFir(f.fir,c.pre,16384)}}
   else{const two=lrLink&&(k===0||k===1),irs=two?irsOf(0).concat(irsOf(1)):irsOf(k),wts=two?weightsFor(0).concat(weightsFor(1)):weightsFor(k);
    res=irs.some(Boolean)?CAL.designMixed(av,irs,wts,{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(av,opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
@@ -1067,7 +1067,7 @@ function calCore(p){const c=C();
  p.artch=null;delete p.lvlTrim;   // nuova calibrazione: il vecchio pareggio di livello non vale più
  return fir}
 function calSeal(p){const c=C();
- p.spk=RCSpeakerFir.measKey(M)||'';if(p.geo)p.geo=false;p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,bassFew:!!R.artFew,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):c.mode==='lin'?Math.round(LINTAPS/2/R.fs*1000):0,summary:CAL.summary(R)};
+ p.spk=RCSpeakerFir.measKey(M)||'';if(p.geo)p.geo=false;p.firFs=R.fs;p.calib={date:new Date().toISOString(),fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,bassFew:!!R.artFew,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):c.mode==='lin'?Math.round(LINTAPS(R.fs)/2/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda
  p.calib.eqLevel=Math.round(CAL.loudDiff(R,[0,1,2,4,5,6,7].filter(k=>R.ch[k]))*10)/10;p.calib.eqLevelV=2;
@@ -1522,7 +1522,7 @@ function lrCheck(){const c=C();if(!R||!R.ch[0]||!R.ch[1])return timeNote();const
 // ritardi scritti in pagina: dipendono dalla frequenza a cui sono calcolati i filtri (quella delle misure; se non ce ne sono,
 // quella di uscita). Il motore ricampiona i FIR alla frequenza di uscita mantenendo gli stessi millisecondi.
 function firMs(){const fs=(M&&M.fs)||(A.E&&A.E.st&&A.E.st.output&&A.E.st.output.rate)||48000,c=C();
- return{fs,mix:Math.round(c.pre/fs*1000),lin:Math.round(LINTAPS/2/fs*1000)}}
+ return{fs,mix:Math.round(c.pre/fs*1000),lin:Math.round(LINTAPS(fs)/2/fs*1000)}}
 function wFir(){const c=C(),ms=firMs(),kHz=String(Math.round(ms.fs/100)/10).replace('.',',');
  const FIRCH=[['mix','FIR a fase mista','Consigliata',`Corregge anche la fase nei bassi, con lo stesso filtro per sinistra e destra: bassi più asciutti e centro stabile. Aggiunge circa ${ms.mix} ms di ritardo a ${kHz} kHz.`],
   ['fir','FIR a fase minima','','Niente ritardo aggiunto: per giochi e per il labiale dei film.'],

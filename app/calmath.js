@@ -626,6 +626,15 @@
     return h;
   }
 
+  // la durata del filtro (circa 171 ms, metà di ritardo) resta quella a ogni frequenza di campionamento: con 8192 coefficienti fissi
+  // a 96 kHz durava la metà e nei bassi sbagliava fino a 2,8 dB
+  const LIN_REF = { taps: 8192, fs: 48000 }, linTaps = fs => pow2(Math.round(LIN_REF.taps * fs / LIN_REF.fs) * 0.95);
+  // filtro a fase lineare da un disegno di designFIR; la curva «dopo» è quella del filtro finito, che nei bassi smussa un po' la correzione
+  function linearDesign(d, fs) {
+    const fir = linearFir(d.correction, fs, linTaps(fs)), correction = DSP.firResponse(fir, GRID, fs);
+    return { ...d, fir, correction, predicted: d.smoothed.map((v, i) => v + correction[i]) };
+  }
+
   /* ---------- allineamento subwoofer / principali al crossover ---------- */
   function lr4H(type, fc, f, fs) {
     const c = DSP.biquadCoefs(type, fc, DSP.BW_DB, 0, fs);
@@ -1488,7 +1497,7 @@
     return out;
   }
 
-  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { SAFE_MAX, safeCap, bandPower, frontPhase, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
