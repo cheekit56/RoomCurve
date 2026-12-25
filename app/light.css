@@ -73,6 +73,5 @@ html.light{color-scheme:light;--bg:#f2f4f7;--side:#ffffff;--p:#ffffff;--p2:#eef1
 :where(html.light) .wznext{color:#fff}
 :where(html.light) .wzab{color:#fff}:where(html.light) .wzab.off{color:#fff}
 :where(html.light) .wzline.bad,:where(html.light) .wzline .bad{color:#b3261e}
-:where(html.light) .mcmeter{background:#f7f9fb}
 :where(html.light) .mcres b.good{color:#0e7a4b}
 :where(html.light) #provaTag{background:#ffd36b;color:#3d2a00}

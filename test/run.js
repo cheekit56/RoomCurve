@@ -857,24 +857,11 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     ok(at(60) < -2 && Math.max(...nr.correction) <= 0.001, 'Delicata: taglia il picco a 60 Hz e non alza mai (' + at(60).toFixed(1) + ' dB)');
   }
 
-  console.log('Centratura del microfono (impulsi S-D-D-S)');
+  console.log('Centratura del microfono: tolta, codice e licenza compresi');
   {
-    const MCX = require('../app/miccenter.js');
-    for (const fsr of [48000, 44100]) {
-      const P = MCX.make(fsr);
-      const sh = (x, d) => { const y = new Float32Array(x.length), di = Math.floor(d), f = d - di; for (let i = 0; i < x.length; i++) { let s = 0; for (let k = -16; k <= 16; k++) { const j = i - di - k; if (j < 0 || j >= x.length) continue; const t = k - f, w = 0.5 + 0.5 * Math.cos(Math.PI * t / 17); s += x[j] * (t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * w; } y[i] = s; } return y; };
-      let r0 = 7; const rn = () => { r0 = (r0 * 16807) % 2147483647; return r0 / 2147483647 - 0.5; };
-      for (const [dl, dr] of [[1500.3, 1512.7], [2400, 2399.25]]) {
-        const a = sh(MCX.track(P, 0), dl), b = sh(MCX.track(P, 1), dr), rf = sh(MCX.track(P, 0), dl + 300), x = new Float32Array(P.GROUP);
-        for (let i = 0; i < P.GROUP; i++) x[i] = 0.05 * a[i] + 0.04 * b[i] + 0.03 * rf[i] + 0.002 * rn();
-        const r = MCX.analyze(P, i => x[i] ?? 0, 0);
-        ok(r.d != null && Math.abs(r.d - (dr - dl)) < 0.1, `${fsr} Hz: R-L ${(dr - dl).toFixed(2)} campioni trovato ${r.d && r.d.toFixed(3)}`);
-      }
-      const q = new Float32Array(P.GROUP); for (let i = 0; i < q.length; i++) q[i] = 0.001 * rn();
-      ok(MCX.analyze(P, i => q[i] ?? 0, 0).d == null, `${fsr} Hz: solo rumore, nessuna lettura`);
-      const c = MCX.track(P, 0); for (let i = 0; i < c.length; i++) c[i] *= 1.2; const c2 = c.map(v => Math.max(-1, Math.min(1, v)));
-      ok(MCX.analyze(P, i => c2[i] ?? 0, 0).why === 'clip', `${fsr} Hz: microfono saturato riconosciuto`);
-    }
+    const F = require('fs'), D = require('path').join(__dirname, '..'), all = F.readdirSync(D + '/app').filter(f => /\.(js|html|css)$/.test(f)).map(f => [f, F.readFileSync(D + '/app/' + f, 'utf8')]);
+    ok(!F.existsSync(D + '/app/miccenter.js') && all.every(([, t]) => !/RCMicCenter|miccenter|Mic Centering|mcMeter/.test(t)), 'nessun resto della centratura nel programma');
+    ok(!/Mic Centering/.test(F.readFileSync(D + '/THIRD-PARTY.txt', 'utf8')), 'licenze: solo quello che c\'è davvero');
   }
 
 console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
@@ -1152,7 +1139,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
         ok(!/function zfp\(\)\{[^\n]*\n[^\n]*sampleRate/.test(CU), 'impronta: niente frequenza di campionamento');
       }
       { const mi = CU.slice(CU.indexOf('function wzMis'), CU.indexOf('function wzMis') + 6000) + CU.slice(CU.indexOf('<div class="misg">'), CU.indexOf('<div class="misg">') + 9000);
-        ok(!/data-c="mccen"/.test(mi.replace(/function zeroBoxFull[\s\S]*?\n\/\/ le 3/, '')) && (CU.match(/data-c="mccen"/g) || []).length === 1, '3.16.16: «Centra il microfono» non c\'è più tra i pulsanti della misura'); }
+        ok(!/data-c="mccen"/.test(mi) && !/mccen/.test(CU), '3.16.16: «Centra il microfono» non c\'è più tra i pulsanti della misura'); }
       { // 3.16.12: prima della calibrazione si parla di audio, non di correzione; durante la misura c'è «Annulla la misura»
         const AJ3 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
         const hcSrc = AJ3.match(/function hasCorr\(p\)\{[^\n]*/)[0];
