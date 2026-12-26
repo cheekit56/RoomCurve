@@ -534,7 +534,13 @@
      che si toccano, a zero tolleranza i picchi grossi si taglierebbero molto meno; tagliare non affatica le casse); rms e peak = quanto può peggiorare
      il risultato, in media e nel punto peggiore, quando si toglie un filtro che non serve */
   const PEQ_FIT = { over: 0.05, overCut: 0.5, rms: 0.1, peak: 0.25 };
+  // Scale the bounded dB target. Keep phase, timing and level alignment independent.
+  function eqPercent(value) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 100;
+  }
+
   function autoPEQ(meas, opts) {
+    const amount = eqPercent(opts.eqPercent) / 100;
     const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxCut = opts.maxCut ?? 12;
     const sm0 = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6); let sm = sm0;
     // sopra i 300-500 Hz si segue l'andamento largo (1 ottava), non i picchi e i buchi stretti (come nei FIR)
@@ -561,7 +567,7 @@
     // la correzione da raggiungere, già dentro i limiti: quello che i limiti non permettono non è un errore da inseguire
     // «Aumento fino a 12 dB»: come nei FIR, un aumento non supera quello che manca nella misura lisciata a un'ottava (una cancellazione lì quasi sparisce)
     const wideB = opts.safe ? smooth(meas, 1) : null, lack = i => wideB && T[i] > sm[i] ? Math.min(T[i] - sm[i], Math.max(0, T[i] - wideB[i])) : T[i] - sm[i];
-    const goal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i)))), done = new Set();
+    const goal = GRID.map((f, i) => amount * Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i)))), done = new Set();
     const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return h.map((v, i) => v - goal[i]); };
     const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
     // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
@@ -621,6 +627,7 @@
 
   /* ---------- FIR a fase minima per la correzione ---------- */
   function designFIR(meas, opts) {
+    const amount = eqPercent(opts.eqPercent) / 100;
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
     const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e zona corretta
     const cap = capOf(opts, maxBoost, meas);
@@ -649,7 +656,7 @@
       let c = Math.max(-cutCap(f, maxCut), Math.min(cap(f), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
-      return c * Math.min(fadeLo, fadeHi);
+      return amount * c * Math.min(fadeLo, fadeHi);
     });
     const N = 4 * pow2(taps), ptsC = lowPts(GRID.map((g, i) => [g, C[i]]), opts.low0);
     const lr = new Float64Array(N), li = new Float64Array(N);
@@ -1648,7 +1655,7 @@
     return { d: Math.max(...v.map(Math.abs)) * 343, ms: Math.round(m * 1e4) / 10, common: n > 1 && v.every(x => Math.abs(x - m) * 343 <= PT_FAR) };
   }
 
-  const api = { cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { eqPercent, cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

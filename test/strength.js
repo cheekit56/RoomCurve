@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const cal = require('../app/calmath.js');
+const meas = cal.GRID.map(f => f>60 && f<140 ? 10 : 0);
+const opts = {fs:48000,taps:2048,fixedRange:true};
+const curve = eqPercent => cal.designFIR(meas,{...opts,eqPercent}).correction;
+const full = curve(undefined);
+assert.deepEqual(full,curve(100));
+assert.deepEqual(full,curve(null));
+assert.ok(Math.min(...full)<-3);
+assert.ok(curve(0).every(x=>x===0));
+assert.ok(curve(50).every((x,i)=>Math.abs(x-full[i]/2)<1e-8));
+assert.equal(cal.eqPercent(-5),0);
+assert.equal(cal.eqPercent(150),100);
+assert.ok(cal.autoPEQ(meas,opts).filters.length);
+assert.equal(cal.autoPEQ(meas,{...opts,eqPercent:0}).filters.length,0);
