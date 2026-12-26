@@ -820,7 +820,7 @@ function autoTarget(ks){const rows=[];for(const p of (M&&M.positions)||[])if(p)f
 // risposta con finestra che si accorcia salendo in frequenza (FDW): sotto i 200 Hz tutta la stanza, in alto solo il suono diretto
 // della cassa e le prime riflessioni. Si calcola dalla risposta all'impulso salvata e si tiene in memoria per ogni misura.
 const FDWC=new WeakMap();
-function fdwMag(e,fs){if(!e||!e.ir||C().fdw===false)return e.mag;let r=FDWC.get(e);if(r)return r;try{const d=CAL.fdwDelta(CAL.irDec(e.ir),fs);r=e.mag.map((v,i)=>v+d[i])}catch(x){r=e.mag}FDWC.set(e,r);return r}
+function fdwMag(e,fs){if(!e||!e.ir||C().fdw===false)return e.mag;let r=FDWC.get(e);if(r)return r;try{const d=CAL.fdwDelta(CAL.irDec(e.ir),fs,!(M&&M.lp));r=e.mag.map((v,i)=>v+d[i])}catch(x){r=e.mag}FDWC.set(e,r);return r}
 // punti misurati entro 35 cm dal punto 1 (null se manca il punto 1, se la disposizione non è nota o se sono già tutti vicini)
 const NEAR_R=0.355;
 function nearPoints(){const a=ARR[arrBase(M.arr||C().arr)],pts=a&&a.pts;if(!pts||!M.positions[0])return null;const all=measured(),ix=all.filter(i=>pts[i]&&Math.hypot(pts[i][0],pts[i][1],pts[i][2]||0)<=NEAR_R);return ix.length&&ix.length<all.length?ix:null}

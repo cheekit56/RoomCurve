@@ -296,7 +296,9 @@
     for (let k = 0; k < N; k++) {
       const fk = (k <= N / 2 ? k : N - k) * fs / N;
       const p = sr[k] * sr[k] + si[k] * si[k];
-      const eps = maxP * (fk < f1 || fk > f2 ? 1e-2 : 1e-6);
+      // sweep e rumore rosa calano di 3 dB per ottava: la protezione cala con loro, se no in alto pesava 1000 volte di più che nei bassi
+      // e il rumore rosa, che ha buchi casuali nello spettro, leggeva fino a 0,7 dB in meno sopra i 5 kHz
+      const eps = maxP * (fk < f1 || fk > f2 ? 1e-2 : 1e-6 * f1 / fk);
       const a = rr[k], b = ri[k], c = sr[k], d = si[k];
       rr[k] = (a * c + b * d) / (p + eps); ri[k] = (b * c - a * d) / (p + eps);
     }
@@ -323,26 +325,38 @@
     let o = used; for (let i = used; i >= Math.max(0, k - Math.round(fs * 0.05)); i--) if (Math.abs(ir[i]) > th) o = i;
     const ms = (used - o) / fs * 1000; return ms >= 5 ? Math.round(ms * 10) / 10 : 0;
   }
+  // com'era fino alla 3.19.0: FFT da mezzo secondo e linea retta tra una riga e l'altra
+  function gridOld(x, fs) {
+    const N = pow2(Math.max(Math.round(fs * 0.3), fs / 2)), re = new Float64Array(N), im = new Float64Array(N); re.set(x); fft(re, im); const cr = [], ci = [];
+    for (const f of GRID) { const q = f * N / fs, i0 = Math.floor(q), t = q - i0; cr.push(re[i0] * (1 - t) + re[i0 + 1] * t); ci.push(im[i0] * (1 - t) + im[i0 + 1] * t); }
+    return { re: cr, im: ci };
+  }
+  /* trasformata esatta a ogni frequenza della griglia (Goertzel con ingresso reale).
+     Prima si faceva una FFT e tra una riga e l'altra (1,5 Hz) si tirava una linea retta: la coda dei bassi, che arriva tardi, si
+     leggeva più bassa del vero. Su misure reali: 1-2 dB in meno a 29 Hz anche dopo la lisciatura a 1/6 d'ottava, fino a 9 dB nei buchi. */
+  function gridSpectrum(x, fs) {
+    const cr = [], ci = [], L = x.length;
+    for (const f of GRID) {
+      const w = 2 * Math.PI * f / fs, c = Math.cos(w), k = 2 * c; let s1 = 0, s2 = 0;
+      for (let i = 0; i < L; i++) { const s0 = x[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+      const a = s1 - s2 * c, b = s2 * Math.sin(w), p = w * (L - 1), cp = Math.cos(p), sp = Math.sin(p);
+      cr.push(a * cp + b * sp); ci.push(b * cp - a * sp);
+    }
+    return { re: cr, im: ci };
+  }
   // risposta complessa sulla griglia, con finestra che parte da 'start' (comune a tutti i canali di una posizione)
   function response(ir, fs, start, winMs = 300) {
-    const L = Math.min(ir.length - start, Math.round(fs * winMs / 1000));
-    const N = pow2(Math.max(L, fs / 2));
-    const re = new Float64Array(N), im = new Float64Array(N);
+    const L = Math.max(0, Math.min(ir.length - start, Math.round(fs * winMs / 1000)));
+    const x = new Float64Array(L);
     const fadeIn = Math.round(fs * 0.001), fadeOut = Math.round(L * 0.25);
     for (let i = 0; i < L; i++) {
       let w = 1;
       if (i < fadeIn) w = 0.5 - 0.5 * Math.cos(Math.PI * i / fadeIn);
       if (i > L - fadeOut) w = 0.5 + 0.5 * Math.cos(Math.PI * (i - (L - fadeOut)) / fadeOut);
-      re[i] = (ir[start + i] || 0) * w;
+      x[i] = (ir[start + i] || 0) * w;
     }
-    fft(re, im);
-    const mag = [], cr = [], ci = [];
-    for (const f of GRID) {
-      const x = f * N / fs, i0 = Math.floor(x), t = x - i0;
-      const a = re[i0] * (1 - t) + re[i0 + 1] * t, b = im[i0] * (1 - t) + im[i0 + 1] * t;
-      cr.push(a); ci.push(b); mag.push(10 * Math.log10(a * a + b * b + 1e-24));
-    }
-    return { mag, re: cr, im: ci };
+    const { re, im } = gridSpectrum(x, fs);
+    return { mag: re.map((a, i) => 10 * Math.log10(a * a + im[i] * im[i] + 1e-24)), re, im };
   }
   // smussamento a frazioni di ottava (in potenza)
   function smooth(mag, frac) {
@@ -408,15 +422,14 @@
      della risposta in stanza, così le curve obiettivo valgono ancora; cambiano solo i dettagli (picchi e buchi). */
   const FDW_T = [300, 160, 80, 40, 20, 10, 5, 3, 2];
   function fdwTime(f) { if (f <= 200) return 300; const cyc = f >= 3000 ? 8 : Math.exp(Math.log(60) + (Math.log(8) - Math.log(60)) * LOG2(f / 200) / LOG2(3000 / 200)); return Math.max(2, Math.min(300, cyc / f * 1000)); }
-  function fdwDelta(ir, fs) {
+  function fdwDelta(ir, fs, old) {   // old: misure fatte fino alla 3.19.0, lette come allora (le calibrazioni già fatte restano identiche)
     const { k } = peakIndex(ir), st = Math.max(0, k - Math.round(fs * 0.001)), fin = Math.round(fs * 0.0005);
-    const N = pow2(Math.max(Math.round(fs * 0.3), fs / 2));
     const mags = FDW_T.map(T => {
       const L = Math.min(ir.length - st, Math.round(fs * T / 1000)), fo = Math.max(1, Math.round(L * 0.5));
-      const re = new Float64Array(N), im = new Float64Array(N);
-      for (let i = 0; i < L; i++) { let w = 1; if (i < fin) w = 0.5 - 0.5 * Math.cos(Math.PI * i / fin); if (i > L - fo) w *= 0.5 + 0.5 * Math.cos(Math.PI * (i - (L - fo)) / fo); re[i] = ir[st + i] * w; }
-      fft(re, im);
-      return GRID.map(f => { const x = f * N / fs, i0 = Math.floor(x), t = x - i0; const a = re[i0] * (1 - t) + re[i0 + 1] * t, b = im[i0] * (1 - t) + im[i0 + 1] * t; return 10 * Math.log10(a * a + b * b + 1e-24); });
+      const x = new Float64Array(L);
+      for (let i = 0; i < L; i++) { let w = 1; if (i < fin) w = 0.5 - 0.5 * Math.cos(Math.PI * i / fin); if (i > L - fo) w *= 0.5 + 0.5 * Math.cos(Math.PI * (i - (L - fo)) / fo); x[i] = ir[st + i] * w; }
+      const { re, im } = old ? gridOld(x, fs) : gridSpectrum(x, fs);
+      return re.map((a, i) => 10 * Math.log10(a * a + im[i] * im[i] + 1e-24));
     });
     const fd = GRID.map((f, i) => {
       const T = fdwTime(f); let j = 0; while (j < FDW_T.length - 1 && FDW_T[j + 1] >= T) j++;
