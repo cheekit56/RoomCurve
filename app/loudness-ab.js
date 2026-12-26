@@ -6,9 +6,10 @@ const RCSlotAB = (() => {
         x.eqLevelV!==2 || y.eqLevelV!==2 || a.spk!==b.spk ||
         ![x.eqLevel,y.eqLevel,ha,hb].every(Number.isFinite)) return null;
     const levels=[x.eqLevel-ha,y.eqLevel-hb];
+    if (!levels.every(Number.isFinite) || Math.abs(levels[0]-levels[1])>6) return null;
     const floor=Math.min(...levels);
     const trims=levels.map(v => Math.round((floor-v)*10)/10);
-    return Math.min(...trims)<-6 ? null : trims;
+    return trims;
   }
 
   function mount(box,slots,headroom,apply,it) {
@@ -25,14 +26,23 @@ const RCSlotAB = (() => {
     const output=box.querySelector('output');
     right.selectedIndex=1;
     let revision=0;
-    const reset=()=>{ revision++; commit.disabled=true; output.textContent=''; };
+    const reset=()=>{ revision++; commit.disabled=true; commit.onclick=null; output.textContent=''; };
     left.onchange=right.onchange=reset;
     preview.onclick=async()=>{
       reset();
       const id=revision, pair=[left,right].map(s=>slots[s.selectedIndex].p);
+      if (pair[0].id===pair[1].id) {
+        output.textContent=it?'Scegli due slot diversi.':'Choose two different slots.';
+        return;
+      }
+      if (pair.some(p=>p.calib?.eqLevelV!==2)) {
+        output.textContent=it?'Stima livello assente o precedente. Ricalcola e salva entrambi gli slot.':
+          'Missing or legacy level estimate. Recalculate and save both slots.';
+        return;
+      }
       const snapshot=JSON.stringify(pair);
-      const hr=await Promise.all(pair.map(headroom)).catch(()=>[]);
-      if (id!==revision) return;
+      const hr=await Promise.all(pair.map(async p=>headroom(p))).catch(()=>[]);
+      if (id!==revision || !box.contains(preview) || snapshot!==JSON.stringify(pair)) return;
       const trims=plan(...pair,...hr);
       if (!trims) {
         output.textContent=it?'Stima non disponibile o oltre 6 dB':'Incompatible slots, missing data or gap over 6 dB';

@@ -10,3 +10,8 @@ assert.equal(api.plan(a,b,NaN,0),null);
 assert.equal(api.plan(a,{id:'x'},0,0),null);
 assert.equal(api.plan(a,{...b,calib:{...b.calib,meas:'two'}},0,0),null);
 assert.equal(a.lvlTrim,undefined);
+assert.deepEqual(api.plan(a,b,0,2),[-6,0]);
+assert.equal(api.plan(a,b,0,2.01),null);
+assert.equal(api.plan(a,{...b,calib:{...b.calib,eqLevelV:undefined}},0,0),null);
+assert.equal(api.plan(a,{...b,spk:true},0,0),null);
+assert.deepEqual(api.plan({...a,lvlTrim:-3},{...b,lvlTrim:-2},1,0),[-3,0]);
