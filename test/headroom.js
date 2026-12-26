@@ -22,3 +22,18 @@ for (const args of [[-24,0,1,0,100,1000],[30,-60,20,-12,0,1]]) {
 assert.equal(api.run(30,-60,20,-12,0,1)[6].reduction,85.5);
 assert.equal(api.run(31,-60,20,-12,0,1),null);
 assert.equal(api.run(-24,-61,1,0,100,1000),null);
+for (const scenario of [0,1,2]) {
+  const points=[],rows=api.run(6,-12,2,-1,10,150,scenario,points);
+  assert.equal(rows.length,8);
+  rows.forEach((r,i)=>{
+    const step=points.filter(([ms])=>Math.floor(ms/250)===i);
+    assert.equal(step[0][0],250*i);
+    assert.equal(step.at(-1)[0],250*i+249);
+    assert.equal(step.at(-1)[3],r.reduction);
+    assert.equal(Math.max(...step.map(p=>p[2])),r.peak);
+    assert.ok(step.every(([,input,output,gr])=>output===input+6-gr));
+  });
+}
+assert.equal(api.run(0,-12,2,-1,0,100,3),null);
+assert.equal(api.run(0,-12,2,-1,0,100,2)[2].input,0);
+assert.equal(api.run(0,-12,2,-1,0,100,1)[4].input,0);
