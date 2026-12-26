@@ -25,4 +25,29 @@ assert.deepEqual(inspect(m,channels).rows[2].below,['Ls']);
 m.positions[0]=null;
 assert.equal(inspect(m,channels).rows[0].shiftMs,null);
 assert.equal(inspect({positions:[{ch:{}}]},channels).rows[0].minSnr,null);
+for(const input of [null,{}, {positions:'bad'}, {positions:[null,false,'bad']}]){
+ assert.deepEqual(inspect(input,channels),{rows:[],polarity:null});
+}
+const single=pos(0);
+assert.deepEqual(inspect({positions:[single],fs:48000},channels).polarity,[]);
+const inv=ir.slice();inv[960]=-1;single.ch[1].ir=cal.irEnc(inv);
+delete single.ch[2].ir;
+const one=inspect({positions:[single],fs:48000},channels);
+assert.deepEqual(one.polarity,[{channels:['L','R'],opposite:1,total:1}]);
+assert.deepEqual(one.rows[0].unknown,['C']);
+for(const bad of [undefined,'not base64',cal.irEnc(new Float32Array(32)),cal.irEnc(Float32Array.of(NaN))]){
+ single.ch[0].ir=single.ch[3].ir=bad;
+ assert.deepEqual(inspect({positions:[single],fs:48000},channels).polarity,[]); // Ls/Rs still usable
+ const partial=inspect({positions:[single],fs:48000},[0,1,2,3]);
+ assert.equal(partial.polarity,null);assert.deepEqual(partial.rows[0].unknown,['L','C','LFE']);
+}
+const secret='C:\\Users\\synthetic-user\\private\\demo.wav /home/mock/input <img onerror=alert(1)>', dirty=pos(0);
+dirty.tref.ms=secret;dirty.rep.n='3';dirty.ch[0].snr=secret;dirty.ch[1]=secret;
+dirty.ch[2].device=dirty.name=dirty.path=secret;
+const clean=inspect({fs:Infinity,positions:[dirty],device:secret},[...channels,secret,'constructor',-1,13,0]);
+assert.equal(clean.rows[0].expected,channels.length);
+assert.equal(clean.rows[0].clockMs,null);assert.equal(clean.rows[0].repeatMs,null);
+assert.deepEqual(clean.rows[0].missing,['R']);
+assert.doesNotMatch(JSON.stringify(clean),/synthetic|private|Users|\/home|img|demo|mic|AAAA|device|date|path|constructor/i);
+assert.equal(clean.polarity,null);
 console.log('Calibration health PASS');

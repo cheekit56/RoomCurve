@@ -5,12 +5,26 @@
   const cal=root.CinemaCal||require('./calmath.js');
   const labels=['L','R','C','LFE','Ls','Rs','Lb','Rb','Sub 2','Sub 3','Sub 4','Sub 5','Sub 6'];
   function inspect(m,channels,minSnr=12){
-    const positions=m.positions, rows=[], main=channels.filter(k=>k<8&&k!==3);
-    const valid=Number.isFinite, impulses=positions.map(p=>p?.ch?p:null);
-    const ref=impulses[0];
+    const positions=Array.isArray(m?.positions)?m.positions:[], rows=[];
+    channels=[...new Set(Array.isArray(channels)?channels:[])].filter(k=>Number.isInteger(k)&&k>=0&&k<labels.length);
+    const main=channels.filter(k=>k<8&&k!==3), ref=positions[0];
+    const valid=Number.isFinite, rate=valid(m?.fs)&&m.fs>0&&m.fs<=768000;
+    function impulse(x){
+      if(!rate||typeof x?.ir!=='string'||!x.ir)return null;
+      try{
+        const ir=cal.irDec(x.ir);
+        return ir.every(valid)&&ir.some(v=>v!==0)?ir:null;
+      }catch{return null}
+    }
+    // Keep usable pairs even when another channel is missing. The solver
+    // applies its stricter correlation threshold to single-point evidence.
+    const impulses=positions.map(p=>{
+      const ch={};
+      for(const k of main)if(impulse(p?.ch?.[k]))ch[k]=p.ch[k];
+      return {ch};
+    });
     let polarity=null;
-    if(impulses.filter(Boolean).length>=2 && valid(m.fs) && main.length &&
-       impulses.filter(p=>p&&main.every(k=>p.ch[k]?.ir)).length>=2){
+    if(impulses.some(p=>[0,4,6].some(k=>p.ch[k]&&p.ch[k+1]))){
       try{
         polarity=cal.polarityCheck(impulses,main,m.fs).map(x=>({
           channels:[labels[x.k],labels[x.k2]].filter(Boolean),opposite:x.opp,total:x.n
@@ -18,26 +32,28 @@
       }catch{ /* Missing or incompatible impulse format. */ }
     }
     positions.forEach((p,i)=>{
-      if(!p)return;
+      if(!p||typeof p!=='object'||Array.isArray(p))return;
       const problems=[],unknown=[],snr=[],missing=[],weak=[],below=[],late=[];
       for(const k of channels){
         const x=p.ch?.[k],name=labels[k];
-        if(!x){missing.push(name);continue}
+        if(!x||typeof x!=='object'||Array.isArray(x)){missing.push(name);continue}
+        if(main.includes(k)&&!impulses[i].ch[k])unknown.push(name);
         if(valid(x.snr)){
           snr.push(x.snr);
           if(x.snr<minSnr)below.push(name);
           else if(x.snr<25)weak.push(name);
         }
         if(k===3||k>=8){
-          if(!x.ir||!valid(m.fs)){unknown.push(name);continue}
+          const ir=impulse(x);
+          if(!ir){unknown.push(name);continue}
           try{
-            const ms=cal.lateOnset(cal.irDec(x.ir),m.fs,x.snr);
-            if(ms)late.push({name,ms});
+            const ms=cal.lateOnset(ir,m.fs,valid(x.snr)?x.snr:undefined);
+            if(valid(ms)&&ms>0)late.push({name,ms});
           }catch{unknown.push(name)}
         }
       }
       const timing=typeof p.tref?.ok==='boolean' && valid(p.tref.ms)?p.tref.ok:null;
-      const repeats=p.rep?.n>=2 && typeof p.rep.ok==='boolean' && valid(p.rep.ms)?p.rep.ok:null;
+      const repeats=Number.isInteger(p.rep?.n) && p.rep.n>=2 && typeof p.rep.ok==='boolean' && valid(p.rep.ms)?p.rep.ok:null;
       if(missing.length)problems.push('missing');
       if(below.length)problems.push('below');
       if(weak.length)problems.push('weak');
@@ -48,8 +64,9 @@
       if(timing===null)unknown.push('clock');
       if((!i||p.rep)&&repeats===null)unknown.push('repeat');
       if(snr.length+missing.length<channels.length)unknown.push('SNR');
-      const usable=main.filter(k=>valid(p.ch?.[k]?.arr)&&valid(ref?.ch[k]?.arr));
-      const shift=i&&usable.length>=2?cal.pointShift(p,ref,usable):null;
+      const usable=main.filter(k=>valid(p.ch?.[k]?.arr)&&valid(ref?.ch?.[k]?.arr));
+      const delta=i&&usable.length>=2?cal.pointShift(p,ref,usable):null;
+      const shift=valid(delta?.ms)&&valid(delta.d)?delta:null;
       if(i&&!shift)unknown.push('shift');
       if(shift?.d>cal.PT_FAR)problems.push(shift.common?'offset':'shift');
       rows.push({point:i+1,found:channels.length-missing.length,expected:channels.length,
@@ -61,7 +78,7 @@
   }
   if(typeof module==='object'&&module.exports){module.exports=inspect;return}
   root.RCHealth=function(host,m,channels,minSnr,save){
-    if(!host||!channels.length||!m?.positions?.some(Boolean))return;
+    if(!host||!Array.isArray(channels)||!channels.length||!Array.isArray(m?.positions)||!m.positions.some(Boolean))return;
     const T=(en,it,de)=>({it,de})[root.RC_LANG]||en;
     const title=T('Calibration health','Qualità della misura','Messqualität');
     const panel=document.createElement('details');panel.id='rcHealth';
