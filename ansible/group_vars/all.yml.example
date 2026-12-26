@@ -28,3 +28,13 @@ roomcurve_bluetooth_prefer_usb: true
 # roomcurve_airplay_name: "Living Room"
 # roomcurve_spotify_name: "Living Room"
 # roomcurve_bluetooth_name: "Living Room"
+
+# Optional iPod car audio output (ansible/ipod.yml): controls the
+# g_ipod_gadget "high_speed" module option.
+#   true  -> high_speed=1, USB_SPEED_HIGH (needed on high-speed-only UDCs
+#            such as the Orange Pi Zero 2W; hosts still negotiate full speed)
+#   false -> high_speed=0, USB_SPEED_FULL (upstream behaviour; for
+#            full-speed-only UDCs)
+#   null  -> auto: true when the USB device controller supports high speed or
+#            faster, false otherwise (recommended)
+roomcurve_ipod_gadget_high_speed: null

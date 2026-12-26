@@ -1,0 +1,86 @@
+---
+# --- Supported hardware / USB gadget checks -------------------------------
+# The iPod output is a USB device-side gadget: the board must expose a USB
+# device controller (UDC) and the kernel must have the configfs gadget stack.
+- name: Find USB device controllers (UDC)
+  ansible.builtin.find:
+    paths: /sys/class/udc
+    file_type: any
+    depth: 1
+  register: roomcurve_ipod_udcs
+  changed_when: false
+  check_mode: false
+
+- name: Require a USB device controller (OTG port)
+  ansible.builtin.assert:
+    that:
+      - roomcurve_ipod_udcs.matched >= 1
+    fail_msg: >-
+      No USB device controller (UDC) found in /sys/class/udc. The iPod output
+      needs a USB OTG/peripheral port that can act as a device. On an Orange Pi
+      Zero 2W the gadget port is USB0, the USB-C connector next to the antenna
+      connector (USB1 and the expansion-board USB-A ports are host-only).
+    quiet: true
+
+- name: Check that the kernel has the configfs USB gadget stack
+  ansible.builtin.command:
+    cmd: /sbin/modprobe -n libcomposite
+  register: roomcurve_ipod_libcomposite
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require the configfs USB gadget stack
+  ansible.builtin.assert:
+    that:
+      - roomcurve_ipod_libcomposite.rc == 0
+    fail_msg: >-
+      The kernel does not provide the configfs USB gadget stack (libcomposite,
+      configfs, usb_f_* modules). The g_ipod gadget modules need it; use a
+      kernel built with CONFIG_USB_CONFIGFS / CONFIG_USB_CONFIGFS_F_UAC1 and
+      CONFIG_USB_CONFIGFS_F_HID.
+    quiet: true
+
+# The g_ipod_gadget module parameter high_speed (USB_SPEED_HIGH, needed to
+# bind on a high-speed-only UDC) is auto-detected from the UDC's
+# maximum_speed unless roomcurve_ipod_gadget_high_speed is set explicitly.
+- name: Read the maximum speed of each USB device controller
+  ansible.builtin.command:
+    cmd: cat /sys/class/udc/{{ item }}/maximum_speed
+  loop: "{{ roomcurve_ipod_udcs.files | map(attribute='path') | map('basename') | list }}"
+  register: roomcurve_ipod_udc_speeds
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: roomcurve_ipod_udcs.matched >= 1
+
+- name: Detect a high-speed (or faster) USB device controller
+  ansible.builtin.set_fact:
+    roomcurve_ipod_udc_is_high_speed: >-
+      {{ roomcurve_ipod_udc_speeds.results | selectattr('stdout', 'defined')
+         | map(attribute='stdout') | map('trim')
+         | select('in', roomcurve_ipod_udc_min_speeds) | list | length >= 1 }}
+  when: roomcurve_ipod_udcs.matched >= 1
+
+- name: Resolve the g_ipod_gadget high_speed setting
+  ansible.builtin.set_fact:
+    roomcurve_ipod_gadget_high_speed_effective: >-
+      {{ (roomcurve_ipod_udc_is_high_speed | default(false) | bool)
+         if (roomcurve_ipod_gadget_high_speed is none)
+         else (roomcurve_ipod_gadget_high_speed | bool) }}
+
+- name: Require a high-speed (or faster) USB device controller when high_speed is enabled
+  ansible.builtin.assert:
+    that:
+      - roomcurve_ipod_udc_is_high_speed | default(false) | bool
+    fail_msg: >-
+      The g_ipod_gadget high_speed option is enabled but no USB device
+      controller supports high speed or faster (maximum_speed values:
+      {{ roomcurve_ipod_udc_speeds.results | map(attribute='stdout', default='?') | map('trim') | list }}).
+      The gadget driver cannot bind a full-speed-only UDC with USB_SPEED_HIGH;
+      set roomcurve_ipod_gadget_high_speed=false (or leave it unset to
+      auto-detect) to use the upstream USB_SPEED_FULL behaviour.
+    quiet: true
+  when:
+    - roomcurve_ipod_udcs.matched >= 1
+    - roomcurve_ipod_gadget_high_speed_effective | bool

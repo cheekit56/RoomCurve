@@ -1,0 +1,48 @@
+---
+roomcurve_user: roomcurve
+roomcurve_ipod_log: /var/log/roomcurve-ipod.log
+
+# RoomCurve iPod output: emulates an iPod (iAP over HID + USB audio) for car
+# head units that only accept Apple devices on their USB port.  The daemon
+# talks Apple Accessory Protocol to the head unit over the g_ipod_gadget
+# kernel modules (built from the vendored ipod-gadget sources) and exposes a
+# virtual library; while the car plays, CamillaDSP's playback stream is moved
+# to the iPodUSB ALSA card, which appears in PipeWire as the sink below.
+roomcurve_ipod_sink: alsa_output.platform-snd_usb_ipod.stereo-fallback
+
+# Kernel modules needed to build the gadget (.ko) against the running kernel.
+roomcurve_ipod_headers_packages:
+  - linux-headers-current-sunxi64
+
+# ipod-gadget kernel module sources (MIT, https://github.com/oandrew/ipod-gadget).
+# Cloned at a pinned commit rather than vendored: point the repo
+# at upstream once our fixes (MUSB high-speed max_speed, audio stability)
+# have landed.
+roomcurve_ipod_gadget_repo: https://github.com/jordankoehn/ipod-gadget.git
+roomcurve_ipod_gadget_version: 93d103605b7db5be8015a15dcd1c5be998d73c08
+roomcurve_ipod_gadget_src_dir: "{{ roomcurve_ipod_build_dir }}/ipod-gadget"
+
+# g_ipod_gadget module option high_speed: true = high_speed=1 (USB_SPEED_HIGH,
+# binds on high-speed-only UDCs such as the Allwinner/MUSB UDC of an Orange Pi
+# Zero 2W), false = high_speed=0 (USB_SPEED_FULL, upstream behaviour).
+# Unset (null) = auto: true when the USB device controller reports high-speed
+# or faster, false for a full-speed-only UDC.
+roomcurve_ipod_gadget_high_speed: null
+
+# Where the built modules and their sources live on the target.
+roomcurve_ipod_ko_dir: /usr/local/lib/roomcurve-ipod
+roomcurve_ipod_build_dir: /usr/local/src/roomcurve-ipod
+
+# USB identity advertised to the head unit (the ipod-gadget defaults):
+# Apple Inc. 0x05ac, iPhone 4 0x1297.  The daemon also answers the extended
+# interface RequestIPodName, and the 2010 Infiniti G37 accepts this identity.
+roomcurve_ipod_vendor_id: 0x05ac
+roomcurve_ipod_product_id: 0x1297
+
+# UDC maximum_speed values that count as high-speed or faster (used to
+# auto-detect whether the gadget needs USB_SPEED_HIGH to bind).
+roomcurve_ipod_udc_min_speeds:
+  - high-speed
+  - super-speed
+  - super-speed-plus
+  - "480"
