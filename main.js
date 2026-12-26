@@ -110,6 +110,7 @@ function createWindow() {
   win.setMenuBarVisibility(false);
   if (max) { if (hidden) win.once('show', () => win.maximize()); else win.maximize(); }   // nascosta all'avvio di Windows: maximize() la farebbe comparire
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, winSave);
+  require('./app/slot-keys')(win, log);
   require('./app/volume-osd')(win, log);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.on('close', e => {

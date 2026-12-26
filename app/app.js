@@ -18,7 +18,7 @@ $('#nav').innerHTML=`<div class="shbrand"><div class="wzlogo"><img src="icon.png
  <div class="wzpfoot"><button class="wzplink kofi" data-a="url" data-u="https://ko-fi.com/roomcurve" title="RoomCurve è gratis: le donazioni sono facoltative">☕ Sostieni RoomCurve</button><div class="uisw" role="group" aria-label="Interfaccia"><button data-a="ui" data-v="simple" id="swS">Semplice</button><button data-a="ui" data-v="expert" id="swE">Esperto</button></div></div>`;
 
 /* ---------- dati ---------- */
-const DEF={volumeOsd:false,vol:0,balance:0,volMax:6,abMatch:true,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
+const DEF={slotKeys:false,volumeOsd:false,vol:0,balance:0,volMax:6,abMatch:true,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
  cam:{path:'',backend:'',capture:'',playback:'',inCh:8,outCh:8,rate:48000,inOrder:'wav',outOrder:'wav',port:1234,chunk:1024,makeDefault:true},
  dsp:{on:true,layout:'5.1',cur:'',presets:[]},proc:{type:'none'},
  calib:{target:'music',custom:[{f:20,db:3},{f:200,db:0},{f:2000,db:0},{f:20000,db:-4}],fmin:20,fmax:20000,maxBoost:3,mode:'peq',subOffset:10,positions:5,mic:null,firstWeight:2}};
@@ -204,10 +204,32 @@ function applyDSP(){followProfile();return new Promise(res=>{apW.push(res);clear
 // con chi confrontare: la calibrazione usata prima, altrimenti un altro slot salvato
 function savedSlots(){return(D.calib.slots||[]).map((s,i)=>s&&D.dsp.presets.find(p=>p.id===s.id)?{i,p:D.dsp.presets.find(p=>p.id===s.id)}:null).filter(Boolean)}
 function swapTarget(){const pv=D.dsp.prev;if(pv&&pv!==D.dsp.cur&&D.dsp.presets.some(q=>q.id===pv))return pv;const o=savedSlots().find(x=>x.p.id!==D.dsp.cur);return o?o.p.id:null}
-function setPreset(id,why){if(!D.dsp.presets.some(p=>p.id===id))return;const before=D.profile||'film';syncListen();syncCalChoice();if(D.calib.sourceSlotId&&D.calib.sourceSlotId!==id)delete D.calib.sourceSlotId;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;restoreListen(curPreset(),D.profSlotOn?before:null);restoreCalChoice(curPreset());profSeen=D.profile||'film';if(D.profSlotOn){D.profSlot=D.profSlot||{};D.profSlot[before]=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
+function setPreset(id,why,keepLevel=false){const level=D.vol,muted=D.mute;if(!D.dsp.presets.some(p=>p.id===id))return;const before=D.profile||'film';syncListen();syncCalChoice();if(D.calib.sourceSlotId&&D.calib.sourceSlotId!==id)delete D.calib.sourceSlotId;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;restoreListen(curPreset(),D.profSlotOn?before:null);
+ if(keepLevel){D.vol=Math.min(level,vmax());D.mute=muted;syncListen()}
+ restoreCalChoice(curPreset());profSeen=D.profile||'film';if(D.profSlotOn){D.profSlot=D.profSlot||{};D.profSlot[before]=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
 // volume massimo di sicurezza (Opzioni): vale per tutti i comandi, telefono e tastiera compresi
 const vmax=()=>Math.max(-40,Math.min(12,D&&D.volMax!=null?+D.volMax:12));
 // The overlay observes the existing master controls. Never alter measurement gain.
+let slotKeysActive=false;
+function syncSlotKeys(){
+ const on=D.slotKeys===true&&!!E.running&&!E.measuring;
+ if(on!==slotKeysActive){slotKeysActive=on;X.slotKeys?.(on)}
+}
+X.on('slot-key', async action=>{
+ if(!D||!slotKeysActive||!D.slotKeys)return;
+ if(action===null){
+  D.slotKeys=false;syncSlotKeys();save();$('#sSlotKeys').checked=false;
+  toast(volumeText('Scorciatoie non disponibili','Global shortcuts unavailable','Tastenkürzel nicht verfügbar'));return;
+ }
+ if(!E.running||E.measuring||E.testSig||targetPending)return;
+ if(Number.isInteger(action)&&action>=1&&action<=4){
+  const slot=savedSlots().find(s=>s.i===action-1);
+  if(!slot||slot.p===curPreset())return;
+  setPreset(slot.p.id,'keyboard',true);renderStatus();
+ }else if(['flat','music','harman','home'].includes(action)){
+  await selectSlotTarget(curPreset(),action);
+ }
+});
 let volumeKeysActive=false;
 function syncVolumeKeys(){
  const active=D.volumeOsd===true && !!E.running && !E.measuring;
@@ -537,7 +559,7 @@ function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',
   +(xp&&fp&&fp.useFir&&cal?`<button class="wzpbtn wzfirt${fo?' off':''}" data-a="fir-tog" aria-pressed="${!fo}" title="FIR: i filtri che correggono il suono. Spegnili solo per sentire la differenza.">Filtri FIR ${fo?'spenti · accendi':'accesi · spegni'}</button>`:'')+(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
  const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};put('#shNav',n);const pr=!!(sn&&sn.solo);put('#shState',st);{const ss=$('#shState');if(ss)ss.hidden=pr}/* prima si sceglie l'impianto: fino ad allora niente «Avvia l'audio» */// a sinistra solo le pagine, in Semplice e in Esperto. Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume, Analizzatore e DSP
  put('#volCurve',TRIAL?'':targetPicker(fp));{const e=$('#volCurve');e.hidden=!e.firstChild}barHome(v);window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
-function renderStatus(){if(!D)return;syncVolumeKeys();renderAuto();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
+function renderStatus(){if(!D)return;syncSlotKeys();syncVolumeKeys();renderAuto();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
@@ -826,6 +848,10 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':'<span class="note">I file si stanno ancora preparando su GitHub: tra pochi minuti compare il pulsante per scaricarlo.</span> '}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
 async function renderSettings(){
+ $('#slotKeysRow').hidden=!X.slotKeys;
+ $('#sSlotKeys').checked=D.slotKeys===true;
+ $('#slotKeysLabel').textContent=volumeText('Scorciatoie globali','Global shortcuts','Globale Tastenkürzel')+
+  ' · Ctrl+Alt+1–4 (slot), Ctrl+Alt+F/M/W/C (Flat, Music, Warm, Cinema)';
  $('#sVolumeOsd').checked=D.volumeOsd===true;
  $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
  $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
@@ -945,6 +971,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;D.eng.modeSet=true;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:'';delete D.eng.outGuess}save();renderDevs();if(E.running)startEngine();else tryAuto()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}
+ else if(t.id==='sSlotKeys'){D.slotKeys=t.checked;syncSlotKeys();save()}
  else if(t.id==='sVolumeOsd'){D.volumeOsd=t.checked;syncVolumeKeys();save()}
  else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
  else if(t.id==='sGuide'){D.why=t.checked;save();renderStatus();window.RCSchede&&window.RCSchede.apply()}
