@@ -886,6 +886,17 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':'<span class="note">I file si stanno ancora preparando su GitHub: tra pochi minuti compare il pulsante per scaricarlo.</span> '}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
 async function renderSettings(){
+ const ab=$('#slotAB');
+ if(ab) RCSlotAB.mount(ab,savedSlots(),async p=>{
+   const fs=E.st?.output?.rate||48000;
+   const fir=p.useFir?firAt(p,await loadFir(p.id),fs):null;
+   if(p.useFir&&!fir)return NaN;
+   return DSP.headroomDb(p,{layout:D.dsp.layout,fs,fir});
+ },(pair,trims)=>{
+   if(D.abMatch===false||!pair.every(p=>savedSlots().some(s=>s.p===p)))return false;
+   pair.forEach((p,i)=>{p.lvlTrim=trims[i]});
+   save();applyVol();return true;
+ },window.RC_LANG==='it');
  $('#slotKeysRow').hidden=!X.slotKeys;
  $('#sSlotKeys').checked=D.slotKeys===true;
  $('#slotKeysLabel').textContent=volumeText('Scorciatoie globali','Global shortcuts','Globale Tastenkürzel')+

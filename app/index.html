@@ -166,6 +166,7 @@
     <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
     <p class="note">0 dB = volume della calibrazione. Di serie +6 dB.</p>
     <label class="chk" id="previewRow" hidden><input type="checkbox" id="sPreview"><span id="previewLabel"></span></label>
+    <div id="slotAB" hidden></div>
     <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra le calibrazioni salvate</label>
     <p class="note xp">Così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
   </div>
@@ -200,6 +201,7 @@
 <script src="qr.js"></script>
 <script src="browser-control.js"></script>
 <script src="lavoro.js"></script>
+<script src="loudness-ab.js"></script>
 <script src="app.js"></script>
 <script src="dspui.js"></script>
 <script src="art.js"></script>

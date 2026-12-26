@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const api = require('../app/loudness-ab.js');
+const a={id:'a',calib:{meas:'one',eqLevelV:2,eqLevel:1}};
+const b={id:'b',calib:{...a.calib,eqLevel:-3}};
+assert.deepEqual(api.plan(a,b,1,0),[-3,0]);
+assert.deepEqual(api.plan(b,a,0,1),[0,-3]);
+assert.equal(api.plan(a,b,0,3),null);
+assert.equal(api.plan(a,a,0,0),null);
+assert.equal(api.plan(a,b,NaN,0),null);
+assert.equal(api.plan(a,{id:'x'},0,0),null);
+assert.equal(api.plan(a,{...b,calib:{...b.calib,meas:'two'}},0,0),null);
+assert.equal(a.lvlTrim,undefined);
