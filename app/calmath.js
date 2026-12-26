@@ -166,7 +166,7 @@
     const good = (r, need) => r && r.T > 0.04 && r.T < 6 && (r.xi < 10 || (r.xi < 60 && agree)) && out.dyn >= need;
     if (r20) { out.t20 = Math.round(r20.T * 1000) / 1000; out.xi20 = Math.round(r20.xi * 10) / 10; } if (r30) { out.t30 = Math.round(r30.T * 1000) / 1000; out.xi30 = Math.round(r30.xi * 10) / 10; } if (re) out.edt = Math.round(re.T * 1000) / 1000;
     const use = good(r30, 45) ? r30 : good(r20, 35) ? r20 : null;
-    out.T = use ? Math.round(use.T * 1000) / 1000 : null; out.ok = out.T != null; out.curved = !!use && use.xi >= 10;
+    out.T = use ? Math.round(use.T * 1000) / 1000 : null; out.ok = out.T != null; out.curved = !!use && use.xi >= 5;
     return out;
   }
   // RT60 per ottava di una risposta all'impulso (che parte poco prima dell'arrivo del suono)
@@ -1260,7 +1260,15 @@
   // ogni canale: { arr (s), mag (dB sulla GRID), snr (dB) }.
   // La polarità delle casse non si controlla: misurata in una stanza vera non è affidabile (provato su misure reali)
   // risultato: elenco di controlli { k, sev: 'ok' | 'warn' | 'bad', code, v } e l'esito delle coppie sinistra/destra
-  function checkConn(p0, p1, chs) {
+  // nella fascia a-b c'è suono vero? Energia nei primi 60 ms contro quella tra 250 e 380 ms: almeno 5 dB di differenza (il rumore da solo resta entro 1-2 dB). null = non si può dire (manca la risposta)
+  function bandAlive(ir, fs, a, b) {
+    if (typeof ir === 'string') ir = irDec(ir); if (!ir || !ir.length) return null;
+    const o = onset(ir, fs).onset, w = (t0, t1) => { const i0 = o + Math.round(fs * t0), n = Math.round(fs * (t1 - t0)); if (i0 < 0 || i0 + n > ir.length) return null;
+      const N = pow2(n), re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < n; i++) re[i] = ir[i0 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / n)); fft(re, im);
+      let s = 0; for (let k = Math.ceil(a * N / fs); k <= b * N / fs; k++) s += re[k] * re[k] + im[k] * im[k]; return s / n / (N / n); };
+    const e = w(-0.005, 0.06), l = w(0.25, 0.375); if (e == null || l == null) return null; return 10 * Math.log10((e + 1e-30) / (l + 1e-30)) >= 5;
+  }
+  function checkConn(p0, p1, chs, opts) {
     const out = [], has = k => p0 && p0[k];
     const lvl = {}; for (const k of chs) if (has(k)) lvl[k] = bandMean(smooth(p0[k].mag, 3), 500, 2000);
     const mains = chs.filter(k => k !== 3 && has(k) && p0[k].snr >= 12);
@@ -1281,10 +1289,17 @@
     }
     // tra due casse della stessa stanza non possono passare più di 60 ms (20 metri): è un salto dell'audio e la curva di quella in ritardo esce tagliata
     if (mains.length >= 2) { const t0 = Math.min(...mains.map(k => p0[k].arr)); for (const k of mains) { const d = (p0[k].arr - t0) * 1000; if (d > 60) out.push({ k, sev: 'bad', code: 'late', v: Math.round(d) }); } }
-    // sub e centrale scambiati: sul canale del sub suona una cassa con gli alti, oppure sul centrale non ci sono alti
+    /* sub e centrale scambiati: sul canale del sub suona una cassa con gli alti e un'altra cassa gli alti non li ha.
+       Il sub non fa alti: lì resta il rumore della stanza, che un tempo passava per suono di una cassa. Ora gli alti contano solo se sono suono vero:
+       una cassa si sente subito e poi si spegne, il rumore resta uguale per tutta la risposta */
     const hiLo = k => { const m = smooth(p0[k].mag, 3); return bandMean(m, 1000, 4000) - bandMean(m, 40, 90); };
-    if (has(3) && p0[3].snr >= 12 && hiLo(3) > -12) out.push({ k: 3, sev: 'bad', code: 'fullrange-on-lfe', v: Math.round(hiLo(3)) });
-    if (has(2) && p0[2].snr >= 12 && hiLo(2) < -25) out.push({ k: 2, sev: 'bad', code: 'sub-on-center', v: Math.round(hiLo(2)) });
+    const real = (k, a, b) => bandAlive(p0[k].ir, opts && opts.fs || 48000, a, b), noHi = k => p0[k].snr < 12 || hiLo(k) < -25 || real(k, 1000, 4000) === false;
+    const hi3 = has(3) && p0[3].snr >= 12 && hiLo(3) > -12 && real(3, 1000, 4000) !== false;
+    if (hi3) { const all = chs.filter(k => k !== 3 && has(k)), mute = all.includes(2) && noHi(2) ? 2 : all.find(noHi);
+      // tutte le altre casse hanno i loro alti: non c'è nessuno con cui il sub possa essere scambiato
+      if (mute != null || !all.length) out.push({ k: 3, k2: mute, sev: 'bad', code: 'fullrange-on-lfe', v: Math.round(hiLo(3)) });
+      else out.push({ k: 3, sev: 'warn', code: 'highs-on-lfe', v: Math.round(hiLo(3)) }); }
+    if (has(2) && p0[2].snr >= 12 && (hiLo(2) < -25 || hi3 && real(2, 1000, 4000) === false)) out.push({ k: 2, sev: 'bad', code: 'sub-on-center', v: Math.round(hiLo(2)) });
     // sinistra e destra: spostando il microfono verso sinistra la cassa sinistra arriva prima (rispetto alla destra)
     const pairs = [];
     if (p1) for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) {

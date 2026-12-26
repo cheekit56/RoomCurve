@@ -697,7 +697,7 @@ async function finishPointCapture(list,label,start,end){
 }
 async function measure(pi,only){let auto=-1;
  if(busy||camOff())return;busy=true;misPt=pi;cancel=false;stopLevel();A.stopAll();render();   // 3.16.12: subito «Annulla la misura» al posto di «Misura» (prima restava il pulsante di partenza)
- let activeCapture=null,saved=false;
+ let activeCapture=null,saved=false,ptToast='';
  const scheduled=[],previous=M;
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;
  // i punti di una stessa calibrazione devono avere tutti la stessa correzione della cassa
@@ -809,13 +809,15 @@ async function measure(pi,only){let auto=-1;
   msg=(warn.length?'Misurato, ma attenzione: '+warn.join(' · '):`✓ Punto fatto.`+(fastDone?' Hai misurato i 3 punti: vai ad Ascolta.':next>=0?` Sposta il microfono al punto ${next+1}.`:' Tutti i punti sono misurati: vai ad Ascolta.'))+(notes.length?' '+TR('Nota:')+' '+notes.join(' · ')+'.':'');
   if(only!=null&&!warn.length)msg=`${NAMES[only]} rimisurata al punto ${pi+1}.`;
   if(only==null&&!again&&!warn.length&&!fail.length&&next>=0&&!fastDone&&autoS())auto=next;
-  A.ev('info','Calibrazione: '+msg);window.RCLavoro.nota(only!=null?`${NAMES[only]} rimisurata al punto ${pi+1}.`:`Punto ${pi+1} misurato`,warn);A.toast(warn.length?'Misurato con avvisi: guarda sotto il grafico':'Punto misurato');selPt=null;A.save();
+  A.ev('info','Calibrazione: '+msg);window.RCLavoro.nota(only!=null?`${NAMES[only]} rimisurata al punto ${pi+1}.`:`Punto ${pi+1} misurato`,warn);ptToast=warn.length?'Misurato con avvisi: guarda sotto il grafico':'Punto misurato';selPt=null;A.save();
  }catch(e){msg=capSay(e)||errMsg(e);A.ev('err','Calibrazione: '+e.message)}
  finally{
   for(const src of scheduled){try{src.stop();src.disconnect()}catch{}}
   if(activeCapture)await Promise.all(activeCapture.map(r=>r.stop()));
   if(!saved)M=previous;
   A.E.measSub=0;busy=false;A.measureEnd();render();
+  // l'esito è già scritto nella pagina Misura: il messaggio in basso, che copriva i pulsanti, serve solo a chi è su un'altra pagina
+  if(ptToast&&!$('#cMsg'))A.toast(ptToast);
  }
  if(saved&&auto>=0)autoNext(auto);
  if(saved&&only==null&&C().express&&M&&ARR[C().arr].pts.every((_,i)=>M.positions[i]))await expressFinish()}
@@ -849,21 +851,21 @@ async function runCheck(ph){
   chs.forEach((k,i)=>{const sf=Math.round(starts[i]*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((CHK_T+CHK_GAP)*fs));
    const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
    const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002))),gk=outDb(k);
-   P[k]={arr:(o.onset+a-sf)/fs,mag:res.mag.map((v,j)=>v-gk-(cal?CAL.interpLog(cal,GRID[j]):0)),snr:Math.round(20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30)))}});
+   P[k]={arr:(o.onset+a-sf)/fs,ir,mag:res.mag.map((v,j)=>v-gk-(cal?CAL.interpLog(cal,GRID[j]):0)),snr:Math.round(20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30)))}});
   const AR=Q=>Object.fromEntries(Object.entries(Q).map(([k,v])=>[k,[v.arr,v.snr]]));
-  if(ph===0){chk0={P,chs:chs.join()};const r=CAL.checkConn(P,null,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:1,ok:false,items:r.items,pairs:[],a0:AR(P)};
+  if(ph===0){chk0={P,chs:chs.join(),fs};const r=CAL.checkConn(P,null,chs,{fs});c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:1,ok:false,items:r.items,pairs:[],a0:AR(P)};
    msg='Prima misura fatta. Ora sposta il microfono di 40 cm verso sinistra (verso la cassa sinistra, guardando lo schermo) e premi il pulsante 2.'}
   else{if(!chk0||chk0.chs!==chs.join()){msg='Rifai prima la misura 1 al tuo posto.';return}
-   const r=CAL.checkConn(chk0.P,P,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:2,ok:r.ok,items:r.items,pairs:r.pairs,a0:AR(chk0.P),a1:AR(P)};
+   const r=CAL.checkConn(chk0.P,P,chs,{fs});c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:2,ok:r.ok,items:r.items,pairs:r.pairs,a0:AR(chk0.P),a1:AR(P)};
    msg=r.ok?(r.items.length?'Controllo finito: niente di grave, guarda gli avvisi qui sotto.':'Controllo finito: tutto collegato bene.'):'Controllo finito: c\'è qualcosa da sistemare, guarda qui sotto.';
    A.ev('info','Controllo collegamenti: '+JSON.stringify({items:r.items,pairs:r.pairs}))}
  }catch(e){msg=errMsg(e);A.ev('err','Controllo collegamenti: '+e.message)}
  finally{busy=false;A.measureEnd();A.save();render()}}
 function autoCheck(){const c=C(),chs=chans(),pts=ARR[c.arr].pts;if(!M)return null;const p0=M.positions[0];if(!p0)return null;
  const p1=pts[1]&&pts[1][0]<0?M.positions[1]:null;
- const P=q=>Object.fromEntries(chs.filter(k=>q.ch[k]).map(k=>[k,{arr:q.ch[k].arr,mag:q.ch[k].mag,snr:q.ch[k].snr}]));
+ const P=q=>Object.fromEntries(chs.filter(k=>q.ch[k]).map(k=>[k,{arr:q.ch[k].arr,mag:q.ch[k].mag,snr:q.ch[k].snr,ir:q.ch[k].ir}]));
  const AR=Q=>Object.fromEntries(Object.entries(Q).map(([k,v])=>[k,[v.arr,v.snr]]));
- const a=P(p0),b=p1?P(p1):null,r=CAL.checkConn(a,b,chs);
+ const a=P(p0),b=p1?P(p1):null,r=CAL.checkConn(a,b,chs,{fs:M.fs||48000});
  c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:b?2:1,ok:r.ok,items:r.items,pairs:r.pairs||[],a0:AR(a),a1:b?AR(b):null,shift:p1?Math.abs(pts[1][0]):0.4,auto:true};
  A.ev('info','Controllo collegamenti (dalle misure): '+JSON.stringify({items:r.items,pairs:r.pairs}));return r}
 // riepilogo visivo: una pastiglia per ogni cassa (OK, muta, scambiata) e la fase
@@ -876,7 +878,7 @@ function chkBox(){const c=C(),ck=c.check&&c.check.auto&&c.check.lay===A.D.dsp.la
  if(!bad.length&&!warn.length)return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti${ck.phase===2?' (anche sinistra e destra)':''}</h4>${chkBadges(ck)}</div>`;
  return`<div class="chkauto"><h4 class="sub">Controllo dei collegamenti</h4>${chkBadges(ck)}<ul class="chkl">${ck.items.map(x=>`<li class="${x.sev}"><i>!</i>${esc(chkText(x))}</li>`).join('')}</ul>
   ${bad.length?'<p class="note bad">Sono controlli automatici e possono sbagliare: verifica i cavi e, se serve, rimisura i punti 1 e 2. Se un collegamento fosse davvero sbagliato, la correzione verrebbe calcolata male.</p>':''}</div>`}
-function skipCheck2(){const c=C();if(!chk0||!c.check)return;const r=CAL.checkConn(chk0.P,null,chans());c.check={...c.check,phase:2,ok:r.ok,items:r.items,pairs:[],skipped:true};A.save();msg='Secondo passo saltato: sinistra e destra non sono state controllate.'}
+function skipCheck2(){const c=C();if(!chk0||!c.check)return;const r=CAL.checkConn(chk0.P,null,chans(),{fs:chk0.fs});c.check={...c.check,phase:2,ok:r.ok,items:r.items,pairs:[],skipped:true};A.save();msg='Secondo passo saltato: sinistra e destra non sono state controllate.'}
 const nmK=k=>NAMES[k];
 function chkText(x){const k=x.k,v=x.v;switch(x.code){
  case'silent':return`${nmK(k)}: non sono riuscito a sentirla. Controlla il cavo, che l'amplificatore sia acceso e che il canale sia collegato all'uscita giusta.`;
@@ -885,7 +887,8 @@ function chkText(x){const k=x.k,v=x.v;switch(x.code){
  case'quiet':return`${nmK(k)}: sembra circa ${v} dB più piano delle altre casse. Se non è voluto, controlla il volume di quel canale sull'amplificatore o sul processore.`;
  case'nolow':return`${nmK(k)}: sotto 1 kHz arriva circa ${v} dB più piano della cassa gemella (${nmK(x.k2)}), come se ci fosse un taglio di banda. Non usare questa misura per calibrare. Scambia tra loro i due cavi all'uscita della scheda e rimisura. Se nel grafico il difetto passa a ${nmK(x.k2)}, viene dal cavo, dall'amplificatore o dalla cassa; se resta su ${nmK(k)}, viene dalla scheda o dal programma.`;
  case'late':return`${nmK(k)}: arriva ${v} ms dopo le altre casse, e in una stanza non può succedere: l'audio è saltato durante la misura. Rimisura il punto.`;
- case'fullrange-on-lfe':return'Sul canale del subwoofer sembra suonare una cassa normale, con gli alti: forse centrale e subwoofer sono scambiati. Vale la pena controllare i cavi (con CamillaDSP anche l\'ordine dei canali in Correzione).';
+ case'fullrange-on-lfe':return x.k2!=null&&x.k2!==2?`Sul canale del subwoofer sembra suonare una cassa normale, con gli alti, e su ${nmK(x.k2)} gli alti mancano: forse sono scambiati. Vale la pena controllare i cavi (con CamillaDSP anche l'ordine dei canali in Correzione).`:'Sul canale del subwoofer sembra suonare una cassa normale, con gli alti: forse centrale e subwoofer sono scambiati. Vale la pena controllare i cavi (con CamillaDSP anche l\'ordine dei canali in Correzione).';
+ case'highs-on-lfe':return'Dal canale del subwoofer arrivano anche gli alti, ma le altre casse suonano bene: i cavi non sembrano scambiati. Controlla che il taglio del subwoofer sia acceso, sul sub o sull\'amplificatore, e che la scheda non ripeta lo stesso suono su più casse.';
  case'sub-on-center':return'Sul canale centrale non sento alti: forse lì è collegato il subwoofer. Vale la pena controllare i cavi del centrale e del sub.';
  case'swapped':return`${nmK(k)} e ${nmK(x.k2)} potrebbero essere scambiati: dalla misura il suono di sinistra sembra arrivare da destra. Prima di toccare i cavi, controlla che il punto 2 fosse davvero a sinistra del punto 1 e rimisuralo; se il risultato non cambia, prova a scambiare i due cavi.`;
  case'swapped-or-mirrored':return`${nmK(k)} e ${nmK(x.k2)} sembrano scambiati. Controlla che il punto 2 sia stato misurato a sinistra del punto 1 (guardando lo schermo) e rimisuralo: se il risultato non cambia, prova a scambiare i due cavi.`;

@@ -13,7 +13,7 @@
     d: { 'p-exp': 'Sto esportando il preset', 'p-imp': 'Sto leggendo il file', 'f-rew': 'Sto leggendo i filtri' },
     s: { wav: 'Sto leggendo le misure di REW', mdat: 'Sto leggendo le misure di REW', mic: 'Sto leggendo il file del microfono', save: 'Sto salvando la correzione della cassa', exp: 'Sto esportando i filtri' }
   };
-  const NO = 'Annullato: non è cambiato niente.', KEY = 'rc-registro', MAX = 200;
+  const NO = 'Annullato: non è cambiato niente.', KEY = 'rc-registro', MAX = 200, OK_MS = 6000;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const isPro = m => /…\s*$/.test(m);   // «Preparo i filtri…»: è un avanzamento, non un risultato
   let job = null, hideT = 0, tickT = 0, since = 0;
@@ -49,7 +49,8 @@
   const aspetta = v => { if (job) { job.wait = v; v ? draw(null) : draw({ k: 'on', ...job }); } };   // c'è una finestra dove deve scegliere l'utente
   // il messaggio in basso (toast) che arriva mentre si lavora diventa il risultato: così ogni azione ne ha uno
   function prendi(m) { if (!job) return false; m = String(m || ''); if (isPro(m)) { job.p = m; if (!job.wait) draw({ k: 'on', ...job }); } else (job.msg = job.msg || []).push(m); return true; }
-  function mostra(s, ms) { root.clearTimeout(hideT); since = Date.now(); draw(s); if (ms) hideT = root.setTimeout(() => { if (!job) draw(null); }, ms); }
+  function mostra(s, ms) { root.clearTimeout(hideT); since = Date.now(); draw(s); if (!ms && s && s.k === 'ok') ms = OK_MS;   // «Fatto» se ne va da solo: resta in «Cosa è stato fatto». Gli errori aspettano che li chiudi
+    const via = () => { const e = $('#lavoro'); if (job) return; if (e && e.matches && e.matches(':hover')) { hideT = root.setTimeout(via, 1500); return; } draw(null); }; if (ms) hideT = root.setTimeout(via, ms); }
   async function run(t, fn, o) {
     if (job) return fn();   // un lavoro dentro l'altro: vale il riquadro di fuori
     o = o || {}; root.clearTimeout(hideT); const me = job = { t, t0: Date.now() }; draw({ k: 'on', t }); let err = null, out;
@@ -59,7 +60,7 @@
     if (me.quiet && !me.res) { draw(null); return out; }
     const r = me.res; if (r) { if (!r.noreg) nota(r.t, (r.x || []).concat(r.miss || [])); mostra({ k: r.miss && r.miss.length && r.bad ? 'err' : 'ok', ...r }, r.ms || o.ms || 0); return out; }
     const m = (me.msg || []).pop(); if (!m) { if (o.muto) { draw(null); return out; } mostra({ k: 'no', t: NO }, 4000); return out; }
-    const h = H && H.of(m); if (h) { nota('Non riuscito: ' + t.replace(/^Sto /, ''), [m]); mostra({ k: 'err', t: m, x: h.f ? [h.f] : [], btn: H.btn(h) }); } else { nota(m); mostra({ k: 'ok', t: 'Fatto', x: [m] }, 12000); }
+    const h = H && H.of(m); if (h) { nota('Non riuscito: ' + t.replace(/^Sto /, ''), [m]); mostra({ k: 'err', t: m, x: h.f ? [h.f] : [], btn: H.btn(h) }); } else { nota(m); mostra({ k: 'ok', t: 'Fatto', x: [m] }); }
     return out;
   }
   // avvolge il gestore dei clic di una pagina: le azioni della tabella passano dal riquadro, le altre restano come sono

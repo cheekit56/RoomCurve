@@ -200,6 +200,14 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   ok(r.mirrored && r.items.some(x => x.code === 'mirrored') && r.ok, 'microfono spostato a destra: avviso, non errore dei cavi');
   r = CAL.checkConn(meas(0, [2, 3]), meas(-0.4, [2, 3]), chs);
   ok(r.items.some(x => x.code === 'fullrange-on-lfe') && r.items.some(x => x.code === 'sub-on-center'), 'centrale e sub scambiati: trovati');
+  // il sub non fa alti: lì resta il rumore della stanza, che non deve passare per una cassa (segnalazione del 26 dicembre: cavi giusti, avviso falso)
+  { const fs = 48000, N = Math.round(fs * 0.4); let sd = 5; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647 - 0.5;
+    const ir = (hi, nz) => { const x = new Float32Array(N); for (let i = 0; i < N; i++) { const t = (i - 960) / fs; x[i] = rnd() * nz + (t < 0 ? 0 : Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 12) * 0.5 + (hi && t < 0.15 ? rnd() * Math.exp(-t * 40) * hi : 0)); } x[960] += hi ? 1 : 0; return x; };
+    const mk = (lfeHi, cHi, nz) => { const o = meas(0); for (const k of chs) { const h = k === 3 ? lfeHi : k === 2 ? cHi : 1; o[k].ir = ir(h, nz); o[k].mag = h || nz > 0.01 ? G.map(() => -20) : sub; } return o; }, code = o => CAL.checkConn(o, null, chs, { fs }).items.map(x => x.code).filter(c => /lfe|center/.test(c)).sort().join();
+    ok(code(mk(0, 1, 0.05)) === '', 'sub giusto con il rumore della stanza negli alti: nessun avviso');
+    ok(code(mk(1, 0, 0.05)) === 'fullrange-on-lfe,sub-on-center', 'centrale e sub scambiati davvero, anche con il rumore: trovati');
+    ok(code(mk(1, 1, 0.05)) === 'highs-on-lfe', 'il sub fa anche gli alti ma il centrale suona bene: non dice «scambiati»');
+  }
   const q = meas(0); q[5].snr = 6; r = CAL.checkConn(q, meas(-0.4), chs);
   ok(r.items.some(x => x.code === 'silent' && x.k === 5) && !r.pairs.some(p => p.l === 4), 'Rs che non suona: trovato, la coppia surround non viene giudicata');
   const w = meas(0); w[2].mag = w[2].mag.map(v => v - 14); r = CAL.checkConn(w, null, chs);
