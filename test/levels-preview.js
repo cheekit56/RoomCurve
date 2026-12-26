@@ -14,7 +14,7 @@ assert(part.includes('async function playPreview'));
    let entered=0,restored=0,busy=false,levelTest=null,unlock;
    const A={D:{mute:false},AC:ac,audio(){},wch:(_,ch)=>ch,
     stopAll(){entered++},measureEnd(){restored++},toast(msg){throw Error(msg)}};
-   const camOff=()=>false,paintVol=()=>{},outGain=()=>.1,measOut=()=>merger;
+   const macOn=()=>false,camOff=()=>false,paintVol=()=>{},outGain=()=>.1,measOut=()=>merger;
    let openMics=async()=>{};
    const api=eval(src+'\n;({playPreview,pausePreview,stopLevel,startLevel})');
    const check=(value,label)=>{if(!value)throw Error(label)};
