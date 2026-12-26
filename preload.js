@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('cabina', {
   showVolume: (db, muted, cap) => ipcRenderer.send('volume-osd', db, muted, cap),
   remoteState: st => ipcRenderer.send('remote-state', st),
   remoteSnapshot: st => ipcRenderer.send('remote-snapshot', st),
+  targetPreview: (data, display) => ipcRenderer.send('target-preview', data, display),
   pulseSinks: () => inv('pulse-sinks'),
   pulseVirtual: (d, ch) => inv('pulse-virtual', d, ch),
   aiModels: () => inv('ai-models'),
