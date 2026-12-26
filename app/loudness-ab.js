@@ -1,16 +1,21 @@
 // Match calibration deltas only when both estimates share a baseline.
 const RCSlotAB = (() => {
-  function plan(a,b,ha,hb) {
+  function compare(a,b,ha,hb) {
     const x=a?.calib, y=b?.calib;
-    if (!x?.meas || x.meas!==y?.meas || a.id===b.id ||
-        x.eqLevelV!==2 || y.eqLevelV!==2 || a.spk!==b.spk ||
-        ![x.eqLevel,y.eqLevel,ha,hb].every(Number.isFinite)) return null;
-    const levels=[x.eqLevel-ha,y.eqLevel-hb];
-    if (!levels.every(Number.isFinite) || Math.abs(levels[0]-levels[1])>6) return null;
+    const levels=[x?.eqLevel,y?.eqLevel].map((v,i)=>{
+      const h=i?hb:ha;
+      return Number.isFinite(v) && Number.isFinite(h) && h>=0 ? v-h : NaN;
+    });
+    const gap=levels[1]-levels[0];
+    let warning='';
+    if (x?.eqLevelV!==2 || y?.eqLevelV!==2) warning='legacy';
+    else if (!x.meas || x.meas!==y.meas || a.id===b.id || a.spk!==b.spk || !Number.isFinite(gap)) warning='invalid';
+    else if (Math.abs(gap)>6) warning='limit';
     const floor=Math.min(...levels);
-    const trims=levels.map(v => Math.round((floor-v)*10)/10);
-    return trims;
+    return {levels,gap,warning,trims:warning?null:levels.map(v=>Math.round((floor-v)*10)/10)};
   }
+
+  function plan(...args) { return compare(...args).trims; }
 
   function mount(box,slots,headroom,apply,it) {
     box.hidden=slots.length<2;
@@ -21,12 +26,17 @@ const RCSlotAB = (() => {
       'A/B estimate from the same measurement. Replaces both trims. Attenuation only, up to 6 dB.')+
       '</p><div class="row"><label>A <select>'+options+'</select></label><label>B <select>'+options+
       '</select></label><button type="button">Auto A/B</button><output></output><button type="button" disabled>'+
-      (it?'Applica':'Apply')+'</button></div>';
-    const [left,right]=box.querySelectorAll('select'), [preview,commit]=box.querySelectorAll('button');
+      (it?'Applica':'Apply')+'</button><button type="button">A ↔ B</button></div><div style="overflow:auto"></div>';
+    const [left,right]=box.querySelectorAll('select'), [preview,commit,swap]=box.querySelectorAll('button');
     const output=box.querySelector('output');
+    const details=box.lastElementChild;
     right.selectedIndex=1;
+    swap.onclick=()=>{
+      [left.selectedIndex,right.selectedIndex]=[right.selectedIndex,left.selectedIndex];
+      return preview.onclick();
+    };
     let revision=0;
-    const reset=()=>{ revision++; commit.disabled=true; commit.onclick=null; output.textContent=''; };
+    const reset=()=>{ revision++; commit.disabled=true; commit.onclick=null; details.textContent=''; output.textContent=''; };
     left.onchange=right.onchange=reset;
     preview.onclick=async()=>{
       reset();
@@ -35,17 +45,21 @@ const RCSlotAB = (() => {
         output.textContent=it?'Scegli due slot diversi.':'Choose two different slots.';
         return;
       }
-      if (pair.some(p=>p.calib?.eqLevelV!==2)) {
-        output.textContent=it?'Stima livello assente o precedente. Ricalcola e salva entrambi gli slot.':
-          'Missing or legacy level estimate. Recalculate and save both slots.';
-        return;
-      }
       const snapshot=JSON.stringify(pair);
       const hr=await Promise.all(pair.map(async p=>headroom(p))).catch(()=>[]);
       if (id!==revision || !box.contains(preview) || snapshot!==JSON.stringify(pair)) return;
-      const trims=plan(...pair,...hr);
+      const {levels,gap,warning,trims}=compare(...pair,...hr);
+      const reason={legacy:it?'Stima precedente':'Missing or legacy estimate',
+        invalid:it?'Dati incompatibili':'Incompatible data',limit:'> 6 dB'}[warning];
+      const db=v=>Number.isFinite(v)?v.toFixed(2):'—';
+      details.innerHTML=`<table class="peqt"><caption>dB · Δ = B − A</caption><thead><tr>
+        <th>Slot</th><th>eqLevel</th><th>${it?'Margine':'Headroom'}</th><th>${it?'Livello':'Effective'}</th>
+        <th>Δ</th><th>${it?'Attenuazione':'Trim'}</th><th>${it?'Stato':'Status'}</th></tr></thead>
+        <tbody>${pair.map((p,i)=>`<tr><th>${i?'B':'A'} · ${slots[(i?right:left).selectedIndex].i+1}</th>
+          <td>${db(p.calib?.eqLevel)}</td><td>${db(hr[i])}</td><td>${db(levels[i])}</td>
+          <td>${i?db(gap):'—'}</td><td>${db(trims?.[i])}</td><td>${reason||'OK'}</td></tr>`).join('')}</tbody></table>`;
       if (!trims) {
-        output.textContent=it?'Stima non disponibile o oltre 6 dB':'Incompatible slots, missing data or gap over 6 dB';
+        output.textContent=reason;
         return;
       }
       output.textContent=trims.map(t=>t.toFixed(1)+' dB').join(' / ');
@@ -57,6 +71,6 @@ const RCSlotAB = (() => {
       };
     };
   }
-  return {plan,mount};
+  return {plan,compare,mount};
 })();
 if (typeof module!=='undefined') module.exports=RCSlotAB;
