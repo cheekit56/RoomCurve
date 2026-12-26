@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const api = require('../app/xover-opt.js');
+const scores={fr:{60:{s:0},80:{s:1},90:{s:3}},sur:{80:{s:5},90:{s:3}},ctr:{}};
+const c={bm:{on:true,xover:70},bmx:{ctr:'large',fr:60}};
+const rows=api.rank(scores,c.bmx);
+assert.deepEqual(rows.map(x=>x.hz),[90,80]);
+assert.equal(api.rank(scores).length,0);
+api.apply(c,rows);
+assert.deepEqual(c.bmx,{fr:null,ctr:'large',sur:null});
+assert.equal(c.bm.xover,90);
+assert.deepEqual(api.rank({fr:{80:{s:NaN}}}),[]);
+assert.equal(api.panel([],false),'');
+const cal=require('../app/calmath.js');
+const h={re:cal.GRID.map(()=>1),im:cal.GRID.map(()=>0)};
+const flat=cal.xoScore([{main:h,sub:h}],80,48000,false);
+assert.ok(api.rank({fr:{80:flat}})[0].cost<.01);
