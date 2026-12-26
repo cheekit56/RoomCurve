@@ -17,29 +17,48 @@ const RCArtMatrix = (() => {
       eligible(a,j,k,mains) && a.exclude[j+'-'+k]!==true);
   }
 
+  const helpers=(a,outputs)=>a.on ? outputs.filter(k=>k!==3 && k<8 && (a.set==='all'||k<2)) : [];
+
+  // Rebuild from the current layout, dropping stale, ineligible and redundant keys.
+  function exclusions(a,channels,subs,outputs,mode='keep') {
+    const mains=helpers(a,outputs), result={};
+    for (const j of channels) for (const s of [...subs,...mains]) {
+      if (!eligible(a,j,s,mains)) continue;
+      const exclude=mode==='keep' ? !allowed(a,j,s,mains,subs) :
+        mains.includes(s) && (mode==='subs' || (mode==='front' && s>1));
+      if (exclude) result[j+'-'+s]=true;
+    }
+    return result;
+  }
+
   function table(a,channels,subs,label,it,outputsAvailable=channels) {
     if (!subs.length) return '';
     const name=k=>String(label(k)).replaceAll('&','&amp;').replaceAll('<','&lt;')
       .replaceAll('>','&gt;').replaceAll('"','&quot;');
-    const mains=a.on ? outputsAvailable.filter(k=>k!==3 && k<8 && (a.set==='all'||k<2)) : [];
+    const mains=helpers(a,outputsAvailable);
     const outputs=[...subs,...mains];
+    const counts=outputs.map(()=>0);
     const rows=channels.map(j=>{
-      const cells=outputs.map(s=>{
+      let count=0;
+      const cells=outputs.map((s,i)=>{
         const on=allowed(a,j,s,mains,subs);
+        if (on) { count++; counts[i]++; }
         const locked=!eligible(a,j,s,mains) || (on && subs.includes(s) &&
           !subs.some(k=>k!==s && allowed(a,j,k,mains,subs)));
         return `<td><input type="checkbox" data-support="${j}-${s}"
           aria-label="${name(j)} → ${name(s)}"${on?' checked':''}${locked?' disabled':''}></td>`;
       });
-      return '<tr><th scope="row">'+name(j)+'</th>'+cells.join('')+'</tr>';
+      return '<tr><th scope="row">'+name(j)+' · '+(count<=1?'<span class="bad">'+count+' !</span>':count)+'</th>'+cells.join('')+'</tr>';
     });
     return `<details open><summary>${it?'Matrice di supporto':'Support matrix'}</summary>
       <p class="note">${it?'Sorgente → uscita. Mantieni almeno un sub. Ricalcolo al salvataggio.':
       'Source → output. Keep at least one eligible sub. Recomputed on slot save.'}</p>
+      <div class="row">${[['all',it?'Tutte le uscite idonee':'All eligible'],['subs',it?'Solo sub':'Subs only'],
+        ['front',it?'Frontali + sub':'Fronts + Subs']].map(([v,t])=>`<button type="button" class="sm" data-c="artPreset" data-v="${v}">${t}</button>`).join('')}</div>
       <div style="overflow:auto"><table class="peqt"><thead><tr><th>→</th>
-      ${outputs.map(k=>'<th scope="col">'+name(k)+'</th>').join('')}</tr></thead>
+      ${outputs.map((k,i)=>'<th scope="col">'+name(k)+' · '+(counts[i]||'<span class="bad">0 '+(it?'inattiva':'unused')+'</span>')+'</th>').join('')}</tr></thead>
       <tbody>${rows.join('')}</tbody></table></div></details>`;
   }
-  return {eligible,allowed,table};
+  return {eligible,allowed,exclusions,table};
 })();
 if (typeof module!=='undefined') module.exports=RCArtMatrix;
