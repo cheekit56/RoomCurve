@@ -33,3 +33,26 @@ for (const mute of [true,false]) {
   setPreset(action.slot,'macro',true,action.settings);
   assert.deepEqual([D.vol,D.mute,D.dsp.cur,D.balance,D.profile,D.loud],[-18,mute,'a',-2,'film',false]);
 }
+const valid=api.scene(s), json=api.encode([valid]);
+assert.deepEqual(api.decode(json),[valid]);
+for (const key of ['__proto__','constructor','prototype','command','vol','mute']) {
+  const extra=JSON.stringify([{...valid,[key]:{polluted:true}}]);
+  assert.throws(()=>api.decode(extra),/forbidden/);
+  assert.throws(()=>api.encode(JSON.parse(extra)),/forbidden/);
+}
+assert.equal({}.polluted,undefined);
+assert.throws(()=>api.decode('[{"\\u005f_proto__":{}}]'),/forbidden/);
+assert.throws(()=>api.decode('['),/Invalid JSON/);
+assert.throws(()=>api.decode('{}'),/array/);
+assert.throws(()=>api.decode(JSON.stringify([valid,valid])),/Duplicate/);
+assert.throws(()=>api.decode(JSON.stringify(Array(17).fill(valid))),/16 scenes/);
+for (const change of [{balance:-6.01},{loud:0},{slot:' '},{profile:'unknown'},{name:''},{name:'x'.repeat(49)}])
+  assert.throws(()=>api.decode(JSON.stringify([valid,{...valid,...change}])),/Scene 2/);
+assert.throws(()=>api.encode([Object.create(valid)]),/Missing/);
+assert.deepEqual(api.decode(json.padEnd(16384)),[valid]);
+assert.throws(()=>api.decode(json.padEnd(16385)),/16 KB/);
+const large={...valid,slot:'音'.repeat(5500)};
+assert.throws(()=>api.encode([large]),/16 KB/);
+assert.throws(()=>api.decode(JSON.stringify([large])),/16 KB/);
+const sixteen=Array.from({length:16},(_,i)=>({...valid,name:String(i),balance:i%2?6:-6}));
+assert.deepEqual(api.decode(api.encode(sixteen)),sixteen);

@@ -17,6 +17,39 @@ const RCMacros = (() => {
     return result;
   }
 
+  const fields=['name','slot','profile','balance','loud'];
+  function validate(list,it) {
+    if (!Array.isArray(list) || list.length>16) throw Error(it?'Lista di massimo 16 scene.':'Expected an array of up to 16 scenes.');
+    const names=new Set();
+    return list.map((item,i)=>{
+      const prefix=(it?'Scena ':'Scene ')+(i+1)+' · ';
+      if (!item || typeof item!=='object' || Array.isArray(item) ||
+          Object.keys(item).some(k=>!fields.includes(k)) || !fields.every(k=>Object.hasOwn(item,k)))
+        throw Error(prefix+(it?'Campo mancante o non consentito.':'Missing or forbidden field.'));
+      const s=scene(item);
+      if (!s || !s.slot.trim()) throw Error(prefix+(it?'Nome, slot, profilo, bilanciamento (±6 dB) o loudness non valido.':
+        'Invalid name, slot, profile, balance (±6 dB) or loudness.'));
+      if (names.has(s.name)) throw Error(prefix+(it?'Nome duplicato.':'Duplicate name.'));
+      names.add(s.name);
+      return s;
+    });
+  }
+
+  function bounded(raw,it) {
+    if (typeof raw!=='string' || raw.length>16384 || new TextEncoder().encode(raw).length>16384)
+      throw Error(it?'Limite JSON di 16 KB.':'JSON limit is 16 KB.');
+    return raw;
+  }
+  function decode(raw,it) {
+    bounded(raw,it);
+    let data;
+    try { data=JSON.parse(raw); } catch { throw Error(it?'JSON non valido.':'Invalid JSON.'); }
+    return validate(data,it);
+  }
+  function encode(list,it) {
+    return bounded(JSON.stringify(validate(list,it)),it);
+  }
+
   function plan(value,ids,busy,linked) {
     const s=scene(value);
     if (!s || busy || !ids.includes(s.slot) || (linked && linked[s.profile]!==s.slot)) return null;
@@ -30,7 +63,13 @@ const RCMacros = (() => {
       <p class="note">${text('Capture the current saved slot, profile, balance and loudness. Master level and mute stay unchanged.',
       'Salva slot, profilo, bilanciamento e loudness. Volume principale e muto restano invariati.')}</p>
       <div class="row"><input maxlength="48" aria-label="Macro" placeholder="Macro">
-      <button type="button">${text('Capture','Salva')}</button></div>
+      <button type="button">${text('Capture','Salva')}</button>
+      <button type="button" hidden>${text('Cancel','Annulla')}</button></div>
+      <details><summary>JSON · 16 KB</summary>
+        <textarea aria-label="JSON" rows="4" style="box-sizing:border-box;width:100%"></textarea>
+        <div class="row"><button type="button">${text('Export','Esporta')}</button>
+        <button type="button">${text('Import and replace','Importa e sostituisci')}</button></div>
+      </details>
       <div class="note" role="status" style="overflow-wrap:anywhere"></div><div></div>`;
     const input=box.querySelector('input'), status=box.querySelector('[role=status]');
     function save(next,message) {
@@ -38,12 +77,26 @@ const RCMacros = (() => {
       mount(box,api,it);
       box.querySelector('[role=status]').textContent=message;
     }
-    box.querySelector('button').onclick=()=>{
-      const s=scene({...api.current(),name:input.value});
-      if (!s || list.length>=16 || list.some(x=>x.name===s.name)) {
+    const [capture,cancel,send,load]=box.querySelectorAll('button'), json=box.querySelector('textarea');
+    let editing=-1;
+    send.onclick=()=>{
+      try { json.value=encode(list,it); json.select(); status.textContent=''; }
+      catch (e) { status.textContent=e.message; }
+    };
+    load.onclick=()=>{
+      let next;
+      try { next=decode(json.value,it); }
+      catch (e) { status.textContent=e.message; return; }
+      save(next,text('Imported','Importate')+' · '+next.length);
+    };
+    cancel.onclick=()=>mount(box,api,it);
+    capture.onclick=()=>{
+      const s=scene({...(editing<0?api.current():list[editing]),name:input.value});
+      if (!s || (editing<0 && list.length>=16) || list.some((x,j)=>j!==editing && x.name===s.name)) {
         status.textContent=text('Use a saved slot and a unique name (up to 48 characters, 16 scenes).','Scegli uno slot salvato e un nome unico (massimo 48 caratteri, 16 scene).');
         return;
       }
+      if (editing>=0) return save(list.map((x,j)=>j===editing?s:x),text('Renamed','Rinominata')+' · '+s.name);
       save([...list,s],text('Captured','Salvata')+' · '+s.name);
     };
     list.forEach((s,i)=>{
@@ -63,10 +116,17 @@ const RCMacros = (() => {
         status.textContent=api.recall(s)?s.name+' ✓':text('Check slot, profile link or active measurement/preview.',
           'Controlla slot, profilo collegato o misura/anteprima in corso.');
       });
+      button(text('Rename','Rinomina'),()=>{
+        editing=i;
+        input.value=s.name;
+        input.select();
+        capture.textContent=text('Save name','Salva nome');
+        cancel.hidden=false;
+      });
       button(text('Delete','Elimina'),()=>save(list.filter((x,j)=>j!==i),text('Deleted','Eliminata')+' · '+s.name));
       box.lastElementChild.append(row);
     });
   }
-  return {scene,bank,plan,mount};
+  return {scene,bank,plan,encode,decode,mount};
 })();
 if (typeof module!=='undefined') module.exports=RCMacros;
