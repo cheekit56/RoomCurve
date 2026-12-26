@@ -481,6 +481,43 @@ function hasSlotTargets(p){
 function slotTargetAvailable(p){
  return hasSlotTargets(p)&&!E.measuring&&!E.testSig&&!targetPending;
 }
+// Preview the requested target only. Never calculate or write filters from this path.
+let previewId=null;
+async function syncPreview(force=false){
+ if(!X.targetPreview)return;
+ const p=curPreset();
+ if(D.targetPreview!==true||!E.running||E.measuring||E.testSig||!hasSlotTargets(p)){
+  if(previewId!==null)X.targetPreview(null,false);
+  previewId=null;return;
+ }
+ const key=p.slotCurve?.key||'saved', slot=savedSlots().find(s=>s.p===p).i+1;
+ const id=JSON.stringify([p.id,p.calib.date,key,slot,p.name]);
+ if(id===previewId&&!force)return;
+ const display=force||previewId!==null;
+ previewId=id;
+ const titles={saved:['Salvata','Saved','Gespeichert'],flat:['Piatta','Flat','Linear'],
+  music:['Musica','Music','Musik'],harman:['Calda','Warm','Warm'],home:['Cinema','Cinema','Kino']};
+ const cal=window.CinemaCal;
+ try{
+  let left,sub;
+  if(key==='saved'){
+   const data=JSON.parse(await X.loadBlob('cal-'+p.id+'.json'));
+   if(id!==previewId)return;
+   if(data?.date!==p.calib.date||!data.c?.groups)throw Error('No matching target');
+   const c=data.c;
+   left=c.groups[c.perCh&&!c.same?'k0':'fr']?.pts;
+   sub=c.groups.sub?.pts;
+  }else left=sub=cal.targetPts(key);
+  const series=pts=>Array.isArray(pts)&&pts.length>1?
+   Array.from({length:121},(_,i)=>cal.target(null,pts,20*10**(i/40))):[];
+  const data={title:'Slot '+slot+' · '+p.name,label:volumeText(...titles[key]),
+   left:series(left),sub:chList().includes(3)?series(sub):[]};
+  if(!data.left.length||!data.left.concat(data.sub).every(Number.isFinite))throw Error('Missing points');
+  X.targetPreview(data,display);
+ }catch(err){
+  if(id===previewId){X.targetPreview(null,false);ev('info','target preview: '+err.message)}
+ }
+}
 function targetPicker(p){
  if(!hasSlotTargets(p))return '';
  const labels=[volumeText('Salvata','Saved','Gespeichert'),volumeText('Piatta','Flat','Linear'),volumeText('Musica','Music','Musik'),volumeText('Calda','Warm','Warm'),volumeText('Cinema','Cinema','Kino')];
@@ -547,7 +584,7 @@ async function selectSlotTarget(p,key){
 function autoNote(){if(['motore','calibrazione'].includes(curView()))return'';const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
 // la barra con calibrazione e curva è una sola: si sposta nella pagina aperta
 function barHome(v){const tp=$('.top.listen'),h=v==='rta'||v==='dsp'?v:'sinottico',to=$('#v-'+h);if(!tp||!to||tp.parentElement===to)return;to.prepend(tp)}
-function renderShell(){const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
+function renderShell(){syncPreview();const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  const it=[(cal||camMode())&&['sinottico','Volume']].filter(Boolean);   // i quattro passi stanno in alto (strada.js); qui la pagina di tutti i giorni e il resto
  const extra=[(cal||camMode())&&['rta','Analizzatore'],cal&&xp&&['dsp','DSP'],['impostazioni','Opzioni']].filter(Boolean);
  const n=it.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('')+extra.map(([k,l])=>`<a href="#${k}" class="${k===v?'cur':''}">${l}</a>`).join('');
@@ -855,6 +892,9 @@ async function renderSettings(){
  $('#sVolumeOsd').checked=D.volumeOsd===true;
  $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
  $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
+ $('#previewRow').hidden=!X.targetPreview;
+ $('#sPreview').checked=D.targetPreview===true;
+ $('#previewLabel').textContent=volumeText('Mostra la curva sul desktop','Show playback target on desktop','Zielkurve auf dem Desktop anzeigen')+' · Ctrl+Alt+G';
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
  {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
@@ -952,6 +992,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset&&t.dataset.tone){const f=D.profile||'film';D.tone[f][t.dataset.tone]=+t.value;const o=t.nextElementSibling;if(o)o.textContent=(+t.value>0?'+':'')+(+t.value).toFixed(1)+' dB';save();applyDSP()}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='sVolMax'){D.volMax=clamp(t.value===''?12:+t.value,-40,12);save();applyVol();toast('Volume massimo: '+D.volMax+' dB');return}
+ if(t.id==='sPreview'){D.targetPreview=t.checked;save();syncPreview(true);return}
  if(t.id==='sAbMatch'){D.abMatch=t.checked;save();applyVol();return}
  if(t.id==='slotSel'){setPreset(t.value,'barra in alto');renderStatus();return}
  if(t.id==='sRemote'){D.remote={...(D.remote||{}),on:t.checked};save();remoteApply();return}

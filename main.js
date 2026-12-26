@@ -107,6 +107,7 @@ function createWindow() {
     icon: path.join(__dirname, 'app', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
+  require('./app/target-preview')(win, log);
   win.setMenuBarVisibility(false);
   if (max) { if (hidden) win.once('show', () => win.maximize()); else win.maximize(); }   // nascosta all'avvio di Windows: maximize() la farebbe comparire
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, winSave);
