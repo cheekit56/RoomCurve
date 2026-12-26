@@ -134,14 +134,18 @@
   const LAYOUTS = { '2.0': [0, 1], '2.1': [0, 1, 3], '5.1': [0, 1, 2, 3, 4, 5], '7.1': [0, 1, 2, 3, 4, 5, 6, 7] };
   const lr4 = (t, f, fs) => { const c = biquadCoefs(t, f, BW_DB, 0, fs); return [c, c.slice()]; };
   // upStyle: 'full' centrale + ambienza, 'center' solo centrale (voce davanti), 'amb' solo ambienza nei surround
-  function matrices(n7, lay, upStyle) {
+  /* p.suono = 2: calibrazione salvata dalla 3.20.0 in poi. Le tre correzioni che agiscono mentre si ascolta (LFE e All Channels in 2.0/2.1,
+     margine sui filtri stretti, Notte a coppie) valgono solo lì. Una calibrazione salvata prima suona identica finché non la si salva di nuovo. */
+  const nuovo = p => p.suono === 2;
+  function matrices(n7, lay, upStyle, prima) {
     const I = () => Array.from({ length: 8 }, () => new Array(8).fill(0));
     if (lay === '2.0' || lay === '2.1') {
       // riduzione a stereo (come i lettori: centrale e surround a -3 dB sui due lati), poi tutto a -3 dB per non saturare
       const pass = I(), g = Math.SQRT1_2; pass[0][0] = g; pass[1][1] = g; pass[0][2] = pass[1][2] = g * g; pass[0][4] = pass[1][5] = g * g; pass[0][6] = pass[1][7] = g * 0.5;
-      if (lay === '2.1') pass[3][3] = g; else {   // anche l'LFE scende come le casse: a 0 dB i bassi dei film erano 3 dB troppo forti
+      if (lay === '2.1') pass[3][3] = prima ? 1 : g; else {   // anche l'LFE scende come le casse: a 0 dB i bassi dei film erano 3 dB troppo forti
         pass[0][3] = pass[1][3] = g * 0.5; }
       // All Channels qui non aggiunge casse: stessa matrice, così il passaggio automatico non alza la musica di 3 dB dopo 2 secondi
+      if (prima) { const up = I(); up[0][0] = 1; up[1][1] = 1; if (lay === '2.1') up[3][3] = 1; return { pass, up, fill: pass }; }
       return { pass, up: pass.map(r => r.slice()), fill: pass };
     }
     const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
@@ -171,7 +175,7 @@
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
-    const { pass, up, fill } = matrices(n7, lay, p.upStyle || 'full');
+    const { pass, up, fill } = matrices(n7, lay, p.upStyle || 'full', !nuovo(p));
     // senza subwoofer: il canale LFE (+10 dB come da standard) va a tutte le casse, divise in modo che la somma in stanza resti giusta,
     // e le casse restano a gamma intera (niente gestione dei bassi)
     const noSub = !!p.noSub && CL.includes(3);
@@ -203,7 +207,7 @@
         ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => supFir(o, x.ch, p) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [], Fir: supFir(o, x.ch, p) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
       SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: artOn ? 0 : +p.subOwn || 0,
-      Night: !!p.night, LimOn: !!(p.limiter && p.limiter.on === true), LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+      Night: !!p.night, ...(p.night && !nuovo(p) ? { NightOwn: true } : {}), LimOn: !!(p.limiter && p.limiter.on === true), LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
   /* --- bassi per canale ---
@@ -265,10 +269,17 @@
      scende di quanto serve perché un segnale a 0 dBFS non saturi mai, prima ancora del limitatore. Si calcola sul profilo completo
      (anche con "Prima" acceso), così il confronto Prima/Dopo resta alla pari. Non conta la somma dei bassi reindirizzati al sub. */
   const HR_F = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 24)) HR_F.push(f);   // prima 1/6 d'ottava: un picco stretto in mezzo sfuggiva
-  const firPk = new WeakMap();
+  const HR_1 = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 6)) HR_1.push(f);
+  const firPk = new WeakMap(), firPk1 = new WeakMap();
+  // com'era fino alla 3.19.0, per le calibrazioni salvate allora
+  function firPeak1(h, fs) {
+    let v = firPk1.get(h); if (v) return v;
+    v = HR_1.map(f => { const w = 2 * Math.PI * f / fs; let re = 0, im = 0; for (let n = 0; n < h.length; n++) { const x = h[n]; if (x) { re += x * Math.cos(w * n); im -= x * Math.sin(w * n); } } return 10 * Math.log10(re * re + im * im + 1e-30); });
+    firPk1.set(h, v); return v;
+  }
   // livello del FIR alle frequenze F: calcolato una volta sola su HR_F, poi letto in mezzo
   function firPeakDb(h, fs, F) {
-    if (!h || !h.length) return null; let c = firPk.get(h);
+    if (!h || !h.length) return null; if (F === HR_1) return firPeak1(h, fs); let c = firPk.get(h);
     if (!c || c.fs !== fs) {
       c = { fs, v: HR_F.map(f => { const w = 2 * Math.PI * f / fs, cr = Math.cos(w), ci = -Math.sin(w); let re = 0, im = 0; for (let n = h.length - 1; n >= 0; n--) { const t = re * cr - im * ci + h[n]; im = re * ci + im * cr; re = t; } return 10 * Math.log10(re * re + im * im + 1e-30); }) };
       firPk.set(h, c);
@@ -281,7 +292,7 @@
     if (!safe && (!p.limiter || p.limiter.auto !== true)) return 0;
     const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
     // le campane strette possono avere la cima fra due punti della griglia: si aggiunge il centro di ogni filtro
-    const F = [...new Set([...HR_F, ...p.ch.flatMap(c => allPeq(c).filter(f => f.on !== false).map(f => +f.f)).filter(f => f >= 20 && f <= 20000)])].sort((a, b) => a - b);
+    const F = !nuovo(p) ? HR_1 : [...new Set([...HR_F, ...p.ch.flatMap(c => allPeq(c).filter(f => f.on !== false).map(f => +f.f)).filter(f => f >= 20 && f <= 20000)])].sort((a, b) => a - b);
     let top = 0;
     for (const k of CL) {
       // solo le casse principali: il sub spesso ha un livello alto voluto dalla curva (+10 dB) e il suo limitatore basta;
@@ -307,7 +318,7 @@
         for (let i = 0; i < F.length; i++) top = Math.max(top, 20 * Math.log10(lin((+c.gain || 0) + own[i] + (ff ? ff[i] : 0) + hp[i]) + lin((+s.gain || 0) + (+p.bm.subGain || 0) + eq[i] + (fr ? fr[i] : 0) + lp[i] + prot[i] + (sf ? sf[i] : (+x.gainDb || 0)))));
       }
       // bassi per canale: i filtri veri di ogni canale verso ogni cassa (tolto l'LFE, come sopra)
-      const A = p.artch; if (A && A.taps && A.fs === fs && p.bm && p.bm.on) for (let j = 0; j < 8; j++) if (j !== 3 && A.taps[j]) for (const t of Object.values(A.taps[j])) if (t && t.length) { const w = HR_F.filter(f => f <= 200).map(f => { const a = 2 * Math.PI * f * A.dec / fs; let re = 0, im = 0; for (let n = 0; n < t.length; n++) { re += t[n] * Math.cos(a * n); im -= t[n] * Math.sin(a * n); } return 10 * Math.log10(re * re + im * im + 1e-30); }); top = Math.max(top, ...w); }
+      const A = p.artch; if (A && A.taps && A.fs === fs && p.bm && p.bm.on) for (let j = 0; j < 8; j++) if (j !== 3 && A.taps[j]) for (const t of Object.values(A.taps[j])) if (t && t.length) { const w = (nuovo(p) ? HR_F : HR_1).filter(f => f <= 200).map(f => { const a = 2 * Math.PI * f * A.dec / fs; let re = 0, im = 0; for (let n = 0; n < t.length; n++) { re += t[n] * Math.cos(a * n); im -= t[n] * Math.sin(a * n); } return 10 * Math.log10(re * re + im * im + 1e-30); }); top = Math.max(top, ...w); }
     }
     return Math.ceil(top * 2 - 1e-6) / 2;
   }

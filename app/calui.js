@@ -1295,7 +1295,7 @@ async function backupPreset(p,slot){const D=A.D,id='bk'+A.uid(),cp=A.plainPreset
 async function restoreBackup(i){const D=A.D,c=C(),b=D.backups[i];if(!b)return;const n=b.slot||0,cur=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(cur)await backupPreset(cur,n);const p=DSP.normPreset(JSON.parse(JSON.stringify(b.preset)));p.id=A.uid();
  if(p.useFir){await A.saveFir(p.id,await A.loadFir(b.id))}
- if(cur){Object.assign(cur,p,{id:cur.id,slotCurve:p.slotCurve||null});if(!p.safeBoost)delete cur.safeBoost}else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
+ if(cur){Object.assign(cur,p,{id:cur.id,slotCurve:p.slotCurve||null});if(!p.safeBoost)delete cur.safeBoost;if(!p.suono)delete cur.suono}else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
  c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};if(!p.useFir)await A.saveFir(id,null);if(b.cal!=null)await A.X.saveBlob('cal-'+id+'.json',b.cal);A.setPreset(id,'backup');await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
 // Use the slot snapshot, never the measurements currently open in the wizard.
 // This scope must stay synchronous: restore the wizard and its MIMO cache before returning.
@@ -1326,7 +1326,7 @@ function calCore(p){const c=C();
  p.useFir=c.mode!=='peq'||!!(R.art&&R.art.mimo);if(R.art&&R.art.mimo){for(const x of R.art.sup)fir[16+x.ch]=R.art.mimo.fir[x.ch]||null;p.bassMimo=true}else p.bassMimo=false;p.noSub=A.chList().includes(3)&&(c.excl||[]).includes(3);p.bm={...p.bm,on:!!c.bm.on&&!p.noSub,xover:c.bm.xover,lfeTrim:+c.subOffset||0,subGain:(+c.bassTrim||0)-(+c.subOffset||0)};for(let k=0;k<8;k++)p.ch[k].xo=k===3?null:((c.bmx||{})[groupOf(k)]??null);
  p.artch=null;delete p.lvlTrim;   // nuova calibrazione: il vecchio pareggio di livello non vale più
  return fir}
-function calSeal(p){const c=C();
+function calSeal(p){const c=C();p.suono=2;
  p.spk=RCSpeakerFir.measKey(M)||'';if(p.geo)p.geo=false;p.firFs=R.fs;p.calib={date:new Date().toISOString(),meas:(M&&M.date)||'',fs:R.fs,target:c.groups.fr.base,mode:c.mode,positions:measured().length,bassFew:!!R.artFew,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):c.mode==='lin'?Math.round(LINTAPS(R.fs)/2/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  // Prima/Dopo alla pari: quanto la correzione (filtri e livelli) cambia il volume percepito, su tutta la banda

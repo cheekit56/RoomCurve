@@ -7,7 +7,46 @@ They work on Debian 13, Raspberry Pi OS
 64-bit and other Debian 13 derivatives on a Raspberry Pi, Orange Pi/Armbian
 board or mini PC.
 
-The playbooks configure the machine; they do not build or flash an OS image.
+## Ready-to-flash image
+
+**Experimental.** The shortest way: no Linux, no Ansible. Every release has two images,
+free to download without an account.
+
+- **PC, 64-bit**: [RoomCurve-OS-PC.img.xz](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-PC.img.xz) ([checksum](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-PC.img.xz.sha256))
+- **Raspberry Pi, 64-bit**: [RoomCurve-OS-RaspberryPi.img.xz](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-RaspberryPi.img.xz) ([checksum](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-RaspberryPi.img.xz.sha256))
+
+1. Write the image to an 8 GB or larger USB stick (PC) or SD card (Raspberry Pi) with Raspberry Pi Imager
+   (*Use custom*) or balenaEtcher. **Everything on that stick or card is erased.**
+2. Connect the USB sound card, the measurement microphone and the **network cable**, then switch the machine on from
+   that stick or card.
+3. Within 15 minutes open `http://roomcurve.local` from a phone or tablet on the same network. After that, switch the
+   machine off and on to open it from a new device.
+4. Choose the microphone of the machine, which is the first in the list, and measure as in the program.
+
+| Board | Image | 5.1 correction |
+|---|---|---|
+| Raspberry Pi 5, 500, CM5 | yes | expected to be easy |
+| Raspberry Pi 4, 400, CM4 | yes | estimate: 4–6% of the processor |
+| Raspberry Pi 3, 3 B+, CM3 | yes | should be enough |
+| Raspberry Pi 3 A+, Zero 2 W | yes | should be enough; needs a USB network adapter |
+| Raspberry Pi 2 **v1.2** | yes | probably; the slowest one |
+| Raspberry Pi 1, Zero, Zero W, 2 **v1.1** | **no** | 32-bit: the audio engine needed here is not available |
+
+**What has been tested:** the PC image starts in a virtual machine (UEFI and BIOS, also with 512 MB of memory); the
+Raspberry Pi image goes through its first start on an emulated ARM machine with a generic kernel; measuring with the
+microphone of the machine works in a simulated room. **What has not:** any real Raspberry Pi, a real sound card, a real
+microphone, listening. 5.1 needs a USB sound card with at least 6 outputs that works without its own driver.
+
+There is no automatic update: save the configuration from Options, write the new image and load it again. The image
+asks for the secret code, has no password account and no SSH. Bluetooth pairing is off until you ask for it.
+
+*In breve: scrivi l'immagine su una chiavetta (PC) o scheda SD (Raspberry) da almeno 8 GB, che viene cancellata; collega
+scheda audio USB, microfono e cavo di rete; accendi ed entro 15 minuti apri `http://roomcurve.local` dal telefono.
+Sperimentale: provata solo in macchina virtuale, non ancora su un Raspberry vero.*
+
+## With Ansible
+
+The playbooks configure an existing machine.
 RoomCurve runs as a systemd **user** service under a dedicated `roomcurve`
 user, with linger enabled so it starts at boot without a login. PipeWire,
 WirePlumber and `pipewire-pulse` provide the audio stack, and CamillaDSP is

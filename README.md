@@ -6,7 +6,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 <p align="center"><img src="docs/img/en-risultato.jpg" width="49%" alt="Listen step: room score before and after, with buttons to hear the difference before saving"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points"></p>
 <p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Measure step: where you sit"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Volume page: volume, profiles and levels"></p>
-<p align="center"><sub>Version 3.19.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><sub>Version 3.20.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -17,22 +17,22 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.19.0, for everyone.** RoomCurve updates itself; calibrations and data stay.
-> - Four steps always at the top (Connect, Measure, Listen, Save) and a single big button to go on; in Simple, one question at a time
-> - Everything once: pages on the left, audio on/off in one place, bass/treble/dialogue under “Adjustments” on the Volume page
-> - Listen before and after with your own music before saving
-> - The program always says what it is doing, what it has done and what is missing; REW measurements are easier to load
-> - Test and measurement now read the same microphone channel: interfaces with two inputs work on either one (tested in simulation, still to be confirmed on Mauro Ottonello's Scarlett)
-> - The audio starts by itself when you open RoomCurve, if cards and channels are in order
-> - A listening curve for every saved calibration (Saved, Flat, Music, Warm, Cinema) without measuring again, by cheekit56
-> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: optional and **experimental**, turns a Debian 13 mini PC into a dedicated corrector; its Bluetooth receiver is experimental too and USB adapters are not tested
+> 🆕 **Stable version 3.20.0, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
+> - Shorter measuring: short check passes, the next point starts by itself after a countdown you can stop, “Redo with the same choices”
+> - Left and right aligned on the phase of the direct sound, deep bass left whole (new measurements only)
+> - Fast pink noise, all speakers together in less than 8 seconds per point: **experimental**, from an idea by Mauro Ottonello; the sweep remains the recommended choice
+> - Cleaner audio on Windows: with the correction off, samples pass through identical (tested in simulation, to be confirmed on real cards)
+> - 2.1 systems, Night profile and narrow filters fixed by Stefano Barucchi, for calibrations saved from this version on
+> - Optional keyboard shortcuts for calibrations and curves, and the chosen curve shown on the desktop, by cheekit56 (off by default)
+> - Large graphs with plain sentences; the “centre and subwoofer swapped” warning no longer reacts to room noise
+> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: **experimental**, now also as a ready image for PC and 64-bit Raspberry Pi, controlled from a phone or tablet with the microphone on the machine. Tested only in virtual machines, not yet on a real Raspberry Pi
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
 >
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
 >
-> *Versione stabile 3.19.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
+> *Versione stabile 3.20.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati: quelle salvate suonano uguali. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -44,6 +44,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 | **Windows 10/11** | [RoomCurve-Windows.exe](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe) |
 | **Linux** | [AppImage](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage) · [.deb](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb) · [Fedora .rpm](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.rpm) |
 | **macOS** | [Apple Silicon (M1–M4)](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg) · [Intel](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-Intel.dmg) |
+| **RoomCurve OS** (experimental / sperimentale) | [PC 64-bit](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-PC.img.xz) · [Raspberry Pi 64-bit](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-OS-RaspberryPi.img.xz) · [how to / come si usa](ansible/README.md#ready-to-flash-image) |
 | **Manual / Manuale** | [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) |
 
 The links always download the latest version. / I link scaricano sempre l'ultima versione.
@@ -67,7 +68,7 @@ require the FUSE 2 compatibility library needed by the AppImage.
 - Draggable target curves: Music (default), In-home listening, Automatic (follows your speakers' treble), flat, cinema X-curve or your own; quick bass boost / treble tilt and correction range (bass only or full range)
 - Bass decay (waterfall) view, sub delay/polarity fine-tuning at the crossover, re-measure a single speaker
 - Correction with parametric EQ, minimum-phase, mixed-phase (also fixes bass timing) or linear-phase FIR
-- Seven guided steps: System, Microphone, Levels, Position, Measure, Curve, Save and activate
+- Four guided steps: Connect, Measure, Listen, Save
 - Automatic levels and delays for each speaker
 - Bass management with a crossover for each speaker, plus subwoofer delay and polarity
   optimised over all measured seats
@@ -144,15 +145,15 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
-**Novità della 3.19.0**
-- Quattro passi sempre in alto (Collega, Misura, Ascolta, Salva) e un solo pulsante grande per andare avanti; in Semplice una domanda alla volta
-- Ogni cosa una volta sola: a sinistra le pagine, l'audio si ferma e parte in un posto solo, bassi/alti/dialoghi sotto «Regolazioni» nella pagina Volume
-- Ascolti prima e dopo con la tua musica, prima di salvare
-- Il programma dice sempre cosa sta facendo, cosa ha fatto e cosa manca; misure di REW più facili da caricare
-- Test e misura leggono lo stesso canale del microfono: le schede con due ingressi funzionano su tutti e due (provato in simulazione, da confermare sulla Scarlett di Mauro Ottonello)
-- L'audio parte da solo quando apri RoomCurve, se schede e canali sono a posto
-- Una curva di ascolto per ogni calibrazione salvata (Salvata, Piatta, Musica, Calda, Cinema) senza rimisurare, di cheekit56
-- [RoomCurve OS](ansible/README.md), di Jordan Koehn: facoltativo e **sperimentale**, trasforma un mini PC con Debian 13 in un correttore dedicato; anche il ricevitore Bluetooth è sperimentale e gli adattatori USB non sono provati
+**Novità della 3.20.0**
+- Misura più corta: passate di controllo brevi, il punto dopo parte da solo con un conto che puoi fermare, «Rifai con le stesse scelte»
+- Sinistra e destra allineate sulla fase del suono diretto e bassi profondi interi (solo misure nuove)
+- Rumore rosa veloce, tutte le casse insieme in meno di 8 secondi per punto: **sperimentale**, da un'idea di Mauro Ottonello; lo sweep resta la scelta consigliata
+- Audio più pulito su Windows: con la correzione spenta i campioni passano identici (provato in simulazione, da confermare su schede vere)
+- Impianti 2.1, profilo Notte e filtri stretti corretti da Stefano Barucchi, per le calibrazioni salvate da questa versione in poi
+- Scorciatoie da tastiera per calibrazioni e curve e curva scelta mostrata sul desktop, di cheekit56 (facoltative, spente di base)
+- Grafici grandi con frasi semplici; l'avviso «centrale e subwoofer scambiati» non scatta più per il rumore della stanza
+- [RoomCurve OS](ansible/README.md), di Jordan Koehn: **sperimentale**, ora anche come immagine pronta per PC e Raspberry Pi a 64 bit, comandata da telefono o tablet con il microfono collegato alla macchina. Provata solo in macchina virtuale, non ancora su un Raspberry vero
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,
@@ -168,7 +169,7 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
 - Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima, mista o lineare
-- Sette passi guidati: Impianto, Microfono, Livelli, Posizione, Misura, Curva, Salva e attiva
+- Quattro passi guidati: Collega, Misura, Ascolta, Salva
 - Export FIR WAV a più frequenze (44.1–192 kHz), Equalizer APO, CamillaDSP, REW PEQ, miniDSP, SigmaStudio; import PEQ .txt e misure .mdat di REW
 - Export della curva target in file Audyssey .ady per Denon/Marantz **in prova**: scrive solo la curva in una copia del file (livelli, distanze e filtri Audyssey invariati; tieni una copia di sicurezza)
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti

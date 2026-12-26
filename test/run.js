@@ -934,12 +934,22 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
 }
 { // impianti 2.0 e 2.1: le casse suonano 3 dB sotto (per non saturare); il canale LFE e lo stereo di All Channels devono seguirle
   console.log('Impianti 2.0 e 2.1: LFE e All Channels allo stesso livello delle casse');
-  const D = require('../app/dsp.js'), db = v => 20 * Math.log10(v), p = D.normPreset(D.defPreset()), c = (l, q) => D.engineConfig({ ...p, ...q }, { layout: l, fs: 48000 });
+  const D = require('../app/dsp.js'), db = v => 20 * Math.log10(v), p = D.normPreset({ ...D.defPreset(), suono: 2 }), c = (l, q) => D.engineConfig({ ...p, ...q }, { layout: l, fs: 48000 });
   const a = c('2.1'), b = c('5.1'), n = c('2.1', { noSub: true });
   const rel = x => db(x.MatPass[3][3]) - db(x.MatPass[0][0]); ok(Math.abs(rel(a) - rel(b)) < 0.01, `2.1: bassi dei film rispetto alle casse come nel 5.1 (${rel(a).toFixed(1)} e ${rel(b).toFixed(1)} dB)`);
   const senza = db(n.MatPass[0][3] + n.MatPass[1][3]) - db(n.MatPass[0][0]); ok(Math.abs(senza - (rel(a) + 10)) < 0.01, `2.1: con il sub (che ha già i suoi +10 dB) e senza sub, lo stesso livello (${(rel(a) + 10).toFixed(1)} e ${senza.toFixed(1)} dB)`);
   for (const l of ['2.0', '2.1']) { const x = c(l); ok([0, 1].every(k => x.MatUp[k][k] === x.MatPass[k][k]), l + ': con All Channels automatico la musica non salta di 3 dB dopo 2 secondi'); }
   ok(c('5.1').MatUp[0][0] === 1 && c('7.1').MatPass[3][3] === 1, '5.1 e 7.1: niente cambia');
+}
+{ // chi ha salvato prima della 3.20.0 e non tocca niente sente lo stesso suono di allora: le correzioni valgono dal prossimo salvataggio
+  console.log('Calibrazioni salvate prima della 3.20.0: stesso suono');
+  const D = require('../app/dsp.js'), eq = [{ type: 'peaking', f: 47.5, q: 12, g: 6 }], mk = q => D.normPreset({ ch: [{ peq: eq }], limiter: { on: true, auto: true }, night: true, ...q }), v = mk({}), n = mk({ suono: 2 });
+  const c = (p, l) => D.engineConfig(p, { layout: l, fs: 48000 }), a = c(v, '2.1'), b = c(n, '2.1');
+  ok(a.MatPass[3][3] === 1 && a.MatUp[0][0] === 1 && a.MatUp[3][3] === 1 && Math.abs(b.MatPass[3][3] - Math.SQRT1_2) < 1e-12 && b.MatUp[0][0] === b.MatPass[0][0], '2.1: bassi dei film e All Channels com\'erano; corretti solo dopo un nuovo salvataggio');
+  ok(D.headroomDb(v, { layout: '2.0', fs: 48000 }) === 2.5 && D.headroomDb(n, { layout: '2.0', fs: 48000 }) === 6, 'margine sui filtri stretti: com\'era (2,5 dB); corretto (6 dB) solo dopo un nuovo salvataggio');
+  ok(a.NightOwn === true && !('NightOwn' in b) && !('NightOwn' in c(mk({ night: false }), '5.1')), 'Notte: un compressore per cassa com\'era; a coppie solo dopo un nuovo salvataggio');
+  const U = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), Ge = require('fs').readFileSync(require('path').join(__dirname, '../app/geo.js'), 'utf8');
+  ok(/function calSeal\(p\)\{const c=C\(\);p\.suono=2;/.test(U) && /if\(!p\.suono\)delete cur\.suono/.test(U) && /normPreset\(\{ suono: 2,/.test(Ge), 'il segno si mette salvando, e una copia di sicurezza vecchia torna com\'era');
 }
 { // coerenza dell'analizzatore: conta quanto il microfono sente il segnale di prova, non quanto tardi arriva
   console.log('Analizzatore: coerenza tra rumore rosa e microfono');
@@ -975,11 +985,11 @@ for (const fsP of [44100, 48000]) { const lev = s => { const rec = new Float32Ar
 }
 { const D = require('../app/dsp.js'), CAL = require('../app/calmath.js'), G = CAL.GRID;
   console.log('Margine di volume sui filtri stretti, fase lineare: curva vera e stessa durata a ogni frequenza');
-  for (const [f, q] of [[47.5, 12], [1060, 8], [75, 3], [3300, 20]]) { const p = D.normPreset({ safeBoost: true, ch: [{ peq: [{ type: 'peaking', f, q, g: 6 }] }] });
+  for (const [f, q] of [[47.5, 12], [1060, 8], [75, 3], [3300, 20]]) { const p = D.normPreset({ suono: 2, safeBoost: true, ch: [{ peq: [{ type: 'peaking', f, q, g: 6 }] }] });
     ok(D.headroomDb(p, { layout: '2.0', fs: fsr }) === 6, `margine: una campana di +6 dB a ${f} Hz con Q ${q} abbassa il volume di 6 dB (${D.headroomDb(p, { layout: '2.0', fs: fsr })})`); }
   { // FIR con un aumento stretto fra due punti della vecchia griglia (1/6 d'ottava)
     const f0 = 20 * Math.pow(2, 8.5 / 6), h = CAL.shortFir(G.map(f => 6 * Math.exp(-((Math.log2(f / f0) / 0.05) ** 2))), fsr, 16384), top = Math.max(...D.firResponse(h, G, fsr));
-    const m = D.headroomDb(D.normPreset({ safeBoost: true }), { layout: '2.0', fs: fsr, fir: [h] }); ok(m >= top - 0.05, `margine: il picco del FIR è coperto (${m} dB contro ${top.toFixed(2)})`); }
+    const m = D.headroomDb(D.normPreset({ suono: 2, safeBoost: true }), { layout: '2.0', fs: fsr, fir: [h] }); ok(m >= top - 0.05, `margine: il picco del FIR è coperto (${m} dB contro ${top.toFixed(2)})`); }
   { const c = G.map(f => -6 * Math.exp(-((Math.log2(f / 45) / 0.35) ** 2)));
     for (const r of [44100, 48000, 96000, 192000]) { const n = CAL.linTaps(r), dur = n / r * 1000; ok(dur > 165 && dur < 190, `fase lineare a ${r} Hz: ${n} coefficienti, ${dur.toFixed(0)} ms`); }
     const a = CAL.linearDesign({ correction: c, smoothed: G.map(() => 0) }, 96000), got = D.firResponse(a.fir, G, 96000);

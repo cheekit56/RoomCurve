@@ -295,6 +295,7 @@ public sealed class GraphConfig
     public double BmSubGain { get; set; } = 1;
     public ChannelConfig[] Ch { get; set; }
     public bool Night { get; set; }
+    public bool NightOwn { get; set; }   // calibrazione salvata prima della 3.20.0: un compressore per cassa, com'era
     public bool LimOn { get; set; } = false;   // 3.11: spento di serie
     public double LimCeilDb { get; set; } = -1;
     public double MasterDb { get; set; }
@@ -424,7 +425,8 @@ public sealed class Graph
     // Notte: un compressore per coppia (davanti, surround, posteriori), uno per il centrale e uno per tutti i sub. Con uno per cassa un suono
     // 20 dB più forte a sinistra restava più forte solo di 5,6 dB: la scena si stringeva al centro. La voce resta per conto suo, al centrale.
     static readonly int[][] NightGroups = { new[] { 0, 1 }, new[] { 2 }, new[] { 4, 5 }, new[] { 6, 7 }, new[] { 3, 8, 9, 10, 11, 12 } };
-    readonly Dynamics[] night;
+    static readonly int[][] NightEach = Enumerable.Range(0, CH).Select(k => new[] { k }).ToArray();
+    readonly int[][] nightKs = NightGroups; readonly Dynamics[] night;
     readonly LinkedLimiter limAll;   // limitatore unico per tutti i canali: un picco su una cassa abbassa tutte insieme (il centro non si sposta)
     readonly double[] gain = new double[CH];
     readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly PartConvolver[] supFir = new PartConvolver[CH]; readonly double[] subOut; bool anySup; DelayLine subOwn;
@@ -474,7 +476,8 @@ public sealed class Graph
             if (!string.IsNullOrEmpty(ch.Spk)) spk[k] = SpkConv(ch.Spk, k);
         }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
-        if (c.Night) night = NightGroups.Select(_ => new Dynamics(-32, 12, 4, 0.01, 0.35, fs)).ToArray();
+        if (c.NightOwn) nightKs = NightEach;
+        if (c.Night) night = nightKs.Select(_ => new Dynamics(-32, 12, 4, 0.01, 0.35, fs)).ToArray();
         if (c.LimOn) limAll = new LinkedLimiter(c.LimCeilDb, 20, 0.001, 0.1, fs);
         if (c.Sup != null) foreach (var sp in c.Sup)
             if (sp != null && sp.Ch >= 0 && sp.Ch < CH && sp.Ch != 3 && sp.Gain != 0)
@@ -588,7 +591,7 @@ public sealed class Graph
             spk[k]?.Process(w, n);   // sul segnale completo della cassa, bassi aggiunti compresi
             Array.Copy(w, o, n);
         }
-        if (night != null) for (int j = 0; j < night.Length; j++) night[j].Process(output, NightGroups[j], n);
+        if (night != null) for (int j = 0; j < night.Length; j++) night[j].Process(output, nightKs[j], n);
         limAll?.Process(output, n, CH);
         curMaster = m1;
     }

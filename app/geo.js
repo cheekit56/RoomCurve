@@ -106,7 +106,7 @@
     const g = G(), r = calc(), D = A.D, c = D.calib, chs = A.chList();
     const xoFor = k => { const t = TYPES[typeOf(k, g)][1]; return t; };
     const gen = r.xo.fr === 'large' ? 80 : r.xo.fr;
-    const p = DSP.normPreset({ id: A.uid(), name: `Slot ${n + 1} · Geometria (solo ritardi e incroci)` });
+    const p = DSP.normPreset({ suono: 2, id: A.uid(), name: `Slot ${n + 1} · Geometria (solo ritardi e incroci)` });
     for (const x of r.rows) { const ch = p.ch[x.k]; ch.delay = x.delay; ch.gain = x.k === 3 ? 10 : x.gain; ch.peq = []; ch.dist = Math.round(x.d * 100) / 100;
       if (x.k !== 3) { const t = xoFor(x.k); ch.xo = t === 'large' ? 'large' : t === gen ? null : t; } }
     p.bm = { ...p.bm, on: chs.includes(3), xover: gen, lfeTrim: 10, subGain: -10 };

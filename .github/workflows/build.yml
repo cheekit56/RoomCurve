@@ -123,3 +123,35 @@ jobs:
           files=(fisso/*)
           ls -la "${files[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber
+  # RoomCurve OS (sperimentale): immagini per PC e Raspberry Pi a 64 bit. Si caricano solo se partono nella macchina virtuale; sono a parte,
+  # così un problema qui non ferma i programmi per Windows e Linux
+  os-immagini:
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ k: amd64, on: ubuntu-24.04, nome: PC }, { k: rpi, on: ubuntu-24.04-arm, nome: RaspberryPi }] }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
+      - run: sudo apt-get update -q >/dev/null; sudo apt-get install -y -q systemd-container cloud-guest-utils gdisk zerofree xz-utils >/dev/null
+      - run: sudo bash ansible/image/build.sh ${{ matrix.k }} "$PWD/out"
+      - name: Accensione in una macchina virtuale
+        run: |
+          if [ "${{ matrix.k }}" = amd64 ]; then
+            sudo apt-get install -y -q qemu-system-x86 ovmf >/dev/null; sudo bash ansible/image/test-boot.sh "$PWD/out/RoomCurve-OS-amd64.img"
+          else
+            sudo apt-get install -y -q qemu-system-arm qemu-utils mtools file linux-image-generic linux-modules-extra-$(apt-cache depends linux-image-generic | grep -o 'linux-image-[0-9.-]*-generic' | sed 's/linux-image-//') >/dev/null
+            sudo bash ansible/image/test-boot-rpi.sh "$PWD/out/RoomCurve-OS-rpi.img"
+          fi
+      - name: Aggiungi alla release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -e
+          mkdir fisso; sudo mv "out/RoomCurve-OS-${{ matrix.k }}.img.xz" "fisso/RoomCurve-OS-${{ matrix.nome }}.img.xz"; sudo chown -R "$USER" fisso
+          cd fisso; sha256sum "RoomCurve-OS-${{ matrix.nome }}.img.xz" > "RoomCurve-OS-${{ matrix.nome }}.img.xz.sha256"; ls -l; cat ./*.sha256
+          gh release upload "$TAG" ./* --clobber
