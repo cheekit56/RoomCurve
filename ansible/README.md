@@ -261,6 +261,8 @@ in the web UI; the services reconnect or restart automatically.
 
 ## Optional: iPod car audio output (iAP)
 
+**Experimental and off by default. Not tried on a real device by the RoomCurve project.** It exists only if you run this playbook yourself.
+
 `ansible/ipod.yml` adds an ipod compatible output for stereos and car head units 
 that only accept Apple devices on their USB port (for example a 2008-2013 Infiniti
 G37). The Pi emulates an iPod over its USB OTG port and plays RoomCurve's corrected

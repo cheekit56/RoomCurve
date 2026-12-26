@@ -1,5 +1,12 @@
 # iPod car audio output (iAP)
 
+> **Experimental, off unless you install it on purpose.** Nothing in RoomCurve or in the normal RoomCurve OS setup uses it: it exists only if you run
+> `ansible/ipod.yml` yourself. The RoomCurve project has not tried it on a real device or in a car. The role builds third-party kernel modules and
+> makes the USB port present itself with an Apple product id, so use it only on your own equipment.
+>
+> **Sperimentale, spenta se non la installi apposta.** RoomCurve e RoomCurve OS non la usano mai da soli. Non è stata provata dal progetto RoomCurve su un
+> apparecchio vero né in auto.
+
 `ansible/ipod.yml` and the `roomcurve_ipod` role turn a RoomCurve OS device
 into an iPod for stereos and car head units that accept Apple devices on
 their USB port (ex. 2008-2013 Infiniti G37). The Pi emulates the iPod over its USB
