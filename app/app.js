@@ -43,7 +43,7 @@ function listenSnapshot(){return{profile:D.profile||'film',tone:JSON.parse(JSON.
 function syncListen(profile){if(D&&curPreset()){curPreset().listen=listenSnapshot();if(profile)curPreset().listen.profile=profile}}
 function restoreListen(p,keepProfile){const l=p&&p.listen;if(!l)return;D.profile=keepProfile||l.profile||D.profile||'film';if(l.tone)D.tone=JSON.parse(JSON.stringify(l.tone));if(isFinite(l.vol))D.vol=l.vol;D.balance=+l.balance||0;D.mute=!!l.mute;D.loud=!!l.loud;D.loudRef=+l.loudRef||0;syncListen()}
 function bassCoordOf(p,fallback){const a=p&&p.bassCoord,derived=!!(p&&(p.bassMimo||p.artch||(p.bassSup||[]).some(x=>x&&x.ch<8))),src=a||(derived?{on:true}:fallback)||{};
- return{on:a?!!a.on:derived||!!src.on,set:src.set==='all'?'all':'front',hp:+src.hp||40,mimo:src.mimo!==false,mode:src.mode==='perch'?'perch':'sum',stereo:!!src.stereo,sides:src.sides?JSON.parse(JSON.stringify(src.sides)):{}}}
+ return{on:a?!!a.on:derived||!!src.on,set:src.set==='all'?'all':'front',hp:+src.hp||40,mimo:src.mimo!==false,mode:src.mode==='perch'?'perch':'sum',stereo:!!src.stereo,...(src.exclude?{exclude:{...src.exclude}}:{}),sides:src.sides?JSON.parse(JSON.stringify(src.sides)):{}}}
 const CAL_KEYS=['target','custom','groups','same','perCh','mode','intensity','limit','maxBoost','bigBoost','maxCut','fMix','pre','subOffset','bassTrim','subNudge','subFlip','bm','bmx','art','subs','excl','positions','arr','firstWeight','zero','nullT'];
 function calChoiceOf(p,fallback){const src=p&&p.calChoice||fallback||{},cal=p&&p.calib||{},o={};
  for(const k of CAL_KEYS)if(src[k]!==undefined)o[k]=JSON.parse(JSON.stringify(src[k]));

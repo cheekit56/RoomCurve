@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const api = require('../app/art-matrix.js');
+const a={stereo:true,sides:{3:'L',8:'R'},exclude:{'0-3':true,'3-8':true,'1-0':true}};
+const active=(j,s)=>api.allowed(a,j,s,[0,1],[3,8]);
+assert.ok(active(0,3));
+assert.ok(!active(0,8));
+assert.ok(!active(3,8));
+assert.ok(active(3,3));
+assert.ok(!active(1,0));
+assert.ok(!active(1,5));
+assert.ok(active(2,8));
+assert.ok(api.allowed({},1,3,[],[3]));
+assert.match(api.table(a,[0,1,3],[3,8],String,false),/data-support="0-3"/);
