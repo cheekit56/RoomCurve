@@ -264,41 +264,47 @@
      Somma per ogni cassa livello + EQ + FIR (+ dialoghi sul centrale) e trova il punto più alto sopra 0 dB: il volume generale
      scende di quanto serve perché un segnale a 0 dBFS non saturi mai, prima ancora del limitatore. Si calcola sul profilo completo
      (anche con "Prima" acceso), così il confronto Prima/Dopo resta alla pari. Non conta la somma dei bassi reindirizzati al sub. */
-  const HR_F = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 6)) HR_F.push(f);
+  const HR_F = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 24)) HR_F.push(f);   // prima 1/6 d'ottava: un picco stretto in mezzo sfuggiva
   const firPk = new WeakMap();
-  function firPeakDb(h, fs) {
-    if (!h || !h.length) return null; let v = firPk.get(h); if (v) return v;
-    v = HR_F.map(f => { const w = 2 * Math.PI * f / fs; let re = 0, im = 0; for (let n = 0; n < h.length; n++) { const x = h[n]; if (x) { re += x * Math.cos(w * n); im -= x * Math.sin(w * n); } } return 10 * Math.log10(re * re + im * im + 1e-30); });
-    firPk.set(h, v); return v;
+  // livello del FIR alle frequenze F: calcolato una volta sola su HR_F, poi letto in mezzo
+  function firPeakDb(h, fs, F) {
+    if (!h || !h.length) return null; let c = firPk.get(h);
+    if (!c || c.fs !== fs) {
+      c = { fs, v: HR_F.map(f => { const w = 2 * Math.PI * f / fs, cr = Math.cos(w), ci = -Math.sin(w); let re = 0, im = 0; for (let n = h.length - 1; n >= 0; n--) { const t = re * cr - im * ci + h[n]; im = re * ci + im * cr; re = t; } return 10 * Math.log10(re * re + im * im + 1e-30); }) };
+      firPk.set(h, c);
+    }
+    return F.map(f => { const x = Math.min(HR_F.length - 1, Math.max(0, 24 * Math.log2(f / HR_F[0]))), i = Math.min(HR_F.length - 2, Math.floor(x)); return c.v[i] + (c.v[i + 1] - c.v[i]) * (x - i); });
   }
   function headroomDb(p, o) {
     p = normPreset(p); o = o || {};
     const safe = p.safeBoost === true;   // slot con «Aumento fino a 12 dB»: margine sempre acceso, senza tetto e con il sub
     if (!safe && (!p.limiter || p.limiter.auto !== true)) return 0;
     const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
+    // le campane strette possono avere la cima fra due punti della griglia: si aggiunge il centro di ogni filtro
+    const F = [...new Set([...HR_F, ...p.ch.flatMap(c => allPeq(c).filter(f => f.on !== false).map(f => +f.f)).filter(f => f >= 20 && f <= 20000)])].sort((a, b) => a - b);
     let top = 0;
     for (const k of CL) {
       // solo le casse principali: il sub spesso ha un livello alto voluto dalla curva (+10 dB) e il suo limitatore basta;
       // contarlo abbasserebbe di 10 dB tutte le altre casse
       const c = p.ch[k]; if (k === 3 || !c || c.mute || (anySolo && !c.solo)) continue;
       // All Channels: il centrale somma 0,595*L+0,595*R, picco possibile +1,5 dB sopra l'ingresso: il margine lo copre
-      const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) + ((p.upmix === 'auto' || p.upmix === 'on') && CL.length >= 6 ? 20 * Math.log10(1.19) : 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
-      for (let i = 0; i < HR_F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
+      const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) + ((p.upmix === 'auto' || p.upmix === 'on') && CL.length >= 6 ? 20 * Math.log10(1.19) : 0) : 0), eq = peqResponse(allPeq(c), F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs, F) : null;
+      for (let i = 0; i < F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
     }
     if (!safe) return Math.min(HR_MAX, Math.ceil(top * 2) / 2);
     // il sub: quanto alzano i suoi filtri, e il livello con cui riceve i bassi delle casse. Il +10 dB del canale LFE resta fuori: è lo standard
     // dei film e c'era già prima (contarlo abbasserebbe tutto di 10 dB anche senza aumenti)
     const s = p.ch[3];
     if (CL.includes(3) && !p.noSub && s && !s.mute && (!anySolo || s.solo)) {
-      const eq = peqResponse(allPeq(s), HR_F, fs), fr = o.fir && o.fir[3] ? firPeakDb(o.fir[3], fs) : null, lv = p.bm && p.bm.on ? Math.max(0, (+s.gain || 0) + (+p.bm.subGain || 0)) : 0, more = Math.max(0, ...subsOf(p).map(x => x.gainDb));
-      for (let i = 0; i < HR_F.length; i++) top = Math.max(top, lv + more + eq[i] + (fr ? fr[i] : 0));
+      const eq = peqResponse(allPeq(s), F, fs), fr = o.fir && o.fir[3] ? firPeakDb(o.fir[3], fs, F) : null, lv = p.bm && p.bm.on ? Math.max(0, (+s.gain || 0) + (+p.bm.subGain || 0)) : 0, more = Math.max(0, ...subsOf(p).map(x => x.gainDb));
+      for (let i = 0; i < F.length; i++) top = Math.max(top, lv + more + eq[i] + (fr ? fr[i] : 0));
       // bassi coordinati: alla cassa d'aiuto arrivano i suoi suoni e, sommato, il sub già corretto (qui nel caso peggiore: tutto in fase)
-      const db = l => HR_F.map(f => l.reduce((t, c) => { const h = biquadH(c, f, fs); return t + 10 * Math.log10(h[0] * h[0] + h[1] * h[1] + 1e-30); }, 0)), lin = v => Math.pow(10, v / 20);
+      const db = l => F.map(f => l.reduce((t, c) => { const h = biquadH(c, f, fs); return t + 10 * Math.log10(h[0] * h[0] + h[1] * h[1] + 1e-30); }, 0)), lin = v => Math.pow(10, v / 20);
       if (p.bm && p.bm.on && !p.artch) for (const x of p.bassSup || []) {
         const c = p.ch[x.ch]; if (!x || !CL.includes(x.ch) || x.ch === 3 || !c || c.mute) continue;
-        const xo = c.xo === 'large' ? null : typeof c.xo === 'number' && c.xo >= 20 ? c.xo : p.bm.xover, hp = xo ? db(lr4('highpass', xo, fs)) : HR_F.map(() => 0), lp = xo ? db(lr4('lowpass', xo, fs)) : HR_F.map(() => -300);
-        const own = peqResponse(allPeq(c), HR_F, fs), ff = o.fir && o.fir[x.ch] ? firPeakDb(o.fir[x.ch], fs) : null, sf = p.bassMimo && o.fir && o.fir[16 + x.ch] ? firPeakDb(o.fir[16 + x.ch], fs) : null, prot = db([biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)]);
-        for (let i = 0; i < HR_F.length; i++) top = Math.max(top, 20 * Math.log10(lin((+c.gain || 0) + own[i] + (ff ? ff[i] : 0) + hp[i]) + lin((+s.gain || 0) + (+p.bm.subGain || 0) + eq[i] + (fr ? fr[i] : 0) + lp[i] + prot[i] + (sf ? sf[i] : (+x.gainDb || 0)))));
+        const xo = c.xo === 'large' ? null : typeof c.xo === 'number' && c.xo >= 20 ? c.xo : p.bm.xover, hp = xo ? db(lr4('highpass', xo, fs)) : F.map(() => 0), lp = xo ? db(lr4('lowpass', xo, fs)) : F.map(() => -300);
+        const own = peqResponse(allPeq(c), F, fs), ff = o.fir && o.fir[x.ch] ? firPeakDb(o.fir[x.ch], fs, F) : null, sf = p.bassMimo && o.fir && o.fir[16 + x.ch] ? firPeakDb(o.fir[16 + x.ch], fs, F) : null, prot = db([biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)]);
+        for (let i = 0; i < F.length; i++) top = Math.max(top, 20 * Math.log10(lin((+c.gain || 0) + own[i] + (ff ? ff[i] : 0) + hp[i]) + lin((+s.gain || 0) + (+p.bm.subGain || 0) + eq[i] + (fr ? fr[i] : 0) + lp[i] + prot[i] + (sf ? sf[i] : (+x.gainDb || 0)))));
       }
       // bassi per canale: i filtri veri di ogni canale verso ogni cassa (tolto l'LFE, come sopra)
       const A = p.artch; if (A && A.taps && A.fs === fs && p.bm && p.bm.on) for (let j = 0; j < 8; j++) if (j !== 3 && A.taps[j]) for (const t of Object.values(A.taps[j])) if (t && t.length) { const w = HR_F.filter(f => f <= 200).map(f => { const a = 2 * Math.PI * f * A.dec / fs; let re = 0, im = 0; for (let n = 0; n < t.length; n++) { re += t[n] * Math.cos(a * n); im -= t[n] * Math.sin(a * n); } return 10 * Math.log10(re * re + im * im + 1e-30); }); top = Math.max(top, ...w); }

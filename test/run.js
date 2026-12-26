@@ -965,6 +965,19 @@ for (const fsP of [44100, 48000]) { const lev = s => { const rec = new Float32Ar
   const a = lev(CAL.makeSweep(fsP, 3)), b = lev(CAL.makePink(fsP, 3)); let w = 0; CAL.GRID.forEach((f, i) => { if (f > 40 && f < 16000) w = Math.max(w, Math.abs(a[i] - b[i])); });
   ok(w < 0.2, `rumore rosa a ${fsP} Hz: stessa risposta dello sweep (scarto massimo ${w.toFixed(2)} dB)`); }
 }
+{ const D = require('../app/dsp.js'), CAL = require('../app/calmath.js'), G = CAL.GRID;
+  console.log('Margine di volume sui filtri stretti, fase lineare: curva vera e stessa durata a ogni frequenza');
+  for (const [f, q] of [[47.5, 12], [1060, 8], [75, 3], [3300, 20]]) { const p = D.normPreset({ safeBoost: true, ch: [{ peq: [{ type: 'peaking', f, q, g: 6 }] }] });
+    ok(D.headroomDb(p, { layout: '2.0', fs: fsr }) === 6, `margine: una campana di +6 dB a ${f} Hz con Q ${q} abbassa il volume di 6 dB (${D.headroomDb(p, { layout: '2.0', fs: fsr })})`); }
+  { // FIR con un aumento stretto fra due punti della vecchia griglia (1/6 d'ottava)
+    const f0 = 20 * Math.pow(2, 8.5 / 6), h = CAL.shortFir(G.map(f => 6 * Math.exp(-((Math.log2(f / f0) / 0.05) ** 2))), fsr, 16384), top = Math.max(...D.firResponse(h, G, fsr));
+    const m = D.headroomDb(D.normPreset({ safeBoost: true }), { layout: '2.0', fs: fsr, fir: [h] }); ok(m >= top - 0.05, `margine: il picco del FIR è coperto (${m} dB contro ${top.toFixed(2)})`); }
+  { const c = G.map(f => -6 * Math.exp(-((Math.log2(f / 45) / 0.35) ** 2)));
+    for (const r of [44100, 48000, 96000, 192000]) { const n = CAL.linTaps(r), dur = n / r * 1000; ok(dur > 165 && dur < 190, `fase lineare a ${r} Hz: ${n} coefficienti, ${dur.toFixed(0)} ms`); }
+    const a = CAL.linearDesign({ correction: c, smoothed: G.map(() => 0) }, 96000), got = D.firResponse(a.fir, G, 96000);
+    ok(Math.max(...got.map((v, i) => Math.abs(v - a.predicted[i]))) < 1e-6, 'fase lineare: la curva «dopo» è quella del filtro vero, non quella chiesta');
+    ok(Math.max(...got.map((v, i) => Math.abs(v - c[i]))) < 1.5, 'fase lineare a 96 kHz: vicina alla curva chiesta come a 48 kHz (prima 2,8 dB di scarto a 45 Hz)'); }
+}
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });
