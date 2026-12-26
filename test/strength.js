@@ -13,3 +13,28 @@ assert.equal(cal.eqPercent(-5),0);
 assert.equal(cal.eqPercent(150),100);
 assert.ok(cal.autoPEQ(meas,opts).filters.length);
 assert.equal(cal.autoPEQ(meas,{...opts,eqPercent:0}).filters.length,0);
+
+const dsp=require('../app/dsp.js');
+const peq=eqPercent=>cal.autoPEQ(meas,{...opts,eqPercent}).filters;
+assert.deepEqual(peq(undefined),peq(100));
+const cut=percent=>dsp.peqResponse(peq(percent),[90],opts.fs)[0];
+// The optimizer fits the scaled target, so individual filter gains need not halve.
+assert.ok(cut(50)<0 && Math.abs(cut(50)/cut(100)-0.5)<0.1);
+assert.equal(cal.eqPercent(NaN),100);
+
+// Exercise the actual slot save/restore helpers without booting the renderer.
+const source=require('node:fs').readFileSync(require.resolve('../app/app.js'),'utf8');
+const helpers=source.slice(source.indexOf('const CAL_KEYS='),source.indexOf('function syncBassCoord('));
+const D={calib:{}};
+let slot={};
+const {syncCalChoice,restoreCalChoice}=Function('D','curPreset','bassCoordOf',
+  helpers+';return {syncCalChoice,restoreCalChoice}')(D,()=>slot,()=>({}));
+for (const percent of [0,50,100]) {
+  D.calib.eqPercent=percent;
+  syncCalChoice();
+  const saved=dsp.normPreset(JSON.parse(JSON.stringify(slot)));
+  restoreCalChoice({});
+  assert.equal(cal.eqPercent(D.calib.eqPercent),100);
+  restoreCalChoice(saved);
+  assert.equal(D.calib.eqPercent,percent);
+}
