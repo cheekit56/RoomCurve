@@ -5,7 +5,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) fail++; console.log((c 
 (async () => {
   const srv = serve(fakeMeasurements()), base = `http://127.0.0.1:${srv.address().port}/index.html`, arg = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'];
   const br = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: arg } : { args: arg });
-  const run = async ui => { const pg = await br.newPage({ viewport: { width: 1360, height: 900 } }), errs = []; pg.on('pageerror', e => errs.push(String(e.stack || e)));
+  const run = async (ui, sig) => { const pg = await br.newPage({ viewport: { width: 1360, height: 900 } }), errs = []; pg.on('pageerror', e => errs.push(String(e.stack || e)));
     await pg.addInitScript(ui => { localStorage.setItem('rc-lang', 'it'); window.__noWzBoot = true; window.__startView = 'sinottico'; window.__disk = window.__disk || { cfg: JSON.stringify({ eng: { outName: 'Scheda USB', inName: 'CABLE Input', mode: 'exclusive', modeSet: true }, dsp: { layout: '2.0', on: true }, calib: { step: 'mis', arr: 'desk', intensity: 'strong', firStep: 1, autoPt: 10, level: -15, mics: [{ deviceId: 'finto', label: 'finto' }] }, ui, seenUi: true, starAsked: true, news: '99.0.0', seenVer: '99.0.0' }), blobs: { 'misure.json': 'null' } }; }, ui);
     await pg.goto(base); await pg.waitForTimeout(1200);
     await pg.evaluate(async () => { const A = window.__app, C0 = AudioNode.prototype.connect, E = A.E; E.st = { input: { name: 'CABLE Output', ch: 8, rate: 48000 }, output: { name: 'Scheda USB', ch: 2, rate: 48000 } }; E.running = true; E.ready = true;
@@ -17,6 +17,9 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) fail++; console.log((c 
       navigator.mediaDevices.getUserMedia = async () => dst.stream; location.hash = '#calibrazione'; await new Promise(r => setTimeout(r, 300)); window.__calGo('mis'); });
     const w = ms => pg.waitForTimeout(ms), big = () => pg.innerText('#avanti .wznext'), pts = () => pg.evaluate(() => ((window.__calM() || {}).positions || []).filter(Boolean).length), cd = () => pg.evaluate(() => (document.getElementById('cdN') || {}).textContent || '');
     const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return Date.now() - t; await w(100); } return null; };
+    if (sig) { await pg.evaluate(() => { window.__app.D.calib.sig = 'righe'; window.__app.D.calib.autoPt = 0; }); await w(700); const T0 = Date.now(); await pg.click('#avanti .wznext'); await until(async () => await pts() === 1, 40000);
+      const r = await pg.evaluate(() => { const p = ((window.__calM() || {}).positions || [])[0]; return p ? { sig: p.sig, d: (p.ch[1].arr - p.ch[0].arr) * 1000, snr: [p.ch[0].snr, p.ch[1].snr] } : { msg: document.querySelector('#calView').innerText.slice(0, 400) }; });
+      ok(r.sig === 'righe' && Math.abs(r.d - 0.4) < 0.03, `rumore rosa veloce: punto in ${((Date.now() - T0) / 1000).toFixed(1)} s, differenza vera 0,400 ms, letta ${r.d && r.d.toFixed(3)} ${r.msg || ''}`); await w(700); ok(!(await cd()), 'partenza da sola su «no»: non parte niente'); ok(!errs.length, 'rumore veloce: nessun errore ' + (errs[0] || '')); await pg.close(); return !!r.sig; }
     await w(700); ok(/Misura il punto 1/.test(await big()), `${ui}: si parte dal punto 1`); const T = Date.now(); await pg.click('#avanti .wznext'); await until(async () => await pts() === 1, 60000); const s1 = (Date.now() - T) / 1000;
     ok(s1 > 19 && s1 < 27, `${ui}: punto 1 stereo in ${s1.toFixed(1)} s (prima circa 32)`);
     const m = await pg.evaluate(() => { const M = window.__calM(), p = M.positions[0]; return { lp: M.lp, rep: p.rep, tref: p.tref, d: (p.ch[1].arr - p.ch[0].arr) * 1000 }; });
@@ -39,5 +42,6 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) fail++; console.log((c 
     await pg.evaluate(() => { location.hash = '#sinottico'; }); await w(500); ok(/Rifai con le stesse scelte/.test(await pg.innerText('#avanti')) || !(await pg.evaluate(() => window.__strada().end)), `${ui}: c'è anche in Volume`);
     ok(!errs.length, `${ui}: nessun errore ${errs[0] || ''}`); await pg.close(); return true; };
   for (const ui of ['simple', 'expert']) for (let i = 0; i < 3; i++) if (await run(ui)) break;
+  await run('expert', 'righe');
   await br.close(); srv.close(); console.log(`\naccorciamenti: ${n - fail}/${n} prove superate`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('NO: ' + (e && e.stack || e)); process.exit(1); });

@@ -449,7 +449,9 @@ const T=[
 ["Tratteggio: prima. Linea piena: dopo la correzione.", "Dashed: before. Solid line: after the correction.", "Gestrichelt: vorher. Durchgezogen: nach der Korrektur."],
 ["Linee: prima della correzione.", "Lines: before the correction.", "Linien: vor der Korrektur."],
 ["Linee: dopo la correzione.", "Lines: after the correction.", "Linien: nach der Korrektur."],
-["Controlla il risultato vero: salva, metti il microfono al punto 1 e premi.", "Check the real result: save, put the microphone at point 1 and press.", "Echtes Ergebnis prüfen: speichern, Mikrofon an Punkt 1 stellen und drücken."]
+["Controlla il risultato vero: salva, metti il microfono al punto 1 e premi.", "Check the real result: save, put the microphone at point 1 and press.", "Echtes Ergebnis prüfen: speichern, Mikrofon an Punkt 1 stellen und drücken."],
+["Il microfono non manda un suono continuo: punto non salvato. Controlla il cavo, chiudi i programmi che usano il microfono e riprova.", "The microphone does not send continuous sound: point not saved. Check the cable, close programs that use the microphone and try again.", "Das Mikrofon liefert keinen durchgehenden Ton: Punkt nicht gespeichert. Kabel prüfen, Programme schließen, die das Mikrofon benutzen, und erneut versuchen."],
+["Durante la misura il microfono ha perso un pezzo di suono: punto non salvato, quelli di prima restano. Misuralo di nuovo.", "During the measurement the microphone lost a piece of sound: point not saved, the earlier ones stay. Measure it again.", "Während der Messung hat das Mikrofon ein Stück Ton verloren: Punkt nicht gespeichert, die vorherigen bleiben. Bitte erneut messen."]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}
