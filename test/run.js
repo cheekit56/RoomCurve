@@ -924,6 +924,15 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
      && RC.camillaRoute({ ok: false }) === 'skip', 'uscita Linux/Pulse: aspetta la scheda e sposta il flusso se finito altrove');
   ok(/pulseRoute/.test(CE2) && /waitOutputSink/.test(CE2) && /fixRoute/.test(CE2), 'uscita Linux/Pulse: controllo e ricarica collegati a RoomCurve');
 }
+{ // impianti 2.0 e 2.1: le casse suonano 3 dB sotto (per non saturare); il canale LFE e lo stereo di All Channels devono seguirle
+  console.log('Impianti 2.0 e 2.1: LFE e All Channels allo stesso livello delle casse');
+  const D = require('../app/dsp.js'), db = v => 20 * Math.log10(v), p = D.normPreset(D.defPreset()), c = (l, q) => D.engineConfig({ ...p, ...q }, { layout: l, fs: 48000 });
+  const a = c('2.1'), b = c('5.1'), n = c('2.1', { noSub: true });
+  const rel = x => db(x.MatPass[3][3]) - db(x.MatPass[0][0]); ok(Math.abs(rel(a) - rel(b)) < 0.01, `2.1: bassi dei film rispetto alle casse come nel 5.1 (${rel(a).toFixed(1)} e ${rel(b).toFixed(1)} dB)`);
+  const senza = db(n.MatPass[0][3] + n.MatPass[1][3]) - db(n.MatPass[0][0]); ok(Math.abs(senza - (rel(a) + 10)) < 0.01, `2.1: con il sub (che ha già i suoi +10 dB) e senza sub, lo stesso livello (${(rel(a) + 10).toFixed(1)} e ${senza.toFixed(1)} dB)`);
+  for (const l of ['2.0', '2.1']) { const x = c(l); ok([0, 1].every(k => x.MatUp[k][k] === x.MatPass[k][k]), l + ': con All Channels automatico la musica non salta di 3 dB dopo 2 secondi'); }
+  ok(c('5.1').MatUp[0][0] === 1 && c('7.1').MatPass[3][3] === 1, '5.1 e 7.1: niente cambia');
+}
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });
@@ -1509,12 +1518,4 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   near(one('Filter 1: ON PK Fc 1.250 kHz Gain -3.0 dB Q 2.0').f, 1250, 1e-6, 'frequenza in kHz');
   { const p = D.parsePEQ('Filter 1: ON PK Fc 100 Hz Gain -3.0 dB BW/60 20'); ok(!p.filters.length && p.skipped.length === 1, 'campana senza larghezza leggibile: segnalata, non inventata'); }
   { const p = D.normPreset({ ch: [{ peq: [{ type: 'lowshelf', f: 100, g: 6, q: 3 }] }] }); near(D.peqResponse(p.ch[0].peq, [100], fsr)[0], 3, 0.05, 'preset già salvati: gli shelf suonano come prima'); }
-{ // impianti 2.0 e 2.1: le casse suonano 3 dB sotto (per non saturare); il canale LFE e lo stereo di All Channels devono seguirle
-  console.log('Impianti 2.0 e 2.1: LFE e All Channels allo stesso livello delle casse');
-  const D = require('../app/dsp.js'), db = v => 20 * Math.log10(v), p = D.normPreset(D.defPreset()), c = (l, q) => D.engineConfig({ ...p, ...q }, { layout: l, fs: 48000 });
-  const a = c('2.1'), b = c('5.1'), n = c('2.1', { noSub: true });
-  const rel = x => db(x.MatPass[3][3]) - db(x.MatPass[0][0]); ok(Math.abs(rel(a) - rel(b)) < 0.01, `2.1: bassi dei film rispetto alle casse come nel 5.1 (${rel(a).toFixed(1)} e ${rel(b).toFixed(1)} dB)`);
-  const senza = db(n.MatPass[0][3] + n.MatPass[1][3]) - db(n.MatPass[0][0]); ok(Math.abs(senza - (rel(a) + 10)) < 0.01, `2.1: con il sub (che ha già i suoi +10 dB) e senza sub, lo stesso livello (${(rel(a) + 10).toFixed(1)} e ${senza.toFixed(1)} dB)`);
-  for (const l of ['2.0', '2.1']) { const x = c(l); ok([0, 1].every(k => x.MatUp[k][k] === x.MatPass[k][k]), l + ': con All Channels automatico la musica non salta di 3 dB dopo 2 secondi'); }
-  ok(c('5.1').MatUp[0][0] === 1 && c('7.1').MatPass[3][3] === 1, '5.1 e 7.1: niente cambia');
 }
