@@ -1180,7 +1180,7 @@ function compute(only){
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round((lrOk&&k<2?Math.round(delay[k]*fs/1000)*1000/fs:delay[k])*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:meas12,spread:L.length>1?CAL.spread(L):null,target:res.target,pred:corr?meas12.map((v,i)=>v+corr[i]):res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],av,opts},phase:res.phaseStrength??null,
-   corr};
+   fullGoal:res.fullGoal,corr};
   // 3.12 «non peggiorare»: se nella sua banda il canale è già vicino all'obiettivo, o la correzione lo migliorerebbe poco,
   // resta com'è (solo livello e ritardo). Utile con impianti già tarati (es. processore cinema con la sua EQ).
   if(!isSub){   // regola fissa, senza interruttore
@@ -2097,6 +2097,23 @@ function rangeNow(){const l=limitOf(C(),selG);return l>=20000?0:l}
 function rangeBtns(){if(selG==='sub')return'';const v=rangeNow(),B=[[300,'Solo bassi, fino a 300 Hz'],[500,'Solo bassi, fino a 500 Hz'],[0,'Tutta la gamma']];
  if(!B.some(b=>b[0]===v))B.splice(2,0,[v,`Fino a ${fHz(v)}`]);
  return`<label class="lbl">Dove correggere</label><div class="rngb" role="group" aria-label="Dove correggere">${B.map(([k,t])=>`<button data-c="chi" data-v="${k}" aria-pressed="${k===v}" class="${k===v?'act':''}">${t}</button>`).join('')}</div>`}
+// Preview the bounded target before PEQ fitting and the per-channel safeguard.
+function eqGraph(percent){
+ const k=cgFind(selG)?.ch.find(k=>R?.ch[k]?.fullGoal), full=R?.ch[k]?.fullGoal;
+ if(!full||!full.every(Number.isFinite))return'';
+ const span=Math.max(1,Math.ceil(Math.max(...full.map(Math.abs))));
+ const x=f=>48+420*Math.log10(f/20)/3,y=v=>78-60*v/span;
+ const line=p=>full.map((v,i)=>(i?'L':'M')+x(GRID[i]).toFixed(1)+' '+y(v*p/100).toFixed(1)).join('');
+ return `<p class="note">${window.RC_LANG==='it'?'Obiettivo':'Target'} · ${esc(NAMES[k])} · dB</p>
+ <svg width="100%" viewBox="0 0 500 184" fill="currentColor" font-size="13">
+  ${[span,0,-span].map(v=>`<text y="${y(v)+4}">${v}</text><path d="M48 ${y(v)}h420" stroke="currentColor" opacity="${v ? .15 : .6}"/>`).join('')}
+  ${[20,100,500,2000,10000,20000].map(f=>`<text text-anchor="middle" x="${x(f)}" y="155">${f>=1000?f/1000+'k':f}</text>`).join('')}
+  <text x="48" y="179">0%</text><text x="188" y="179" fill="#d88a30">100%</text><text x="328" y="179" fill="#4196dd">${percent}%</text>
+  <text x="460" y="179">Hz</text>
+  <path fill="none" stroke="#d88a30" stroke-width="3" d="${line(100)}"/>
+  <path fill="none" stroke="#4196dd" stroke-width="2" d="${line(percent)}"/>
+ </svg>`
+}
 function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai almeno una misura.</p></div>';
  if(!R)R=compute();const gl=liveCG();if(!gl.some(g=>g.id===selG))selG=gl[0].id;
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]);
@@ -2143,6 +2160,8 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <label class="lbl" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${window.RC_LANG==='it'?'Correzione in ampiezza':'Magnitude correction'}
     <input type="range" min="0" max="100" step="1" data-v="eqPercent" value="${CAL.eqPercent(c.eqPercent)}">
     <output>${CAL.eqPercent(c.eqPercent)}%</output></label>
+   <div class="row">${[0,50,75,100].map(p=>`<button type="button" class="sm" data-c="eqStep" data-v="${p}">${p}%</button>`).join('')}</div>
+   <div id="eqPreview">${eqGraph(CAL.eqPercent(c.eqPercent))}</div>
    <p class="note">${window.RC_LANG==='it'?'Fase, tempi e livelli restano attivi.':'Phase, timing and level alignment remain active.'}</p>
    <label class="lbl">Intensità della correzione</label><select data-v="intens">${[['soft','Delicata: rispetta di più il suono delle casse'],['normal','Normale'],['strong','Decisa: corregge di più']].map(([v,n])=>`<option value="${v}"${(c.intensity||'normal')===v?' selected':''}>${n}</option>`).join('')}</select>
    <p class="note">Sotto i 300 Hz (rimbombi della stanza) la correzione è sempre piena; l'intensità cambia quanto si interviene sopra i 500 Hz.</p>
@@ -2482,6 +2501,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'classic':c.classic=true;if(c.step==='fir')c.step='fil';A.save();break;
   case'wizard':c.classic=false;A.save();break;
   case'verify':verify();render();return;
+  case'eqStep':{const slider=document.querySelector('[data-v="eqPercent"]');slider.value=t.dataset.v;slider.dispatchEvent(new Event('input',{bubbles:true}));slider.dispatchEvent(new Event('change',{bubbles:true}));return}
   case'bigask':bigAsk();return;
   case'bigon':document.getElementById('modal').hidden=true;c.bigBoost=true;c.mbPrev=c.maxBoost;A.syncCalChoice();A.save();R=null;msg='Aumento fino a 12 dB sbloccato: scegli il valore in «Aumento max», poi salva nello slot.';break;
   case'bigoff':delete c.bigBoost;c.maxBoost=Math.min(9,c.mbPrev??2);delete c.mbPrev;A.syncCalChoice();A.save();R=null;msg='Aumento massimo riportato ai limiti normali: risalva la calibrazione nello slot.';break;
@@ -2586,7 +2606,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
 function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o=t.textContent;t.textContent='Sicuro? Tocca di nuovo';t.classList.add('warn');setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=o;t.classList.remove('warn')}},3500);return false}
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
  if(v==='rcomp'){c.roomComp=+t.value;const o=$('#rcompO');if(o)o.textContent=c.roomComp+'%';A.save();drawFil();return}
- if(v==='eqPercent'){t.nextElementSibling.textContent=t.value+'%';return}
+ if(v==='eqPercent'){t.nextElementSibling.textContent=t.value+'%';document.getElementById('eqPreview').innerHTML=eqGraph(+t.value);return}
  if(v==='level'){c.level=testLevel(t.value);t.value=c.level;$('#cvL').textContent=c.level+' dBFS';if(levelTest)levelTest.g.gain.value=outGain(levelTest.ch);A.save()}
  else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});

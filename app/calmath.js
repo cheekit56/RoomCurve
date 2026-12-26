@@ -567,7 +567,8 @@
     // la correzione da raggiungere, già dentro i limiti: quello che i limiti non permettono non è un errore da inseguire
     // «Aumento fino a 12 dB»: come nei FIR, un aumento non supera quello che manca nella misura lisciata a un'ottava (una cancellazione lì quasi sparisce)
     const wideB = opts.safe ? smooth(meas, 1) : null, lack = i => wideB && T[i] > sm[i] ? Math.min(T[i] - sm[i], Math.max(0, T[i] - wideB[i])) : T[i] - sm[i];
-    const goal = GRID.map((f, i) => amount * Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i)))), done = new Set();
+    const fullGoal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i))));
+    const goal = fullGoal.map(v => amount * v), done = new Set();
     const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return h.map((v, i) => v - goal[i]); };
     const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
     // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
@@ -618,7 +619,7 @@
     }
     filters.forEach(x => { x.f = Math.round(x.f * 10) / 10; x.g = Math.round(x.g * 10) / 10; x.q = Math.round(x.q * 100) / 100; });
     const pred = DSP.peqResponse(filters, GRID, fs).map((v, i) => sm[i] + v);
-    return { filters, target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
+    return { filters, goal, fullGoal: fullGoal.map((v,i) => GRID[i]>=lo && GRID[i]<=hi ? v : 0), target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
   }
 
   /* Sotto i 20 Hz non c'è misura: il filtro teneva il valore dei 20 Hz fino a 0 Hz, quindi un taglio lì toglieva anche i 10-15 Hz che il sub sa fare.
@@ -644,7 +645,7 @@
     // sopra i 300-500 Hz (dove arriva solo «Decisa») la correzione segue l'andamento largo, non i picchi e i buchi stretti:
     // quelli dipendono dal punto del microfono e dalle riflessioni, e inseguirli suona peggio. tagli e aumenti su 1 ottava
     const hfW = f => Math.min(1, Math.max(0, LOG2(f / 300) / LOG2(500 / 300)));
-    const C = GRID.map((f, i) => {
+    const fullGoal = GRID.map((f, i) => {
       const k = opts.isSub ? 0 : hfW(f), ref = sm[i] * (1 - k) + wideB[i] * k;
       let want = (nat ? nat[i] : peq.target[i]) - ref;
       if (nat) want = Math.min(0, want);
@@ -656,8 +657,9 @@
       let c = Math.max(-cutCap(f, maxCut), Math.min(cap(f), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
-      return amount * c * Math.min(fadeLo, fadeHi);
+      return c * Math.min(fadeLo, fadeHi);
     });
+    const C = fullGoal.map(v => amount * v);
     const N = 4 * pow2(taps), ptsC = lowPts(GRID.map((g, i) => [g, C[i]]), opts.low0);
     const lr = new Float64Array(N), li = new Float64Array(N);
     for (let k = 0; k <= N / 2; k++) {
@@ -674,7 +676,7 @@
     const h = new Float32Array(taps), fo = Math.round(taps * 0.2);
     for (let n = 0; n < taps; n++) { let w = 1; if (n > taps - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo)) / fo); h[n] = lr[n] * w; }
     const pred = sm.map((v, i) => v + C[i]);
-    return { fir: h, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
+    return { fir: h, fullGoal, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
   }
 
   /* ---------- FIR corto a fase minima (export per processori poco potenti, per esempio 1023 taps) ----------

@@ -38,3 +38,19 @@ for (const percent of [0,50,100]) {
   restoreCalChoice(saved);
   assert.equal(D.calib.eqPercent,percent);
 }
+for (const design of [cal.designFIR,cal.autoPEQ]) {
+  const target=p=>{
+    const r=design(meas,{...opts,eqPercent:p,maxCut:8,maxBoost:2});
+    if (r.filters) assert.ok(dsp.peqResponse(r.filters,cal.GRID,opts.fs).every(v=>v>=-8.51 && v<=2.06));
+    return r.goal || r.correction;
+  };
+  const max=target(100);
+  let previous=target(0);
+  assert.ok(max.some(v=>v< -3));
+  for (const p of [0,10,25,50,75,90,100]) {
+    const current=target(p);
+    assert.ok(current.every((v,i)=>Math.abs(v-max[i]*p/100)<1e-8 &&
+      Math.abs(v)>=Math.abs(previous[i]) && v>=-8 && v<=2));
+    previous=current;
+  }
+}
