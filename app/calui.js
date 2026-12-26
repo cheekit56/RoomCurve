@@ -120,11 +120,81 @@ const outDb=k=>Math.min(0,C().level+chDb(k)),outGain=k=>Math.pow(10,outDb(k)/20)
 function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
  const k=1/Math.sqrt(s/n)*0.5;for(let i=0;i<n;i++)d[i]*=k;return b}
-function startLevel(ch){if(camOff())return;stopLevel();A.audio();const AC=A.AC;if(!AC)return;A.stopAll();
- const src=AC.createBufferSource();src.buffer=pinkBuf(AC);src.loop=true;const g=AC.createGain();g.gain.value=outGain(ch);
+function levelChain(AC,src,ch){
+ const g=AC.createGain();g.gain.value=outGain(ch);
  let n=src;if(ch===3){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=100;src.connect(f);n=f}else{const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1000;f.Q.value=0.25;src.connect(f);n=f}
- n.connect(g);g.connect(measOut(),0,A.wch(A.AC,ch));src.start();levelTest={src,g,ch};paintVol()}
-function stopLevel(){if(levelTest){try{levelTest.src.stop()}catch(e){}levelTest.src.disconnect();levelTest=null;if(!busy)A.measureEnd()}paintVol()}
+ n.connect(g);return g;
+}
+// Solo ascolto manuale: non cambiare tempi o rumore della regolazione automatica.
+const previewFade=.020;
+let previewId=0, previewReady=null, previewTimer, previewNoise, previewEnd=0;
+function loopNoise(ac){
+ if(previewNoise?.sampleRate===ac.sampleRate)return previewNoise;
+ const b=pinkBuf(ac),d=b.getChannelData(0),n=Math.round(ac.sampleRate*previewFade);
+ // Sovrapponi la coda all'inizio e ripeti dal termine della sovrapposizione.
+ for(let i=0;i<n;i++){
+  const a=i*Math.PI/(2*(n-1)),j=d.length-n+i;
+  d[j]=d[j]*Math.cos(a)+d[i]*Math.sin(a);
+ }
+ return previewNoise=b;
+}
+function fadePreview(){
+ const r=levelTest;if(!r?.env)return;
+ levelTest=null;
+ const now=r.src.context.currentTime,p=r.env.gain;
+ if(now<=r.start){r.src.stop();r.src.disconnect();r.env.disconnect();return}
+ p.cancelAndHoldAtTime(now);
+ previewEnd=now+previewFade;
+ p.linearRampToValueAtTime(0,previewEnd);
+ r.src.stop(previewEnd);
+}
+function endPreview(){
+ clearTimeout(previewTimer);
+ if(!previewReady)return;
+ previewReady=null;
+ if(!busy)A.measureEnd();
+}
+function pausePreview(){
+ ++previewId;
+ fadePreview();
+ clearTimeout(previewTimer);
+ // Lascia svuotare la coda audio. Un nuovo Play riusa il bypass.
+ if(previewReady)previewTimer=setTimeout(endPreview,180);
+ paintVol();
+}
+async function playPreview(ch){
+ if(busy||camOff())return;
+ if(levelTest?.ch===ch){pausePreview();return}
+ const id=++previewId;
+ try{await openMics()}catch{}
+ if(id!==previewId||busy||A.D.mute||camOff())return;
+ A.audio();const ac=A.AC;if(!ac)return;
+ clearTimeout(previewTimer);
+ try{
+  if(!previewReady)previewReady=Promise.resolve(A.stopAll());
+  await previewReady;
+  if(id!==previewId)return;
+  if(busy||A.D.mute||camOff()){pausePreview();return}
+  const src=ac.createBufferSource(),env=ac.createGain();
+  src.buffer=loopNoise(ac);src.loop=true;src.loopStart=previewFade;
+  const g=levelChain(ac,src,ch);
+  g.connect(env);env.connect(measOut(),0,A.wch(ac,ch));
+  src.onended=()=>{src.disconnect();env.disconnect()};
+  fadePreview();
+  const start=Math.max(ac.currentTime,previewEnd);
+  env.gain.setValueAtTime(0,start);
+  env.gain.linearRampToValueAtTime(1,start+previewFade);
+  src.start(start);levelTest={src,g,ch,env,start};paintVol();
+ }catch(err){if(id===previewId){pausePreview();A.toast(String(err))}}
+}
+function startLevel(ch){if(camOff())return;stopLevel();A.audio();const AC=A.AC;if(!AC)return;A.stopAll();
+ const src=AC.createBufferSource();src.buffer=pinkBuf(AC);src.loop=true;const g=levelChain(AC,src,ch);g.connect(measOut(),0,A.wch(A.AC,ch));src.start();levelTest={src,g,ch};paintVol()}
+function stopLevel(){
+ ++previewId;
+ if(previewReady){fadePreview();endPreview()}
+ else if(levelTest){try{levelTest.src.stop()}catch(e){}levelTest.src.disconnect();levelTest=null;if(!busy)A.measureEnd()}
+ paintVol();
+}
 
 /* ---------- microfoni (uno o più) ---------- */
 async function micDevices(){if(!navigator.mediaDevices)return[];try{return(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId!=='default'&&d.deviceId!=='communications')}catch(e){return[]}}
@@ -166,7 +236,7 @@ function recordAll(){return mics.map(m=>{const chunks=[],xs=[];let first=null;m.
 /* ---------- regolazione automatica dei volumi ---------- */
 // Prima ascolta tutti i canali, poi sceglie il livello generale (fino a 0 dBFS) e quello di ogni cassa:
 // così con un microfono poco sensibile si alza il segnale di prova invece del guadagno del microfono.
-async function autoVolume(){if(busy)return;if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».';render();return}autoVol=true;busy=true;
+async function autoVolume(){if(busy)return;stopLevel();if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».';render();return}autoVol=true;busy=true;
  try{await openMics();const m=mics[0],c=C(),goal=goalOf(c),read={},RX=m.ans.map(()=>({})),lev=async(n,put)=>{const S=m.ans.map(()=>0);for(let j=0;j<n;j++){m.ans.forEach((a,q)=>{S[q]+=anLevel(a).rms});await sleep(120)}S.forEach((v,q)=>put(q,v/n))},Q=m.ans.map(()=>-150);
   if(m.ans.length>1)await lev(5,(q,v)=>{Q[q]=v});
   for(const k of chans()){if(cancel)break;msg=`Ascolto ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
@@ -451,7 +521,7 @@ const GAP_MIN=64;
 function audioGap(x,a,b){let n=0,run=0;for(let i=Math.max(0,a);i<Math.min(x.length,b);i++){if(x[i]===0){if(++run>n)n=run}else run=0}return n>=GAP_MIN}
 const NEAR_GOAL=-12,NEAR_MAX=-6;   // picco voluto al microfono e tetto del segnale di prova, in dBFS (lo stesso tetto di «Regola automaticamente»)
 async function nearMeasure(k,{filter=false,say=()=>{}}={}){
- if(busy||camOff())return null;if(levelTest)stopLevel();busy=true;cancel=false;A.E.spkOff=!filter;A.stopAll();
+ if(busy||camOff())return null;stopLevel();busy=true;cancel=false;A.E.spkOff=!filter;A.stopAll();
  try{await openMics();const AC=A.AC,fs=AC.sampleRate,m0=mics[0];if(!m0)throw new Error('audio non disponibile');
   if(A.viaVirt()){await A.applyDSP();await sleep(700)}
   const play=async(T,gDb,what)=>{const sweep=CAL.makeSweep(fs,T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
@@ -2211,8 +2281,8 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'micadd':c.mics.push({deviceId:'',label:'',orient:'90'});closeMics();A.save();break;
   case'micdel':c.mics.splice(+t.dataset.i,1);closeMics();A.save();break;
   case'miclisten':if(mics.length)closeMics();else{try{await openMics()}catch(err){msg=errMsg(err);A.toast(A.explain(err).t)}}break;
-  case'play':{const k=+t.dataset.k;if(levelTest&&levelTest.ch===k){stopLevel();return}try{await openMics()}catch(err){}startLevel(k);return}
-  case'stop':cancel=true;stopLevel();return;
+  case'play':return playPreview(+t.dataset.k);
+  case'stop':cancel=true;if(busy)stopLevel();else pausePreview();return;
   case'autovol':autoVolume();return;
   case'cancel':cancel=true;return;
   case'arr':if(M&&measured().length&&M.arr&&arrBase(M.arr)!==t.dataset.v&&!confirmed(t))return;c.arr=t.dataset.v;c.cur=0;A.save();break;
