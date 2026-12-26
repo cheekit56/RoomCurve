@@ -160,8 +160,12 @@ public sealed class Engine : IDisposable
         T(Eq(AsioMap(8, null), 0, 1, 2, 3, 6, 7, 4, 5), "mappa ASIO senza scelta = ordine A");
         var meter = new Engine(_ => { });
         meter.outPeak[8] = 0.25;
+        meter.outPeak[Graph.CH - 1] = double.PositiveInfinity;
+        meter.inPeak[0] = double.NaN;
         var sample = System.Text.Json.JsonSerializer.SerializeToElement(meter.Meters());
         T(sample.GetProperty("outp").GetArrayLength() == 8 &&
+          sample.GetProperty("inp")[0].GetDouble() == 0 &&
+          sample.GetProperty("flowPeaks")[Graph.CH - 1].GetDouble() == 0 && meter.outPeak[Graph.CH - 1] == 0 &&
           sample.GetProperty("flowPeaks")[8].GetDouble() == 0.25 && meter.outPeak[8] == 0,
           "Signal Flow: peak e reset del sub aggiuntivo, otto canali originali");
         // XMOS con 3 coppie collegate: surround 5.1 (canali 4,5) sulle uscite 5-6 (indici 4,5), posteriori scollegati
@@ -282,6 +286,7 @@ public sealed class Engine : IDisposable
         inCh = inFmt.Channels; inRate = inFmt.SampleRate; inMap = MapByMask(inFmt);
         lock (lk)
         {
+            Array.Clear(inPeak); Array.Clear(outPeak);
             fifoLen = 0; readPos = 0; primed = false; reg.Reset(true); rs = new SincResampler(inRate / outRate);
             target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
             graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
@@ -639,15 +644,14 @@ public sealed class Engine : IDisposable
             var r = new
             {
                 ev = "meters",
-                inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                flowPeaks = outPeak.Select(v => Math.Round(v, 6)).ToArray(),
-                outp = outPeak.Take(8).Select(v => Math.Round(v, 4)).ToArray(),
+                inp = inPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
+                flowPeaks = outPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 6) : 0).ToArray(),
+                outp = outPeak.Take(8).Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
                 fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };
-            Array.Clear(inPeak, 0, 8); Array.Clear(outPeak, 0, 8);
-            Array.Clear(outPeak, 8, Graph.CH - 8);
+            Array.Clear(inPeak); Array.Clear(outPeak);
             return r;
         }
     }
