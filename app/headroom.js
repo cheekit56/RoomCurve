@@ -39,7 +39,7 @@ const RCHeadroom = (() => {
       }
       const margin=Math.min(...rows.map(r=>r.margin));
       const status=margin<0?(it?'Oltre il limite':'Over ceiling'):(it?'Margine':'Headroom');
-      result.innerHTML=`<p class="note ${margin<0?'bad':''}">${status} · ${Math.abs(margin).toFixed(2)} dB</p>
+      result.innerHTML=`<p class="note"><strong class="${margin<0?'bad':'ok'}">${status} · ${Math.abs(margin).toFixed(2)} dB</strong></p>
         <table class="peqt"><thead><tr><th>In (dBFS)</th><th>${it?'Riduzione finale':'End reduction'} (dB)</th>
         <th>${it?'Picco':'Peak'} (dBFS)</th><th>${it?'Margine':'Margin'} (dB)</th></tr></thead>
         <tbody>${rows.map(r=>`<tr><td>${r.input}</td><td>${r.reduction.toFixed(2)}</td>

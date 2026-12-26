@@ -13,3 +13,12 @@ assert.equal(api.run(0,-12,0,-1,0,100),null);
 assert.equal(api.run(0,-12,2,1,0,100),null);
 const source=require('node:fs').readFileSync(require.resolve('../app/headroom.js'),'utf8');
 assert.doesNotMatch(source,/AudioContext|applyDSP|applyVol|\.play\(|getUserMedia|__app|ipcRenderer/);
+for (const args of [[-24,0,1,0,100,1000],[30,-60,20,-12,0,1]]) {
+  const rows=api.run(...args);
+  assert.equal(rows.length,8);
+  assert.ok(rows.every(r=>Object.values(r).every(Number.isFinite) && r.reduction>=0 && r.margin===args[3]-r.peak));
+  args.forEach((_,i)=>assert.equal(api.run(...args.map((v,j)=>j===i?NaN:v)),null));
+}
+assert.equal(api.run(30,-60,20,-12,0,1)[6].reduction,85.5);
+assert.equal(api.run(31,-60,20,-12,0,1),null);
+assert.equal(api.run(-24,-61,1,0,100,1000),null);
