@@ -432,7 +432,9 @@
     cmd: "bluetoothctl system-alias {{ roomcurve_bluetooth_name | quote }}"
   changed_when: false
   failed_when: false
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - roomcurve_bluetooth_adapter_present | bool   # without an adapter bluetoothctl waits forever
 
 # BlueZ's main.conf has no Class option on Debian 13 (BlueZ 5.82), and some
 # controllers default to Major Class "Computer" (Android shows a PC icon). Set

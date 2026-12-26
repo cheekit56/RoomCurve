@@ -1,0 +1,4 @@
+#!/bin/sh
+# Use the whole stick, disk or card. Runs at every start: does nothing when there is no free space left.
+S=$(findmnt -no SOURCE /); D=/dev/$(lsblk -no PKNAME "$S" | head -1); N=$(cat /sys/class/block/$(basename "$S")/partition)
+growpart "$D" "$N"; resize2fs "$S"; exit 0
