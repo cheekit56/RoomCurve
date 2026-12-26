@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const api = require('../app/macros.js');
+const s={slot:'a',name:' Cinema ',profile:'film',balance:-2,loud:false,vol:10,mute:true,command:'ignore'};
+assert.deepEqual(api.bank(null),[]);
+assert.equal(api.bank(Array(30).fill(s)).length,16);
+assert.equal(api.scene(s).name,'Cinema');
+assert.deepEqual(api.plan(s,['a'],false,null),{slot:'a',settings:{profile:'film',balance:-2,loud:false}});
+assert.equal(api.plan(s,[],false,null),null);
+assert.equal(api.plan(s,['a'],true,null),null);
+assert.equal(api.plan(s,['a'],false,{film:'b'}),null);
+assert.ok(api.plan(s,['a'],false,{film:'a'}));
+assert.equal(api.scene({...s,balance:7}),null);
+assert.equal(api.scene({...s,profile:'unknown'}),null);
+assert.equal(api.scene({...s,name:' '}),null);
+assert.ok(!('command' in api.scene(s)));

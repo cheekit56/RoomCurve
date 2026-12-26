@@ -204,9 +204,10 @@ function applyDSP(){followProfile();return new Promise(res=>{apW.push(res);clear
 // con chi confrontare: la calibrazione usata prima, altrimenti un altro slot salvato
 function savedSlots(){return(D.calib.slots||[]).map((s,i)=>s&&D.dsp.presets.find(p=>p.id===s.id)?{i,p:D.dsp.presets.find(p=>p.id===s.id)}:null).filter(Boolean)}
 function swapTarget(){const pv=D.dsp.prev;if(pv&&pv!==D.dsp.cur&&D.dsp.presets.some(q=>q.id===pv))return pv;const o=savedSlots().find(x=>x.p.id!==D.dsp.cur);return o?o.p.id:null}
-function setPreset(id,why,keepLevel=false){const level=D.vol,muted=D.mute;if(!D.dsp.presets.some(p=>p.id===id))return;const before=D.profile||'film';syncListen();syncCalChoice();if(D.calib.sourceSlotId&&D.calib.sourceSlotId!==id)delete D.calib.sourceSlotId;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;restoreListen(curPreset(),D.profSlotOn?before:null);
+function setPreset(id,why,keepLevel=false,sceneSettings=null){const level=D.vol,muted=D.mute;if(!D.dsp.presets.some(p=>p.id===id))return;const before=D.profile||'film';syncListen();syncCalChoice();if(D.calib.sourceSlotId&&D.calib.sourceSlotId!==id)delete D.calib.sourceSlotId;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;restoreListen(curPreset(),D.profSlotOn?before:null);
+ if(sceneSettings){Object.assign(D,sceneSettings);AP.kind=''}
  if(keepLevel){D.vol=Math.min(level,vmax());D.mute=muted;syncListen()}
- restoreCalChoice(curPreset());profSeen=D.profile||'film';if(D.profSlotOn){D.profSlot=D.profSlot||{};D.profSlot[before]=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
+ restoreCalChoice(curPreset());profSeen=D.profile||'film';if(D.profSlotOn&&!sceneSettings){D.profSlot=D.profSlot||{};D.profSlot[before]=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
 // volume massimo di sicurezza (Opzioni): vale per tutti i comandi, telefono e tastiera compresi
 const vmax=()=>Math.max(-40,Math.min(12,D&&D.volMax!=null?+D.volMax:12));
 // The overlay observes the existing master controls. Never alter measurement gain.
@@ -886,6 +887,19 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':'<span class="note">I file si stanno ancora preparando su GitHub: tra pochi minuti compare il pulsante per scaricarlo.</span> '}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
 async function renderSettings(){
+ const box=$('#macroScenes');
+ if(box)RCMacros.mount(box,{
+  read:()=>D.macroScenes,
+  write:list=>{D.macroScenes=list;save()},
+  current:()=>({slot:savedSlots().find(x=>x.p===curPreset())?.p.id,profile:D.profile,balance:D.balance,loud:D.loud}),
+  label:id=>{const slot=savedSlots().find(x=>x.p.id===id);return slot?'Slot '+(slot.i+1):'Slot —'},
+  recall:s=>{
+   const action=RCMacros.plan(s,savedSlots().map(x=>x.p.id),E.measuring||TRIAL,D.profSlotOn?(D.profSlot||{}):null);
+   if(!action)return false;
+   setPreset(action.slot,'macro',true,action.settings);
+   X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus();return true
+  }
+ },window.RC_LANG==='it');
  $('#slotKeysRow').hidden=!X.slotKeys;
  $('#sSlotKeys').checked=D.slotKeys===true;
  $('#slotKeysLabel').textContent=volumeText('Scorciatoie globali','Global shortcuts','Globale Tastenkürzel')+
