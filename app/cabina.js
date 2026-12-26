@@ -257,6 +257,9 @@
     updateDownload: () => Promise.resolve({ ok: false, msg: 'Aggiornamenti non disponibili in modalità server' }),
     updateInstall: () => Promise.resolve({ ok: false, msg: 'Aggiornamenti non disponibili in modalità server' }),
     updateReady: () => Promise.resolve(null),
+    // microfono e suoni di prova della macchina / the machine's own microphone and test signals (macaudio.js)
+    mac: (n, ...a) => invoke(n, ...a),
+    macTake: async id => { const q = await fetch('/api/mac-take' + (Q ? Q + '&' : '?') + 'id=' + encodeURIComponent(id), { headers, credentials: 'same-origin' }); if (!q.ok) throw new Error('HTTP ' + q.status); return q.arrayBuffer(); },
     camFind: p => invoke('cam-find', p),
     camStart: (exe, port) => invoke('cam-start', exe, port),
     camStop: () => invoke('cam-stop'),

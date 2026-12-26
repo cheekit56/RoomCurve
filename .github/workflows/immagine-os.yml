@@ -1,4 +1,4 @@
-# RoomCurve OS, prova: costruisce le immagini e accende quella per PC in una macchina virtuale. Non pubblica niente: i file restano 3 giorni tra i risultati.
+# RoomCurve OS, prova: costruisce le immagini e accende quella per PC in una macchina virtuale. Non pubblica niente: i file restano 14 giorni tra i risultati.
 name: Prova immagine RoomCurve OS
 on: { push: { branches: [prova-os-immagine] } }
 permissions: { contents: read }
@@ -6,7 +6,7 @@ jobs:
   immagine:
     strategy: { fail-fast: false, matrix: { include: [{ k: amd64, on: ubuntu-24.04 }, { k: rpi, on: ubuntu-24.04-arm }] } }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y systemd-container cloud-guest-utils gdisk zerofree xz-utils
@@ -14,6 +14,13 @@ jobs:
       - name: Accensione in una macchina virtuale da chiavetta USB, con scheda audio USB finta (UEFI e BIOS)
         if: matrix.k == 'amd64'
         run: sudo apt-get install -y qemu-system-x86 ovmf && sudo bash ansible/image/test-boot.sh "$PWD/out/RoomCurve-OS-amd64.img"
+      - name: Accensione su un Raspberry Pi 3 emulato (nessun apparecchio vero)
+        if: matrix.k == 'rpi'
+        timeout-minutes: 25
+        run: sudo apt-get install -y qemu-system-arm qemu-utils mtools file && sudo bash ansible/image/test-boot-rpi.sh "$PWD/out/RoomCurve-OS-rpi.img"
+      - name: La stessa macchina con solo 512 MB di memoria, come Pi Zero 2 W e Pi 3 A+
+        if: matrix.k == 'amd64'
+        run: sudo env RAM=512 bash ansible/image/test-boot.sh "$PWD/out/RoomCurve-OS-amd64.img"
       - run: ls -l out
         if: always()
       - uses: actions/upload-artifact@v4
@@ -24,5 +31,5 @@ jobs:
             out/*.xz
             out/*.sha256
             out/*.log
-          retention-days: 3
+          retention-days: 14
           compression-level: 0

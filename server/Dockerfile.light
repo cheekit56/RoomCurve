@@ -29,7 +29,7 @@ WORKDIR /opt/roomcurve
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 COPY main.js preload.js updater.js ./
-COPY server/headless.js ./server/headless.js
+COPY server/headless.js server/machine-audio.js ./server/
 COPY app ./app
 COPY LICENSE.txt THIRD-PARTY.txt LEGGIMI.txt ./
 RUN chown -R roomcurve:roomcurve /opt/roomcurve /home/roomcurve

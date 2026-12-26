@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const { createBrowserServer } = require('../app/browser-server.js');
 const Pulse = require('../app/pulse-linux.js');
+const MachineAudio = require('./machine-audio.js');
 const AICore = require('../app/ai-core.js');
 const AIOllama = require('../app/ai-ollama.js');
 const AIPrompt = require('../app/ai-prompt.js');
@@ -86,7 +87,7 @@ function broadcast(ch, v) {
    Every page keeps its own copy of the settings: only the last opened page is in control, the others cannot write. */
 let active = null;
 const wsOpen = new Map();   // collegamenti a CamillaDSP di ogni pagina / CamillaDSP links of each page
-const WRITE = new Set(['cfg-save', 'cfg-backup', 'blob-save', 'cam-start', 'cam-stop', 'cam-files', 'cam-remember', 'pulse-virtual', 'set-lang', 'quit', 'bluetooth-pairing']);
+const WRITE = new Set(['cfg-save', 'cfg-backup', 'blob-save', 'cam-start', 'cam-stop', 'cam-files', 'cam-remember', 'pulse-virtual', 'set-lang', 'quit', 'bluetooth-pairing', 'mac-open', 'mac-close', 'mac-level', 'mac-noise', 'mac-gain', 'mac-job', 'mac-cancel']);
 const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
 const allowed = id => !active || id === active;
 function claim(id) {
@@ -448,11 +449,13 @@ async function bluetoothPairing(mode) {
   return st;
 }
 
+const mac = MachineAudio.create(log);   // suono di prova e microfono di questa macchina
 /* ---------- API per il browser / browser API ---------- */
 function makeHandlers() {
   return {
     'bluetooth-status': () => bluetoothStatus(),
     'bluetooth-pairing': mode => bluetoothPairing(mode),
+    'mac-mics': () => mac.mics(), 'mac-open': n => mac.open(String(n || '')), 'mac-close': () => mac.close(), 'mac-level': () => mac.level(), 'mac-noise': (b, ch, g) => mac.noise(b, +ch, g), 'mac-gain': g => mac.noiseGain(g), 'mac-job': o => mac.job(o || {}), 'mac-cancel': () => mac.cancel(),
     'engine-cmd': () => false,
     'cfg-load': () => cfgLoad(),
     'cfg-save': s => cfgSave(s),
@@ -612,6 +615,10 @@ function startHeadless(opts) {
       req.on('close', done); res.on('close', done); res.on('error', done);
       return true;
     }
+    if (u.pathname === '/api/mac-take' && req.method === 'GET') {
+      const b = mac.take(String(u.searchParams.get('id') || '')); if (!b) { res.writeHead(404, ctx.headers); res.end(); return true; }
+      res.writeHead(200, { ...ctx.headers, 'Content-Type': 'application/octet-stream', 'Content-Length': b.length }); res.end(b); return true;
+    }
     if (u.pathname.startsWith('/api/')) {
       const name = decodeURIComponent(u.pathname.slice(5));
       if (req.method !== 'POST') { res.writeHead(405, ctx.headers); res.end(); return true; }
@@ -657,7 +664,7 @@ function startHeadless(opts) {
     handleUpgrade: proxyCamilla
   });
   handlers['quit'] = () => {
-    quitting = true; camStop();
+    quitting = true; mac.close(); camStop();
     setTimeout(() => { try { srv.close(); } catch (e) {} process.exit(0); }, 100);
     return true;
   };
@@ -682,14 +689,14 @@ function startHeadless(opts) {
     return {
       port: p, key, ips,
       server: srv,
-      close: async () => { quitting = true; camStop(); for (const r of [...clients]) { try { r.end(); } catch (e) {} } clients.clear(); await srv.close(); }
+      close: async () => { quitting = true; mac.close(); camStop(); for (const r of [...clients]) { try { r.end(); } catch (e) {} } clients.clear(); await srv.close(); }
     };
   });
 }
 
 function run() {
   startHeadless({ ensureSink: isRoomcurveOs() }).then(info => {
-    const stop = () => { quitting = true; camStop(); info.close().finally(() => process.exit(0)); };
+    const stop = () => { quitting = true; mac.close(); camStop(); info.close().finally(() => process.exit(0)); };
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
   }).catch(err => {

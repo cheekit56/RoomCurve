@@ -3,7 +3,7 @@
 set -uo pipefail; IMG=$1; O=$(dirname "$IMG"); bad=0
 for M in uefi bios; do
   qemu-img create -q -f qcow2 -F raw -b "$IMG" "$O/t-$M.qcow2" 16G; FW=(); [ $M = uefi ] && FW=(-bios /usr/share/ovmf/OVMF.fd); K=(); [ -w /dev/kvm ] && K=(-enable-kvm -cpu host)
-  qemu-system-x86_64 "${K[@]}" "${FW[@]}" -m 2048 -smp 2 -display none -serial "file:$O/avvio-$M.log" -device qemu-xhci -drive "if=none,id=u,file=$O/t-$M.qcow2,format=qcow2" -device usb-storage,drive=u,bootindex=1 \
+  qemu-system-x86_64 "${K[@]}" "${FW[@]}" -m ${RAM:-2048} -smp 2 -display none -serial "file:$O/avvio-$M.log" -device qemu-xhci -drive "if=none,id=u,file=$O/t-$M.qcow2,format=qcow2" -device usb-storage,drive=u,bootindex=1 \
     -audiodev none,id=a -device usb-audio,audiodev=a -netdev user,id=n,hostfwd=tcp::9080-:80,hostfwd=tcp::9780-:8780 -device e1000,netdev=n & P=$!
   T0=$(date +%s); L=; for i in $(seq 100); do L=$(curl -s -m 4 -o /dev/null -w '%{redirect_url}' http://127.0.0.1:9080/ || true); [ -n "$L" ] && break; sleep 3; done
   echo "$M: page after $(( $(date +%s) - T0 )) s"; k=${L##*k=}; [ -n "$k" ] || { echo "$M: NO PAGE"; bad=1; tail -40 "$O/avvio-$M.log"; }
