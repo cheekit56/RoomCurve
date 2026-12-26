@@ -49,10 +49,9 @@ systemd unit: `roomcurve-server-light.service`. Same port, code and data as the 
 Differences from the normal server:
 - one page at a time is in control: if you open RoomCurve on another device, the first page shows “Use it here”, so settings never overwrite each other;
 - after a reboot, a CamillaDSP crash or an unplugged device the server restarts the last correction by itself, with no page open. Automatic All Channels detection needs an open page;
-- tests and measurements use the audio devices of the browser's device, not the microphone connected to the mini PC
-  (for the microphone the browser usually asks for HTTPS or localhost).
-
-If you need the microphone connected to the mini PC, use the normal server above.
+- measurements use the microphone connected to the machine: the list shows it first and the test sounds leave from the
+  machine, so a phone or tablet is only the remote control. Tried with a simulated room, not yet with a real microphone.
+  The microphone of the browser's device can still be chosen, but the browser usually asks for HTTPS or localhost.
 
 ## PulseAudio and stereo music
 The old PulseAudio (not PipeWire) spreads stereo music to all speakers by itself. To keep it in front add `remixing-use-all-sink-channels = no` to `~/.config/pulse/daemon.conf` and restart.

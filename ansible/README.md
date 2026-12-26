@@ -302,8 +302,10 @@ audio routing) and the quirks of the car head units it targets.
 
 ## Known limits and troubleshooting
 
-- **Browser measurements still use the browser's audio devices.** On a LAN,
-  microphone access usually requires HTTPS or localhost. RoomCurve Server's
+- **Measure with the microphone connected to the machine:** it is the first in
+  the list, and the test sounds leave from the machine too. The microphone of
+  the phone or tablet can still be chosen, but on a LAN the browser usually
+  requires HTTPS or localhost for it. RoomCurve Server's
   built-in code and private-network checks protect the UI; do not forward the
   port to the internet.
 - **No `pactl` / no audio:** check that the user units are running:
