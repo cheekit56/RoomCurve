@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const api = require('../app/headroom.js');
+const raw=api.run(6,-12,1,-1,0,100);
+assert.equal(raw[6].margin,-7);
+assert.ok(raw.every(x=>x.reduction===0));
+const instant=api.run(0,-12,2,-1,0,100);
+assert.equal(instant[6].reduction,6);
+assert.equal(instant[6].margin,5);
+assert.ok(instant[7].reduction>0 && instant[7].reduction<1);
+assert.ok(api.run(0,-12,2,-1,40,100)[6].peak>instant[6].peak);
+assert.equal(api.run(NaN,-12,2,-1,0,100),null);
+assert.equal(api.run(0,-12,0,-1,0,100),null);
+assert.equal(api.run(0,-12,2,1,0,100),null);
+const source=require('node:fs').readFileSync(require.resolve('../app/headroom.js'),'utf8');
+assert.doesNotMatch(source,/AudioContext|applyDSP|applyVol|\.play\(|getUserMedia|__app|ipcRenderer/);

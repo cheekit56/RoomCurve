@@ -107,7 +107,8 @@ ${subsPanel(p)}
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
  <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore sull'uscita (spento di serie)</label>
  <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.safeBoost?' checked disabled':p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
- <p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
+ <details class="synmore dsm" id="hrSim"></details><p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
+ const sim=document.getElementById('hrSim');if(sim)RCHeadroom.mount(sim,window.RC_LANG==='it');
  renderPeq();requestAnimationFrame(graph);
 }
 function renderPeq(){const c=P().ch[sel];
