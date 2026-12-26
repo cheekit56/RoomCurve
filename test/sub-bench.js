@@ -20,3 +20,26 @@ api.mount(box,[],[],[3],[],false,String);
 assert.equal(box.textContent,'');
 api.mount(box,[{ch:{3:e,12:{}}}],[50],[3,12],[],false,String);
 assert.match(box.textContent,/No shared seat/);
+const grid=[20,30,40,55,80,100,110];
+const impulse=(ms,db=0)=>({re:grid.map(f=>Math.cos(f*ms*Math.PI/500)),
+  im:grid.map(f=>Math.sin(f*ms*Math.PI/500)),mag:grid.map(()=>db)});
+const ch={3:impulse(0),8:impulse(6.4)},keys=[3,8];
+const raw=keys.map(()=>({ms:0,db:0,inv:false}));
+function range(t) {
+  const levels=grid.map((f,i)=>api.sum(keys.map((k,j)=>api.sample(ch[k],i,f,t[j])))[0]).slice(1,-1);
+  return Math.max(...levels)-Math.min(...levels);
+}
+for (const gain of [false,true]) {
+  const t=api.suggest(ch,grid,keys,raw,gain);
+  assert.deepEqual(t[0],raw[0]);
+  assert.ok(range(t)<range(raw) && Math.abs(t[1].ms)<=30 && t[1].db<=0 && t[1].db>=-6);
+  if (!gain) assert.equal(t[1].db,0);
+}
+const flipped={ch:{3:impulse(0,4),8:impulse(6.4,4)}};
+for (const e of Object.values(flipped.ch)) for (const a of [e.re,e.im]) a.forEach((v,i)=>a[i]=-v);
+const spatial=api.spread([{ch},flipped],grid,keys,raw);
+assert.ok(Math.abs(spatial.sd-2)<1e-8 && Math.abs(spatial.peak-2)<1e-8);
+assert.equal(api.spread([{ch}],grid,keys,raw),null);
+assert.equal(api.spread([{ch},{ch:{}}],grid,keys,raw),null);
+assert.equal(api.suggest(ch,grid,[3],raw),null);
+assert.equal(api.suggest({},grid,keys,raw),null);
