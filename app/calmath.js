@@ -1624,7 +1624,16 @@
     return out;
   }
 
-  const api = { cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  /* Quanto un punto è lontano dal punto 1 secondo gli arrivi. d: spostamento più grande (m); ms: quello comune a tutte le casse (mediana);
+     common: tolto quello, nessuna cassa si sposta più di 1,3 m, quindi può essere anche solo il ritardo della scheda, che cambia da una registrazione all'altra. */
+  const PT_FAR = 1.3;
+  function pointShift(p, p0, ks) {
+    const v = ks.filter(k => p.ch[k] && p0.ch[k] && p.ch[k].arr != null && p0.ch[k].arr != null).map(k => p.ch[k].arr - p0.ch[k].arr); if (!v.length) return null;
+    const s = [...v].sort((a, b) => a - b), n = s.length, m = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    return { d: Math.max(...v.map(Math.abs)) * 343, ms: Math.round(m * 1e4) / 10, common: n > 1 && v.every(x => Math.abs(x - m) * 343 <= PT_FAR) };
+  }
+
+  const api = { cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

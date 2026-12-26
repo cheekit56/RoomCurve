@@ -583,7 +583,8 @@ async function measure(pi,only){let auto=-1;
   if(A.E.measSub){A.E.measSub=0;await A.applyDSP()}
   // controllo: un punto troppo lontano dal principale
   const p0=M.positions[0];
-  if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const d=Math.max(...chs.filter(k=>k!==3&&p.ch[k]&&p0.ch[k]).map(k=>Math.abs(p.ch[k].arr-p0.ch[k].arr)*343));if(d>1.3)warn.push(`punto ${pi+mi+1}: sembra a ${d.toFixed(1)} m dal punto 1, controlla la posizione`)}
+  if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const q=CAL.pointShift(p,p0,chs.filter(k=>k!==3));if(!q||!(q.d>CAL.PT_FAR))continue;const dm=q.d.toFixed(1);
+   warn.push(q.common?TR(`punto ${pi+mi+1}: tutte le casse arrivano circa ${String(Math.abs(q.ms)).replace('.',',')} ms ${q.ms<0?'prima':'dopo'} rispetto al punto 1. O il microfono è a ${dm} m, o è cambiato il ritardo della scheda: se la posizione è giusta va bene così`):`punto ${pi+mi+1}: sembra a ${dm} m dal punto 1, controlla la posizione`)}
   M.date=new Date().toISOString();await saveM();R=null;
   // controllo dei collegamenti fatto con le misure vere: dopo il punto 1 (casse che non suonano, livelli, sub/centrale)
   // e dopo il punto 2, che sta a sinistra del primo (sinistra/destra scambiate, posizione delle casse)
