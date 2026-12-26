@@ -933,6 +933,22 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   for (const l of ['2.0', '2.1']) { const x = c(l); ok([0, 1].every(k => x.MatUp[k][k] === x.MatPass[k][k]), l + ': con All Channels automatico la musica non salta di 3 dB dopo 2 secondi'); }
   ok(c('5.1').MatUp[0][0] === 1 && c('7.1').MatPass[3][3] === 1, '5.1 e 7.1: niente cambia');
 }
+{ // coerenza dell'analizzatore: conta quanto il microfono sente il segnale di prova, non quanto tardi arriva
+  console.log('Analizzatore: coerenza tra rumore rosa e microfono');
+  const C = require('../app/calmath.js'), fs = 48000, NR = 32768, B = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
+  const rnd = s => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const pink = (n, seed) => { const r = rnd(seed), x = new Float32Array(n); let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { const w = r() * 2 - 1; a = .99765 * a + w * .099046; b = .963 * b + w * .2965164; c = .57 * c + w * 1.0526913; x[i] = (a + b + c + w * .1848) * .1; } return x; };
+  const L = fs * 9, x = pink(L, 7), z = pink(L, 99);
+  const run = mic => { const S = C.cohNew(); for (let t = 0; t < 13; t++) { const e = 80000 + Math.round(t * 0.3 * fs); C.cohAdd(S, x.subarray(e - NR, e), mic.subarray(e - NR, e), fs); } return C.cohBands(S, B, fs); };
+  const later = (d, g, noise) => { const y = new Float32Array(L); for (let i = 0; i < L; i++) y[i] = (i >= d ? g * x[i - d] : 0) + noise * z[i]; return y; }, pc = v => v.map(q => Math.round(q * 100)).join(' ');
+  for (const ms of [0, 10, 60, 200]) { const v = run(later(Math.round(ms * fs / 1000), 0.2, 0)); ok(v.every(q => q > 0.95), `cassa perfetta che arriva dopo ${ms} ms: coerenza quasi 100% (${pc(v)})`); }
+  ok(run(later(2900, -0.2, 0)).every(q => q > 0.95), 'cassa con i fili invertiti: la coerenza non cambia');
+  const half = run(later(2900, 0.2, 0.2)); ok(half.every(q => Math.abs(q - 0.5) < 0.2), `rumore forte quanto il segnale: circa 50% (${pc(half)})`);
+  const none = run(later(2900, 0, 0.2)); ok(none.reduce((a, b) => a + b, 0) / none.length < 0.1, `cassa muta, solo rumore: quasi 0 (${pc(none)})`);
+  { const r = rnd(5), h = []; for (let i = 0; i < 12; i++) h.push([Math.round((0.004 + r() * 0.06) * fs), (r() * 2 - 1) * 0.5]);   // rimbalzi entro 60 ms
+    const y = later(2900, 0.2, 0); for (const [d, g] of h) for (let i = 2900 + d; i < L; i++) y[i] += 0.2 * g * Math.exp(-d / (0.03 * fs)) * x[i - 2900 - d];
+    const v = run(y); ok(v.every(q => q > 0.7), `stanza con rimbalzi e nessun rumore: resta alta (${pc(v)})`); }
+}
   console.log(`\n${n - fail}/${n} controlli superati`);
   process.exit(fail ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });

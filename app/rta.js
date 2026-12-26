@@ -62,7 +62,7 @@ async function start(ch){
   if(ch!=null){st.base=st.noise?10*Math.log10(st.noise.reduce((a,v)=>a+Math.pow(10,v/10),0)):await quietLevel();st.chkAt=Date.now()+1800;
    const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
-   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;st.refAn=ctx.createAnalyser();st.refAn.fftSize=8192;g.connect(st.refAn);cohReset();if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
+   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;st.refAn=ctx.createAnalyser();st.refAn.fftSize=st.an.fftSize;g.connect(st.refAn);cohReset();if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
  }catch(e){stop();st.err=e.ui||('Analizzatore: '+e.message);render();A.toast(st.err.length>90?'Analizzatore: microfono non disponibile, leggi il messaggio':st.err)}}
 async function noiseFloor(){
@@ -76,26 +76,24 @@ async function noiseFloor(){
  }catch(e){st.err=e.ui||('Analizzatore: '+e.message);A.toast('Analizzatore: microfono non disponibile')}finally{st.noiseRun=false;render()}}
 /* coerenza tra rumore rosa inviato e microfono: spettri incrociati mediati (1 = il microfono sente solo il segnale di prova,
    vicino a 0 = rumore della stanza, riflessi o segnale che non arriva). Riferimento preso dal generatore, stesso contesto del microfono. */
-const COH={n:0,vals:null,mean:null,tick:0};
-function cohReset(){COH.n=0;COH.vals=null;COH.mean=null;COH.sxx=null;COH.syy=null;COH.sxr=null;COH.sxi=null}
+const COH={S:null,vals:null,mean:null,tick:0};
+// il sub riceve il rumore solo fino a 120 Hz: sopra non c'è niente da confrontare
+function cohTop(){return st.ch===3?125:8000}
+function cohReset(){COH.S=CAL.cohNew();COH.vals=null;COH.mean=null}
 function cohTick(){if(!st.refAn||!st.an||st.ch==null)return;if(++COH.tick%3)return;
- const N=8192,fs=st.an.context.sampleRate,rt=new Float32Array(N),mt=new Float32Array(N);
+ // i due analizzatori hanno la stessa lunghezza: con un vettore più corto il browser dà i campioni più VECCHI, non gli ultimi
+ const N=st.an.fftSize,fs=st.an.context.sampleRate,rt=new Float32Array(N),mt=new Float32Array(N);
  try{st.refAn.getFloatTimeDomainData(rt);st.an.getFloatTimeDomainData(mt)}catch(e){return}
- const spec=t=>{const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=t[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));CAL.fft(re,im);return[re,im]};
- const [xr,xi]=spec(rt),[yr,yi]=spec(mt),H=N/2;
- if(!COH.sxx){COH.sxx=new Float64Array(H);COH.syy=new Float64Array(H);COH.sxr=new Float64Array(H);COH.sxi=new Float64Array(H)}
- const a=COH.n<8?1/(COH.n+1):0.18;COH.n++;
- for(let i=1;i<H;i++){const xx=xr[i]*xr[i]+xi[i]*xi[i],yy=yr[i]*yr[i]+yi[i]*yi[i],cr=xr[i]*yr[i]+xi[i]*yi[i],ci=xr[i]*yi[i]-xi[i]*yr[i];
-  COH.sxx[i]+=(xx-COH.sxx[i])*a;COH.syy[i]+=(yy-COH.syy[i])*a;COH.sxr[i]+=(cr-COH.sxr[i])*a;COH.sxi[i]+=(ci-COH.sxi[i])*a}
- const bw=fs/N;COH.vals=BANDS.map(fc=>{const lo=fc/Math.pow(2,1/6),hi=fc*Math.pow(2,1/6);let xx=0,yy=0,cr=0,ci=0;
-  for(let i=Math.max(1,Math.floor(lo/bw));i<=Math.min(H-1,Math.ceil(hi/bw));i++){xx+=COH.sxx[i];yy+=COH.syy[i];cr+=COH.sxr[i];ci+=COH.sxi[i]}
-  return xx>0&&yy>0?Math.min(1,(cr*cr+ci*ci)/(xx*yy)):null});
- const mid=COH.vals.filter((v,i)=>v!=null&&BANDS[i]>=50&&BANDS[i]<=8000);
+ if(!COH.S)cohReset();
+ // appena acceso il rumore i vettori sono ancora in parte vuoti: si aspetta che siano pieni
+ if(!rt[0]&&!rt[1]&&!rt[2])return;
+ CAL.cohAdd(COH.S,rt,mt,fs);COH.vals=CAL.cohBands(COH.S,BANDS,fs);
+ const mid=COH.vals.filter((v,i)=>v!=null&&BANDS[i]>=50&&BANDS[i]<=cohTop());
  COH.mean=mid.length?mid.reduce((x,y)=>x+y,0)/mid.length:null;
  const e=$('#rtCoh');if(e)e.textContent=cohText()}
-function cohText(){if(COH.mean==null||COH.n<4)return'Coerenza: misuro… (rumore rosa acceso, microfono fermo)';
- const pc=Math.round(COH.mean*100),low=BANDS.filter((f,i)=>COH.vals[i]!=null&&COH.vals[i]<0.5&&f>=50&&f<=8000);
- return`Coerenza segnale/microfono: ${pc}% (50 Hz–8 kHz)${pc>=80?' · ottima, la misura è affidabile':pc>=50?' · discreta':' · bassa: rumore della stanza o segnale debole'}${low.length?' · bande deboli: '+low.map(f=>f>=1000?(f/1000)+'k':f).join(', ')+' Hz':''}`}
+function cohText(){if(COH.mean==null||!COH.S||COH.S.n<4)return'Coerenza: misuro… (rumore rosa acceso, microfono fermo)';
+ const pc=Math.round(COH.mean*100),low=BANDS.filter((f,i)=>COH.vals[i]!=null&&COH.vals[i]<0.5&&f>=50&&f<=cohTop());
+ return`Coerenza segnale/microfono: ${pc}% (50 Hz–${st.ch===3?'125 Hz':'8 kHz'})${pc>=80?' · ottima, la misura è affidabile':pc>=50?' · discreta':' · bassa: rumore della stanza o segnale debole'}${low.length?' · bande deboli: '+low.map(f=>f>=1000?(f/1000)+'k':f).join(', ')+' Hz':''}`}
 /* ciclo rumore rosa: ogni canale a turno, con la coerenza di ciascuno */
 const CY={on:false,cancel:false,msg:''};
 async function cyclePink(){if(CY.on)return;CY.on=true;CY.cancel=false;CY.msg='';render();const out=[];
@@ -211,7 +209,7 @@ async function slotMatch(){
     pw+=st.acc.reduce((a,v,j)=>a+v*Math.pow(10,cW(BANDS[j])/10),0);n++}
    if(SM.cancel)break;
    // il ritocco già attivo è dentro la misura: lo tolgo per avere il livello «nudo» dello slot
-   out.push({i,p,db:10*Math.log10(pw/n+1e-20)-(+p.lvlTrim||0)})}
+   out.push({i,p,db:10*Math.log10(pw/n+1e-20)-(A.D.abMatch===false?0:+p.lvlTrim||0)})}
   if(!SM.cancel&&out.length>1){const ref=out.reduce((a,x)=>a+x.db,0)/out.length;
    for(const x of out){x.trim=Math.round(Math.max(-6,Math.min(6,ref-x.db))*10)/10;x.p.lvlTrim=x.trim}A.save();
    SM.res=out.map(x=>({i:x.i,trim:x.trim}));SM.msg='Fatto: ora gli slot suonano allo stesso volume (rumore rosa, pesatura C). Il ritocco vale con «Dopo» e si spegne in Opzioni › «Pareggia il volume tra Prima e Dopo e tra le calibrazioni salvate».'}
