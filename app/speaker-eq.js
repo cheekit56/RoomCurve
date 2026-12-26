@@ -2,46 +2,54 @@
 (function(root){
   'use strict';
   const dsp=root.CinemaDSP || require('./dsp.js');
-  const valid=x=>x && x.type==='peaking' && Number.isFinite(x.f) && x.f>=20 && x.f<=20000 &&
+  const valid=x=>x && x.on===true && x.type==='peaking' && Number.isFinite(x.f) && x.f>=20 && x.f<=20000 &&
     Number.isFinite(x.q) && x.q>=.2 && x.q<=20 && Number.isFinite(x.g) && Math.abs(x.g)<=12;
+  const unique=filters=>new Set(filters.map(x=>[x.f,x.q,x.g].join('/'))).size===filters.length;
+  function stored(bank,k){
+    const filters=bank?.byChannel?.[k];
+    return Array.isArray(filters) && filters.length<=16 && filters.every(valid) && unique(filters) ? filters : [];
+  }
+  const testing=e=>e.measuring||e.verPure||e.plain||e.testSig;
   function parse(text){
+    if(typeof text!=='string')throw Error('PK');
     const rows=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#'));
     if(!rows.length || rows.length>16)throw Error('1–16 PK');
     const filters=rows.map((line,i)=>{
       const m=/^PK\s+([\d.]+)\s+([\d.]+)\s+([+-]?[\d.]+)$/i.exec(line);
       if(m)return {type:'peaking',f:+m[1],q:+m[2],g:+m[3],on:true};
-      if(!/^Filter\s*\d+\s*:\s*ON\s+P(?:K|EQ)\s+Fc\s*[\d.,]+\s*k?Hz\s+Gain\s*[-+\d.,]+\s*dB\s+Q\s*[\d.,]+$/i.test(line))throw Error('#'+(i+1));
+      if(!/^Filter\s*\d+\s*:\s*ON\s+P(?:K|EQ)\s+Fc\s*(?:\d+(?:[.,]\d+)?|\d{1,3}(?:,\d{3}\.\d+|\.\d{3},\d+))\s*k?Hz\s+Gain\s*[-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)\s*dB\s+Q\s*(?:\d+(?:[.,]\d+)?|[.,]\d+)$/i.test(line))throw Error('#'+(i+1));
       return dsp.parsePEQ(line).filters[0];
     });
     const bad=filters.findIndex(x=>!valid(x));
     if(bad>=0)throw Error('#'+(bad+1));
-    if(new Set(filters.map(x=>[x.f,x.q,x.g].join('/'))).size!==filters.length)throw Error('Duplicate PK');
+    if(!unique(filters))throw Error('Duplicate PK');
     return filters;
   }
-  function apply(p,bank,channels,rate){
-    if(!bank?.on)return {preset:p,margin:0};
+  function apply(p,bank,channels,rate,engine={}){
+    if(bank?.on!==true||testing(engine)||!Number.isFinite(rate))return {preset:p,margin:0};
     let margin=0;
     const ch=p.ch.map((c,k)=>{
-      const filters=bank.byChannel?.[k];
-      if(!channels.includes(k)||k===3||!Array.isArray(filters)||!filters.length||filters.length>16||
-         !filters.every(x=>valid(x)&&x.f<rate*.49))return c;
+      const filters=stored(bank,k);
+      if(!channels.includes(k)||k===3||!filters.length||filters.some(x=>x.f>=rate*.49))return c;
       // Conservative extra reserve even when the room preset has auto margin off.
       margin=Math.max(margin,filters.reduce((s,x)=>s+Math.max(0,x.g),0));
-      return {...c,peq:[...(c.peq||[]),...filters]};
+      return {...c,peq:[...(c.peq||[]),...filters.map(x=>({...x}))]};
     });
     return {preset:{...p,ch},margin:Math.ceil(margin*10)/10};
   }
   if(typeof module==='object'&&module.exports){module.exports={parse,apply};return}
   root.RCSpeakerEQ={apply};
+  if(typeof document==='undefined')return;
   const panel=document.querySelector('#speakerEq'), el=s=>panel.querySelector(s);
   const T=(en,it,de)=>({it,de})[root.RC_LANG]||en;
   const a=root.__app;
+  if(!a||!panel)return;
   function render(){
     if(!a.D||!panel.open)return;
     const bank=a.D.speakerEq||{}, active=a.chList().filter(k=>k!==3), fs=a.E.st?.output?.rate||48000;
     const button=(id,label)=>'<button type="button" class="sm" id="'+id+'">'+label+'</button>';
     el('section').innerHTML='<p>'+T('Playback only · All slots · Excluded from measurements','Solo ascolto · Tutti i posti · Escluso dalle misure','Nur Wiedergabe · Alle Plätze · Nicht bei Messungen')+'</p>'+
-      '<div class="seChannels">'+active.map(k=>'<button type="button" class="sm" data-se="'+k+'">'+a.LBL[k]+' · '+(bank.byChannel?.[k]?.length||0)+'</button>').join('')+'</div>'+
+      '<div class="seChannels">'+active.map(k=>'<button type="button" class="sm" data-se="'+k+'">'+a.LBL[k]+' · '+stored(bank,k).length+'</button>').join('')+'</div>'+
       '<div class="seBody"><div><label for="seText">PK &nbsp; Hz &nbsp; Q &nbsp; dB &nbsp; / &nbsp; Equalizer APO</label>'+
       '<textarea id="seText" rows="6" spellcheck="false" placeholder="PK 1000 1.4 -2"></textarea></div>'+
       '<div><span id="seInfo" role="status"></span><div id="seGraph"></div></div></div>'+
@@ -50,7 +58,7 @@
       '<small>'+T('First selection loads its filters. Select more channels to copy. Replace to save. Avoid duplicating room filters.','La prima scelta carica i filtri. Seleziona altri canali per copiarli. Salva prima di attivare.','Erste Auswahl lädt Filter. Weitere Kanäle zum Kopieren wählen. Vor Aktivierung speichern.')+'</small>';
     const box=el('#seText'), info=el('#seInfo'), graph=el('#seGraph'), on=el('#seOn');
     let selected=new Set(), filters=null;
-    on.checked=!!bank.on;
+    on.checked=bank.on===true;
     function preview(){
       filters=null;graph.replaceChildren();
       try{
@@ -69,13 +77,13 @@
       const k=+btn.dataset.se;
       if(selected.has(k))selected.delete(k);
       else{
-        if(!selected.size)box.value=(bank.byChannel?.[k]||[]).map(x=>'PK '+x.f+' '+x.q+' '+x.g).join('\n');
+        if(!selected.size)box.value=stored(a.D.speakerEq,k).map(x=>'PK '+x.f+' '+x.q+' '+x.g).join('\n');
         selected.add(k);
       }
       btn.setAttribute('aria-pressed',selected.has(k));preview();
     };
     async function commit(mode){
-      if(a.E.measuring||a.trial||a.D.calib?.busy){a.toast(T('Finish the measurement or trial first','Termina prima la misura o la prova','Bitte zuerst die Messung oder Vorschau beenden'));render();return}
+      if(testing(a.E)||a.trial||a.D.calib?.busy){a.toast(T('Finish the measurement or trial first','Termina prima la misura o la prova','Bitte zuerst die Messung oder Vorschau beenden'));render();return}
       const next={on:on.checked,byChannel:{...a.D.speakerEq?.byChannel}};
       if(mode==='set'&&!filters)return;
       if(mode!=='enable')for(const k of selected){
@@ -86,7 +94,7 @@
       if(mode==='enable')return;
       for(const btn of panel.querySelectorAll('[data-se]')){
         const k=+btn.dataset.se;
-        btn.textContent=a.LBL[k]+' · '+(next.byChannel[k]?.length||0);
+        btn.textContent=a.LBL[k]+' · '+stored(next,k).length;
       }
       if(mode==='clear')box.value='';
       preview();
