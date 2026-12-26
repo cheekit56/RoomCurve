@@ -66,13 +66,15 @@ const RCSubBench = (() => {
           const diff=level-mean;
           mean+=diff/++n; m2+=diff*(level-mean);
         }
-        return {range:hi-lo,rms:Math.sqrt(m2/n)};
+        // A sum pinned to the numerical floor has no measurable ripple.
+        return hi> -180 && Number.isFinite(hi) ? {range:hi-lo,rms:Math.sqrt(m2/n)} : null;
       }
       let best=score(trims[j]);
+      if (!best) return null;
       function scan(start,end,step,levels) {
         for (const inv of [false,true]) for (let t=start;t<=end;t+=step) for (const db of levels) {
           const trial={inv,ms:t/10,db}, next=score(trial);
-          if (next.range<=best.range && next.rms<=best.rms && next.range+next.rms<best.range+best.rms-1e-8) {
+          if (next && next.range<=best.range && next.rms<=best.rms && next.range+next.rms<best.range+best.rms-1e-8) {
             trims[j]=trial; best=next;
           }
         }

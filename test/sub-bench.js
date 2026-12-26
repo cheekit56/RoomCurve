@@ -43,3 +43,9 @@ assert.equal(api.spread([{ch}],grid,keys,raw),null);
 assert.equal(api.spread([{ch},{ch:{}}],grid,keys,raw),null);
 assert.equal(api.suggest(ch,grid,[3],raw),null);
 assert.equal(api.suggest({},grid,keys,raw),null);
+// Complete cancellation is flat only because every bin hits the display floor.
+const same=impulse(0);
+same.mag=grid.map((_,i)=>i);
+const choice=api.suggest({3:same,8:same},grid,keys,raw,false);
+assert.ok(!choice[1].inv || choice[1].ms!==0);
+assert.equal(api.suggest({3:same,8:same},grid,keys,[raw[0],{...raw[1],inv:true}],false),null);
