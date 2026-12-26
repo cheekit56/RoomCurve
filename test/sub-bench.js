@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const api = require('../app/sub-bench.js');
+const e = { re:[1], im:[0], mag:[0] };
+const v = api.sample(e,0,50);
+assert.ok(Math.abs(api.sum([v,v])[0]-6.0206)<.001);
+assert.equal(api.sum([v,api.sample(e,0,50,{inv:true})])[1],null);
+assert.ok(Math.abs(api.sum([api.sample(e,0,50,{ms:5})])[1]+90)<1e-8);
+assert.ok(Math.abs(api.sum([api.sample(e,0,50,{db:-3})])[0]+3)<.001);
+assert.equal(api.sum([v,api.sample({},0,50)]),null);
+assert.equal(api.sample({...e,re:[0]},0,50),null);
+assert.deepEqual(e.mag,[0]);
