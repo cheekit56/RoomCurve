@@ -9,6 +9,7 @@ const RCArtMatrix = (() => {
   }
 
   function allowed(a,j,s,mains,subs) {
+    if (!subs.includes(s) && !mains.includes(s)) return false;
     if (!eligible(a,j,s,mains)) return false;
     if (a.exclude?.[j+'-'+s]!==true) return true;
     // A layout or side change may remove the last remaining sub.
@@ -16,8 +17,11 @@ const RCArtMatrix = (() => {
       eligible(a,j,k,mains) && a.exclude[j+'-'+k]!==true);
   }
 
-  function table(a,channels,subs,name,it,outputsAvailable=channels) {
-    const mains=a.on ? outputsAvailable.filter(k=>k!==3 && (a.set==='all'||k<2)) : [];
+  function table(a,channels,subs,label,it,outputsAvailable=channels) {
+    if (!subs.length) return '';
+    const name=k=>String(label(k)).replaceAll('&','&amp;').replaceAll('<','&lt;')
+      .replaceAll('>','&gt;').replaceAll('"','&quot;');
+    const mains=a.on ? outputsAvailable.filter(k=>k!==3 && k<8 && (a.set==='all'||k<2)) : [];
     const outputs=[...subs,...mains];
     const rows=channels.map(j=>{
       const cells=outputs.map(s=>{
@@ -27,13 +31,13 @@ const RCArtMatrix = (() => {
         return `<td><input type="checkbox" data-support="${j}-${s}"
           aria-label="${name(j)} → ${name(s)}"${on?' checked':''}${locked?' disabled':''}></td>`;
       });
-      return '<tr><th>'+name(j)+'</th>'+cells.join('')+'</tr>';
+      return '<tr><th scope="row">'+name(j)+'</th>'+cells.join('')+'</tr>';
     });
     return `<details open><summary>${it?'Matrice di supporto':'Support matrix'}</summary>
       <p class="note">${it?'Sorgente → uscita. Mantieni almeno un sub. Ricalcolo al salvataggio.':
       'Source → output. Keep at least one eligible sub. Recomputed on slot save.'}</p>
       <div style="overflow:auto"><table class="peqt"><thead><tr><th>→</th>
-      ${outputs.map(k=>'<th>'+name(k)+'</th>').join('')}</tr></thead>
+      ${outputs.map(k=>'<th scope="col">'+name(k)+'</th>').join('')}</tr></thead>
       <tbody>${rows.join('')}</tbody></table></div></details>`;
   }
   return {eligible,allowed,table};
