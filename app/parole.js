@@ -5,7 +5,7 @@
   'use strict';
   const W = [
     ['#calView select[data-v="mode"]', 'FIR ed EQ sono due modi di fare i filtri che correggono il suono. Se non sai quale, lascia «fase mista»: è quella consigliata.'],
-    ['#calView input[data-v="mb"]', 'Quanto la correzione può alzare il suono dove manca. 2 è prudente: alzare molto affatica casse e amplificatore.', 1],
+    ['#calView input[data-v="mb"]', 'Quanto la correzione può alzare il suono dove manca. Di serie 6: le protezioni lo riducono dove serve. Più alto affatica casse e amplificatore.', 1],
     ['#calView input[data-v="fmix"]', 'La fase dice se bassi e medi partono insieme. Si corregge solo in basso, dove la stanza la rovina di più.', 1],
     ['#calView input[data-v="bmon"]', 'Le casse piccole fanno fatica con i bassi: qui li suona il subwoofer al posto loro.', 2],
     ['#dspView #bmX', 'Incrocio: sotto questo numero suona il subwoofer, sopra le casse. 80 va bene quasi sempre.', 1],
@@ -13,7 +13,7 @@
     ['#dspView #hmU', 'All Channels fa suonare la musica stereo su tutte le casse.', 1],
     ['#dspView #lmC', 'Il limitatore ferma i picchi troppo forti prima che distorcano. −1 va bene.', 1],
     ['#dspView .d-ch > .scroll', 'Livello: più forte o più piano. Ritardo: quanto la cassa aspetta le altre. Incrocio: sotto quale nota i bassi vanno al subwoofer. Fase: gira + e −. Muto: la cassa tace. Solo: suona solo lei. Se non sai cosa toccare, lascia com\'è.', 0],
-    ['#dspView .d-head > .row', 'DSP: qui il suono si regola a mano. Uno slot è un posto dove è salvata una calibrazione.', 0],
+    ['#dspView .d-head > .row', 'DSP: qui il suono si regola a mano. Un banco è un posto dove è salvata una calibrazione.', 0],
     ['#rtaView [data-r="cycle"], #rtaView [data-r="cyclestop"]', 'Il rumore rosa è un fruscio con tutte le note alla stessa forza: serve a controllare le casse una per una.', 2],
     ['#calView [data-v="exptaps"]', 'I taps dicono quanto è lungo un filtro FIR: più sono, più precisi sono i bassi.', 2]
   ];

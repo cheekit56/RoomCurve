@@ -27,6 +27,6 @@ const SIZES = [[1912, 1000], [1366, 768], [1536, 830], [1920, 1040], [2560, 1400
       const q = await pg.evaluate(() => { const h = window.__hs; window.__hs = null; const e = document.querySelector('#seatBox svg'); return { min: Math.min(...h), max: Math.max(...h), now: e.innerHTML }; });
       ok(q.max - q.min <= 1, `${at} ${s}: il disegno cambia grandezza mentre lo giri (${q.min}-${q.max})`); ok(q.now !== before, `${at} ${s}: il disegno segue il mouse`); }
     ok(!errs.length, `${at}: ${errs[0]}`); await pg.close(); };
-  const L = SIZES.flatMap(s => ['expert', 'simple'].map(u => [s, u])).filter(x => !process.env.SOLO || process.env.SOLO === x[0].join('x') + x[1]); for (let i = 0; i < L.length; i += 3) await Promise.all(L.slice(i, i + 3).map(x => one(...x)));
+  const L = SIZES.flatMap(s => ['expert'].map(u => [s, u])).filter(x => !process.env.SOLO || process.env.SOLO === x[0].join('x') + x[1]); for (let i = 0; i < L.length; i += 3) await Promise.all(L.slice(i, i + 3).map(x => one(...x)));
   console.log(`Pagine ferme: ${n - fail}/${n} prove superate`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

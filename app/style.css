@@ -1483,3 +1483,40 @@ body .wzwrap.sqw.laypick{max-width:1200px}.laycard{padding:22px 16px}.layx{text-
 .chkg .leg .legsay,.chkg.uno .leg .legsay,.legsay{font-size:16px;color:var(--ink);align-self:center;margin:0}
 /* la casella resta intera anche con un testo lungo accanto */
 .chk>input[type=checkbox]{flex:none}
+
+/* RoomCurve - riquadro generico dei ricevitori aggiuntivi / generic receiver add-ons box */
+.rcv{padding:12px 0;border-top:1px solid var(--ln)}
+.rcv:first-child{border-top:0;padding-top:0}
+.rcvh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.rcvh h4{margin:0;font-size:15px;font-weight:600}
+.rcvstate{font-size:12.5px;color:var(--mu)}
+.rcvstate.bad{color:var(--red);font-weight:600}
+.rcvcode{display:flex;align-items:center;gap:14px;margin:10px 0;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--p2)}
+.rcvcode span{font-size:13px;color:var(--mu)}
+.rcvcode b{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:28px;letter-spacing:.08em;font-weight:600}
+
+/* 3.21.0 prima e dopo in Ascolta e in Salva: grande, senza aprire i dettagli */
+.babig{max-width:1400px;margin:18px auto 0;padding:14px 16px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--p1,var(--p2))}
+.babig header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.babig h3{margin:0;font-size:18px}.babig header .leg{margin:0}
+.babig .bahow{margin:8px 0 6px;font-size:15.5px;line-height:1.5}.babig .bagraph{height:clamp(280px,42vh,460px)}.babig .bagraph2{height:130px}.babig .note{margin:8px 0 0}
+.resl .babig{margin:12px 0 0}.resl .babig .bagraph{height:clamp(220px,calc(100vh - 760px),400px)}.resl .babig .bagraph2{height:84px}.resr>.votn{margin:0}.resr>.gsay{margin:4px 0 0}.resg .resab .resb{min-height:0;padding-top:12px;padding-bottom:12px}
+.resg .resab .resb b{font-size:clamp(46px,7vh,72px)}.sqw .babig{margin:0;width:100%}
+/* 3.21.0 cruscotto: banchi di memoria e curva di ingresso e di uscita nella pagina Volume */
+.crbk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 12px}
+.crb{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-content:start;text-align:left;padding:10px 14px;border:2px solid var(--ln);border-radius:12px;background:var(--p);color:var(--ink);text-decoration:none;min-height:0;font-weight:400}
+.crb strong{font-size:17px}.crb em{font-style:normal;justify-self:end;font-size:13px;color:var(--mu)}
+.crb .crn{grid-column:1/-1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crb .crp{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;margin-top:4px}.crp span{display:flex;justify-content:space-between;gap:6px;align-items:baseline;min-width:0}.crp span:nth-child(n+5){grid-column:1/-1}
+.crp small{font-size:13px;color:var(--mu)}.crp b{font-size:13.5px;font-weight:600;white-space:nowrap}
+.crb.crsu{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--p))}.crb.crsu em{color:var(--blue);font-weight:700}
+.crb.vuoto{border-style:dashed;color:var(--mu)}.crb.vuoto small{grid-column:1/-1;font-size:13.5px}
+.crch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.crcon{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:14px}.crcon select{width:auto;max-width:none;min-height:36px}
+.crsay{margin:4px 0 8px;font-size:16px;line-height:1.45}#crGraph{width:100%;height:clamp(260px,40vh,460px)!important;display:block;border-radius:8px}
+#v-sinottico .volp{flex:0 0 auto!important;justify-content:flex-start!important;gap:0}#v-sinottico .volp>*{margin-top:8px!important;margin-bottom:0!important}#v-sinottico .volp>h3{margin-top:0!important}#v-sinottico .volp .gsay,#v-sinottico .volp>.note{display:none}
+#v-sinottico .volp .bigvol output{font-size:40px!important;min-width:0!important}#v-sinottico .volp .bigvol button{min-height:44px!important;min-width:48px!important}#v-sinottico .volp .synprof button{min-height:40px}#v-sinottico .volp{display:flex;flex-direction:column}#v-sinottico .volp>.chk{order:6}#v-sinottico .volp .volreg{order:5;padding:6px 12px}#v-sinottico .volp .volreg[open]>summary span{display:none}
+.crch .act .sw{outline:1.5px solid #fff}
+#v-sinottico>.top .slotq,#v-sinottico>.top .swapb{display:none!important}
+@media(min-width:1101px){#v-sinottico .syng{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}}
+@media(max-width:1100px){.crbk{grid-template-columns:1fr 1fr}}@media(max-width:560px){.crbk{grid-template-columns:1fr}.crcon{margin-left:0}}
+.graphp .wztimer{display:flex;align-items:center;gap:10px;margin:8px 0 0}.graphp .wztimer select{border-radius:12px;border-left:1px solid var(--ln);margin-left:auto}
+#v-sinottico #stzBox{display:flex;flex-direction:column;gap:8px}#v-sinottico #stzBox .tone{width:100%;margin:0}#v-sinottico #stzBox .tone output{white-space:nowrap}#v-sinottico #stzBox>button{align-self:flex-start}

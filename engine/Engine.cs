@@ -150,7 +150,18 @@ public sealed class Engine : IDisposable
     {
         bool ok = true; void T(bool c, string n) { log((c ? "OK  " : "NO  ") + "mappa uscite: " + n); ok &= c; }
         bool Eq(int[] a, params int[] b) => a.Length == b.Length && a.Zip(b, (x, y) => x == y).All(z => z);
+        T(!HasDriver(new[] { "A" }, "B") && !HasDriver(new[] { "A" }, "") &&
+            HasDriver(new[] { "A", "B" }, "B"), "ASIO direct: solo il driver scelto");
         T(Eq(AsioOrder(8), 0, 1, 2, 3, 6, 7, 4, 5), "ASIO 8 canali = ordine WAV 7.1 anche con endpoint Windows stereo");
+        var probe = new Engine(_ => { }) { outCh = 8, outMap = new[] { 0, 1, 2, 3, 4, 5, 8, -1 },
+            Config = new GraphConfig { Measuring = true }, cur = new double[Block * Graph.CH], curPos = 0 };
+        probe.cur[Graph.CH + 8] = -0.125;
+        probe.cur[2 * Graph.CH] = 1.25;
+        probe.Render(new float[24], 3, 8);
+        T(probe.portPeaks[6] == 0.125f && probe.portPeaks[3] == 0 && probe.portPeaks[0] == 1 &&
+            probe.portPeaks[7] == 0, "PCM peak after mapping and clamp");
+        probe.Meters();
+        T(probe.portPeaks.All(v => v == 0), "PCM peak reset");
         T(Eq(AsioOrder(10), 0, 1, 2, 3, 6, 7, 4, 5, -1, -1), "ASIO 10 canali: uscite 9-10 libere");
         T(Eq(AsioOrder(6), 0, 1, 2, 3, 4, 5) && Eq(AsioOrder(2), 0, 1) && Eq(AsioOrder(4), 0, 1, 4, 5), "ASIO 6/4/2 canali");
         var m = ApplySubOut(AsioOrder(8), new[] { new[] { 4, 8 } });
@@ -158,6 +169,16 @@ public sealed class Engine : IDisposable
         T(Eq(ApplySubOut(AsioOrder(8), new[] { new[] { 9, 8 }, new[] { 2, 3 }, new[] { 1, 99 } }), 0, 1, 2, 3, 6, 7, 4, 5), "sub fuori dal driver o non validi: ignorati");
         T(Eq(ApplySubOut(AsioOrder(10), new[] { new[] { 8, 8 }, new[] { 9, 9 } }), 0, 1, 2, 3, 6, 7, 4, 5, 8, 9), "Sub 2 e 3 sulle uscite 9 e 10");
         T(Eq(AsioMap(8, null), 0, 1, 2, 3, 6, 7, 4, 5), "mappa ASIO senza scelta = ordine A");
+        var meter = new Engine(_ => { });
+        meter.outPeak[8] = 0.25;
+        meter.outPeak[Graph.CH - 1] = double.PositiveInfinity;
+        meter.inPeak[0] = double.NaN;
+        var sample = System.Text.Json.JsonSerializer.SerializeToElement(meter.Meters());
+        T(sample.GetProperty("outp").GetArrayLength() == 8 &&
+          sample.GetProperty("inp")[0].GetDouble() == 0 &&
+          sample.GetProperty("flowPeaks")[Graph.CH - 1].GetDouble() == 0 && meter.outPeak[Graph.CH - 1] == 0 &&
+          sample.GetProperty("flowPeaks")[8].GetDouble() == 0.25 && meter.outPeak[8] == 0,
+          "Signal Flow: peak e reset del sub aggiuntivo, otto canali originali");
         // XMOS con 3 coppie collegate: surround 5.1 (canali 4,5) sulle uscite 5-6 (indici 4,5), posteriori scollegati
         T(Eq(AsioMap(8, new[] { 0, 1, 2, 3, 4, 5, -1, -1 }), 0, 1, 2, 3, 4, 5, -1, -1), "mappa ASIO personalizzata: surround sulle uscite 5-6");
         T(Eq(AsioMap(6, new[] { 0, 1, 2, 3, 4, 4, 9, 0 }), 0, 1, 2, 3, 4, -1), "mappa ASIO: conflitti e uscite fuori dal driver ignorati");
@@ -167,7 +188,7 @@ public sealed class Engine : IDisposable
     public bool Running { get; private set; }
     public Action<Action> Post = a => Task.Run(a);   // dove eseguire Stop quando la scheda si ferma (il programma usa il suo thread STA)
     // misure
-    readonly double[] inPeak = new double[8], outPeak = new double[8];
+    readonly double[] inPeak = new double[8], outPeak = new double[Graph.CH];
     readonly ClockReg reg = new ClockReg(); bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
@@ -251,20 +272,34 @@ public sealed class Engine : IDisposable
         try
         {
             var en = new MMDeviceEnumerator();
-            Resolve(en, inId, inName); Resolve(en, outId, outName);
+            Resolve(en, inId, inName);
+            if (mode == "asio-direct") return HasDriver(AsioOut.GetDriverNames(), asioName);
+            Resolve(en, outId, outName);
             if (mode == "asio" && !string.IsNullOrEmpty(asioName) && Array.IndexOf(AsioOut.GetDriverNames(), asioName) < 0) return false;
             return true;
         }
         catch { return false; }
     }
 
+    static bool HasDriver(string[] names, string name) =>
+        !string.IsNullOrWhiteSpace(name) && Array.IndexOf(names, name) >= 0;
+
     public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null, string inName = null, string outName = null, bool strictAsio = false, string bitstream = null)
     {
         Stop();
         var en = new MMDeviceEnumerator();
-        inDev = Resolve(en, inId, inName); outDev = Resolve(en, outId, outName);
-        if (inDev.ID == outDev.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
-        var outFmt = outDev.AudioClient.MixFormat;
+        bool direct = mode == "asio-direct";
+        if (direct)
+        {
+            if (!string.IsNullOrEmpty(bitstream)) throw new Exception("ASIO direct: solo PCM");
+            mode = "asio";
+            strictAsio = true;
+        }
+        inDev = Resolve(en, inId, inName);
+        outDev = direct ? null : Resolve(en, outId, outName);
+        if (inDev.ID == outDev?.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
+        // Follow the loopback source rate. OpenAsio sets the physical map before playback.
+        var outFmt = (direct ? inDev : outDev).AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
         outBase = MapByMask(outFmt); outMap = EffMap(Config);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
         bitsCodec = bitstream == "ac3" || bitstream == "eac3" ? bitstream : null;
@@ -276,6 +311,7 @@ public sealed class Engine : IDisposable
         inCh = inFmt.Channels; inRate = inFmt.SampleRate; inMap = MapByMask(inFmt);
         lock (lk)
         {
+            Array.Clear(inPeak); Array.Clear(outPeak);
             fifoLen = 0; readPos = 0; primed = false; reg.Reset(true); rs = new SincResampler(inRate / outRate);
             target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
             graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
@@ -290,12 +326,12 @@ public sealed class Engine : IDisposable
         }
         else if (mode == "asio")
         {
-            try { OpenAsio(asioName, asioMap); }
+            try { OpenAsio(asioName, asioMap, direct); }
             catch (Exception ex)
             {
                 // nella ripresa automatica niente ripiego WASAPI: partirebbe sulla strada sbagliata
                 // e non tornerebbe più in ASIO quando la scheda ricompare; meglio riprovare tra 3 s
-                if (strictAsio) { CloseOut(); throw; }
+                if (strictAsio) { CloseOut(); try { cap?.Dispose(); } catch { } cap = null; throw; }
                 CloseOut(); warn = "ASIO non disponibile (" + ex.Message + "): uso WASAPI esclusivo"; mode = "exclusive";
                 outCh = outFmt.Channels; outBase = MapByMask(outFmt); outMap = EffMap(Config);   // di nuovo la mappa dell'endpoint di Windows
             }
@@ -315,7 +351,7 @@ public sealed class Engine : IDisposable
         {
             ev = "status", running = true,
             input = new { id = inDev.ID, name = inDev.FriendlyName, ch = inCh, rate = inRate },
-            output = new { id = outDev.ID, name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
+            directAsio = direct, output = new { id = outDev?.ID, name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
             map = inMap, inputMap = inMap,
             outputBase = outBase,   // uscita della scheda -> canale interno (0-7 L R C LFE SL SR BL BR, -1 libera), senza i sub in più
             outputMap = outMap      // mappa effettiva, con i sub in più (8 = Sub 2, 9 = Sub 3…)
@@ -384,11 +420,15 @@ public sealed class Engine : IDisposable
         throw new Exception("nessun formato accettato a " + outRate + " Hz, " + outCh + " canali");
     }
     // ASIO: collegamento diretto al driver della scheda (il nome si sceglie nel programma)
-    void OpenAsio(string name, int[] asioMap = null)
+    void OpenAsio(string name, int[] asioMap, bool direct)
     {
         var names = AsioOut.GetDriverNames();
         if (names.Length == 0) throw new Exception("nessun driver ASIO installato");
-        if (string.IsNullOrEmpty(name) || Array.IndexOf(names, name) < 0) name = names[0];
+        if (!HasDriver(names, name))
+        {
+            if (direct) throw new Exception("Driver ASIO non disponibile: " + name);
+            name = names[0];
+        }
         asio = new AsioOut(name);
         // con ASIO si possono usare tutte le uscite del driver (fino a 16): servono per i sub in più
         int ch = Math.Min(16, asio.DriverOutputChannelCount);
@@ -441,6 +481,7 @@ public sealed class Engine : IDisposable
             g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
             g.UpFill = c.Upmix == "auto" && graph != null && graph.UpFill;
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
+            Array.Clear(portPeaks);
             Config = c; graph = g; if (outBase.Length > 0) outMap = bitsCodec != null ? outBase : EffMap(c);   // codificato: solo i 6 canali del 5.1
         }
         if (Running && outBase.Length > 0) emit(new { ev = "outmap", outputMap = outMap });   // per lo stato: la mappa cambia quando cambiano i sub in più
@@ -585,6 +626,9 @@ public sealed class Engine : IDisposable
 
     readonly Queue<double[]> outQ = new();   // blocchi interleaved pronti
     double[] cur; int curPos;
+    // PCM sample peaks after mapping and clamping, before the hardware.
+    // Only inspect measurement blocks. Keep the legacy eight logical meters.
+    readonly float[] portPeaks = new float[16];
     public int Render(float[] dst, int frames, int chOut)
     {
         int written = 0;
@@ -611,7 +655,7 @@ public sealed class Engine : IDisposable
                     else { for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block); for (int k = 8; k < Graph.CH; k++) Array.Clear(blkOut[k], 0, Block); }
                     const int C = Graph.CH;
                     cur ??= new double[Block * C];
-                    for (int i = 0; i < Block; i++) for (int k = 0; k < C; k++) { double v = blkOut[k][i]; cur[i * C + k] = v; if (k < 8) { double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; } }
+                    for (int i = 0; i < Block; i++) for (int k = 0; k < C; k++) { double v = blkOut[k][i]; cur[i * C + k] = v; double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; }
                     curPos = 0;
                 }
                 int n = Math.Min(frames - written, Block - curPos);
@@ -619,6 +663,12 @@ public sealed class Engine : IDisposable
                 {
                     int src = (curPos + i) * Graph.CH, dst0 = (written + i) * chOut;
                     for (int c = 0; c < chOut; c++) { int m = c < outMap.Length ? outMap[c] : -1; dst[dst0 + c] = m >= 0 ? (float)Math.Clamp(cur[src + m], -1.0, 1.0) : 0f; }
+                }
+                if (Config?.Measuring == true && bitsCodec == null)
+                {
+                    for (int i = written; i < written + n; i++)
+                        for (int c = 0; c < Math.Min(chOut, portPeaks.Length); c++)
+                            portPeaks[c] = Math.Max(portPeaks[c], Math.Abs(dst[i * chOut + c]));
                 }
                 curPos += n; written += n;
             }
@@ -633,13 +683,16 @@ public sealed class Engine : IDisposable
             var r = new
             {
                 ev = "meters",
-                inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
+                portPeaks = Config?.Measuring == true && bitsCodec == null ? portPeaks.Take(outCh).ToArray() : null,
+                inp = inPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
+                flowPeaks = outPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 6) : 0).ToArray(),
+                outp = outPeak.Take(8).Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
                 fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };
-            Array.Clear(inPeak, 0, 8); Array.Clear(outPeak, 0, 8);
+            Array.Clear(portPeaks);
+            Array.Clear(inPeak); Array.Clear(outPeak);
             return r;
         }
     }

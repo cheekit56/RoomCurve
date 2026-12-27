@@ -4,8 +4,12 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="dspapp.css">
+<link rel="stylesheet" href="speaker-eq.css">
 <link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="signal-flow.css">
 <link rel="stylesheet" href="light.css">
+<link rel="stylesheet" href="aiuto.css">
+<link rel="stylesheet" href="menu.css">
 <script src="theme.js"></script>
 <script src="aperti.js"></script><script src="grafici.js"></script><script src="parole.js"></script><script src="schermo.js"></script>
 </head><body>
@@ -14,7 +18,7 @@
   <div class="pill" id="pill"><span class="led" id="onair"></span><div><b id="pSt">Spento</b><span id="pSub">Correzione non attiva</span></div></div>
   <div class="prof" id="prof" role="group" aria-label="Profilo d'ascolto"></div>
   <button class="swapb" data-a="swap" title="Passa tra le ultime due calibrazioni usate (confronto veloce)" aria-label="Confronta le ultime due calibrazioni">⇄</button>
-  <label class="slotq" title="Calibrazione attiva (slot)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
+  <label class="slotq" title="Calibrazione attiva (banchi)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
   <div class="volcurve" id="volCurve" hidden></div>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
 </header>
@@ -26,36 +30,40 @@
 <div class="spkwarn" id="spkWarn" role="alert" hidden></div>
 
 <section class="view" id="v-sinottico"><div class="ovg2 syng">
-  <div class="syncol">
-  <div class="panel volp"><h3>Volume</h3>
+  <div class="syncol"><div class="syntabs">
+  <div class="panel volp" data-s="1"><h3>Volume</h3>
     <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute">Muto</button><input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume"></div>
     <p class="gsay">0 è il volume pieno. Più il numero è lontano da 0, più senti piano.</p>
-    <label class="tone" title="Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione."><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.5" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
+    <label class="tone" title="Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione."><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.1" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
     <p class="note">Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.</p>
     <div class="synprof"><span class="lbl">Profilo d'ascolto</span><div class="row" id="profRow"></div></div>
     <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
     <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
-    <details class="volreg" id="volReg"><summary><b>Regolazioni</b><span id="volRegN"></span></summary>
+    <p class="regn"><span id="volRegN"></span><span id="stzRegN"></span></p>
+  </div>
+  <div class="panel" id="volReg" data-s="2"><h3>Toni</h3>
     <div class="tones" id="tones"></div>
     <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
     <div class="synprof"><span class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</span><div class="row"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">All Channels</button></div></div>
     <p class="note">All Channels: lo stereo suona su tutte le casse allo stesso livello. Non è un vero 5.1.</p>
-    </details>
   </div>
- </div><div class="syncol">
-  <div class="panel"><h3>Livelli</h3>
+  <div class="panel" id="stzReg" data-s="3"><h3>Suono</h3>
+    <div class="tones" id="stzBox"></div>
+  </div>
+  <div class="panel" data-s="4"><h3>Livelli</h3>
     <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
     <div><h4>Uscita (verso la scheda audio, dopo la correzione)</h4><div class="met" data-met="out"></div></div></div>
     <p class="gsay">Barre verdi: va bene. Se si accende il rosso, quel canale è troppo forte: abbassa il volume.</p>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
-    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p></div>
   </div>
-  <div class="panel synx"><h3>Prove</h3>
+  <div class="panel" data-s="5"><h3>Stato</h3><dl class="kv" id="eInfo"></dl><p class="note">Livello, ritardo, fase, muto e Solo di ogni cassa si regolano nella pagina <a href="#dsp">DSP</a>.</p>
+  </div>
+  <div class="panel synx" data-s="5"><h3>Prove</h3>
     <div class="row"><button data-a="vib" id="bVib">Test delle vibrazioni (20–120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
     <details class="synmore"><summary>A cosa serve</summary><p class="note">Test delle vibrazioni: un suono lento sale dai bassi più profondi. Ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></details>
   </div>
-  </div>
+  </div></div><div class="syncol"></div>
 </div></section>
 
 <section class="view" id="v-motore"><div class="note updtop" id="updTop" hidden></div><div class="ovg2">
@@ -64,6 +72,7 @@
     <div id="autoBox" hidden></div>
     <p class="note adv" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
     <div id="natBox">
+    <details id="signalFlow"><summary data-no-i18n>Signal Flow</summary><section></section><button type="button" class="sm">Reset hold</button></details>
     <label class="lbl" for="eIn">Da dove prende il suono RoomCurve?</label>
     <select id="eIn"></select>
     <p class="diz">La scheda virtuale: lì suonano i programmi. Di solito CABLE Input.</p>
@@ -79,7 +88,7 @@
     <select id="eMode"><option value="exclusive">WASAPI esclusivo (consigliato)</option><option value="asio">ASIO (driver della scheda)</option><option value="shared">WASAPI condiviso (passa dal mixer di Windows)</option></select>
     <p class="diz" id="modeSay"></p>
     <p class="note good" id="asioRec" hidden></p>
-    <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div></div>
+    <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select><label class="chk"><input type="checkbox" id="asioDirect"> <span id="asioDirectLabel">ASIO diretto · sperimentale</span></label></div></div>
     <div class="adv bitrow" id="bitRow"><label class="lbl" for="eBits">Amplificatore che accetta solo audio compresso · sperimentale</label>
     <select id="eBits"><option value="">No, il mio amplificatore è normale</option><option value="ac3">Sì, con AC3 5.1 · uscita ottica o HDMI</option><option value="eac3">Sì, con E-AC-3 5.1 · solo HDMI</option></select>
     <p class="diz">Serve solo se i film si sentono in stereo anche con il 5.1. Se non sai cosa scegliere, lascia «No».</p>
@@ -93,25 +102,32 @@
     <div class="vlc" id="vlcRow" hidden></div>
     <div class="note" id="eMsg"></div>
   </div>
-  <div class="panel inacc" id="asioMapPanel" data-s="2" hidden><h3>Uscite ASIO: quale cassa su quale uscita</h3>
-    <p class="note" style="margin-top:0">Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.</p>
-    <div id="asioMapBox"></div>
-    <p class="note bad" id="asioMapWarn" hidden></p>
-    <div class="row"><button data-a="asio-map-reset">Torna all'ordine standard</button></div>
-  </div>
   <div class="panel inacc" id="testPanel" data-s="2"><h3>Prova canali: senti una cassa alla volta</h3>
+    <p class="gsay">Facoltativo. Premi una cassa: deve suonare dal posto giusto. Se è così, qui non serve altro.</p>
     <div class="row" id="tBtns" style="margin:0"></div>
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
     <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP. Serve a controllare che ogni cassa suoni dal posto giusto.</p>
   </div>
-  <div class="panel inacc" id="refPanel" data-s="3"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
+  <div class="panel inacc" id="asioMapPanel" data-s="2" hidden><h3>Una cassa suona dal posto sbagliato?</h3>
+    <p class="gsay">Solo in quel caso: scegli qui a quale uscita della scheda è collegata ogni cassa.</p>
+    <details class="synmore" id="asioMapMore"><summary>Cambia le uscite della scheda (ASIO)</summary>
+    <p class="note" style="margin-top:0">Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.</p>
+    <div id="asioMapBox"></div>
+    <p class="note bad" id="asioMapWarn" hidden></p>
+    <div class="row"><button data-a="asio-map-reset">Torna all'ordine standard</button></div></details>
+  </div>
+  <div class="panel inacc" id="refPanel" data-s="3"><h3>Volume di riferimento (come al cinema)</h3>
+    <p class="gsay">Facoltativo: puoi saltarlo. Serve solo se vuoi sentire i film al volume del cinema, e conviene farlo alla fine, dopo aver salvato la calibrazione.</p><div id="refBox"></div>
   </div>
   <div class="panel" id="btPanel" data-s="1" hidden><h3>Bluetooth · modalità abbinamento</h3>
     <div id="btBox"><p class="note">Controllo il ricevitore Bluetooth…</p></div>
   </div>
+  <div class="panel" id="receiversPanel" data-s="1" hidden><h3>Ricevitori aggiuntivi</h3>
+    <div id="receiversBox"></div>
+  </div>
 </div></section>
 
-<section class="view" id="v-dsp"><div id="dspView"></div></section>
+<section class="view" id="v-dsp"><div id="dspView"></div><details id="speakerEq"><summary data-no-i18n>Speaker EQ</summary><section></section></details></section>
 <section class="view" id="v-calibrazione"><div id="calView"></div></section>
 <section class="view" id="v-rta"><div id="rtaView"></div></section>
 <section class="view" id="v-cassa"><div id="spkView"></div></section>
@@ -132,7 +148,7 @@
   </div></div></section>
 
 <section class="view" id="v-impostazioni">
-<div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56</span></div></div><div class="ovg2">
+<div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Correzione del suono nella tua stanza</span></div></div><div class="ovg2">
   <div class="panel" data-s="1"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
     
@@ -163,13 +179,24 @@
     <label class="chk" id="slotKeysRow" hidden><input type="checkbox" id="sSlotKeys"><span id="slotKeysLabel"></span></label>
     <label class="chk"><input type="checkbox" id="sVolumeOsd"><span id="volumeOsdLabel">Show volume on screen</span></label>
     <p class="note" id="volumeOsdHint"></p>
+    <div id="volumeKeysOptions" hidden>
+      <label class="chk"><input type="checkbox" id="sVolumeFn"><span id="volumeFnLabel"></span></label>
+      <label class="lbl" for="sVolumeStep" id="volumeStepLabel"></label>
+      <select id="sVolumeStep"><option>0.5</option><option>1</option><option>1.5</option><option>2</option></select>
+    </div>
+    <label class="chk"><input type="checkbox" id="sStartMuted"><span id="startMutedLabel"></span></label>
+    <label class="lbl" for="sStartCap" id="startCapLabel"></label>
+    <input type="number" id="sStartCap" min="-60" max="0" step="0.5" placeholder="—">
+    <div id="slotCaps"></div>
     <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
     <p class="note">0 dB = volume della calibrazione. Di serie +6 dB.</p>
     <label class="chk" id="previewRow" hidden><input type="checkbox" id="sPreview"><span id="previewLabel"></span></label>
+    <details class="synmore" id="abPiu"><summary>Pareggia da solo il volume di due banchi</summary><div id="slotAB" hidden></div></details>
     <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra le calibrazioni salvate</label>
     <p class="note xp">Così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
   </div>
   <div class="panel" data-s="2"><h3>Tasti rapidi</h3><dl class="keys" id="keyList"></dl>
+    <div id="macroScenes"></div>
     </div>
   <div class="panel" data-s="5"><h3>Controllo completo da browser</h3>
     <label class="chk"><input type="checkbox" id="sRemote"> Controlla tutto RoomCurve dal browser del telefono o di un altro PC</label>
@@ -192,16 +219,24 @@
 <script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n-strada.js"></script><script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="camilla.js"></script>
+<script src="signal-flow.js"></script>
 <script src="reconnect.js"></script><script src="vbcable.js"></script><script src="autostart.js"></script><script src="strada.js"></script><script src="schede.js"></script><script src="aiuti.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
+<script src="stanza.js"></script>
 <script src="speakerfir.js"></script>
 <script src="micch.js"></script>
 <script src="qr.js"></script>
 <script src="browser-control.js"></script>
 <script src="lavoro.js"></script>
+<script src="loudness-ab.js"></script>
+<script src="art-matrix.js"></script>
+<script src="macros.js"></script>
 <script src="app.js"></script>
+<script src="speaker-eq.js"></script>
+<script src="headroom.js"></script>
 <script src="dspui.js"></script>
+<script src="cruscotto.js"></script>
 <script src="art.js"></script>
 <script src="jser.js"></script>
 <script src="rew.js"></script>
@@ -209,10 +244,16 @@
 <script src="geo.js"></script>
 <script src="righe.js"></script>
 <script src="macaudio.js"></script>
+<link rel="stylesheet" href="health.css"><script src="health.js"></script>
+<script src="sub-bench.js"></script>
+<script src="xover-opt.js"></script>
 <script src="calui.js"></script>
 <script src="spkui.js"></script>
 <script src="rta.js"></script>
 <script src="ai-core.js"></script>
 <script src="bluetoothui.js"></script>
+<script src="receiversui.js"></script>
 <script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
+<script src="aiuto-manuale.js"></script>
+<script src="menu.js"></script><script src="aiuto.js"></script>
 </body></html>

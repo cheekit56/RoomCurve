@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 const code=fs.readFileSync(require.resolve('../app/calui.js'),'utf8');
 const proc=code.split('const code=`class R extends AudioWorkletProcessor')[1].split('`;')[0];
-const read=code.slice(code.indexOf('let pointCaptureId='),code.indexOf('async function measure(pi,only)'));
+const read=code.slice(code.indexOf('let pointCaptureId='),code.indexOf('async function measure(pi)'));
 async function run(mode,frames=600){
  let R,cb,queue=[],events=[],dropped=false;
  const port={start(){},addEventListener(_,f){cb=f},removeEventListener(){cb=null},postMessage(data){worker.port.onmessage({data});if(data.cmd==='end')setImmediate(drain)}};

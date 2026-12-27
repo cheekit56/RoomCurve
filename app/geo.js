@@ -2,7 +2,7 @@
    Pianta dall'alto: dimensioni della stanza, punto d'ascolto e casse trascinabili (o distanze scritte a mano).
    Calcola: ritardi (velocità del suono), stima dei livelli con la distanza (legge dell'inverso del quadrato),
    risonanze assiali della stanza (f = c / 2L), angoli rispetto agli standard ITU / Dolby, incroci consigliati
-   per tipo di cassa. Salva uno slot "Geometria (solo ritardi e incroci)": nessuna EQ, perché senza misure non si sa
+   per tipo di cassa. Salva un banco "Geometria (solo ritardi e incroci)": nessuna EQ, perché senza misure non si sa
    come suona la stanza. */
 (function () {
   const A = window.__app, CAL = window.CinemaCal, DSP = window.CinemaDSP || window.RCDSP;
@@ -84,22 +84,22 @@
       <div class="row" style="margin:8px 0"><span class="note" style="margin:0">Unità</span>${Object.keys(UNITS).map(k => `<button class="sm${g.unit === k ? ' act' : ''}" data-gu="${k}">${UNITS[k].s}</button>`).join('')}</div>
       ${planSvg()}
       <p class="note">Trascina le casse e il punto d'ascolto (tu). Gli spicchi sono gli angoli consigliati (ITU/Dolby): una cassa fuori dallo spicchio diventa gialla.</p></div>
-     <div class="panel"><h3>Distanze e ritardi</h3>
+     <div><div class="geot"><div class="panel" data-s="1"><h3>Distanze e ritardi</h3>
       <table class="gtab"><thead><tr><th>Cassa</th><th>Distanza (${u.s})</th><th>Ritardo</th><th>Livello</th><th>Angolo</th></tr></thead><tbody>
       ${r.rows.map(x => { const ok = x.ang == null ? null : angOk(x.k, x.ang); return `<tr><td><b>${A.LBL[x.k]}</b></td><td><input type="number" data-gd="${x.k}" value="${fmt(x.d, g)}" step="${u.step}" min="0" aria-label="Distanza ${A.LBL[x.k]}"></td><td class="tc">${x.delay.toFixed(2)} ms</td><td class="tc">${x.gain > 0 ? '+' : ''}${x.gain.toFixed(1)} dB</td><td class="tc ${ok === false ? 'warn' : ok ? 'ok' : ''}">${x.ang == null ? '—' : x.ang + '°'}${ok === false && ANG[x.k] ? ` <small>(consigliato ${ANG[x.k][0]}…${ANG[x.k][1]}°)</small>` : ''}</td></tr>`; }).join('')}</tbody></table>
       <label class="chk"><input type="checkbox" data-g="levels"${g.levels ? ' checked' : ''}> Stima i livelli con la distanza (−6 dB a ogni raddoppio)</label>
       <p class="note">Ritardi calcolati con la velocità del suono (${SOUND} m/s) rispetto alla cassa più lontana: tutto arriva insieme al tuo posto. I livelli sono solo una stima: rifiniscili a orecchio con «Prova» nella pagina DSP.</p>
-      <h4 class="sub">Tipo di casse e incroci consigliati</h4>
+      </div><div class="panel" data-s="2"><h3>Tipo di casse e incroci consigliati</h3>
       <div class="f3"><div><label class="lbl">Frontali L/R</label>${tsel('fr')}</div><div><label class="lbl">Centrale</label>${tsel('c')}</div><div><label class="lbl">Surround</label>${tsel('sur')}</div></div>
       <p class="note">Incroci: frontali ${r.xo.fr === 'large' ? 'senza taglio' : r.xo.fr + ' Hz'}, centrale ${r.xo.c === 'large' ? 'senza taglio' : r.xo.c + ' Hz'}, surround ${r.xo.sur === 'large' ? 'senza taglio' : r.xo.sur + ' Hz'} (Linkwitz-Riley 24 dB/ott, bassi al sub).</p></div>
-     <div class="panel"><h3>Risonanze della stanza</h3>
+     <div class="panel" data-s="2"><h3>Risonanze della stanza</h3>
       <div class="gmodes">${r.modes.map(m => `<span class="cb${r.near.some(([a, b]) => a === m || b === m) ? ' warn' : ''}"><b>${m.f} Hz</b> ${m.dim}${m.n > 1 ? ' ×' + m.n : ''}</span>`).join('')}</div>
       <p class="note">Sono le risonanze teoriche tra le pareti (f = c / 2 × dimensione). ${r.near.length ? 'Quelle gialle cadono quasi insieme: lì i bassi rimbombano di più.' : 'Non ce ne sono due quasi uguali: buona proporzione della stanza.'} Il sub in un angolo dà più bassi ma eccita tutte le risonanze; a un quarto della larghezza dalla parete ne attenua alcune. Con un microfono le corregge la calibrazione completa.</p>
       <p class="note">Volume della stanza: ${(r.vol).toFixed(0)} m³${r.vol < 40 ? ' (piccola: bene un incrocio a 80–100 Hz)' : ''}.</p></div>
-     <div class="panel"><h3>Salva</h3>
-      <label class="lbl">Slot</label><select data-g="slot">${[0, 1, 2, 3].map(i => { const s = slots[i], ok = s && A.D.dsp.presets.some(p => p.id === s.id); return `<option value="${i}"${i === def ? ' selected' : ''}>Slot ${i + 1}${ok ? ' (sovrascrive: ' + esc(s.name) + ')' : ' · vuoto'}</option>`; }).join('')}</select>
+     <div class="panel" data-s="3"><h3>Salva</h3>
+      <label class="lbl">Banco</label><select data-g="slot">${[0, 1, 2, 3].map(i => { const s = slots[i], ok = s && A.D.dsp.presets.some(p => p.id === s.id); return `<option value="${i}"${i === def ? ' selected' : ''}>Banco ${i + 1}${ok ? ' (sovrascrive: ' + esc(A.bankNm(s.name)) + ')' : ' · vuoto'}</option>`; }).join('')}</select>
       <div class="row" style="margin-top:10px"><button class="pri big" data-c="geosave">Salva</button></div>
-      <p class="note">Lo slot si chiamerà «Geometria (solo ritardi e incroci)»: nessuna correzione della risposta, perché senza microfono non si sa come suona la stanza.</p></div></div>`;
+      <p class="note">Il banco si chiamerà «Geometria (solo ritardi e incroci)»: nessuna correzione della risposta, perché senza microfono non si sa come suona la stanza.</p></div></div></div></div>`;
   }
 
   function save(n) {
@@ -114,10 +114,10 @@
     p.calib = { date: new Date().toISOString(), geometry: true, positions: 0, eqLevel: 0 };
     p.calibOrig = JSON.parse(JSON.stringify({ ch: p.ch, bm: p.bm, subs: null, bassSup: null, noSub: false, useFir: false }));
     const old = c.slots[n] && D.dsp.presets.find(q => q.id === c.slots[n].id);
-    if (old) { p.id = old.id; Object.assign(old, p); } else D.dsp.presets.push(p);
+    if (old) { p.id = old.id; Object.assign(old, p); if (!p.subTrim) delete old.subTrim; } else D.dsp.presets.push(p);
     c.slots[n] = { id: p.id, name: p.name, date: p.calib.date, geo: true };
     A.setPreset(p.id, 'geometria'); A.save(); A.applyDSP && A.applyDSP();
-    A.toast('Salvato nello slot ' + (n + 1) + ': geometria (solo ritardi e incroci)');
+    A.toast('Salvato nel banco ' + (n + 1) + ': geometria (solo ritardi e incroci)');
   }
 
   // durante il trascinamento si spostano solo i disegni (la pianta non viene ricreata, così il puntatore resta agganciato)

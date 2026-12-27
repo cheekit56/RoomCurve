@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), { fakeMeasurements, serve } = requir
 let n = 0, bad = 0, aperti = 0; const ok = (c, t) => { n++; if (!c) { bad++; console.log('  NO  ' + t); } };
 (async () => {
   const srv = serve(fakeMeasurements()), br = await chromium.launch(), url = `http://127.0.0.1:${srv.address().port}/index.html`;
-  for (const ui of ['expert', 'simple']) {
+  for (const ui of ['expert']) {
     const pg = await br.newPage({ viewport: { width: 1912, height: 1000 } }), err = []; pg.on('pageerror', e => err.push(String(e)));
     await pg.addInitScript(ui => { localStorage.setItem('rc-lang', 'it'); window.__noWzBoot = true; window.__disk = { cfg: JSON.stringify({ ui, seenUi: true, news: '99.0.0', seenVer: '99.0.0', eng: { on: false, in: 'v', inName: 'CABLE Input', out: 'h', outName: 'HDMI', mode: 'exclusive', modeSet: true }, dsp: { layout: '5.1' }, calib: { step: 'esp', arr: 'chair', det: { x: 1, s: 1 }, seen: { imp: true }, mics: [{ deviceId: 'x', label: 'Mic', pts: [[20, 0], [20000, 0]] }] } }) }; }, ui);
     await pg.goto(url); await pg.waitForTimeout(1200);
@@ -25,8 +25,8 @@ let n = 0, bad = 0, aperti = 0; const ok = (c, t) => { n++; if (!c) { bad++; con
     if (ui === 'expert') {
       await pg.evaluate(() => { window.__app.D.eng.out = 'zz'; window.__app.D.eng.outName = 'Staccata'; }); await go('mis'); ok((await spunte())[0] === '-', 'scheda scollegata: Collega non è finito'); await pg.evaluate(() => { window.__app.D.eng.out = 'h'; window.__app.D.eng.outName = 'HDMI'; });
       await go('cas'); ok(!(await pg.innerText('.sbs')).includes('✓'), 'casse da vicino saltate: nessuna spunta');
-      await go('mis'); const m = await pg.innerText('#calView'); ok(/Veloce: finisco e salvo da solo/.test(m) && !/Express|60 dB\b.*60 dB/.test(m) && /sentito bene tutte/.test(m), 'Misura: «Veloce», niente numeri uguali per tutte');
-      ok(!await pg.isVisible('[data-c="clear"]'), 'Misura: cancella e importa stanno nei dettagli'); await pg.click('#misMore > summary'); ok(await pg.isVisible('[data-c="clear"]') && await pg.isVisible('[data-c="import"]') && await pg.isVisible('[data-v="sig"]'), 'Misura: i dettagli hanno tutto');
+      await go('mis'); const m = await pg.innerText('#calView'); ok(!await pg.isVisible('[data-v="express"]') && !await pg.isVisible('[data-v="segnale"]') && !/Express|60 dB\b.*60 dB/.test(m) && /sentito bene tutte/.test(m), 'Misura: in vista solo disegno, punto e pulsante, niente numeri uguali per tutte');
+      ok(!await pg.isVisible('[data-c="clear"]'), 'Misura: cancella e importa stanno nei dettagli'); await pg.click('#misMore > summary'); ok(await pg.isVisible('[data-c="clear"]') && await pg.isVisible('[data-c="import"]') && await pg.isVisible('[data-v="wtimer"]') && /Veloce: finisco e salvo da solo/.test(await pg.innerText('#misMore')) && await pg.locator('[data-v="segnale"] option').count() === 2, 'Misura: i dettagli hanno tutto, con rumore rosa veloce e sweep');
       // ogni riquadro che si apre: aperto con un clic resta aperto quando la pagina si ridisegna, e chiuso resta chiuso
       const ridisegna = () => pg.evaluate(async () => { const s = window.__app.D.calib.step; if (location.hash === '#calibrazione') window.__calGo(s); else window.__renderDsp && window.__renderDsp(); if (window.__renderRta) window.__renderRta(); window.__app.renderDevs(); window.__app.renderStatus(); await new Promise(r => setTimeout(r, 500)); });
       for (const p of ['out', 'imp', 'mic', 'vol', 'dis', 'mis', 'fil', 'esp', '#motore', '#dsp', '#rta', '#sinottico', '#cassa', '#impostazioni', '#guida']) {

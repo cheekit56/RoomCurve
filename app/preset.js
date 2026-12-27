@@ -6,7 +6,7 @@
   'use strict';
   const TYPE = 'roomcurve-preset';
   // impostazioni legate al PC o allo stato della procedura, da non portare altrove
-  const CAL_SKIP = ['mics', 'mic', 'step', 'timer', 'volRead', 'seen', 'classic', 'check', 'artStats', 'artMsg', 'express', 'level', 'cur', 'pre', 'mb', 'mb2'];
+  const CAL_SKIP = ['mics', 'mic', 'step', 'timer', 'volRead', 'seen', 'classic', 'check', 'artStats', 'artMsg', 'express', 'level', 'cur', 'pre', 'mb', 'mb2', 'mb3'];
   const TOP = ['profile', 'autoProf', 'tone', 'loud', 'loudRef', 'abMatch', 'vol', 'balance', 'mute'];
   const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
 

@@ -276,6 +276,7 @@ public sealed class Upmixer
 }
 public sealed class GraphConfig
 {
+    public StanzaConfig Fx { get; set; }   // regolazioni d'ascolto (Stanza.cs); assente = niente
     public int Layout { get; set; } = 6;                 // canali usati: 6 (5.1) o 8 (7.1)
     public bool Bypass { get; set; }
     public bool Measuring { get; set; }                  // si sta misurando: orologio fisso (vedi ClockReg)
@@ -444,6 +445,7 @@ public sealed class Graph
     readonly double[][] workU = new double[CH][];
     readonly Upmixer upx;
     readonly ArtProc art; readonly double[][] artIn = new double[8][]; readonly Chain[] artPre = new Chain[8];
+    readonly StanzaFx fx;
     public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; }
 
     public Graph(GraphConfig c, double fs, int block)
@@ -475,6 +477,7 @@ public sealed class Graph
             }
             if (!string.IsNullOrEmpty(ch.Spk)) spk[k] = SpkConv(ch.Spk, k);
         }
+        if (c.Fx != null) fx = new StanzaFx(c.Fx, fs, B);
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
         if (c.NightOwn) nightKs = NightEach;
         if (c.Night) night = nightKs.Select(_ => new Dynamics(-32, 12, 4, 0.01, 0.35, fs)).ToArray();
@@ -545,6 +548,7 @@ public sealed class Graph
             }
         }
         if (blend) { double u = u0; for (int i = 0; i < n; i++) u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); upMix = u; }
+        fx?.Process(work, used, n);   // dopo la matrice (work ha il programma per canale), prima di bassi e correzione
         // 2) gestione dei bassi
         if (cfg.BmOn)
         {

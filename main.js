@@ -258,7 +258,7 @@ ipcMain.handle('cfg-restore', async () => {
     const lab = f => { const d = f.slice(7, 17) + (/prima-del-preset/.test(f) ? ' ' + T('prima del preset', 'before preset', 'vor Preset') : ''), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
     const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel', 'Abbrechen')], cancelId: list.length, title: 'RoomCurve',
       message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?', 'Welche Sicherung der Einstellungen möchtest du wiederherstellen?'),
-      detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, slot e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, slots and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.', 'RoomCurve speichert jeden Tag eine Kopie von Einstellungen, Slots und Kalibrierungen. Die aktuellen werden vorher beiseitegelegt (backup/config-prima-del-ripristino.json), dann startet das Programm neu.') });
+      detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, banchi e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, banks and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.', 'RoomCurve speichert jeden Tag eine Kopie von Einstellungen, Plätzen und Kalibrierungen. Die aktuellen werden vorher beiseitegelegt (backup/config-prima-del-ripristino.json), dann startet das Programm neu.') });
     if (r.response >= list.length) return false;
     const src = path.join(bdir, list[r.response]); JSON.parse(fs.readFileSync(src, 'utf8'));
     try { fs.copyFileSync(cfgFile(), path.join(bdir, 'config-prima-del-ripristino.json')); } catch (e) {}
@@ -291,13 +291,23 @@ ipcMain.handle('logs-read', (e, n) => { try { const d = path.join(userDir(), 're
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));
 ipcMain.handle('set-login', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--nascosto'] }); return true; });
 ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin);
+// nome del sistema come lo dice chi lo usa: serve al ticket dell'Aiuto
+const osName = () => { const v = process.getSystemVersion ? process.getSystemVersion() : ''; if (IS_WIN) { const b = +(v.split('.')[2] || 0); return 'Windows ' + (b >= 22000 ? '11' : '10') + (v ? ' (' + v + ')' : ''); }
+  if (process.platform === 'darwin') return 'macOS ' + v; let n = 'Linux'; try { n = (/^PRETTY_NAME="?([^"\n]+)/m.exec(fs.readFileSync('/etc/os-release', 'utf8')) || [])[1] || n; } catch (e) {} return n; };
+// messaggio vocale del ticket: un file WAV in Download, sul computer; non viene mandato a nessuno
+ipcMain.handle('voice-save', (e, name, b64) => {
+  if (!b64) { const q = path.join(app.getPath('downloads'), path.basename(String(name || ''))); if (!/^RoomCurve-ticket[\w-]*\.wav$/.test(path.basename(q)) || !fs.existsSync(q)) return false; shell.showItemInFolder(q); return q; }   // già salvato: si apre solo la cartella
+  const b = Buffer.from(String(b64 || ''), 'base64'); if (b.length < 44 || b.length > 12e6 || b.toString('latin1', 0, 4) !== 'RIFF') return false;
+  const base = path.basename(String(name || 'RoomCurve-ticket')).replace(/[^\w.-]/g, '-').replace(/\.wav$/i, ''), dir = app.getPath('downloads'); let p = path.join(dir, base + '.wav'), i = 2; while (fs.existsSync(p)) p = path.join(dir, base + '-' + (i++) + '.wav');
+  try { fs.writeFileSync(p, b); } catch (x) { return false; } shell.showItemInFolder(p); return p;
+});
 ipcMain.handle('app-info', () => {
   const packageType = process.env.APPIMAGE
     ? 'appimage'
     : process.platform === 'linux' && (fs.existsSync('/var/lib/rpm') || fs.existsSync('/usr/lib/sysimage/rpm'))
       ? 'rpm'
       : 'deb';
-  return { version: app.getVersion(), prova: PROVA, server: SERVER ? serverCfg() : null, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
+  return { version: app.getVersion(), prova: PROVA, server: SERVER ? serverCfg() : null, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, os: osName(), arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
 });
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });

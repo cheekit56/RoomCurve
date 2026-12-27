@@ -8,7 +8,7 @@ const STUB = `<script>
 window.__cmds=[];window.__blobs=window.__disk?.blobs||{};window.__aiCalls=[];
 window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
- loadCfg:async()=>window.__disk?.cfg||JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true,det:{x:1,s:1}},ui:window.__wz?'simple':'expert',why:true,seenUi:true,news:'99.0.0'}),saveCfg:async t=>{window.__savedCfg=t;return true},
+ loadCfg:async()=>window.__disk?.cfg||JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp',classic:window.__wz?false:true,det:{x:1,s:1}},ui:window.__wz?'expert':'expert',why:true,seenUi:true,news:'99.0.0'}),saveCfg:async t=>{window.__savedCfg=t;return true},
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
  clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},

@@ -4,10 +4,12 @@
   'use strict';
   // pagina -> dove si mette la fila delle schede (prima di questo elemento) e nomi; ogni riquadro dice la sua scheda con data-s="1", "2"…
   const P = {
-    'motore': { at: '#v-motore .ovg2', n: ['Ingresso e uscita', 'Prove e uscite', 'Volume di riferimento'] },
-    'calibrazione:imp': { at: '#calView > .ovg2', n: ['Casse e subwoofer', 'La tua stanza', 'Come funziona'] },
-    'calibrazione:esp': { at: '#calView > .ovg2', n: ['Le quattro calibrazioni', 'Esporta', 'Progetto e storico'] },
-    'dsp': { at: '#dspView .dspg', n: ['Canali ed equalizzatore', 'Bassi e ascolto in casa'] },
+    'sinottico': { at: '#v-sinottico .syntabs', n: ['Volume', 'Toni', 'Suono', 'Livelli', 'Stato e prove'] },
+    'motore': { at: '#v-motore .ovg2', n: ['Ingresso e uscita', 'Prove · facoltativo', 'Volume cinema · facoltativo'] },
+    'calibrazione:imp': { at: '#calView > .ovg2', n: ['Casse e subwoofer', 'La tua stanza · facoltativo', 'Come funziona'] },
+    'calibrazione:esp': { at: '#calView > .ovg2', n: ['I quattro banchi', 'Esporta', 'Progetto e storico'] },
+    'dsp': { at: '#dspView .dspg', n: ['Canali', 'Equalizzatore', 'Bassi e ascolto in casa'] },
+    'calibrazione:geo': { at: '#calView .geot', n: ['Distanze', 'Casse e risonanze', 'Salva'] },
     'rta': { at: '#rtaView > .ovg', n: ['Rumore rosa', 'Lettura', 'Microfono'] },
     'cassa': { at: '#spkView .spkg', n: ['1 · Microfono e distanze', '2 · Misura', '3 · Risultato e salva'] },
     'impostazioni': { at: '#v-impostazioni > .ovg2', n: ['Aspetto', 'Ascolto e avvio', 'Dati e aggiornamenti', 'Aiuto', 'Browser e informazioni'] }

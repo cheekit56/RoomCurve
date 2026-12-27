@@ -22,7 +22,7 @@
   // quando arriva il primo suono nella registrazione: da lì in poi la distanza tra i due contatori resta fissa finché microfono e uscita sono aperti
   function lagOf(x, items) {
     const t0 = Math.min(...items.map(i => i.t)), first = items.filter(i => i.t === t0), d = first[0].d;
-    if (first.length > 1) { const w = 480, e = i => { let s = 0; for (let j = i; j < i + w; j++) s += x[j] * x[j]; return s / w; }; let n = 1e-12; for (let i = 0; i < 9600; i += w) n = Math.max(n, e(i)); for (let i = 9600; i < Math.min(x.length - w, FS * 3); i += w) if (e(i) > n * 10) return i; return null; }
+    if (first.length > 1 || d.length > FS * 3.5) { const w = 480, e = i => { let s = 0; for (let j = i; j < i + w; j++) s += x[j] * x[j]; return s / w; }; let n = 1e-12; for (let i = 0; i < 9600; i += w) n = Math.max(n, e(i)); for (let i = 9600; i < Math.min(x.length - w, FS * 3); i += w) if (e(i) > n * 10) return i; return null; }
     const seg = x.subarray(0, Math.min(x.length, d.length + Math.round(FS * 2.6))), ir = CAL().deconvolve(seg, d, FS).subarray(0, Math.round(FS * 2.4)), o = CAL().onset(ir, FS); let s = 0; for (const v of ir) s += v * v; return o.amp > 12 * Math.sqrt(s / ir.length) ? o.onset : null;
   }
   function begin() {

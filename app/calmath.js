@@ -507,6 +507,11 @@
     harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
     tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
     flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] },
+    // curve di StanzaEQ
+    bk: { name: 'Tipo B&K (alti morbidi)', pts: [[20, 2], [200, 1], [1000, 0], [2000, -1], [5000, -2.5], [10000, -4], [20000, -6]] },
+    warm: { name: 'Calda', pts: [[20, 4], [100, 3], [300, 1.5], [1000, 0], [4000, -2], [20000, -6]] },
+    bright: { name: 'Brillante', pts: [[20, 1], [200, 0], [1000, 0], [4000, 1.5], [10000, 3], [20000, 3]] },
+    loud: { name: 'Loudness (basso volume)', pts: [[20, 9], [60, 7], [150, 3], [500, 0], [2000, 0], [6000, 2], [12000, 4], [20000, 4]] },
     // per il cinema in casa: bassi pieni raccolti sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz), alti in leggera discesa
     home: { name: 'Cinema in casa (bassi pieni, alti in leggera discesa)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
     // solo per sale cinema vere: tabella 1 della norma SMPTE ST 202:2010 (sala media; la norma vale per sale oltre 125 m³).
@@ -534,17 +539,27 @@
      che si toccano, a zero tolleranza i picchi grossi si taglierebbero molto meno; tagliare non affatica le casse); rms e peak = quanto può peggiorare
      il risultato, in media e nel punto peggiore, quando si toglie un filtro che non serve */
   const PEQ_FIT = { over: 0.05, overCut: 0.5, rms: 0.1, peak: 0.25 };
-  // Scale the bounded dB target. Keep phase, timing and level alignment independent.
-  function eqPercent(value) {
-    return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 100;
+  // sotto la zona corretta la coda dei tagli toglierebbe ancora qualche decimo: una o due campane piccole, lì sotto, la riportano a zero
+  function codaBassa(filters, F, fs) {
+    const val = r => { let m = 0; for (const v of r) m = Math.max(m, v < 0 ? -v : v * 0.5); return m; };
+    for (let k = 0; k < 3; k++) {
+      const base = DSP.peqResponse(filters, F, fs), m0 = Math.min(...base); if (m0 > -0.05) break;
+      let best = null, bv = val(base); const top = F[F.length - 1];
+      for (const f of F.filter(x => x >= 8).concat(top * 1.06, top * 1.12)) for (const q of [0.5, 0.7, 1, 1.4, 2, 3, 4.5, 7]) for (const g of [0.5, 0.7, 0.85, 1, 1.15].map(x => Math.round(-m0 * x * 10) / 10)) {
+        if (!g) continue; const x = { on: true, type: 'peaking', f: Math.round(f * 10) / 10, g, q }, r = DSP.peqResponse([x], F, fs), v = val(base.map((y, i) => y + r[i])); if (v < bv - 0.01) { bv = v; best = x; } }
+      if (!best) break; filters.push(best);
+    }
   }
-
+  // con i bassi interi si prova prima a lasciare più spazio alle code (correggono meglio i rimbombi vicini al limite) e si tiene il primo disegno che, sotto, non toglie niente
   function autoPEQ(meas, opts) {
-    const amount = eqPercent(opts.eqPercent) / 100;
+    if (!opts.intero || opts.maxFilters === 0) return peqDi(meas, opts);
+    let r = null; for (const coda of [4, 2.5, 1.5, 0.8, 0.4]) { r = peqDi(meas, { ...opts, coda }); if (r.calo >= -0.1) break; } return r;
+  }
+  function peqDi(meas, opts) {
     const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxCut = opts.maxCut ?? 12;
-    const sm0 = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6); let sm = sm0;
+    const sm0 = opts.isSub ? smooth(meas, 6) : smoothHF(meas, opts.res || 6); let sm = sm0;
     // sopra i 300-500 Hz si segue l'andamento largo (1 ottava), non i picchi e i buchi stretti (come nei FIR)
-    if (!opts.isSub) { const w2 = smooth(meas, 1); sm = sm.map((v, i) => { const k = Math.min(1, Math.max(0, LOG2(GRID[i] / 300) / LOG2(500 / 300))); return v * (1 - k) + w2[i] * k; }); }
+    if (!opts.isSub && !opts.res) { const w2 = smooth(meas, 1); sm = sm.map((v, i) => { const k = Math.min(1, Math.max(0, LOG2(GRID[i] / 300) / LOG2(500 / 300))); return v * (1 - k) + w2[i] * k; }); }
     // «Delicata» (natural): come con i FIR, si segue l'andamento delle casse e si tagliano solo i picchi (niente aumenti)
     const nat = opts.natural && !opts.isSub ? naturalCurve(sm) : null, maxBoost = nat ? 0 : (opts.maxBoost ?? 3);
     const cap = capOf(opts, maxBoost, meas);
@@ -557,7 +572,8 @@
     let lo = opts.fmin || 20, hi = opts.fmax || 20000;
     if (opts.fixedRange) { /* limite scelto a mano: nessun rilevamento automatico */ }
     else if (!opts.isSub) {
-      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm0[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm0[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
+      // loSet: l'utente ha detto fin dove scende la cassa; un vuoto largo della stanza (es. 50-80 Hz) non si scambia più per il limite della cassa. Restano i tetti di safeCap
+      if (!opts.loSet) for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm0[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm0[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
       // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
       for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm0[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
     } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm0[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
@@ -567,13 +583,15 @@
     // la correzione da raggiungere, già dentro i limiti: quello che i limiti non permettono non è un errore da inseguire
     // «Aumento fino a 12 dB»: come nei FIR, un aumento non supera quello che manca nella misura lisciata a un'ottava (una cancellazione lì quasi sparisce)
     const wideB = opts.safe ? smooth(meas, 1) : null, lack = i => wideB && T[i] > sm[i] ? Math.min(T[i] - sm[i], Math.max(0, T[i] - wideB[i])) : T[i] - sm[i];
-    const fullGoal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i))));
-    const goal = fullGoal.map(v => amount * v), done = new Set();
+    const goal = GRID.map((f, i) => Math.max(-cutCap(f, maxCut), Math.min(cap(f), lack(i)))), done = new Set();
     const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return h.map((v, i) => v - goal[i]); };
     const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
     // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
+    // bassi profondi interi (opts.intero): sotto la zona corretta le code delle campane non possono togliere più di opts.coda dB; quel poco lo rimette codaBassa
+    const sotto = opts.intero ? [5, 7, 8.5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, ...GRID].filter(f => f <= Math.max(GRID[0], lo)) : null, calo = () => Math.min(...DSP.peqResponse(filters, sotto, fs));
+    if (opts.intero) goal.forEach((v, i) => { if (v < 0) goal[i] = v * bassoIn(GRID[i], lo); });
     const up = GRID.map(f => cap(f) + PEQ_FIT.over), dn = GRID.map(f => -cutCap(f, maxCut) - PEQ_FIT.overCut);
-    const cost = () => { const e = err(); return e.some((v, i) => v + goal[i] > up[i] || v + goal[i] < dn[i]) ? Infinity : wsum(e); };
+    const cost = () => { const e = err(); return e.some((v, i) => v + goal[i] > up[i] || v + goal[i] < dn[i]) || (sotto && filters.length && calo() < -opts.coda) ? Infinity : wsum(e); };
     const worst = () => { let m = 0; err().forEach((v, i) => { if (inR[i]) m = Math.max(m, v > 0 ? v : -v * 0.6); }); return m; };
     // affinamento: piccoli passi su guadagno, frequenza e Q
     const refine = () => {
@@ -617,23 +635,28 @@
         if (!again) set(all);
       }
     }
+    // quantità di correzione di ampiezza (StanzaEQ): 1 = tutta
+    if (opts.amp != null && opts.amp < 1) filters.forEach(x => { x.g *= Math.max(0, opts.amp); });
     filters.forEach(x => { x.f = Math.round(x.f * 10) / 10; x.g = Math.round(x.g * 10) / 10; x.q = Math.round(x.q * 100) / 100; });
+    if (opts.intero && opts.coda) codaBassa(filters, sotto, fs);
     const pred = DSP.peqResponse(filters, GRID, fs).map((v, i) => sm[i] + v);
-    return { filters, goal, fullGoal: fullGoal.map((v,i) => GRID[i]>=lo && GRID[i]<=hi ? v : 0), target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
+    return { filters, fullGoal: goal.map((v, i) => GRID[i] >= lo && GRID[i] <= hi ? v : 0), target: T0, smoothed: sm, predicted: pred, range: [lo, hi], offset: off, ...(opts.intero ? { calo: calo() } : {}) };
   }
 
+  /* I bassi profondi non si tagliano mai (3.21.0, misure nuove: opts.intero). Sotto la zona corretta il suono passa intero: un taglio comincia da zero appena
+     sopra il limite basso della zona ed è pieno un sesto d'ottava più su (almeno 5,5 Hz: un filtro di 170 ms non sa fare gradini più ripidi). Prima cominciava sotto il limite */
+  const bassoIn = (f, lo) => { const a = Math.max(GRID[0], lo) * 1.1, b = Math.max(a * Math.pow(2, 1 / 6), a + 5.5); return Math.min(1, Math.max(0, LOG2(f / a) / LOG2(b / a))); };
   /* Sotto i 20 Hz non c'è misura: il filtro teneva il valore dei 20 Hz fino a 0 Hz, quindi un taglio lì toglieva anche i 10-15 Hz che il sub sa fare.
      Con low0 la correzione torna a zero tra 20 e 16 Hz e sotto il suono passa intero (solo il livello del sub). Misure nuove: quelle di prima restano identiche */
   const lowPts = (pts, low0) => low0 ? [[1, 0], [16, 0], [17.9, pts[0][1] / 2], ...pts] : pts, fLow = low0 => low0 ? 1 : GRID[0];
 
   /* ---------- FIR a fase minima per la correzione ---------- */
   function designFIR(meas, opts) {
-    const amount = eqPercent(opts.eqPercent) / 100;
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
     const peq = autoPEQ(meas, { ...opts, maxFilters: 0, limit: 20000, natural: false });   // qui serve solo per obiettivo e zona corretta
     const cap = capOf(opts, maxBoost, meas);
     const lo = peq.range[0], hi = peq.range[1];
-    const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
+    const sm = opts.isSub ? smooth(meas, opts.res || 3) : smoothHF(meas, opts.res || 6);
     // per gli aumenti conta la risposta lisciata a 1/2 ottava (media di potenza): un buco stretto (cancellazione, riflessione
     // sulla parete dietro o sul pavimento) lì quasi sparisce, quindi non si riempie; i tagli seguono invece i picchi veri
     const wide = smooth(meas, 2), wideB = smooth(meas, 1);   // nei bassi (sotto i 500 Hz) un'ottava intera: lì le cancellazioni sono più larghe
@@ -646,7 +669,7 @@
     // quelli dipendono dal punto del microfono e dalle riflessioni, e inseguirli suona peggio. tagli e aumenti su 1 ottava
     const hfW = f => Math.min(1, Math.max(0, LOG2(f / 300) / LOG2(500 / 300)));
     const fullGoal = GRID.map((f, i) => {
-      const k = opts.isSub ? 0 : hfW(f), ref = sm[i] * (1 - k) + wideB[i] * k;
+      const k = opts.isSub || opts.res ? 0 : hfW(f), ref = sm[i] * (1 - k) + wideB[i] * k;
       let want = (nat ? nat[i] : peq.target[i]) - ref;
       if (nat) want = Math.min(0, want);
       else if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : k ? wideB : wide)[i]));
@@ -656,10 +679,10 @@
       { const a = Math.abs(want); want = Math.sign(want) * (a <= dz ? 0 : a >= 2 * dz ? a : 2 * (a - dz)); }
       let c = Math.max(-cutCap(f, maxCut), Math.min(cap(f), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
-      const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
+      const fadeLo = opts.intero && c < 0 ? bassoIn(f, lo) : Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });
-    const C = fullGoal.map(v => amount * v);
+    const C = fullGoal.map(v => v * (opts.amp == null ? 1 : Math.max(0, Math.min(1, opts.amp))));
     const N = 4 * pow2(taps), ptsC = lowPts(GRID.map((g, i) => [g, C[i]]), opts.low0);
     const lr = new Float64Array(N), li = new Float64Array(N);
     for (let k = 0; k <= N / 2; k++) {
@@ -712,12 +735,29 @@
     return h;
   }
 
+  // bassi profondi interi anche a fase lineare: il filtro dura poco e un taglio a 25 Hz si allargava fino a 10 Hz. Si parte dalla stessa correzione e si
+  // ritocca quello che si chiede finché, dal limite della zona in giù, il filtro finito fa davvero 0 dB
+  function linearIntero(corrDb, fs, taps, lo) {
+    const N = 4 * pow2(taps), K = Math.floor(N / 2), pts = lowPts(GRID.map((g, i) => [g, corrDb[i] || 0]), true), c = taps / 2, giu = Math.max(GRID[0], lo) + 1.5, h = new Float32Array(taps);
+    const want = new Float64Array(K + 1); for (let k = 0; k <= K; k++) want[k] = interpLog(pts, Math.max(1, Math.min(GRID[GRID.length - 1], k * fs / N)));
+    const add = new Float64Array(K + 1);
+    for (let it = 0; it < 25; it++) {
+      const re = new Float64Array(N), im = new Float64Array(N); for (let k = 0; k <= K; k++) { re[k] = Math.pow(10, (want[k] + add[k]) / 20); if (k > 0 && k < K) re[N - k] = re[k]; }
+      fft(re, im, true);
+      for (let n = 0; n < taps; n++) { const x = n / (taps - 1); h[n] = re[((n - c) % N + N) % N] * (0.42 - 0.5 * Math.cos(2 * Math.PI * x) + 0.08 * Math.cos(4 * Math.PI * x)); }
+      const a = new Float64Array(N), b = new Float64Array(N); a.set(h); fft(a, b); let m = 0;
+      for (let k = 0; k <= K && k * fs / N <= giu; k++) { const e = -20 * Math.log10(Math.hypot(a[k], b[k]) + 1e-9); m = Math.max(m, Math.abs(e)); add[k] = Math.max(-6, Math.min(18, add[k] + e)); }
+      if (m < 0.03) break;
+    }
+    return h;
+  }
+
   // la durata del filtro (circa 171 ms, metà di ritardo) resta quella a ogni frequenza di campionamento: con 8192 coefficienti fissi
   // a 96 kHz durava la metà e nei bassi sbagliava fino a 2,8 dB
   const LIN_REF = { taps: 8192, fs: 48000 }, linTaps = fs => pow2(Math.round(LIN_REF.taps * fs / LIN_REF.fs) * 0.95);
   // filtro a fase lineare da un disegno di designFIR; la curva «dopo» è quella del filtro finito, che nei bassi smussa un po' la correzione
-  function linearDesign(d, fs, low0) {
-    const fir = linearFir(d.correction, fs, linTaps(fs), low0), correction = DSP.firResponse(fir, GRID, fs);
+  function linearDesign(d, fs, low0, intero) {
+    const fir = intero ? linearIntero(d.correction, fs, linTaps(fs), d.range[0]) : linearFir(d.correction, fs, linTaps(fs), low0), correction = DSP.firResponse(fir, GRID, fs);
     return { ...d, fir, correction, predicted: d.smoothed.map((v, i) => v + correction[i]) };
   }
 
@@ -1256,7 +1296,8 @@
     return fir; };
     // opts.maxStrength: con L e R collegati tutte e due le casse devono avere la stessa correzione di fase (altrimenti il centro si sposta)
     const top = opts.maxStrength == null ? 1 : opts.maxStrength;
-    for (const st of [1, 0.5].filter(v => v <= top)) { const fir = build(st), pr = preRingDb(fir, fs); if (pr <= PRE_MAX_DB) return { ...mp, fir, mixed: true, pre, preDb: Math.round(pr * 10) / 10, phaseStrength: st }; }
+    const amt = opts.phaseAmt == null ? 1 : Math.max(0, Math.min(1, opts.phaseAmt));   // quantità di correzione di fase (StanzaEQ)
+    for (const st of amt > 0 ? [1, 0.5].filter(v => v <= top) : []) { const fir = build(st * amt), pr = preRingDb(fir, fs); if (pr <= PRE_MAX_DB) return { ...mp, fir, mixed: true, pre, preDb: Math.round(pr * 10) / 10, phaseStrength: st }; }
     // troppo pre-ringing anche a metà: fase minima con lo stesso ritardo (allineata agli altri canali)
     return { ...mp, fir: delayFir(mp.fir, pre, taps), mixed: false, pre, preDb: null, phaseStrength: 0 };
   }
@@ -1523,8 +1564,10 @@
     const spec = t => { const re = new Float64Array(NF), im = new Float64Array(NF); re.set(t); fft(re, im); return n => [re[n], im[n]]; };
     const out = { dec, dly, latMs: latS / fs * 1000, T, taps: {}, stats: {} };
     for (const j of o.sources) {
-      const lfe = j === 3, xo = lfe ? (o.lfeLpf || 120) : o.xoOf(j), fTop = Math.min(250, (lfe ? 1.6 : 2.5) * xo), fLo = 15;
+      const lfe = j === 3, xo = lfe ? (o.lfeLpf || 120) : o.xoOf(j), fTop = Math.min(250, (lfe ? 1.6 : 2.5) * xo);
       const outs = o.outs.filter(s => o.allowed(j, s)); if (!outs.length) continue;
+      // misure nuove (o.intero): sotto la zona dove più casse lavorano insieme il sub passa intero, com'è. Con un sub solo la zona comincia dove cominciano le casse d'aiuto
+      const fLo = !o.intero ? 15 : outs.filter(s => o.isSub(s)).length > 1 ? 20 : Math.max(20, o.hpProt || 40);
       // percorso alto del canale (resta sulla sua cassa) e percorso di oggi dei bassi, nello stesso tempo del modello (+D0)
       const memo = fn => { const M = []; return (p, n) => { const R = M[p] || (M[p] = []); return R[n] || (R[n] = fn(p, n)); }; };
       const P = memo((p, n) => { if (lfe) return [0, 0]; const f = fOf(n); return cx.mul(cx.mul(cx.mul(Hp(p, j, n), o.chain(j, f)), lr4('highpass', f, xo)), cx.ex(D0)(f)); });
@@ -1556,6 +1599,10 @@
       const within = tp => { const o2 = {}; for (const s of outs) { let t = tp[s], S = spec(t), m = over(s, S);
         for (let it = 0; it < 12 && m > TOL; it++) { const S0 = S; t = toTaps(n => { const v = S0(n), q = n >= 1 && n <= nTop ? Math.min(1, limF(s, n) / (Math.hypot(v[0], v[1]) + 1e-30)) : 1; return [v[0] * q, v[1] * q]; }); S = spec(t); m = over(s, S); }
         o2[s] = m > TOL ? t.map(v => v * TOL / m) : t; } return o2; };
+      // dal filtro di partenza a quello nuovo per livello e fase, non sommando i due: con fasi opposte la somma si annullava (un buco di 24 dB a 18 Hz)
+      const misto = (a, b, w) => { const ma = Math.hypot(...a), mb = Math.hypot(...b); if (ma < 1e-6 || mb < 1e-6) return [a[0] + w * (b[0] - a[0]), a[1] + w * (b[1] - a[1])];
+        const pa = Math.atan2(a[1], a[0]); let d = Math.atan2(b[1], b[0]) - pa; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); const m = Math.pow(ma, 1 - w) * Math.pow(mb, w), p = pa + w * d; return [m * Math.cos(p), m * Math.sin(p)]; };
+      const interi = tp => { if (!o.intero) return tp; const o2 = {}; for (const s of outs) { let t = tp[s]; for (let it = 0; it < 12; it++) { const S = spec(t); t = toTaps(n => { const f = fOf(n); return n > nTop || f >= fLo * 1.25 ? S(n) : misto(G0(s, n), S(n), f <= fLo ? 0 : LOG2(f / fLo) / LOG2(1.25)); }); } o2[s] = t; } return o2; };
       const tap0 = {}; for (const s of outs) tap0[s] = toTaps(n => G0(s, n));
       const before = metr(fromTaps(tap0));
       let best = null;
@@ -1624,7 +1671,7 @@
             let a = 1, bestE = Math.abs(Math.log(en(1) / et)); for (let k = 1; k <= 20; k++) { const b = 1 + k * 0.05; if (!outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) * b <= lim(s, n))) break; const v = Math.abs(Math.log(en(b) / et)); if (v < bestE) { bestE = v; a = b; } }
             x = x.map(v => [v[0] * a, v[1] * a]);
           }
-          outs.forEach((s, i) => { const g = x ? cx.mul(x[i], pr[i]) : g0[i]; Gsol[s][n] = [g0[i][0] + wb * (g[0] - g0[i][0]), g0[i][1] + wb * (g[1] - g0[i][1])]; });
+          outs.forEach((s, i) => { const g = x ? cx.mul(x[i], pr[i]) : g0[i]; if (o.intero) { Gsol[s][n] = misto(g0[i], g, wb); return; } Gsol[s][n] = [g0[i][0] + wb * (g[0] - g0[i][0]), g0[i][1] + wb * (g[1] - g0[i][1])]; });
         }
         tp = {}; for (const s of outs) tp[s] = toTaps(n => n <= nTop ? Gsol[s][n] : start(s, n));
         tp = within(tp);
@@ -1642,6 +1689,7 @@
         const k = Math.pow(10, Math.min(2, -best.m.bias) / 20), up = {}; for (const s of outs) up[s] = best.tp[s].map(v => v * k); const tp = within(up);
         const m = metr(fromTaps(tp)); if (ok(m) && m.score < best.m.score) best = { m, tp, lam: best.lam };
       }
+      if (o.intero && best) { const tp = interi(best.tp), m = metr(fromTaps(tp)); best = ok(m) ? { ...best, tp, m } : null; }
       const used = best && best.m.score < before.score * 0.95;
       out.taps[j] = used ? best.tp : tap0; out.stats[j] = { before, after: used ? best.m : before, used, lam: best && best.lam };
     }
@@ -1657,7 +1705,7 @@
     return { d: Math.max(...v.map(Math.abs)) * 343, ms: Math.round(m * 1e4) / 10, common: n > 1 && v.every(x => Math.abs(x - m) * 343 <= PT_FAR) };
   }
 
-  const api = { eqPercent, cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

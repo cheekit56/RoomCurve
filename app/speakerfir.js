@@ -123,7 +123,7 @@
   }
 
   /* ---------- acceso/spento e slot ----------
-     spk = { on, id, … } nelle impostazioni; ogni misura della stanza e ogni slot ricordano con quale filtro (id) sono stati fatti, '' = senza */
+     spk = { on, id, … } nelle impostazioni; ogni misura della stanza e ogni banco ricordano con quale filtro (id) sono stati fatti, '' = senza */
   const keyOf = spk => spk && spk.on && spk.id ? spk.id : '';
   function measKey(M) {
     const k = [...new Set(((M && M.positions) || []).filter(Boolean).map(p => p.spk || ''))];

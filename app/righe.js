@@ -1,4 +1,4 @@
-/* RoomCurve - misura sperimentale con rumore rosa a righe alterne: tutte le casse suonano insieme, ognuna sulle sue righe di frequenza.
+/* RoomCurve - l'unico metodo di misura (dalla 3.21.0): rumore rosa a righe alterne, tutte le casse suonano insieme, ognuna sulle sue righe di frequenza.
    L'idea (rumore rosa periodico, righe di frequenza alterne tra sinistra e destra, correzione della differenza tra i due orologi confrontando
    due periodi) è di Mauro Ottonello, dal suo programma StanzaEQ 2.3, usata con il suo consenso. Qui è riscritta e allargata fino a 8 casse:
    con periodi più lunghi basta una serie sola, senza scambiare le righe, e la risposta di ogni cassa resta intera (almeno 340 ms).
@@ -8,8 +8,8 @@
   const fft = CAL.fft, F1 = 18, F2 = 21000, RMS = 0.25, SETTLE = 1, USE = 2;   // un periodo di assestamento, due che si usano
   const period = n => n <= 2 ? 65536 : n <= 6 ? 131072 : 262144;
   // segnale di ogni cassa: righe k con k mod n = posto della cassa, ampiezza rosa, picchi abbassati
-  function make(fs, n) {
-    const P = period(n), lo = Math.max(2, Math.ceil(F1 * P / fs)), hi = Math.min(P / 2 - 1, Math.floor(Math.min(F2, fs * 0.46) * P / fs)); let seed = 1234;
+  function make(fs, n, P = period(n)) {
+    const lo = Math.max(2, Math.ceil(F1 * P / fs)), hi = Math.min(P / 2 - 1, Math.floor(Math.min(F2, fs * 0.46) * P / fs)); let seed = 1234;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, sig = [], sr = [], si = [];
     for (let c = 0; c < n; c++) {
       const re = new Float64Array(P), im = new Float64Array(P), ph = new Float64Array(P / 2); for (let k = lo; k <= hi; k++) if (k % n === c) ph[k] = 2 * Math.PI * rnd();
@@ -64,5 +64,36 @@
     }
     return { ch: out, ppm: Math.round((step - 1) * 1e7) / 10, left: last };
   }
-  return { make, render, analyze, secs: n => (SETTLE + USE) * period(n), period, SETTLE, USE };
+  /* ---------- controllo dei tempi per lo sweep ----------
+     Con lo sweep le casse suonano una dopo l'altra: se in quei secondi microfono e scheda non tengono lo stesso passo (o il suono salta di qualche
+     campione) la differenza d'arrivo tra le casse è sbagliata, e quella di prima si correggeva solo se lo scivolamento era regolare. Qui tutte le casse
+     suonano insieme per pochi secondi: uno scivolamento o un salto sposta tutte allo stesso modo e la differenza resta quella vera.
+     La curva e i livelli restano quelli dello sweep: da qui si prende solo di quanto spostare ogni cassa rispetto alla prima. Se le due risposte non si
+     somigliano (tempo saltato dentro uno sweep, registrazione rovinata) il risultato non è sicuro e il punto si rimisura. */
+  const TP = n => n <= 6 ? 65536 : 131072;
+  // di quanti secondi la stessa cassa arriva dopo in A rispetto a B ({ir, off}); c: quanto si somigliano le due risposte (1 = uguali)
+  function shift(A, B, fs, sub) {
+    const [f1, f2, pre, len] = sub ? [30, 120, 0.02, 0.2] : [500, 5000, 0.002, 0.004], N = CAL.pow2(Math.ceil((pre + len) * fs) * 4), p = Math.round(pre * fs), n = p + Math.round(len * fs), oA = CAL.onset(A.ir, fs).onset; let oB = CAL.onset(B.ir, fs).onset, d = 0, c = 0;
+    const spec = (h, o) => { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < n; i++) { const w = i < p / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / p) : i > p + (n - p) / 2 ? 0.5 + 0.5 * Math.cos(2 * Math.PI * (i - p - (n - p) / 2) / (n - p)) : 1; re[i] = (h[o - p + i] || 0) * w; } fft(re, im); return [re, im]; }, [ar, ai] = spec(A.ir, oA), k1 = Math.ceil(f1 * N / fs), k2 = Math.floor(f2 * N / fs);
+    for (let it = 0; it < 3; it++) {
+      const [br, bi] = spec(B.ir, oB), cr = new Float64Array(N), ci = new Float64Array(N); let ea = 0, eb = 0;
+      for (let k = k1; k <= k2; k++) { cr[k] = ar[k] * br[k] + ai[k] * bi[k]; ci[k] = ai[k] * br[k] - ar[k] * bi[k]; ea += ar[k] ** 2 + ai[k] ** 2; eb += br[k] ** 2 + bi[k] ** 2; }
+      const v = x => { let s = 0; for (let k = k1; k <= k2; k++) { const a = 2 * Math.PI * k * x / N; s += cr[k] * Math.cos(a) - ci[k] * Math.sin(a); } return s; }, tr = Float64Array.from(cr), ti = Float64Array.from(ci); fft(tr, ti, true);
+      let q = 0; for (let i = -n; i <= n; i++) if (tr[(i + N) % N] > tr[(q + N) % N]) q = i; let top = v(q); for (let h = 0.5; h > 0.002; h /= 2) for (const x of [q - h, q + h]) { const w = v(x); if (w > top) { top = w; q = x; } }
+      d = q; c = top / Math.sqrt(ea * eb + 1e-60); const r = Math.round(d); if (!r) break; oB -= r;   // stessa finestra per tutte e due, poi si ricontrolla
+    }
+    return { t: (oA + A.off - oB - B.off + d) / fs, c };
+  }
+  /* rec, sf: registrazione e campione in cui è partito il rumore; S: segnale; sw: per ogni cassa, nello stesso ordine, {ir, off, sub} dallo sweep.
+     Risultato: ok e, per ogni cassa, i secondi da togliere alla fase della sua risposta (d) e al suo arrivo (a); la prima è 0. Se non è sicuro ok = false e non si usa niente */
+  function times(rec, sf, S, sw) {
+    const fs = S.fs, a0 = Math.min(...sw.map(x => CAL.onset(x.ir, fs).onset + x.off)), st = Math.max(0, Math.round(a0 - 0.02 * fs));   // il ritardo delle schede è già noto dallo sweep: il rumore è corto e da solo non basterebbe a riconoscerlo
+    const r = analyze(rec, sf + st, S); if (r.bad) return { ok: false, why: r.bad };
+    const q = sw.map((x, i) => shift(x, { ir: r.ch[i].ir, off: r.ch[i].off }, fs, x.sub)), c = Math.min(...q.map(x => x.c));
+    if (!(c >= 0.8) || !q.every(x => isFinite(x.t))) return { ok: false, why: 'diverse', c };
+    // arrivi: quelli di quando suonano insieme, letti come nel rumore rosa (per il sub, senza alti, vale lo spostamento della risposta)
+    const on = (x, y) => (CAL.onset(x.ir, fs).onset + x.off - CAL.onset(y.ir, fs).onset - y.off) / fs, a = sw.map((x, i) => x.sub ? q[i].t : on(x, r.ch[i]));
+    return { ok: true, d: q.map(x => x.t - q[0].t), a: a.map((x, i) => sw[i].sub ? x - q[0].t : x - a[0]), c, ppm: r.ppm };
+  }
+  return { make, render, analyze, shift, times, timeSig: (fs, n) => make(fs, n, TP(n)), timeSecs: (fs, n) => (SETTLE + USE) * TP(n) / fs, secs: n => (SETTLE + USE) * period(n), period, SETTLE, USE };
 });

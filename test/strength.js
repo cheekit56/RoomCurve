@@ -1,56 +1,107 @@
+// The range control reuses v3.21.0's ampPct and opts.amp; no second gain stage.
 const assert = require('node:assert/strict');
-const cal = require('../app/calmath.js');
-const meas = cal.GRID.map(f => f>60 && f<140 ? 10 : 0);
-const opts = {fs:48000,taps:2048,fixedRange:true};
-const curve = eqPercent => cal.designFIR(meas,{...opts,eqPercent}).correction;
-const full = curve(undefined);
-assert.deepEqual(full,curve(100));
-assert.deepEqual(full,curve(null));
-assert.ok(Math.min(...full)<-3);
-assert.ok(curve(0).every(x=>x===0));
-assert.ok(curve(50).every((x,i)=>Math.abs(x-full[i]/2)<1e-8));
-assert.equal(cal.eqPercent(-5),0);
-assert.equal(cal.eqPercent(150),100);
-assert.ok(cal.autoPEQ(meas,opts).filters.length);
-assert.equal(cal.autoPEQ(meas,{...opts,eqPercent:0}).filters.length,0);
+const fs = require('node:fs');
+const CAL = require('../app/calmath.js'), DSP = require('../app/dsp.js');
+const meas = CAL.GRID.map(f => f>60 && f<140 ? 10 : 0);
+const opts = { fs:48000,taps:2048,fixedRange:true,maxCut:8,maxBoost:2,intero:true,loSet:true,fmin:45 };
+const full = CAL.designFIR(meas,opts);
+assert.ok(Math.min(...full.correction)<-3);
+for (const p of [0,10,25,50,75,90,100]) {
+  const r=CAL.designFIR(meas,{...opts,amp:p/100});
+  assert.deepEqual(r.fullGoal,full.fullGoal);
+  assert.ok(r.correction.every((v,i)=>Math.abs(v-full.correction[i]*p/100)<1e-8 && v>=-8 && v<=2));
+  assert.ok(r.correction.every((v,i)=>CAL.GRID[i]>=opts.fmin || v>=0));
+}
+assert.deepEqual(CAL.designFIR(meas,{...opts,amp:1}).fir,full.fir);
+assert.equal(CAL.designFIR(meas,{...opts,amp:0}).fir[0],1);
 
-const dsp=require('../app/dsp.js');
-const peq=eqPercent=>cal.autoPEQ(meas,{...opts,eqPercent}).filters;
-assert.deepEqual(peq(undefined),peq(100));
-const cut=percent=>dsp.peqResponse(peq(percent),[90],opts.fs)[0];
-// The optimizer fits the scaled target, so individual filter gains need not halve.
-assert.ok(cut(50)<0 && Math.abs(cut(50)/cut(100)-0.5)<0.1);
-assert.equal(cal.eqPercent(NaN),100);
+// Keep official PEQ-gain semantics, including deep-bass protection.
+const pOpts={...opts,intero:false}, peq=CAL.autoPEQ(meas,pOpts);
+assert.ok(peq.filters.length);
+for(const p of [0,25,50,75,100]){
+  const r=CAL.autoPEQ(meas,{...pOpts,amp:p/100});
+  assert.deepEqual(r.fullGoal,peq.fullGoal);
+  assert.equal(r.filters.length,peq.filters.length);
+  assert.ok(r.filters.every((x,i)=>x.f===peq.filters[i].f&&x.q===peq.filters[i].q&&Math.abs(x.g-peq.filters[i].g*p/100)<=0.11));
+  assert.ok(DSP.peqResponse(r.filters,CAL.GRID,opts.fs).every(v=>v>=-8.51&&v<=2.06));
+}
+assert.ok(CAL.autoPEQ(meas,{...pOpts,amp:0}).filters.every(x=>x.g===0));
+for(const p of [0,50,100]){
+  const r=CAL.autoPEQ(meas,{...opts,amp:p/100});
+  assert.ok(r.fullGoal.every((v,i)=>CAL.GRID[i]>=opts.fmin||v===0));
+  assert.ok(r.calo>=-0.1);
+}
+const lin=CAL.linearDesign(CAL.designFIR(meas,{...opts,amp:0.5}),opts.fs,false,true);
+assert.deepEqual(lin.fullGoal,full.fullGoal);
+// A synthetic impulse and zero phase amount: fixed mixed latency stays independent of magnitude amount.
+const ir=new Float32Array(4096); ir[512]=1;
+for(const p of [0,50,100]){
+  const r=CAL.designMixed(meas,[ir],[1],{...opts,amp:p/100,phaseAmt:0,taps:4096,pre:256});
+  assert.equal(r.phaseStrength,0);
+  assert.equal(r.pre,256);
+  assert.deepEqual(r.fullGoal,full.fullGoal);
+  assert.ok(r.correction.every((v,i)=>Math.abs(v-full.correction[i]*p/100)<1e-8));
+  const mixed=CAL.designMixed(meas,[ir],[1],{...opts,amp:p/100,phaseAmt:0.5,taps:4096,pre:256});
+  assert.equal(mixed.phaseStrength,1); // the simple impulse passes the phase safeguard at each amplitude
+  assert.equal(mixed.pre,256);
+  assert.deepEqual(mixed.correction,r.correction);
+}
 
-// Exercise the actual slot save/restore helpers without booting the renderer.
-const source=require('node:fs').readFileSync(require.resolve('../app/app.js'),'utf8');
+// Exercise the actual persistence helpers, including migration of #57's draft key.
+const source=fs.readFileSync(require.resolve('../app/app.js'),'utf8');
 const helpers=source.slice(source.indexOf('const CAL_KEYS='),source.indexOf('function syncBassCoord('));
-const D={calib:{}};
-let slot={};
-const {syncCalChoice,restoreCalChoice}=Function('D','curPreset','bassCoordOf',
-  helpers+';return {syncCalChoice,restoreCalChoice}')(D,()=>slot,()=>({}));
+const D={calib:{},dsp:{presets:[]}}; let slot={};
+const {calChoiceOf,syncCalChoice,restoreCalChoice}=Function('D','curPreset','bassCoordOf',
+  helpers+';return {calChoiceOf,syncCalChoice,restoreCalChoice}')(D,()=>slot,p=>({...p?.bassCoord}));
 for (const percent of [0,50,100]) {
-  D.calib.eqPercent=percent;
+  Object.assign(D.calib,{ampPct:percent,phasePct:35,res:24,loB:50,art:{on:true,exclude:{0:[3]}}});
   syncCalChoice();
-  const saved=dsp.normPreset(JSON.parse(JSON.stringify(slot)));
+  const saved=DSP.normPreset(JSON.parse(JSON.stringify(slot)));
   restoreCalChoice({});
-  assert.equal(cal.eqPercent(D.calib.eqPercent),100);
+  assert.equal(D.calib.ampPct??100,100);
   restoreCalChoice(saved);
-  assert.equal(D.calib.eqPercent,percent);
+  assert.equal(D.calib.ampPct,percent);
+  assert.equal(D.calib.phasePct,35);
+  assert.equal(D.calib.res,24);
+  assert.equal(D.calib.loB,50);
+  assert.deepEqual(D.calib.art.exclude,{0:[3]});
 }
-for (const design of [cal.designFIR,cal.autoPEQ]) {
-  const target=p=>{
-    const r=design(meas,{...opts,eqPercent:p,maxCut:8,maxBoost:2});
-    if (r.filters) assert.ok(dsp.peqResponse(r.filters,cal.GRID,opts.fs).every(v=>v>=-8.51 && v<=2.06));
-    return r.goal || r.correction;
-  };
-  const max=target(100);
-  let previous=target(0);
-  assert.ok(max.some(v=>v< -3));
-  for (const p of [0,10,25,50,75,90,100]) {
-    const current=target(p);
-    assert.ok(current.every((v,i)=>Math.abs(v-max[i]*p/100)<1e-8 &&
-      Math.abs(v)>=Math.abs(previous[i]) && v>=-8 && v<=2));
-    previous=current;
-  }
-}
+assert.equal(calChoiceOf({calChoice:{eqPercent:25}}).ampPct,25);
+assert.equal(calChoiceOf({calChoice:{eqPercent:0}}).ampPct,0);
+assert.equal(calChoiceOf({calChoice:{eqPercent:50,ampPct:75}}).ampPct,75);
+assert.equal(calChoiceOf({calChoice:{eqPercent:50,ampPct:75}}).eqPercent,undefined);
+
+// Execute the actual preview renderer using the numeric output as synthetic input.
+const ui=fs.readFileSync(require.resolve('../app/calui.js'),'utf8');
+const graph=ui.slice(ui.indexOf('const strengthText='),ui.indexOf('function vFil()'));
+const {eqGraph,ampPercent}=Function('window','cgFind','selG','R','GRID','NAMES','esc','clamp',
+  graph+';return {eqGraph,ampPercent}')({RC_LANG:'en'},()=>({ch:[0]}),'fr',{ch:{0:full}},CAL.GRID,['L'],String,(v,a,b)=>Math.min(b,Math.max(a,v)));
+assert.equal(ampPercent({}),100);
+assert.equal(ampPercent({ampPct:0}),0);
+assert.ok(eqGraph(0).includes('Bounded target (estimate, not filter response)'));
+assert.notEqual(eqGraph(0),eqGraph(100));
+assert.ok(eqGraph(50).includes('>50%</text>'));
+assert.ok(!/NaN|Infinity/.test(eqGraph(50)));
+// The quick buttons drive exactly the same input/change path as the slider.
+const c={phasePct:35}, output={}, preview={};
+const slider={value:'100'};
+const clickCase=ui.match(/case'eqStep':.*?return\}/)[0];
+const inputCase=ui.match(/ if\(v==='amppct'\).*?return\}/)[0];
+const changeCase=ui.match(/case'amppct':.*?break;/)[0];
+const onInput=Function('t','$','eqGraph',"const v='amppct';"+inputCase);
+const onChange=Function('t','c','clamp',"switch('amppct'){"+changeCase+"}");
+const runClick=Function('document','Event','t',"switch('eqStep'){"+clickCase+"}");
+const nodes=id=>id==='#ampPctO'?output:preview;
+const press=p=>runClick({querySelector:()=>slider},class{constructor(type){this.type=type;}},{dataset:{v:String(p)}});
+slider.dispatchEvent=function(e){if(e.type==='input')onInput(this,nodes,eqGraph);else onChange(this,c,(v,a,b)=>Math.min(b,Math.max(a,v)));};
+press(50);
+assert.equal(output.textContent,'50%');
+assert.ok(preview.innerHTML.includes('>50%</text>'));
+assert.equal(c.ampPct,50);
+press(0);
+assert.equal(c.ampPct,0);
+press(100);
+assert.equal(c.ampPct,undefined);
+assert.equal(c.phasePct,35);
+assert.equal((ui.match(/data-v="amppct" value=/g)||[]).length,1);
+console.log('Magnitude strength: target preview, canonical per-bank amount, legacy migration, FIR/PEQ/mixed/linear, and deep-bass protections passed');

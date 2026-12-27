@@ -1,13 +1,11 @@
 'use strict';
 /* Ritardi veri con WASAPI esclusivo e ASIO. Le misure passano dal motore, che segue due orologi (scheda virtuale e scheda vera): il regolatore
-   dell'ascolto cambia la velocità di 600-700 ppm nei primi secondi. Qui una misura intera (sweep L, R, ..., riferimento di tempo) di due casse
-   alla STESSA distanza passa da quel regolatore e poi dal calcolo vero dei ritardi (trefFix e repCheck di calui.js).
+   dell'ascolto cambia la velocità di 600-700 ppm nei primi secondi. Qui una misura intera (fino alla 3.20.0 una cassa dopo l'altra) passa da quel regolatore.
+   Dalla 3.21.0 le casse suonano insieme, a righe alterne: qui si controlla che durante la misura l'orologio resti fisso.
    I numeri senza orologio fisso sono quelli visti nelle misure di Mauro Ottonello del 23-12-2026 (circa 3 ms, 630-660 ppm). */
 const fs = require('fs'), path = require('path'), rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), CU = rd('app/calui.js'), EN = rd('engine/Engine.cs'), AP = rd('app/app.js'), DS = require('../app/dsp.js');
 let bad = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? '  ok  ' : '  NO  ') + m); if (!c) bad++; };
 const fn = k => { const i = CU.indexOf('function ' + k + '('); let d = 0; for (let j = CU.indexOf('{', CU.indexOf(')', i)); ; j++) { if (CU[j] === '{') d++; if (CU[j] === '}' && !--d) return CU.slice(i, j + 1); } };
-const num = (k, t = CU) => +new RegExp(k + '\\s*=\\s*([\\d.e-]+)').exec(t)[1], K = ['TREF_MIN', 'TREF_PPM', 'REP_TOL', 'REP_TOL_SUB'];
-const { trefFix, repCheck } = new Function(K.map(k => 'const ' + k + '=' + num(k) + ';').join('') + fn('trefFix') + fn('repCheck') + 'return{trefFix,repCheck}')();
 // costanti del regolatore com'era fino alla 3.19.0: servono a ricordare perché in misura la velocità deve restare fissa
 const KF = 0.02, K1 = 2e-5, K2 = 2e-6, KP = 2e-3, reg = EN.slice(EN.indexOf('public sealed class ClockReg'), EN.indexOf('public static bool SelfTest', EN.indexOf('public sealed class ClockReg')));
 const hold = /if \(hold && avail > target \* 0\.25 && avail < target \* 3\) return Adj = 0;/.test(reg);
@@ -21,14 +19,13 @@ function slip({ fixed, ppm = 0, buf = 512, secs = 100, stall = 0, seed = 1 }) { 
     q.push([t, d + t * ppm * 1e-6]); }
   return t => (q.find(x => x[0] >= t) || q[q.length - 1])[1];
 }
-function lr(o, p1) { const D = slip(o), at = t => D(t + 2.6), R = p1 ? 3 : 1, S = Array.from({ length: R }, (_, k) => [1 + k * 9.2, 5.6 + k * 9.2]), tR = 1 + R * 9.2, tr = trefFix(S[0], at(1), at(tR), tR), f = t => tr.ok ? tr.fix(t) : 0;
-  if (!p1) return { d: (at(5.6) - f(5.6) - at(1) + f(1)) * 1000, ok: tr.ok, ppm: tr.ppm }; const r = repCheck(S.map(x => ({ 0: at(x[0]) - f(x[0]), 1: at(x[1]) - f(x[1]) })), [0, 1]); return { d: (r.arr[1] - r.arr[0]) * 1000, ok: tr.ok && r.ok, ppm: tr.ppm }; }
 console.log('Ritardo L/R trovato con due casse alla stessa distanza (deve essere 0)');
 ok(hold && /SetHold\(Config != null && Config\.Measuring\)/.test(EN) && /ClockReg\.SelfTest/.test(rd('engine/Program.cs')), 'motore: durante la misura la velocità è fissa');
-{ const a = lr({}, false), b = lr({}, true); ok(Math.abs(a.d) > 2 && !a.ok && !b.ok, `senza orologio fisso il ritardo era falso: ${a.d.toFixed(2)} ms ai punti (${a.ppm} ppm), ${b.d.toFixed(2)} ms al punto 1`); }
-for (const ppm of [0, 50, 100, -100, 250, -250]) for (const buf of [512, 2048]) { const a = lr({ fixed: true, ppm, buf }, true), b = lr({ fixed: true, ppm, buf }, false); ok(Math.abs(a.d) < 0.03 && Math.abs(b.d) < 0.03 && a.ok && b.ok, `orologi diversi di ${ppm} ppm, buffer ${buf}: ${a.d.toFixed(3)} ms al punto 1, ${b.d.toFixed(3)} agli altri`); }
+{ const d = slip({}); ok(Math.abs(d(5.6 + 2.6) - d(1 + 2.6)) > 0.002, `senza orologio fisso il tempo scivolava di ${((d(8.2) - d(3.6)) * 1000).toFixed(2)} ms tra una cassa e l'altra`); }
+for (const buf of [512, 2048]) { const d = slip({ fixed: true, buf }); ok(Math.abs(d(8.2) - d(3.6)) < 1e-9, `con l'orologio fisso il motore non sposta niente, buffer ${buf}`); }
+ok(/rgBufs\(/.test(fn('measure')) && !/trefFix|repCheck/.test(CU), 'le casse suonano insieme nella stessa registrazione (scivolamento e salti: prove in run.js)');
 { const c = o => DS.engineConfig(DS.defPreset(), { layout: '2.0', fs: 48000, ...o }); ok(c({ measuring: true }).Measuring === true && !('Measuring' in c({})), 'la configurazione dice al motore quando si misura, e in ascolto resta identica a prima'); }
-ok(/measuring:\(E\.measuring&&viaVirt\(\)\)\|\|!!E\.verPure/.test(AP) && (CU.match(/await openMics\(\);await clockHold\(\);/g) || []).length === 2 && /if\(A\.viaVirt\(\)\)\{await A\.applyDSP\(\);await sleep\(700\)\}/.test(fn('clockHold')), 'misura, controllo dei collegamenti, verifica e misura da vicino aspettano il motore');
+ok(/measuring:\(E\.measuring&&viaVirt\(\)\)\|\|!!E\.verPure/.test(AP) && /await openMics\(\);await clockHold\(\);/.test(fn('measure')) && /if\(A\.viaVirt\(\)\)\{await A\.applyDSP\(\);await sleep\(700\)\}/.test(fn('clockHold')), 'misura, controllo dei collegamenti, verifica e misura da vicino aspettano il motore');
 console.log('Avviso «Ritardi non sicuri»');
 { const mk = (M, arr = 'chair') => new Function('M', 'ARR', 'C', fn('timeBad') + 'return timeBad()')(M, { chair: { pts: [[0, 0, 0], [-.3, 0, 0], [.3, 0, 0], [0, -.3, 0]] } }, () => ({ arr })), P = (d, x = {}) => ({ ch: { 0: { arr: .1, fp: 'v2|a|b|' + (x.mode || 'shared') + '||m' }, 1: { arr: .1 + d / 1000 } }, ...x });
   ok(mk({ arr: 'chair', positions: [P(-5.02), P(7.9), P(-2.9), P(-3.04)] }) === 'points', 'le misure di Mauro del 23-12: l\'avviso compare');

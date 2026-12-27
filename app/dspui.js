@@ -2,7 +2,8 @@
 {
 const A=window.__app,DSP=window.CinemaDSP,CAL=window.CinemaCal;
 // testo del margine automatico: di quanto è abbassato il volume perché EQ e livelli non facciano saturare l'uscita
-function hrText(p){if(p.safeBoost){const h=A.HR||0;return`Sempre acceso: in questo slot la correzione può alzare più di 2 dB. Volume abbassato di ${String(h).replace('.',',')} dB, quanto alzano i filtri, sub compreso.`}if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare.';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
+const TRd=x=>(window.RC_tr||(y=>y))(x);
+function hrText(p){if(p.tetto&&p.safeBoost){const h=(A.HR||0)+(A.D.dsp.layout[0]==='2'?3:0);return h>0?TRd(`Sempre acceso: il volume più alto possibile è −${String(h).replace('.',window.RC_LANG==='en'?'.':',')} dB, quanto alzano i filtri. Sotto quel punto il volume resta quello che scegli.`):'Sempre acceso: i filtri non alzano niente, il volume resta quello che scegli.'}if(p.safeBoost){const h=A.HR||0;return`Sempre acceso: in questo banco la correzione può alzare più di 2 dB. Volume abbassato di ${String(h).replace('.',',')} dB, quanto alzano i filtri, sub compreso.`}if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare.';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
 const {$,esc,uid,clamp}=A;
 const GRID=CAL.GRID;
 const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['lowshelfq','Shelf bassi con Q'],['highshelfq','Shelf alti con Q'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];
@@ -16,11 +17,11 @@ const commit=()=>{A.save();A.applyDSP()};
 const DSN={
  meas:'«Dopo la correzione» è calcolata: curva misurata più correzione, non una nuova misura.',
  none:'Qui c\'è solo la correzione applicata. Curva misurata, obiettivo e risultato compaiono quando ci sono le misure della calibrazione.',
- fir:'La correzione comprende i filtri FIR dello slot.',
+ fir:'La correzione comprende i filtri FIR del banco.',
  off:'I filtri FIR sono spenti: il grafico mostra la correzione senza FIR.',
  altra:'Le misure aperte adesso sono di un\'altra calibrazione: qui c\'è solo la correzione applicata. Per vedere anche prima e dopo riapri questa calibrazione da Salva.',
  zero:'Questa calibrazione non ha filtri su questa cassa: la linea arancione resta a zero e «Dopo» è uguale a «Prima».',
- lost:'I filtri FIR di questo slot non si trovano: il grafico mostra solo i filtri parametrici.'
+ lost:'I filtri FIR di questo banco non si trovano: il grafico mostra solo i filtri parametrici.'
 };
 /* ---------- grafico in frequenza (condiviso con la calibrazione) ---------- */
 function drawGraph(cv,series,o={}){
@@ -39,8 +40,10 @@ function drawGraph(cv,series,o={}){
  const px=(H-T-B)/(ymax-ymin),step=[3,6,12].find(q=>px*q>=26)||24;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-8,y(d)+5);g.textAlign='left'}
  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();
  if(o.range){g.fillStyle='rgba(76,155,232,.07)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
- for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();
-  s.data.forEach((v,i)=>{const X=x(GRID[i]),Y=y(v);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
+ for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);
+  // s.fino: oltre questa frequenza la linea non vale più come obiettivo e resta appena accennata
+  const via=()=>{g.beginPath();s.data.forEach((v,i)=>{const X=x(GRID[i]),Y=y(v);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
+  if(s.fino&&s.fino<20000)for(const [a,b,o] of[[0,x(s.fino),1],[x(s.fino),W,.2]]){g.save();g.beginPath();g.rect(a,0,b-a,H);g.clip();g.globalAlpha=o;via();g.restore()}else via()}
  g.fillStyle=css.getPropertyValue('--ink');
  for(const {s,t,x:X,y:Y} of leg){g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();g.moveTo(X,Y);g.lineTo(X+LM,Y);g.stroke();g.fillText(t,X+LM+6,Y+5)}
  g.setLineDash([]);
@@ -55,16 +58,16 @@ function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.b
   <td><input type="number" step="0.1" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
   <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
   <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
- return`<div class="panel d-sub" data-s="2"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
+ return`<div class="panel d-sub" data-s="3"><h3>Sub in più e bassi coordinati</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
   ${subs.map((o,i)=>row(SUBN[i],o,'sub',i)).join('')}${sup.map((o,i)=>row(A.LBL[o.ch]+' (supporto)',o,'sup',i)).join('')}</tbody></table>
   <div class="f3"><div><label class="lbl" for="subOwn">Ritardo proprio del sub 1 (ms)</label><input id="subOwn" type="number" step="0.1" min="0" max="50" value="${+p.subOwn||0}"></div></div>
   <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Valori calcolati dalla calibrazione (Ascolta › dettagli). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p></details>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi coordinati</button></div>':''}</div>`}
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
- $('#dspView').innerHTML=`<div class="dspg${subsPanel(p)?' hassub':''}"><div class="panel d-head"><h3>Regolazioni a mano · ${esc(p.name)} ${p.calib?`<span class="badge ok" title="Per cambiare tipo di correzione usa la modalità Esperto in Calibrazione (in Semplice è FIR a fase mista).">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</h3>
- <div class="row" style="margin-top:0"><select id="dsPreset" class="nofull" title="${esc(p.name)}" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(q.name)}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
- <input id="dsName" value="${esc(p.name)}" aria-label="Nome del preset" style="flex:1 1 180px">
+ $('#dspView').innerHTML=`<div class="dspg${subsPanel(p)?' hassub':''}"><div class="panel d-head"><h3>Regolazioni a mano · ${esc(A.bankNm(p.name))} ${p.calib?`<span class="badge ok" title="Per cambiare tipo di correzione vai in Ascolta › Vedi i dettagli › Correzione.">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</h3>
+ <div class="row" style="margin-top:0"><select id="dsPreset" class="nofull" title="${esc(A.bankNm(p.name))}" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(A.bankNm(q.name))}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
+ <input id="dsName" value="${esc(A.bankNm(p.name))}" aria-label="Nome del preset" style="flex:1 1 180px">
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
  ${p.calib?.hasData&&!p.artch?`<p class="note">${window.RC_LANG==='en'?'What you change by hand belongs to the playback target chosen at the top. Saved brings back its own changes.':window.RC_LANG==='de'?'Was du von Hand änderst, gehört zur oben gewählten Zielkurve. Gespeichert holt die eigenen Änderungen zurück.':'Quello che ritocchi a mano appartiene alla curva di ascolto scelta in alto. Salvata rimette le proprie modifiche.'}</p>`:''}
  <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
@@ -85,13 +88,14 @@ function render(){
  <td><button class="sm" data-d="noise" data-k="${k}">Prova</button></td></tr>`).join('')}</tbody></table></div>
  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></details></div>
 
- <div class="panel d-eq" data-s="1"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
+ <div class="panel d-eq" data-s="2"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
+ <div class="row eqch" role="group" aria-label="Canale">${CLs().map(k=>`<button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}" aria-pressed="${k===sel}">${A.LBL[k]}${p.ch[k].peq.length?' · '+p.ch[k].peq.length:''}</button>`).join('')}</div>
  <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>${window.RCGraf.dice('Il suono di questa cassa, dai bassi a sinistra agli acuti a destra. La linea arancione dice quanto i filtri alzano (sopra lo 0) o abbassano (sotto lo 0).')}
  <p class="gsay" id="dsSay" style="font-weight:600"></p>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
  <div id="dsPeq"></div></div></div>
 
- <div class="panel d-bm" data-s="2"><h3>Gestione dei bassi</h3>
+ <div class="panel d-bm" data-s="3"><h3>Gestione dei bassi</h3>
  ${A.chList().includes(3)?`<label class="chk" for="hasSub" style="margin-top:0"><input type="checkbox" id="hasSub"${p.noSub?'':' checked'}>Ho un subwoofer</label>`:''}
  ${p.noSub&&A.chList().includes(3)?'<p class="note good">Senza subwoofer i bassi del canale LFE vanno a tutte le casse (frontali, centrale e surround) e tutte suonano a gamma intera.</p>':''}
  <label class="chk" for="bmOn"${A.chList().includes(3)?'':' style="margin-top:0"'}><input type="checkbox" id="bmOn"${p.bm.on&&!p.noSub?' checked':''}${p.noSub?' disabled':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
@@ -101,13 +105,14 @@ function render(){
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
  <details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Senza spunta, tutte le casse restano a gamma intera e il sub riceve solo il canale LFE.</p><p class="note">0 = i bassi tolti alle casse suonano dal sub allo stesso livello. Filtri Linkwitz-Riley 24 dB/ott; incrocio diverso per ogni cassa nella tabella Canali (o «Grande» per nessun taglio).</p><p class="note">+10 = standard dei film (il canale LFE è registrato 10 dB più basso). Vale solo per il canale LFE, non per i bassi reindirizzati.</p></details></div>
 ${subsPanel(p)}
- <div class="panel d-home" data-s="2"><h3>Ascolto in casa</h3>
+ <div class="panel d-home" data-s="3"><h3>Ascolto in casa</h3>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
  <div><label class="lbl" for="hmU">All Channels</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
  <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore sull'uscita (spento di serie)</label>
  <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.safeBoost?' checked disabled':p.limiter.auto===true?' checked':''}>Margine automatico contro la saturazione</label>
- <p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
+ <details class="synmore dsm" id="hrSim"></details><p class="note" id="hrNote">${hrText(p)}</p><details class="synmore dsm"><summary>Spiegazione</summary><p class="note">Il limitatore serve solo a fermare i picchi rari che supererebbero lo 0 dB. Di serie è spento perché, se interviene spesso, schiaccia la musica e toglie dinamica. Il margine automatico qui sotto, spento di serie, abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi.</p><p class="note">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p></details></div></div>`;
+ const sim=document.getElementById('hrSim');if(sim)RCHeadroom.mount(sim,true);
  renderPeq();requestAnimationFrame(graph);
 }
 function renderPeq(){const c=P().ch[sel];
@@ -117,7 +122,7 @@ function renderPeq(){const c=P().ch[sel];
  <td><input type="number" min="10" max="22000" step="1" value="${f.f}" data-q="${i}" data-f="f" aria-label="Frequenza"></td>
  <td><input type="number" min="-24" max="12" step="0.1" value="${f.g}" data-q="${i}" data-f="g" aria-label="Guadagno"${['highpass','lowpass','notch'].includes(f.type)?' disabled':''}></td>
  <td><input type="number" min="0.1" max="20" step="0.05" value="${['highpass','lowpass'].includes(f.type)?(Math.pow(10,f.q/20)).toFixed(3):f.q}" data-q="${i}" data-f="q" aria-label="Q"${['lowshelf','highshelf'].includes(f.type)?' disabled':''}></td>
- <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${P().useFir?'Nessun filtro parametrico su questo canale: lo slot corregge con i filtri FIR.':'Nessun filtro su questo canale.'}</p>`)+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
+ <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${P().useFir?'Nessun filtro parametrico su questo canale: il banco corregge con i filtri FIR.':'Nessun filtro su questo canale.'}</p>`)+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
 let gSeq=0;
 async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(),k=sel,c=p.ch[k],fs=(A.AC&&A.AC.sampleRate)||48000;
  let eq=DSP.peqResponse(DSP.allPeq(c),GRID,fs),fn=null;
@@ -142,7 +147,7 @@ function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(d
 document.addEventListener('click',window.RCLavoro.su('d',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
- else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));if(p.slotCurve){p.calib.eqLevel=p.slotCurve.originalLevel;delete p.slotCurve}p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;if(k.safeBoost)p.safeBoost=true;else delete p.safeBoost;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
+ else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));delete p.subTrim;if(p.slotCurve){p.calib.eqLevel=p.slotCurve.originalLevel;delete p.slotCurve}p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.bassMimo=!!k.bassMimo;p.bassCoord=k.bassCoord||null;p.calChoice=k.calChoice||null;p.artch=k.artch||null;if(p.id===A.D.dsp.cur)A.restoreBassCoord(p);if(k.upmix)p.upmix=k.upmix;if(k.listen)p.listen=k.listen;p.noSub=k.noSub;p.useFir=k.useFir;if(k.safeBoost)p.safeBoost=true;else delete p.safeBoost;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
  else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-dup'){const q=DSP.normPreset(A.plainPreset(p));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFirOf(p);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);A.setPreset(q.id);commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);delPreset='';A.setPreset(D.dsp.presets[0].id);commit()}
@@ -155,7 +160,7 @@ document.addEventListener('click',window.RCLavoro.su('d',async e=>{const t=e.tar
     A.toast(`${P.filters.length} filtri importati su ${A.LBL[k]}${P.skipped.length?' · non importati (tipo non supportato): '+P.skipped.map(x=>x.type).join(', '):''}`)});return}
   try{const q=DSP.normPreset(JSON.parse(r.text));q.id=uid();q.useFir=false;q.bassMimo=false;q.bassSup=[];q.artch=null;q.calChoice=null;q.bassCoord={on:false,set:'front',hp:40,mimo:true,mode:'sum',stereo:false,sides:{}};D.dsp.presets.push(q);A.setPreset(q.id);commit();A.toast('Preset importato')}catch(err){A.toast('File non riconosciuto: qui vanno i preset di RoomCurve (.json) o i filtri PEQ in .txt (REW: Filters › Save filter settings as text)')}}
  else if(a==='fir-off'){p.useFir=false;commit()}
- else if(a==='sel'){sel=+t.dataset.k}
+ else if(a==='sel'){sel=+t.dataset.k;if(window.RCSchede)window.RCSchede.go('dsp',2)}
  else if(a==='noise'){const k=+t.dataset.k;document.querySelector(`[data-a="tch"][data-i="${k}"]`)?.click();return}
  else if(a==='f-add'){p.ch[sel].peq.push({on:true,type:'peaking',f:1000,g:0,q:1.4});commit()}
  else if(a==='f-del'){p.ch[sel].peq.splice(+t.dataset.i,1);commit()}
