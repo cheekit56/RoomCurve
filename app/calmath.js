@@ -588,8 +588,8 @@
     const wsum = e => { let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
     // oltre i limiti la combinazione di filtri non è ammessa, a nessuna frequenza
     // bassi profondi interi (opts.intero): sotto la zona corretta le code delle campane non possono togliere più di opts.coda dB; quel poco lo rimette codaBassa
-    const sotto = opts.intero ? [5, 7, 8.5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, ...GRID].filter(f => f <= Math.max(GRID[0], lo)) : null, calo = () => Math.min(...DSP.peqResponse(filters, sotto, fs));
-    if (opts.intero) goal.forEach((v, i) => { if (v < 0) goal[i] = v * bassoIn(GRID[i], lo); });
+    const sotto = opts.intero ? [5, 7, 8.5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, ...GRID].filter(f => f <= inizioTagli(opts)) : null, calo = () => Math.min(...DSP.peqResponse(filters, sotto, fs));
+    if (opts.intero) goal.forEach((v, i) => { if (v < 0) goal[i] = v * bassoIn(GRID[i], inizioTagli(opts)); });
     const up = GRID.map(f => cap(f) + PEQ_FIT.over), dn = GRID.map(f => -cutCap(f, maxCut) - PEQ_FIT.overCut);
     const cost = () => { const e = err(); return e.some((v, i) => v + goal[i] > up[i] || v + goal[i] < dn[i]) || (sotto && filters.length && calo() < -opts.coda) ? Infinity : wsum(e); };
     const worst = () => { let m = 0; err().forEach((v, i) => { if (inR[i]) m = Math.max(m, v > 0 ? v : -v * 0.6); }); return m; };
@@ -645,6 +645,8 @@
 
   /* I bassi profondi non si tagliano mai (3.21.0, misure nuove: opts.intero). Sotto la zona corretta il suono passa intero: un taglio comincia da zero appena
      sopra il limite basso della zona ed è pieno un sesto d'ottava più su (almeno 5,5 Hz: un filtro di 170 ms non sa fare gradini più ripidi). Prima cominciava sotto il limite */
+  // Il limite è quello della zona scelta (fmin), non il punto in cui la cassa cala: lì la cassa suona ancora, e un rimbombo appena sopra restava com'era
+  const inizioTagli = opts => Math.max(GRID[0], opts.fmin || 0);
   const bassoIn = (f, lo) => { const a = Math.max(GRID[0], lo) * 1.1, b = Math.max(a * Math.pow(2, 1 / 6), a + 5.5); return Math.min(1, Math.max(0, LOG2(f / a) / LOG2(b / a))); };
   /* Sotto i 20 Hz non c'è misura: il filtro teneva il valore dei 20 Hz fino a 0 Hz, quindi un taglio lì toglieva anche i 10-15 Hz che il sub sa fare.
      Con low0 la correzione torna a zero tra 20 e 16 Hz e sotto il suono passa intero (solo il livello del sub). Misure nuove: quelle di prima restano identiche */
@@ -679,7 +681,7 @@
       { const a = Math.abs(want); want = Math.sign(want) * (a <= dz ? 0 : a >= 2 * dz ? a : 2 * (a - dz)); }
       let c = Math.max(-cutCap(f, maxCut), Math.min(cap(f), want));
       // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
-      const fadeLo = opts.intero && c < 0 ? bassoIn(f, lo) : Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
+      const fadeLo = opts.intero && c < 0 ? bassoIn(f, inizioTagli(opts)) : Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });
     const C = fullGoal.map(v => v * (opts.amp == null ? 1 : Math.max(0, Math.min(1, opts.amp))));
@@ -699,7 +701,7 @@
     const h = new Float32Array(taps), fo = Math.round(taps * 0.2);
     for (let n = 0; n < taps; n++) { let w = 1; if (n > taps - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo)) / fo); h[n] = lr[n] * w; }
     const pred = sm.map((v, i) => v + C[i]);
-    return { fir: h, fullGoal, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
+    return { fir: h, fullGoal, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi], inizio: inizioTagli(opts) };
   }
 
   /* ---------- FIR corto a fase minima (export per processori poco potenti, per esempio 1023 taps) ----------
@@ -757,7 +759,7 @@
   const LIN_REF = { taps: 8192, fs: 48000 }, linTaps = fs => pow2(Math.round(LIN_REF.taps * fs / LIN_REF.fs) * 0.95);
   // filtro a fase lineare da un disegno di designFIR; la curva «dopo» è quella del filtro finito, che nei bassi smussa un po' la correzione
   function linearDesign(d, fs, low0, intero) {
-    const fir = intero ? linearIntero(d.correction, fs, linTaps(fs), d.range[0]) : linearFir(d.correction, fs, linTaps(fs), low0), correction = DSP.firResponse(fir, GRID, fs);
+    const fir = intero ? linearIntero(d.correction, fs, linTaps(fs), d.inizio ?? d.range[0]) : linearFir(d.correction, fs, linTaps(fs), low0), correction = DSP.firResponse(fir, GRID, fs);
     return { ...d, fir, correction, predicted: d.smoothed.map((v, i) => v + correction[i]) };
   }
 

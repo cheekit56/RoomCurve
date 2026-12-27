@@ -47,6 +47,40 @@ for(const p of [0,50,100]){
   assert.deepEqual(mixed.correction,r.correction);
 }
 
+// Integration with #64: detected speaker roll-off is not the cut boundary.
+{
+  const G=CAL.GRID, fs=48000, pts=CAL.targetPts('music'), fm=60, f3=50;
+  const bump=DSP.peqResponse([{on:true,type:'peaking',f:fm,g:8,q:6}],G,fs);
+  const m=G.map((f,i)=>CAL.target(null,pts,f)-10*Math.log10(1+(f3/f)**8)+bump[i]);
+  const o={custom:pts,fmin:20,fmax:20000,fs,taps:8192,limit:500,deadband:1,
+    maxBoost:6,safe:true,maxCut:12,maxFilters:12,low0:true,intero:true};
+  const idx=G.findIndex(f=>f>=fm), full=CAL.designFIR(m,o);
+  assert.ok(full.range[0]>o.fmin && full.inizio===o.fmin && full.fullGoal[idx]<-3);
+  const firDb=(fir,f)=>DSP.firResponse(fir,[f],fs)[0];
+  const fullLin=CAL.linearDesign(full,fs,true,true), fullPeq=CAL.autoPEQ(m,{...o,fmax:600});
+  const peqDb=r=>DSP.peqResponse(r.filters,[fm],fs)[0];
+  assert.ok(firDb(full.fir,fm)<-4 && firDb(fullLin.fir,fm)<-2 && peqDb(fullPeq)<-3);
+  for (const amp of [0,0.5,1]) {
+    const r=CAL.designFIR(m,{...o,amp});
+    const lin=CAL.linearDesign(r,fs,true,true);
+    const mixed=CAL.designMixed(m,[ir],[1],{...o,amp,phaseAmt:0,taps:16384,pre:256});
+    const peq=CAL.autoPEQ(m,{...o,fmax:600,amp});
+    assert.deepEqual(r.fullGoal,full.fullGoal);
+    assert.deepEqual(lin.fullGoal,full.fullGoal);
+    assert.deepEqual(mixed.fullGoal,full.fullGoal);
+    assert.equal(mixed.pre,256);
+    assert.ok(r.correction.every((v,i)=>Math.abs(v-full.fullGoal[i]*amp)<1e-8));
+    assert.deepEqual(mixed.correction,r.correction);
+    assert.ok(Math.abs(firDb(r.fir,fm)-firDb(full.fir,fm)*amp)<0.2);
+    assert.ok(Math.abs(firDb(lin.fir,fm)-firDb(fullLin.fir,fm)*amp)<0.2);
+    assert.ok(Math.abs(peqDb(peq)-peqDb(fullPeq)*amp)<0.2);
+    for (const freq of [10,16,20]) {
+      assert.ok(firDb(r.fir,freq)>-0.1 && firDb(lin.fir,freq)>-0.1);
+      assert.ok(DSP.peqResponse(peq.filters,[freq],fs)[0]>-0.1);
+    }
+  }
+}
+
 // Exercise the actual persistence helpers, including migration of #57's draft key.
 const source=fs.readFileSync(require.resolve('../app/app.js'),'utf8');
 const helpers=source.slice(source.indexOf('const CAL_KEYS='),source.indexOf('function syncBassCoord('));
